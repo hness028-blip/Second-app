@@ -57,6 +57,8 @@ const kSeats = 30; // most seats a room can have (owner picks 10 / 15 / 20 / 25 
 const kSeatChoices = [10, 15, 20, 25, 30];
 // rooms I am in right now (so the join line is sent once, not again from the bubble)
 final _inRooms = <String>{};
+/// a minimized room keeps its chat: when I entered + what was already there (cleared on a real exit)
+final _keptChat = <String, (DateTime, Set<String>)>{};
 
 CollectionReference<Map<String, dynamic>> get roomsCol => Cloud.db.collection('rooms');
 
@@ -274,8 +276,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final msgs = <Map<String, dynamic>>[];
   final seen = <String>{};
   bool firstMsgs = true;
-  final DateTime _cameIn = DateTime.now(); // chat starts fresh each time I enter
-  final _oldIds = <String>{};
+  // chat starts fresh each time I enter; coming back from Minimize keeps the same chat (same start)
+  late final bool _restored = _inRooms.contains(widget.roomId) && _keptChat.containsKey(widget.roomId);
+  late final DateTime _cameIn = _restored ? _keptChat[widget.roomId]!.$1 : DateTime.now();
+  late final Set<String> _oldIds = _restored ? _keptChat[widget.roomId]!.$2 : <String>{};
   static Timer? _miniHb; // heartbeat while the room is minimized
   String _chatTab = 'All'; // room chat shows All / Chat / Gifts
   final _hbSeen = <String, (int, DateTime)>{}; // seat heartbeat last seen changing (local clock) // messages that were already there when I came in
@@ -557,6 +561,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   @override
   void initState() {
     super.initState();
+    _cameIn; // fix the chat start now (before this room is marked as entered)
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
     WorldGifts.toStrip = (d) {
@@ -680,6 +685,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             seats[drop] = null;
           }
         }
+        // a boss moved me to another mic (or swapped me): that seat carries a fresh 'mv' mark - it is my seat now
+        for (var i = 0; i < kSeats; i++) {
+          final v = seats[i];
+          if (v == null || v['uid'] != myUid) continue;
+          final mv = (v['mv'] as num?)?.toInt() ?? 0;
+          if (mv > _lastMv) {
+            _lastMv = mv;
+            if (i != _mySeatIdx) _mySeatIdx = i;
+          }
+        }
         // my own old seat still there after I moved: clear it
         if (_mySeatIdx != null) {
           for (var i = 0; i < kSeats; i++) {
@@ -770,6 +785,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _minimize() {
     minimizing = true;
     final id = widget.roomId, seat = mySeat;
+    _keptChat[id] = (_cameIn, _oldIds); // back from the bubble: same messages + join lines stay
     final seatRef = seat == null ? null : seatsCol.doc('$seat');
     final hereRef = room.collection('here').doc(myUid);
     MiniRoom.roomId = id;
@@ -783,6 +799,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _miniHb?.cancel();
       _miniHb = null;
       _inRooms.remove(id);
+      _keptChat.remove(id);
       seatRef?.delete().catchError((_) {});
       hereRef.delete().catchError((_) {});
       Rtc.leave();
@@ -1504,7 +1521,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             });
           }
         }
-        if (firstMsgs) _oldIds.add(d.id); // already there when I came in = old chat
+        if (firstMsgs && !_restored) _oldIds.add(d.id); // already there when I came in = old chat (not after Minimize)
       }
     }
     firstMsgs = false;
@@ -1771,6 +1788,114 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// the seat I sit on now (so an old copy of me on another seat is cleared)
   int? _mySeatIdx;
+  /// newest 'someone moved me to another mic' mark already taken
+  int _lastMv = DateTime.now().millisecondsSinceEpoch;
+
+  /// who can move a person to another mic: the app owner anyone; room owner / supervisor / admin only
+  /// the people they could also take off the mic (never someone above them)
+  bool _canMoveSeat(Map<String, dynamic> d) => Me.isOwner || (_canRemoveFromMic(d) && !_protectedSeat(d));
+
+  /// move the person on seat [from] to another mic: an empty mic, or swap with the person sitting there
+  void _moveSeatPicker(int from, Map<String, dynamic> d) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xF01E1A2B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Move ${d['name'] ?? ''} to mic...', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 4),
+            const Text('Empty mic = move. Taken mic = swap places.', style: TextStyle(fontSize: 12, color: Colors.white60)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+              for (var k = 0; k < nSeats; k++)
+                if (k != from)
+                  Builder(builder: (_) {
+                    final t = seats[k];
+                    final taken = t != null && t['uid'] != null;
+                    // the app owner can swap with anyone; others not with someone above them
+                    final ok = !taken || Me.isOwner || (_canRemoveFromMic(t!) && !_protectedSeat(t));
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: ok
+                          ? () {
+                              Navigator.pop(c);
+                              _moveSeat(from, k);
+                            }
+                          : null,
+                      child: Container(
+                        width: 58,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: ok ? (taken ? const Color(0x33FFB300) : const Color(0x2229B6F6)) : const Color(0x11FFFFFF),
+                          border: Border.all(color: ok ? kGold.withOpacity(0.7) : Colors.white12),
+                        ),
+                        child: Column(children: [
+                          Icon(taken ? Icons.swap_horiz_rounded : (t?['locked'] == true ? Icons.lock_rounded : Icons.mic_rounded),
+                              size: 18, color: ok ? kGold : Colors.white30),
+                          const SizedBox(height: 2),
+                          Text('NO.${k + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ok ? Colors.white : Colors.white30)),
+                          if (taken)
+                            Text((t!['name'] ?? '').toString(),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white60)),
+                        ]),
+                      ),
+                    );
+                  }),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// one write for both seats, so nobody shows twice or vanishes in between
+  Future<void> _moveSeat(int from, int to) async {
+    final a = seats[from];
+    if (a == null || a['uid'] == null) return;
+    final b = seats[to];
+    final takenB = b != null && b['uid'] != null;
+    final mv = DateTime.now().millisecondsSinceEpoch;
+    Map<String, dynamic> carry(Map<String, dynamic> p, Map<String, dynamic>? seatNow) {
+      final m = Map<String, dynamic>.of(p)
+        ..remove('locked')
+        ..remove('micOff')
+        ..remove('micOffBy');
+      m['mv'] = mv;
+      m['hb'] = FieldValue.serverTimestamp();
+      // a mic that is permanently off keeps that: whoever is moved there stays muted
+      if (seatNow != null && seatNow['micOff'] == true) {
+        m['micOff'] = true;
+        m['micOffBy'] = seatNow['micOffBy'] ?? 1;
+        m['lockMute'] = true;
+        m['lockBy'] = seatNow['micOffBy'] ?? 1;
+        m['muted'] = true;
+      }
+      return m;
+    }
+    try {
+      final w = Cloud.db.batch();
+      w.set(seatsCol.doc('$to'), carry(a, b));
+      if (takenB) {
+        w.set(seatsCol.doc('$from'), carry(b!, a));
+      } else if (a['micOff'] == true) {
+        w.set(seatsCol.doc('$from'), {'micOff': true, 'micOffBy': a['micOffBy'] ?? 1});
+      } else {
+        w.delete(seatsCol.doc('$from'));
+      }
+      await w.commit();
+      if (a['uid'] == myUid) _mySeatIdx = to;
+      if (takenB && b!['uid'] == myUid) _mySeatIdx = from;
+      _say('text', takenB
+          ? 'swapped ${a['name']} (mic ${from + 1}) and ${b!['name']} (mic ${to + 1})'
+          : 'moved ${a['name']} to mic ${to + 1}');
+    } catch (e) {
+      if (mounted) toast(context, 'Not moved: $e');
+    }
+  }
 
   /// empty a seat: delete it, or if the server refuses, overwrite it as an empty seat
   Future<void> _freeSeatDoc(int i) async {
@@ -1978,6 +2103,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             },
             icon: Icon(d['lockMute'] == true ? Icons.mic_rounded : Icons.mic_off_rounded, color: const Color(0xFFFF6B6B)),
             label: Text(d['lockMute'] == true ? 'Turn mic back on' : 'Mic permanently off'),
+          ),
+        ),
+      // move this person to another mic (or swap): app owner anyone, others only people below them
+      if (_canMoveSeat(d) && (!mine || Me.isOwner))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              _moveSeatPicker(i, d);
+            },
+            icon: const Icon(Icons.swap_horiz_rounded, color: kGold),
+            label: const Text('Move to another mic'),
           ),
         ),
       // only people BELOW me: supervisor removes admins + users, admin only users, room owner everyone
@@ -2496,6 +2634,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       return;
     }
     _inRooms.remove(widget.roomId);
+    _keptChat.remove(widget.roomId); // real exit: next entry starts with a fresh chat
     _outOfRoom();
     final s = mySeat;
     if (s != null) seatsCol.doc('$s').delete().catchError((_) {});
