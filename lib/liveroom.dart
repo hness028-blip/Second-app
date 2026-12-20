@@ -605,7 +605,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               if (prev == null || prev.$1 != mark) {
                 _hbSeen[key] = (mark, now);
               } else {
-                stale = now.difference(prev.$2).inMinutes > 15; // IDs stay on the mic; only a phone dead for 15 min is cleared
+                stale = now.difference(prev.$2).inSeconds > 150; // phones in the room (also minimized / in the background) beat every 15 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
             if (stale) {
