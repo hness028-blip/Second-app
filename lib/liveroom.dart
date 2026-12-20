@@ -1449,7 +1449,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   Future<void> _blacklist() async {
     final list = ((info['black'] as List?) ?? const []).map((e) => e.toString()).toList();
-    showListSheet(context, 'Blacklist (${list.length})', [
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final nAll = list.length +
+        ((info['kicks'] as Map?) ?? const {}).values.where((v) => v is num && (v == 0 || v > nowMs)).length +
+        ((info['mutes'] as Map?) ?? const {}).values.where((v) => v is Map && (((v['until'] as num?) ?? 0) == 0 || ((v['until'] as num?) ?? 0) > nowMs)).length;
+    showListSheet(context, 'Blacklist ($nAll)', [
       ListTile(
         leading: const Icon(Icons.block_rounded, color: Color(0xFFFF6B6B)),
         title: const Text('Kick someone from the mic'),
@@ -1472,6 +1476,50 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           ]);
         },
       ),
+      // FULL list: everyone kicked out (still running) and every mic turned off, each with Remove
+      ...(() {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final kn = (info['kickNames'] as Map?) ?? const {};
+        final kicks = ((info['kicks'] as Map?) ?? const {}).entries.where((e) => e.value is num && ((e.value as num) == 0 || (e.value as num) > now)).toList();
+        final mutes = ((info['mutes'] as Map?) ?? const {}).entries.where((e) {
+          final m = e.value;
+          final un = m is Map ? (m['until'] as num?) ?? 0 : 0;
+          return un == 0 || un > now;
+        }).toList();
+        return <Widget>[
+          if (kicks.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Kicked out (${kicks.length})', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+          for (final e in kicks)
+            ListTile(
+              leading: const Icon(Icons.logout_rounded, color: Color(0xFFFF8A65)),
+              title: Text((kn[e.key] ?? e.key).toString()),
+              subtitle: Text(kickText((e.value as num).toInt()), style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  room.update({'kicks.${e.key}': FieldValue.delete(), 'kickNames.${e.key}': FieldValue.delete()}).catchError((_) {});
+                  toast(context, 'Kick removed');
+                },
+                child: const Text('Remove'),
+              ),
+            ),
+          if (mutes.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Mic off (${mutes.length})', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+          for (final e in mutes)
+            ListTile(
+              leading: const Icon(Icons.mic_off_rounded, color: Color(0xFFFF6B6B)),
+              title: Text(((e.value is Map ? (e.value as Map)['name'] : null) ?? e.key).toString().isEmpty ? e.key.toString() : (e.value as Map)['name'].toString()),
+              subtitle: Text(kickText(((e.value as Map)['until'] as num? ?? 0).toInt()), style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  room.update({'mutes.${e.key}': FieldValue.delete()}).catchError((_) {});
+                  toast(context, 'Mic on again');
+                },
+                child: const Text('Remove'),
+              ),
+            ),
+          if (list.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Blocked from room (${list.length})', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+        ];
+      })(),
       for (final u in list)
         ListTile(
           leading: const Icon(Icons.person_off_rounded),
@@ -2644,7 +2692,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           final mins = o[1] as int;
                           final until = mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000;
                           seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _myRank, 'muteUntil': until}).catchError((_) {});
-                          room.update({'mutes.$u': {'until': until, 'by': _myRank}}).catchError((_) {});
+                          room.update({'mutes.$u': {'until': until, 'by': _myRank, 'name': (d['name'] ?? '').toString(), 'pic': (d['pic'] ?? '').toString()}}).catchError((_) {});
                           _say('text', 'turned ${d['name']}\'s mic off ${mins == 0 ? 'permanently' : 'for ${o[0]}'}');
                           logMod('mic off (${o[0]})', d, room: widget.roomId);
                         },
@@ -2773,7 +2821,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 final until = secs == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + secs * 1000;
                 seatsCol.doc('$i').delete().catchError((_) {});
                 // saved on the room itself too (the server list can be full for the day): kicks.<uid> = until (0 = forever)
-                room.update({'kicks.${d['uid']}': until}).catchError((_) {});
+                room.update({'kicks.${d['uid']}': until, 'kickNames.${d['uid']}': (d['name'] ?? '').toString()}).catchError((_) {});
                 Guard.post('/ban/rkick', {'room': widget.roomId, 'uid': d['uid'], 'until': until, 'by': Me.name})
                     .catchError((_) => <String, dynamic>{});
                 logMod('kicked out (${o[0]})', d, room: widget.roomId);
