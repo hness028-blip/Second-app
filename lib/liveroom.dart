@@ -47,7 +47,7 @@ import 'social.dart';
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
 import 'state.dart';
 import 'ui.dart';
-import 'vibe.dart' show missionStep, LuckyBoxPage;
+import 'vibe.dart' show missionStep, LuckyBoxPage, myFamLevel;
 import 'ludo.dart' show openLudo;
 import 'carrom.dart' show openCarrom;
 import 'domino.dart' show openDomino;
@@ -499,6 +499,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           // the room ID is the owner's own ID (143 for the owner) - unless a special room ID was bought
           if (d.data()?['prettySid'] != true && (d.data()?['sid'] ?? '').toString() != Me.shownId) 'sid': Me.shownId,
           'name': Me.name, 'pic': Me.thumb, // owner's newest name + DP on the room
+          'ownerFam': Me.family, 'ownerFlv': myFamLevel(), // owner's family shows next to the room name (AYOME)
         }).catchError((_) {});
       }
     }).catchError((_) {});
@@ -2661,6 +2662,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         RoomLvBadge(roomLevel(info)), // room level shown in the room too (like AYOME)
                       ]),
                     ),
+                    // the room owner's family name + badge under the room name (like AYOME)
+                    if ((info['ownerFam'] ?? '').toString().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: familyBadge(info['ownerFam'].toString(), height: 18, lv: ((info['ownerFlv'] as num?) ?? 1).toInt()),
+                        ),
+                      ),
                   ]),
                 ),
                 if (iOwn)
