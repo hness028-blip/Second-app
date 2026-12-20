@@ -1479,12 +1479,26 @@ class _YumiProfileState extends State<YumiProfile> {
           _section(
               'CP',
               // big CP card: big pictures, relation on the side
-              BigCpCard(
-                myName: name,
-                myPic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString(),
-                cp: cp,
-                onTap: id == Me.shownId ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())) : null,
-              ),
+              // every CP this person has, each its own big card
+              Column(children: [
+                for (final c in (() {
+                  final l = <String>[
+                    if (id == Me.shownId) ...[for (final e in Me.cps.entries) '${e.key}|${e.value}']
+                    else ...((d['cps'] as List?) ?? const []).map((x) => x.toString()),
+                  ];
+                  if (l.isEmpty && cp.contains('|')) l.add(cp);
+                  return l.isEmpty ? [''] : l;
+                })())
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: BigCpCard(
+                      myName: name,
+                      myPic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString(),
+                      cp: c,
+                      onTap: id == Me.shownId ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())) : null,
+                    ),
+                  ),
+              ]),
               right: const Text('CP Space >', style: TextStyle(color: Color(0xFFFFE9A8)))),
           _section(
               'Family',

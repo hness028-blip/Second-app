@@ -1018,16 +1018,17 @@ class _MeTabState extends State<MeTab> {
             final np = wornNameplate(context, myPublic(), height: 46);
             return np == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 8), child: Center(child: np));
           }),
-          // my CP: a BIG card - big pictures with the relation on the side (not a small button)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: BigCpCard(
-              myName: Me.name,
-              myPic: Me.thumb,
-              cp: Me.cps.isEmpty ? '' : '${Me.cps.keys.first}|${Me.cps.values.first}',
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
+          // my CPs: a BIG card for EVERY CP (love, best friend, brother ...), not only the first one
+          for (final e in (Me.cps.isEmpty ? <MapEntry<String, String>>[const MapEntry('', '')] : Me.cps.entries))
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: BigCpCard(
+                myName: Me.name,
+                myPic: Me.thumb,
+                cp: e.key.isEmpty ? '' : '${e.key}|${e.value}',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
+              ),
             ),
-          ),
           const SizedBox(height: 12),
           // SVIP + VIP cards: Second side by side, Mehfil one above the other (each app its own look)
           if (kVibe) ...[
