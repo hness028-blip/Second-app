@@ -1824,6 +1824,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         await seatsCol.doc('$i').set(Map.of(seat)..remove('pic')..remove('hb')); // older server rules
       }
       _mySeatIdx = i;
+      if (Me.hidden && mounted) toast(context, 'You are on mic NO.${i + 1} - Hidden mode is ON, others see this mic empty');
       if (old != null && old != i) await _freeSeatDoc(old);
       // any other seat still holding my ID (old session, other phone, quick taps)
       try {
@@ -2782,8 +2783,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final perRow = nSeats <= 20 ? 5 : 6;
     final double sz = (w / perRow) * (nSeats <= 15 ? 0.84 : (nSeats <= 20 ? 0.72 : 0.64)); // big mics so the pictures (moving ones too) read clearly
     final d = seats[i];
-    // hidden owner (invisible mode): his seat looks like an empty mic for everyone, even on his own phone
-    final taken = d != null && d['uid'] != null && d['ghost'] != true;
+    // hidden owner (invisible mode): his seat looks like an empty mic for everyone else - on his own phone
+    // he sees himself sitting (it used to look empty to him too, as if he could not sit at all)
+    final taken = d != null && d['uid'] != null && (d['ghost'] != true || d['uid'] == myUid);
     final mine = taken && d['uid'] == myUid;
     final speaking = taken &&
         d['muted'] != true &&
