@@ -67,13 +67,13 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
     final w = MediaQuery.of(context).size.width;
     // narrower strip: from under the end of the room name to the power button (not side to side)
     // big gold WIN banner like his reference app: about 4/5 of the screen wide, over the top of the room
-    final sw0 = w * 0.8;
+    final sw0 = w * 0.6; // smaller strip (it was too big over the room top)
     final h = sw0 * 194 / 520;
     // no fixed banner: for every gift a strip comes with the sender's name and the gift; the strip
     // itself breathes from see-through to dark and back (like a dimmer); the space stays so mics never jump
     // only half its height is kept free; the strip grows up over the trophy row, never down onto the mics
     return SizedBox(
-      height: h * 0.3, // most of it rises over the room top (name / trophy row), never down onto the mics
+      height: h * 0.12, // nearly all of it rises over the trophy row: no big gap above the mics
       child: OverflowBox(
         alignment: Alignment.bottomCenter,
         maxHeight: h,
@@ -133,13 +133,15 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
                                       colors: [Color(0xFFB0121E), Color(0xFF5A0610)]),
                                   border: Border.all(color: const Color(0xFFFFD36A), width: 1.2),
                                 ),
-                                child: ShaderMask(
+                                padding: EdgeInsets.symmetric(horizontal: sh * 0.04),
+                                // the whole word always fits (it was cut to "PLA")
+                                child: FittedBox(fit: BoxFit.scaleDown, child: ShaderMask(
                                   shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                                       colors: [Color(0xFFFFF1A8), Color(0xFFFFA31E)]).createShader(r),
                                   child: Text('PLAY',
                                       style: TextStyle(fontSize: sh * 0.22, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic,
                                           color: Colors.white, shadows: const [Shadow(color: Color(0xFF5A2A00), blurRadius: 3, offset: Offset(0, 1))])),
-                                ),
+                                )),
                               ),
                             ),
                           // sender's DP in the round ring

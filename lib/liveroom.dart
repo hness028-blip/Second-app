@@ -1643,7 +1643,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _lastGiftAt = now;
     late Widget w;
     // lucky / quick plays: like petals - the first ones small, every next one in the line a bit smaller
-    final lineScale = lucky ? max(0.3, 0.5 - 0.04 * _lineN) : (quick ? max(0.45, 1 - 0.1 * _lineN) : 1.0);
+    final lineScale = lucky ? max(0.25, 0.38 - 0.03 * _lineN) : (quick ? max(0.45, 1 - 0.1 * _lineN) : 1.0);
     w = GiftFly(
       key: ValueKey('g$k'),
       quick: quick,
@@ -1659,13 +1659,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       },
     );
     // quick plays leave one after another (gift behind gift), so they make a line instead of one pile
-    _lineN = quick ? _lineN + 1 : 0;
-    final wait = Duration(milliseconds: 380 * _lineN);
+    _lineN = quick ? (_lineN + 1) % 3 : 0;
+    final wait = Duration(milliseconds: 260 * _lineN);
     void go() {
       if (!mounted) return;
       setState(() {
         // one big show at a time (no double lion / double car on top of each other); quick plays join the line
         if (!quick) flyFx.clear();
+        // at most 3 flying at once: a long column of gifts over the mics looked messy
+        while (flyFx.length >= 3) {
+          flyFx.removeAt(0);
+        }
         flyFx.add(w);
       });
     }
@@ -1688,7 +1692,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     w = entryTierFor(wl) > 0
         ? EntryStrip(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), pic: _picOf(m), level: wl, vip: tierOf(m), onDone: done)
         : EntryBanner(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), tier: tierOf(m), onDone: done);
-    if (showSlide) setState(() => banners.add(w));
+    if (showSlide) {
+      setState(() {
+        // one entry strip at a time: the new one replaces the old (no pile of "joined" strips over the chat)
+        banners.removeWhere((b) => b is EntryStrip || b is EntryBanner);
+        banners.add(w);
+      });
+    }
     final t = tierOf(m);
     final sh = entrySheet((m['car'] ?? '').toString(), t > 10 ? t - 10 : 0);
     if (sh != null && showFx) {
@@ -2647,7 +2657,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // bigger rooms get smaller seats so 25-30 still fit
     final w = MediaQuery.of(context).size.width;
     final perRow = nSeats <= 20 ? 5 : 6;
-    final double sz = (w / perRow) * (nSeats <= 15 ? 0.68 : (nSeats <= 20 ? 0.6 : 0.58)); // mics a bit bigger than his reference
+    final double sz = (w / perRow) * (nSeats <= 15 ? 0.78 : (nSeats <= 20 ? 0.68 : 0.62)); // bigger mics so the pictures read clearly
     final d = seats[i];
     // hidden owner (invisible mode): his seat looks like an empty mic for everyone, even on his own phone
     final taken = d != null && d['uid'] != null && d['ghost'] != true;
@@ -3121,7 +3131,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ValueListenableBuilder<Set<int>>(
               valueListenable: Rtc.talking,
               builder: (_, talking, __) => Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 6), // mics a little lower
+                padding: const EdgeInsets.only(top: 2, bottom: 6), // mics close under the top strip (no big empty gap)
                 child: Stack(key: _seatArea, children: [
                   Wrap(
                     // a bit more room between mics (side to side and row to row)
@@ -3404,7 +3414,7 @@ int seatRand(int n) => Random().nextInt(n);
 /// Seat with a VIP/SVIP frame: the picture is a perfect circle as big as an empty mic seat,
 /// and the moving frame is drawn around it (larger than the seat) so its hole fits the picture.
 /// picture size on a mic, as a part of the seat: matches the gold ring of an empty mic
-const double kSeatPic = 0.72;
+const double kSeatPic = 0.8;
 
 class SeatFrame extends StatelessWidget {
   final String frame;
