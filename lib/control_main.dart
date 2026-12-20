@@ -446,6 +446,45 @@ class _SellersPageState extends State<_SellersPage> {
       ]);
 }
 
+// ------------------------------------------------------------------ hosts' salary accounts (they fill it in Me > Salary account)
+class _PayoutsPage extends StatefulWidget {
+  final String pass;
+  const _PayoutsPage({required this.pass});
+  @override
+  State<_PayoutsPage> createState() => _PayoutsPageState();
+}
+
+class _PayoutsPageState extends State<_PayoutsPage> {
+  Map m = {};
+  String note = 'Loading...';
+  @override
+  void initState() {
+    super.initState();
+    Guard.post('/ban/payouts', {'pass': widget.pass}).then((r) {
+      if (!mounted) return;
+      setState(() {
+        m = (r['payouts'] is Map) ? r['payouts'] as Map : {};
+        note = r['ok'] == true ? (m.isEmpty ? 'Abhi kisi host ne account nahi diya' : '') : 'Error: ${r['error'] ?? r}';
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+        if (note.isNotEmpty) Text(note, style: const TextStyle(color: hkDim)),
+        for (final e in m.entries)
+          ListTile(
+            title: Text('ID ${e.key}  ·  ${(e.value as Map)['name'] ?? ''}', style: const TextStyle(color: hkText, fontWeight: FontWeight.w800)),
+            subtitle: Text('${e.value['method']}: ${e.value['account']}\n${e.value['holder'] ?? ''}', style: const TextStyle(color: hkGreen)),
+            isThreeLine: true,
+            trailing: IconButton(
+              icon: const Icon(Icons.copy_rounded, color: hkDim),
+              onPressed: () => Clipboard.setData(ClipboardData(text: '${e.value['account']}')),
+            ),
+          ),
+      ]);
+}
+
 // ------------------------------------------------------------------ home
 class ControlHome extends StatelessWidget {
   final String pass;
@@ -510,6 +549,8 @@ class ControlHome extends StatelessWidget {
                   () => open('Users', const _UsersPage())),
               tile(Icons.meeting_room_rounded, const Color(0xFF8B5CF6), 'Rooms', 'Sab rooms, owner, level, lock',
                   () => open('Rooms', const _RoomsPage())),
+              tile(Icons.account_balance_rounded, const Color(0xFF3B82F6), 'Salary accounts (hosts)', 'Har host ne salary ke liye kaunsa JazzCash / Easypaisa / bank / USDT diya',
+                  () => open('Salary accounts', _PayoutsPage(pass: pass))),
               tile(Icons.campaign_rounded, const Color(0xFF25D366), 'Coin sellers (app mein ad)', 'Reseller ka naam, ID, JazzCash / WhatsApp number - Wallet mein sab ko dikhta hai',
                   () => open('Coin sellers', _SellersPage(pass: pass))),
               tile(Icons.request_quote_rounded, const Color(0xFFE0A100), 'Salary & coin rates', 'Host targets, salary, coin prices, reseller bonus - US\$ aur Rupay, aapka munafa',

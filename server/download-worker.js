@@ -533,6 +533,16 @@ async function banRoutes(req, env, url) {
     }
     return Response.json({ blocked: false, grant: grant || null, role, gold });
   }
+  // a host saves where the weekly salary goes (JazzCash / Easypaisa / bank / USDT); the owner sees it in Control
+  if (url.pathname === "/ban/payout") {
+    const id = String(b.id || "").slice(0, 20);
+    if (!id) return Response.json({ ok: false, error: "No ID" });
+    const all = (await get("payouts")) || {};
+    all[id] = { name: String(b.name || "").slice(0, 40), method: String(b.method || "").slice(0, 20),
+      account: String(b.account || "").slice(0, 60), holder: String(b.holder || "").slice(0, 40), at: Date.now() };
+    await put("payouts", all);
+    return Response.json({ ok: true });
+  }
   // a user asks to become a host; the owner sees the list in the Owner Panel
   if (url.pathname === "/ban/hostapply") {
     const id = String(b.id || "").slice(0, 20);
@@ -577,6 +587,9 @@ async function banRoutes(req, env, url) {
     if (role) all[id] = role; else delete all[id];
     await put("staff", all);
     return Response.json({ ok: true });
+  }
+  if (url.pathname === "/ban/payouts") {    // owner: every host's salary account
+    return Response.json({ ok: true, payouts: (await get("payouts")) || {} });
   }
   if (url.pathname === "/ban/hostlist") {
     if (b.done) { const all = (await get("hostreq")) || []; await put("hostreq", all.filter(r => r.id !== String(b.done))); }

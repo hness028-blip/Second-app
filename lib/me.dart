@@ -606,6 +606,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       [Icons.support_agent_rounded, 'BD center', kChain.containsKey(Me.role) ? const MyTeamPage() : const _BdCenterPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
+      [Icons.account_balance_rounded, 'Salary account (weekly salary yahan aayegi)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
       [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
       [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
@@ -2906,6 +2907,81 @@ class _RoomIdCardState extends State<RoomIdCard> {
                 toast(context, 'Your room ID is now $t');
               }),
             ),
+        ]),
+      );
+}
+
+
+/// Host's salary account: where the weekly salary is sent (owner sees it in SHUT UP Control > Salary accounts)
+class _PayoutPage extends StatefulWidget {
+  const _PayoutPage();
+  @override
+  State<_PayoutPage> createState() => _PayoutPageState();
+}
+
+class _PayoutPageState extends State<_PayoutPage> {
+  static const methods = ['JazzCash', 'Easypaisa', 'Bank account', 'USDT (TRC20)', 'Other'];
+  String method = 'JazzCash';
+  final acc = TextEditingController(), holder = TextEditingController();
+  String note = '';
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() {
+        method = p.getString('payMethod') ?? method;
+        acc.text = p.getString('payAcc') ?? '';
+        holder.text = p.getString('payHolder') ?? '';
+      });
+    });
+  }
+
+  Future<void> _save() async {
+    if (acc.text.trim().isEmpty) {
+      setState(() => note = 'Number / account likho');
+      return;
+    }
+    setState(() => busy = true);
+    final r = await Guard.post('/ban/payout',
+        {'id': Me.shownId, 'name': Me.name, 'method': method, 'account': acc.text.trim(), 'holder': holder.text.trim()});
+    final p = await SharedPreferences.getInstance();
+    await p.setString('payMethod', method);
+    await p.setString('payAcc', acc.text.trim());
+    await p.setString('payHolder', holder.text.trim());
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      note = r['ok'] == true ? 'Saved - weekly salary isi account pe aayegi' : 'Save nahi hua, phir try karo';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => page(
+        'Salary account',
+        ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('Host ho? Har hafte ki salary kahan bhejni hai, yahan likho. Sirf owner dekh sakta hai.',
+              style: TextStyle(color: kSub)),
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final m in methods)
+              ChoiceChip(label: Text(m), selected: method == m, onSelected: (_) => setState(() => method = m)),
+          ]),
+          const SizedBox(height: 14),
+          TextField(
+            controller: acc,
+            keyboardType: method == 'Bank account' || method.startsWith('USDT') ? TextInputType.text : TextInputType.phone,
+            decoration: InputDecoration(
+                labelText: method == 'Bank account' ? 'IBAN / account number + bank' : (method.startsWith('USDT') ? 'USDT TRC20 address' : 'Number (03xx...)'),
+                filled: true),
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: holder, decoration: const InputDecoration(labelText: 'Account kis ke naam pe hai', filled: true)),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving...' : 'Save')),
+          if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(note, style: const TextStyle(color: kGold))),
         ]),
       );
 }
