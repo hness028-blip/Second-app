@@ -468,14 +468,11 @@ class MyAvatar extends StatelessWidget {
         Transform.translate(
           offset: Offset((hole?[0] ?? 0) * fs, -(hole?[1] ?? 0) * fs),
           child: fr == null
-              ? MyPhoto(size: d, ring: true)
+              ? MyPhoto(size: d, ring: false)
               : Container(
                   width: d,
                   height: d,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFFFD36A), width: 1.8),
-                      boxShadow: const [BoxShadow(color: Color(0x88FFC83A), blurRadius: 10)]),
+                  decoration: const BoxDecoration(shape: BoxShape.circle), // no yellow ring
                   // always an exact circle: the photo is cut round to the same width and height
                   child: ClipOval(child: SizedBox(width: d, height: d, child: FittedBox(fit: BoxFit.cover, child: MyPhoto(size: d, ring: false)))),
                 ),

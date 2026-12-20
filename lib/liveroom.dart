@@ -1274,7 +1274,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   Widget _seatPic(Map<String, dynamic> d, double sz) => SizedBox(
       width: sz,
       height: sz,
-      child: Center(child: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: sz * kSeatPic)));
+      child: Center(child: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: sz * kSeatPic, ring: false))); // no yellow ring
 
   /// small shiny gem badge for the room power (owner / admin / supervisor), shown after the name
   Widget _roomRoleLogo(String r) => RoleGem(r);
@@ -2694,6 +2694,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return GestureDetector(
       onTap: () => _tapSeat(i),
       child: SizedBox(width: colW, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // every mic takes exactly the same space (a frame, seat or wave only draws around it)
+        SizedBox(width: sz, height: sz, child: OverflowBox(maxWidth: sz * 2.6, maxHeight: sz * 2.6, child:
         Stack(key: seatKeys[i], alignment: Alignment.center, clipBehavior: Clip.none, children: [
           // the person's bought seat frame (armchair / throne) sits behind them on the mic
           if (taken && (d['ss'] ?? '').toString().isNotEmpty)
@@ -2793,7 +2795,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 ? EmoImgPop(d['emo'].toString().startsWith('img:') ? d['emo'].toString().substring(4) : d['emo'].toString(),
                     size: sz * 0.85)
                 : EmoPop((d['emo']).toString(), size: 40),
-        ]),
+        ]))),
         const SizedBox(height: 2),
         SizedBox(
           width: colW - 2, // whole column wide so names stay big and readable (not squeezed small)
@@ -3641,8 +3643,9 @@ class SeatFrame extends StatelessWidget {
     // (never over the frame's design), so frame and picture are each clearly seen
     // picture as big as an empty mic seat (never smaller inside a frame); the frame grows a little so its hole fits it
     final want = size * kSeatPic;
-    final fs = (want / h[2]).clamp(size, size * 1.75);
-    final ps = math.min(want, fs * h[2] * 1.04);
+    // the picture is ALWAYS the same size, frame or no frame; only the frame grows around it
+    final fs = (want / h[2]).clamp(size, size * 2.4);
+    final ps = want;
     return SizedBox(
       width: size,
       height: size,
@@ -3662,9 +3665,7 @@ class SeatFrame extends StatelessWidget {
           width: ps,
           height: ps,
           // thin dark line + gold edge: the picture is clearly separate from the frame around it
-          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black,
-              border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
-              boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 3, spreadRadius: 1.5)]),
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.black), // no yellow ring
           child: ClipOval(child: SizedBox(width: ps, height: ps, child: FittedBox(fit: BoxFit.cover,
               child: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: ps, ring: false)))),
         ),
