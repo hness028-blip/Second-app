@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'fx.dart';
+import 'svippage.dart' show SvipPage;
 import 'me.dart' show badgeArt, pickMyGif, myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
 import 'dart:io';
 import 'cropper.dart';
@@ -1634,12 +1635,20 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
           },
         ),
         if (!cover)
+          // always shown, so everyone sees it - locked ones go to the VIP page to get it
           ListTile(
-            leading: const Icon(Icons.gif_box_rounded, color: kGold),
-            title: const Text('Moving GIF picture'),
-            subtitle: Text(Me.canGif ? 'Pick a .gif - under 150 KB moves for everyone' : 'Unlocks at VIP6, VIP7, VIP8'),
+            leading: Icon(Me.canGif ? Icons.gif_box_rounded : Icons.lock_rounded, color: kGold),
+            title: const Text('Moving GIF picture', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(Me.canGif ? 'Pick a .gif - under 150 KB moves for everyone' : 'VIP6+ and every SVIP - tap to get VIP',
+                style: TextStyle(color: Me.canGif ? kSub : const Color(0xFFFFD45E))),
+            trailing: Me.canGif ? null : const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD45E)),
             onTap: () async {
               Navigator.pop(c);
+              if (!Me.canGif) {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SvipPage(vip: true)));
+                done();
+                return;
+              }
               await pickMyGif(context);
               done();
             },
