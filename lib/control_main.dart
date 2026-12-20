@@ -228,8 +228,9 @@ class _RatesPageState extends State<_RatesPage> {
     });
   }
   // level: gift target (coins), salary US$ ; every level = 4 hours a day on mic, every day
-  static const second = [[200000, 40], [500000, 100], [1000000, 200], [2000000, 400], [5000000, 1000], [10000000, 2000], [20000000, 4000]];
-  static const mehfil = [[150000, 30], [400000, 80], [800000, 160], [1500000, 300], [3000000, 600], [6000000, 1200], [12000000, 2400]];
+  // AYOME-style small targets (19 Dec): coins -> salary in Rs (28% of the coins' worth at Rs 185 = US\$1)
+  static const second = [[10000, 350], [25000, 900], [50000, 1800], [100000, 3600], [200000, 7200], [500000, 18000], [1000000, 36000], [2000000, 72000], [5000000, 180000], [10000000, 360000]];
+  static const mehfil = [[5000, 180], [15000, 540], [30000, 1100], [60000, 2200], [120000, 4400], [300000, 11000], [600000, 22000], [1200000, 44000], [3000000, 110000], [6000000, 220000]];
   static const packs = [[1, 1400], [5, 7000], [10, 14000], [25, 35000], [50, 70000], [100, 140000]];
   static const resell = [[100, 10], [300, 15], [500, 20], [1000, 25]];
 
@@ -267,13 +268,14 @@ class _RatesPageState extends State<_RatesPage> {
   Widget salary(String app, List<List<int>> l) {
     final rows = <List<String>>[];
     for (var i = 0; i < l.length; i++) {
-      final rev = l[i][0] / coinsPerUsd, sal = l[i][1];
-      final keep = rev - sal - rev * 0.05;
-      rows.add(['LV ${i + 1}', n(l[i][0]), '4 h roz', usd(sal), rs(sal), usd(keep), rs(keep)]);
+      final rev = l[i][0] / coinsPerUsd; // US$ the gifts are worth
+      final salRs = l[i][1].toDouble(); // salary as fixed in Rs
+      final keepRs = rev * pkr - salRs - rev * 0.05 * pkr;
+      rows.add(['LV ${i + 1}', n(l[i][0]), 'Rs ${n(salRs)}', usd(salRs / 185), 'Rs ${n(keepRs)}']);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      head('$app - host salary (roz 4 ghante mic, har din)'),
-      table(['Level', 'Gift target', 'Mic', 'Salary \$', 'Salary Rs', 'Aapko \$', 'Aapko Rs'], rows),
+      head('$app - host target (roz 4 ghante mic)'),
+      table(['Level', 'Target coins', 'Salary', 'Salary \$', 'Aapko bachta'], rows),
     ]);
   }
 
@@ -304,10 +306,10 @@ class _RatesPageState extends State<_RatesPage> {
         table(['US\$', 'Rupay', 'Coins'], [for (final p in packs) [usd(p[0]), rs(p[0]), n(p[1])]]),
         const Text('Pehli recharge pe +20% extra gold.', style: TextStyle(color: hkDim, fontSize: 12)),
         head('Chain: Owner -> Super Reseller -> Reseller -> User  (US\$1,000 pe)'),
-        table(['Kaun', 'Coins / \$1', 'Coins / \$1,000', 'Kam se kam', 'Security'], [
+        table(['Kaun', 'Coins / \$1', 'Coins / \$1,000', 'Pehli kharid', 'Security'], [
           ['User', '1,400', '14,00,000', '-', '-'],
-          ['Reseller', '1,610', '16,10,000', '\$100', '\$50'],
-          ['Super reseller', '1,750', '17,50,000', '\$500', '\$300'],
+          ['Reseller', '1,610', '16,10,000', '\$300', 'nahi (abhi)'],
+          ['Super reseller', '1,750', '17,50,000', '\$500', 'nahi (abhi)'],
         ]),
         const Text('Super reseller aapse \$1,000 mein 17.5 lakh leta hai, resellers ko 1,610 pe bechta hai (~9%). Reseller users ko 1,400 pe (15%). Aapko har \$1,000 pe \$1,000 pehle milte hain.',
             style: TextStyle(color: hkDim, fontSize: 12)),
@@ -324,7 +326,7 @@ class _RatesPageState extends State<_RatesPage> {
         const Text('Asal bachat dono ke beech: kuch gifts hosts ko jaate hain, kuch aam users ko.', style: TextStyle(color: hkDim, fontSize: 12)),
         // the pictures he sends to hosts / buyers (kept in the public repo, not inside the app)
         head('Logon ko bhejne wali tasveerein'),
-        for (final f in const ['Second-salary-simple', 'Mehfil-salary-simple', 'Second-coin-rates', 'Mehfil-coin-rates', 'Second-coins-simple', 'Mehfil-coins-simple'])
+        for (final f in const ['Second-targets', 'Mehfil-targets', 'Second-coin-rates', 'Mehfil-coin-rates', 'Second-coins-simple', 'Mehfil-coins-simple', 'Second-salary-simple', 'Mehfil-salary-simple'])
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
