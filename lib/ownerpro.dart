@@ -27,6 +27,7 @@ void logMod(String action, Map<String, dynamic> target, {String room = ''}) {
     'action': action,
     'target': (target['name'] ?? '').toString(),
     'targetSid': (target['sid'] ?? '').toString(),
+    'targetUid': (target['uid'] ?? '').toString(), // so the owner can undo it later (Unblock)
     'room': room,
     'at': FieldValue.serverTimestamp(),
   }).catchError((_) => Cloud.db.collection('modlog').doc());
@@ -238,6 +239,28 @@ Future<void> goldRain(BuildContext context, DocumentReference<Map<String, dynami
 class AllBlocksPage extends StatelessWidget {
   const AllBlocksPage({super.key});
 
+  Future<void> _unblock(BuildContext context, Map<String, dynamic> r) async {
+    var uid = (r['targetUid'] ?? '').toString();
+    final sid = (r['targetSid'] ?? '').toString();
+    try {
+      if (uid.isEmpty && sid.isNotEmpty) uid = ((await Cloud.db.collection('ids').doc(sid).get()).data()?['uid'] ?? '').toString();
+      if (uid.isEmpty) throw 'no user';
+      final ref = Cloud.db.collection(kVibe ? 'v_rooms' : 'rooms').doc((r['room'] ?? '').toString());
+      await ref.update({
+        'black': FieldValue.arrayRemove([uid]),
+        'blackAt.$uid': FieldValue.delete(),
+        'kicks.$uid': FieldValue.delete(),
+        'kickNames.$uid': FieldValue.delete(),
+        'mutes.$uid': FieldValue.delete(),
+      });
+      await Guard.post('/ban/rkick', {'room': r['room'], 'uid': uid, 'remove': true}).catchError((_) => <String, dynamic>{});
+      logMod('unblocked in room', {'name': r['target'], 'sid': sid, 'uid': uid}, room: (r['room'] ?? '').toString());
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['target']} unblocked in that room')));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not unblock: $e')));
+    }
+  }
+
   static const _roomWords = ['kick', 'block', 'mic off', 'took off mic'];
 
   String _until(dynamic v) {
@@ -262,7 +285,7 @@ class AllBlocksPage extends StatelessWidget {
               builder: (_, s) {
                 final docs = (s.data?.docs ?? const []).where((r) {
                   final a = (r.data()['action'] ?? '').toString().toLowerCase();
-                  return _roomWords.any(a.contains);
+                  return _roomWords.any(a.contains) && !a.contains('unblock');
                 }).toList();
                 if (s.data == null) return const Center(child: CircularProgressIndicator());
                 if (docs.isEmpty) return const Center(child: Text('No room blocks yet', style: TextStyle(color: kSub)));
@@ -270,6 +293,10 @@ class AllBlocksPage extends StatelessWidget {
                   for (final r in docs)
                     ListTile(
                       leading: const Icon(Icons.block_rounded, color: Color(0xFFFF6B6B)),
+                      // every block has its Unblock: takes away kick + blacklist + mic off in that room
+                      trailing: (r.data()['room'] ?? '').toString().isEmpty
+                          ? null
+                          : TextButton(onPressed: () => _unblock(context, r.data()), child: const Text('Unblock')),
                       title: Text('${r['target']}  (ID ${r['targetSid']})', style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           '${r['action']}  by ${r['by']} (ID ${r['bySid']})\n${(r['room'] ?? '').toString().isEmpty ? '' : 'Room ${r['room']}  '}${_when(r['at'])}',

@@ -1572,6 +1572,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 onPressed: () {
                   Navigator.pop(context);
                   room.update({'kicks.${e.key}': FieldValue.delete(), 'kickNames.${e.key}': FieldValue.delete()}).catchError((_) {});
+                  Guard.post('/ban/rkick', {'room': widget.roomId, 'uid': e.key, 'remove': true}).catchError((_) => <String, dynamic>{});
                   toast(context, 'Kick removed');
                 },
                 child: const Text('Remove'),
