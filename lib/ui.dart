@@ -143,7 +143,7 @@ const kGifts = [
   // Lucky
   Gift('Royal Treasure', 'fx_chest_icon', 9999, 'Old'),
   // Couple
-  Gift('Love Burst', 'fx_hearts_icon', 999, 'Old'),
+  Gift('Love Burst', 'fx_hearts_icon', 9999, 'Couple'), // full-room hearts (SVGA)
   // Relation
   Gift('Gold Supercar', 'fx_car_gold_icon', 19999, 'Old'),
   Gift('Ruby Supercar', 'fx_car_ruby_icon', 19999, 'Old'),
@@ -185,6 +185,12 @@ const kGifts = [
   Gift('Panther Box', 'gift_box_panther', 39999),
   Gift('Phoenix Box', 'gift_box_phoenix', 49999),
   Gift('Dragon Box', 'gift_box_dragon', 66666),
+  // Couple / CP: real moving love gifts (CP itself = Store > CP cards, played from the gift panel's Bag)
+  Gift('Love Rose', 'gift_rose', 99, 'Couple'),
+  Gift('Love Heart', 'gift_heart', 199, 'Couple'),
+  Gift('Teddy Hug', 'gift_v_teddy', 520, 'Couple'),
+  Gift('Heart Wings', 'cp_heart_wings', 1314, 'Couple'),
+  Gift('Beating Hearts', 'cp_love_beat', 5200, 'Couple'),
 ];
 
 /// A picture from assets, round-clipped if [round].

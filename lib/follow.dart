@@ -80,8 +80,17 @@ class Follow {
     Map<String, dynamic> to(QueryDocumentSnapshot<Map<String, dynamic>> e) =>
         {'sid': e['to'], 'name': e['toName'] ?? '', 'pic': e['toPic'] ?? ''};
     if (kind == 'visitors') {
+      // newest visitor first, each person once
       final q = await _v.where('to', isEqualTo: id).limit(300).get();
-      return q.docs.map(from).toList();
+      final docs = [...q.docs]..sort((a, b) {
+          final x = a.data()['at'], y = b.data()['at'];
+          return (y is Timestamp ? y.millisecondsSinceEpoch : 0).compareTo(x is Timestamp ? x.millisecondsSinceEpoch : 0);
+        });
+      final seen = <String>{};
+      return [
+        for (final e in docs)
+          if (seen.add(e['from'].toString())) {...from(e), 'at': e.data()['at']}
+      ];
     }
     final following = await _f.where('from', isEqualTo: id).limit(500).get();
     if (kind == 'following') return following.docs.map(to).toList();
@@ -108,6 +117,10 @@ class _FollowCountsState extends State<FollowCounts> {
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _load() {
     Follow.counts(widget.id).then((v) {
       if (mounted) setState(() => c = v);
     }).catchError((_) {});
@@ -117,7 +130,10 @@ class _FollowCountsState extends State<FollowCounts> {
   Widget build(BuildContext context) {
     Widget stat(String k, String t) => Expanded(
           child: InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListPage(id: widget.id, kind: k, title: t))),
+            onTap: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => FollowListPage(id: widget.id, kind: k, title: t)));
+              _load(); // fresh numbers after following / unfollowing from the list
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(children: [
@@ -157,8 +173,9 @@ class FollowListPage extends StatelessWidget {
                 return ListTile(
                   leading: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: 44),
                   title: Text((d['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('ID ${d['sid']}', style: const TextStyle(color: kSub)),
-                  trailing: kind == 'followers' || kind == 'visitors' ? FollowButton(data: d, small: true) : null,
+                  subtitle: Text('ID ${d['sid']}${d['at'] is Timestamp ? '  ·  ${_ago(d['at'] as Timestamp)}' : ''}', style: const TextStyle(color: kSub)),
+                  // Follow / Follow back / Following on every list
+                  trailing: SizedBox(width: 112, child: FollowButton(data: d, small: true)),
                   onTap: () => showUserCard(context, d),
                 );
               },
@@ -203,4 +220,13 @@ class FollowButton extends StatelessWidget {
       ),
     );
   }
+}
+
+
+String _ago(Timestamp t) {
+  final m = DateTime.now().difference(t.toDate()).inMinutes;
+  if (m < 1) return 'just now';
+  if (m < 60) return '$m min ago';
+  if (m < 1440) return '${m ~/ 60} h ago';
+  return '${m ~/ 1440} d ago';
 }

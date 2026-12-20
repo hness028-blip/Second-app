@@ -26,7 +26,7 @@ String? giftAnimPath(Gift g) => kGiftAnim.contains(g.pic)
     ? 'assets/${g.pic}_anim.webp'
     : (g.pic.startsWith('gift_box_')
         ? 'assets/box_${g.pic.substring(9)}.webp' // his moving creature boxes
-        : (g.pic.startsWith('ga_') ? 'assets/${g.pic}.webp' : null)); // his yacht / lion / dragon / jet gifts
+        : (g.pic.startsWith('ga_') || g.pic.startsWith('cp_') ? 'assets/${g.pic}.webp' : null)); // his yacht / lion / dragon / jet gifts, CP hearts
 
 /// tall gifts from his art that play across the whole screen
 const kFullGift = {'ga_lionrun', 'ga_rkt_l'};

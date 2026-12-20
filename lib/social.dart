@@ -657,7 +657,14 @@ class CardFollow extends StatefulWidget {
 
 class _CardFollowState extends State<CardFollow> {
   @override
-  Widget build(BuildContext context) => FollowButton(data: {'sid': widget.id, 'name': widget.name});
+  void initState() {
+    super.initState();
+    Follow.visit({'sid': widget.id, 'name': widget.name}); // opening someone's card counts as a visit
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: double.infinity, child: FollowButton(data: {'sid': widget.id, 'name': widget.name}));
 }
 
 Widget _btn(BuildContext c, IconData i, String t, VoidCallback f) => Expanded(
