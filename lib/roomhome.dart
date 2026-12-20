@@ -658,7 +658,7 @@ class _FriendsInRoomsState extends State<_FriendsInRooms> {
     final p = e.$1;
     final inRoom = e.$3 != null;
     return InkWell(
-      onTap: () => inRoom ? widget.onOpen(e.$2, e.$3!) : showUserCard(context, {...(p['pub'] as Map<String, dynamic>? ?? {}), 'id': p['sid'], 'name': p['name'], 'pic': p['pic']}),
+      onTap: () => inRoom ? widget.onOpen(e.$2, e.$3!) : showUserCard(context, {...(p['pub'] as Map<String, dynamic>? ?? {}), 'sid': p['sid'], 'name': p['name'], 'pic': p['pic']}),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(children: [

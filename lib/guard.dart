@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 
 import 'roomplus.dart' show navKey;
 import 'rtc.dart';
-import 'social.dart' show loadBlocked;
+import 'social.dart' show loadBlocked, showUserCard;
 import 'ownerplus.dart';
 import 'state.dart';
 import 'cloud.dart';
@@ -393,8 +393,30 @@ class _BansPageState extends State<BansPage> {
               dense: true,
               leading: Icon(Icons.phone_android_rounded, color: d['blocked'] == true ? const Color(0xFFFF5A5A) : kGold),
               title: Text('${d['model']}  ${d['name']}', style: const TextStyle(color: kText)),
-              subtitle: Text('IDs: ${(d['ids'] as List).join(', ')}   ${_ago((d['last'] as num?)?.toInt() ?? 0)}',
-                  style: const TextStyle(color: kSub, fontSize: 12)),
+              // every ID made on this phone as its own button: tap = that ID's card (no copy / paste)
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  for (final id in (d['ids'] as List))
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => showUserCard(context, {'sid': id.toString(), 'name': (d['name'] ?? '').toString()}),
+                      onLongPress: () => setState(() => idCtl.text = id.toString()),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: kGold.withValues(alpha: 0.14),
+                          border: Border.all(color: kGold.withValues(alpha: 0.6)),
+                        ),
+                        child: Text('ID $id', style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  if ((d['ids'] as List).length > 1)
+                    Text('${(d['ids'] as List).length} IDs on this phone', style: const TextStyle(color: Color(0xFFFF8A65), fontSize: 11, fontWeight: FontWeight.w700)),
+                  Text(_ago((d['last'] as num?)?.toInt() ?? 0), style: const TextStyle(color: kSub, fontSize: 12)),
+                ]),
+              ),
               trailing: TextButton(
                 onPressed: () => _set({'dev': d['dev']}, d['blocked'] != true),
                 child: Text(d['blocked'] == true ? 'Unblock' : 'Block phone',
