@@ -358,6 +358,34 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     );
   }
 
+  /// app owner takes this room: owner = my account, room ID = my ID (143), my name + DP on it
+  Future<void> _takeRoom() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Make me the owner of this room?'),
+        content: Text('Room ID becomes ${Me.shownId} and your name + picture show on it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await room.update({
+        'ownerId': myUid,
+        'name': Me.name,
+        'pic': Me.thumb,
+        if (info['prettySid'] != true) 'sid': Me.shownId,
+        'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent),
+      });
+      if (mounted) toast(context, 'This room is yours now - Room ID ${Me.shownId}');
+    } catch (e) {
+      if (mounted) toast(context, 'Not done: $e');
+    }
+  }
+
   /// owner / room boss: mention or delete a chat line (deleted for everyone)
   void _msgMenu(Map<String, dynamic> m) {
     showModalBottomSheet(
@@ -953,6 +981,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       MenuItem('Invite', Icons.person_add_alt_1_rounded, g6,
           () => openInviteSheet(context,
               roomId: widget.roomId, roomSid: (info['sid'] ?? '').toString(), title: (info['title'] ?? 'Room').toString())),
+      // app owner: make this room his own (e.g. a room he made from an old account) - room ID becomes 143
+      if (Me.isOwner && (info['ownerId'] ?? '') != myUid)
+        MenuItem('Make me owner', Icons.workspace_premium_rounded, g3, _takeRoom),
       if (_sup) MenuItem('Room settings', Icons.tune_rounded, g3, _roomSettings, pic: 'settings'),
       if (_sup) MenuItem('Edit room', Icons.edit_rounded, g6, () => editRoom(context, room, info)),
       if (_sup) MenuItem('Seats', Icons.event_seat_rounded, g1, _pickSeats, pic: 'seats'),
