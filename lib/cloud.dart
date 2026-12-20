@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'state.dart';
@@ -214,8 +215,48 @@ class Cloud {
   }
 
   static Future<void> signOut() async {
-    await flushWallet(); // my things are safe on my account before leaving
+    await flushWallet().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {}); // my things are safe first
+    try {
+      // Google forgets the account on this phone: next login asks which Gmail again
+      final gs = GoogleSignIn();
+      await gs.signOut().timeout(const Duration(seconds: 4));
+      await gs.disconnect().timeout(const Duration(seconds: 4));
+    } catch (_) {}
     if (ready) await auth.signOut();
+  }
+
+  /// Log out at once: nothing of this ID stays on the phone. delete = the account itself is removed too.
+  static Future<void> logoutFully({bool delete = false}) async {
+    final u = ready ? auth.currentUser : null;
+    if (delete && u != null) {
+      final sid = Me.uid;
+      try {
+        await db.collection('users').doc(u.uid).delete().timeout(const Duration(seconds: 8));
+      } catch (_) {}
+      try {
+        if (sid.isNotEmpty) await db.collection('pub').doc(sid).delete().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+      try {
+        if (sid.isNotEmpty) await db.collection('ids').doc(sid).delete().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+      try {
+        await u.delete().timeout(const Duration(seconds: 8)); // the login itself
+      } catch (_) {}
+    } else {
+      await flushWallet().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
+    }
+    _walletPending = null;
+    _walletT?.cancel();
+    Me.onSaved = null;
+    try {
+      final gs = GoogleSignIn();
+      await gs.signOut().timeout(const Duration(seconds: 4));
+      await gs.disconnect().timeout(const Duration(seconds: 4));
+    } catch (_) {}
+    try {
+      if (ready) await auth.signOut();
+    } catch (_) {}
+    await Me.reset(); // nothing of this ID stays on the phone
   }
 }
 

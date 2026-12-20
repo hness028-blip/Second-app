@@ -2422,9 +2422,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: () async {
                       Navigator.pop(c);
                       await Owner.setPass('');        // owner login also ends on this phone
-                      if (Me.prettyId == '143') Me.prettyId = '';
-                      await Me.save();
-                      await Cloud.signOut();
+                      await Cloud.logoutFully();       // out at once; next login asks for the Gmail / number again
                       if (!context.mounted) return;
                       Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
@@ -2441,16 +2439,16 @@ class _SettingsPageState extends State<SettingsPage> {
               builder: (c) => AlertDialog(
                 backgroundColor: kCard,
                 title: const Text('Delete account?'),
-                content: const Text('All your gold, items and data on this phone will be removed.'),
+                content: const Text('Your ID, gold, items and data are deleted for ever, right now. This cannot be undone.'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
                   TextButton(
                     onPressed: () async {
                       Navigator.pop(c);
-                      await Me.reset();
-                      await Cloud.signOut();
+                      await Owner.setPass('');
+                      await Cloud.logoutFully(delete: true); // the account is removed right now
                       if (!context.mounted) return;
-                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
                     },
                     child: const Text('Delete', style: TextStyle(color: Color(0xFFFF6B6B))),
                   ),
