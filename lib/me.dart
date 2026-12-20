@@ -22,6 +22,7 @@ import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'ownertools.dart' show OwnerTagsPage;
+import 'search.dart' show SearchPage;
 import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
 import 'guard.dart' show Guard;
 import 'owner.dart';
@@ -2295,6 +2296,25 @@ class _SettingsPageState extends State<SettingsPage> {
           sw('dmFriends', 'Messages', 'Only people I follow can message me'),
           sw('showLevels', 'Show my levels', 'Others can see my Wealth and Charm'),
           row('Block list', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockListPage())), sub: 'People you blocked'),
+          // owner only: his extra settings (not like normal users)
+          if (Me.isOwner) ...[
+            head('OWNER (ONLY YOU)'),
+            card('Hidden mode', 'Nobody sees you in rooms, member lists, seats or counts', () {
+              setState(() => Me.hideMe = !Me.hideMe);
+              Me.save();
+            }, right: Transform.scale(scale: 0.8, child: Switch(value: Me.hideMe, activeColor: _edge, onChanged: (v) {
+              setState(() => Me.hideMe = v);
+              Me.save();
+            }))),
+            row('My tags', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerTagsPage())),
+                sub: 'Add any tags to your name, hide levels / VIP / SVIP / family'),
+            row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
+                sub: 'Name, picture, backgrounds, font'),
+            row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
+                sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
+            row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
+                sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
+          ],
           head('HOSTS'),
           row('Apply to be host', () => _applyHost(context), sub: 'Hosts get diamonds from gifts'),
           head('ACCOUNT'),
