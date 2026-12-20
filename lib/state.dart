@@ -143,6 +143,7 @@ class Me {
     if (raw == null) return;
     try {
       final d = jsonDecode(raw) as Map<String, dynamic>;
+      savedAt = (d['savedAt'] as num?)?.toInt() ?? 0;
       bio = d['bio'] ?? '';
       ownerName = (d['oname'] ?? '').toString();
       nameFont = (d['nf'] ?? '').toString();
@@ -230,6 +231,7 @@ class Me {
   /// so a second account on the same phone never gets the first one's VIP, gold or name
   static void Function(Map<String, dynamic> state)? onSaved;
   static String authUid = '';
+  static int savedAt = 0; // when this phone last changed my things (to pick the newest copy between phones)
 
   static Future<void> save() async {
     final p = await SharedPreferences.getInstance();
@@ -237,7 +239,9 @@ class Me {
     await p.setString('name', name);
     await p.setString('uid', uid);
     await p.setBool('ownerHidden', hideMe);
+    savedAt = DateTime.now().millisecondsSinceEpoch;
     final st = <String, dynamic>{
+          'savedAt': savedAt,
           'bio': bio,
           'oname': ownerName,
           'nf': nameFont,

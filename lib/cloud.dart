@@ -116,6 +116,9 @@ class Cloud {
     if (st == null || u == null || Me.authUid != u.uid) return;
     _walletPending = null;
     try {
+      // never put an older / emptier copy over a richer one from another phone
+      final cur = (await db.collection('users').doc(u.uid).get()).data()?['wallet'];
+      if (cur is Map && ((cur['sent'] as num?) ?? 0) > ((st['sent'] as num?) ?? 0)) return;
       await db.collection('users').doc(u.uid).set({'wallet': st, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
     } catch (_) {}
   }
@@ -144,6 +147,12 @@ class Cloud {
         if (Me.authUid.isNotEmpty) await Me.reset();
         if (w is Map) await Me.restore(Map<String, dynamic>.from(w));
         Me.authUid = u.uid;
+      } else if (w is Map) {
+        // same account on another phone too: take the cloud copy when it is newer and not poorer
+        // (gold sent only grows, so a copy with less sent is an old / empty one)
+        final cs = ((w['sent'] as num?) ?? 0).toInt();
+        final ct = ((w['savedAt'] as num?) ?? 0).toInt();
+        if (ct > Me.savedAt && cs >= Me.sent) await Me.restore(Map<String, dynamic>.from(w));
       }
       Me.name = (d['name'] ?? Me.name).toString();
       Me.uid = (d['shortId'] ?? Me.uid).toString();
