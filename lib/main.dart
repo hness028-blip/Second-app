@@ -530,6 +530,9 @@ class _HomePageState extends State<HomePage> {
         }
       },
       child: Scaffold(
+      // Second: the page shows behind the curved top of the bar (no black strip above it)
+      extendBody: !kVibe,
+      backgroundColor: !kVibe && tab == 0 ? const Color(0xFFFFF4E8) : null,
       body: IndexedStack(index: tab, children: pages),
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
@@ -618,7 +621,13 @@ class _HomePageState extends State<HomePage> {
         duration: const Duration(milliseconds: 220),
         width: 68,
         padding: const EdgeInsets.symmetric(vertical: 5),
-        decoration: on
+        decoration: on && !kVibe
+            // Second: soft golden glow behind the chosen icon (no dark box)
+            ? const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [Color(0x99FFE08A), Color(0x33FFB347), Color(0x00FF8A3D)]),
+              )
+            : on
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 gradient: LinearGradient(colors: [pill[0].withValues(alpha: 0.22), pill[1].withValues(alpha: 0.10)]),
