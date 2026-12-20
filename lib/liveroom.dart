@@ -1026,6 +1026,26 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           room.update({'ownerLock': on}).catchError((_) {});
           toast(context, on ? 'Owner lock ON - nobody can open or enter this room but you' : 'Owner lock OFF');
         }, state: info['ownerLock'] == true ? 'ON' : 'OFF'),
+      // app owner, in ANY room: change its name / picture / frame, or wipe a bad picture or name at once
+      if (Me.isOwner)
+        MenuItem('Edit room (name, picture)', Icons.edit_rounded, const [Color(0xFFFFC93C), Color(0xFFB8860B)],
+            () => editRoom(context, room, info)),
+      if (Me.isOwner)
+        MenuItem('Remove room picture', Icons.hide_image_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
+          room.update({'rpic': ''}).then((_) {
+            if (mounted) toast(context, 'Room picture removed');
+          }).catchError((e) {
+            if (mounted) toast(context, 'Not saved: $e');
+          });
+        }),
+      if (Me.isOwner)
+        MenuItem('Reset room name', Icons.title_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
+          room.update({'title': 'Room ${widget.roomId}'}).then((_) {
+            if (mounted) toast(context, 'Room name reset');
+          }).catchError((e) {
+            if (mounted) toast(context, 'Not saved: $e');
+          });
+        }),
       if (_boss)
         MenuItem('Clear chat', Icons.cleaning_services_rounded, const [Color(0xFF4FC3F7), Color(0xFF1565C0)], _clearChat),
       MenuItem('Invite', Icons.person_add_alt_1_rounded, g6,
