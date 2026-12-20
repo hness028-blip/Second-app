@@ -209,7 +209,6 @@ class _LoginPageState extends State<LoginPage> {
           scopes: const ['email'],
           serverClientId: '101628795280-c3n07mvhajpsn6la7e73sijurqngk50p.apps.googleusercontent.com');
       await gs.signOut().catchError((_) => null); // always let them pick the account
-      await gs.disconnect().catchError((_) => null); // (the phone must not pick the last Gmail by itself)
       final acc = await gs.signIn();
       if (acc == null) {
         if (mounted) setState(() => busy = false);

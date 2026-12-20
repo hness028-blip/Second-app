@@ -133,7 +133,7 @@ class Cloud {
     DocumentSnapshot<Map<String, dynamic>>? snap;
     for (var i = 0; i < 4 && snap == null; i++) {
       try {
-        snap = await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 12));
+        snap = await ref.get(i < 3 ? const GetOptions(source: Source.server) : const GetOptions()).timeout(const Duration(seconds: 15));
       } catch (_) {
         await Future.delayed(Duration(seconds: 2 + i * 2));
       }
