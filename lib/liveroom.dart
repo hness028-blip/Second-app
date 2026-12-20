@@ -506,10 +506,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final all = [...((d['cps'] as List?) ?? const []).map((x) => x.toString()), (d['cp'] ?? '').toString()];
       var cp = '';
       int? j;
+      final off = ((d['cpOff'] as List?) ?? const []).map((x) => x.toString()).toSet();
       for (final c in all) {
         if (!c.contains('|')) continue;
-        final k = byName[c.split('|').first];
-        if (k != null && k != e.value) {
+        final pn = c.split('|').first;
+        if (off.contains(pn)) continue; // this CP is switched OFF for the mics
+        final k = byName[pn];
+        // only when the two sit close: next mic, or one mic between them (no long line across the room)
+        if (k != null && k != e.value && (k - e.value).abs() <= 2) {
+          final pOff = ((seats[k]?['cpOff'] as List?) ?? const []).map((x) => x.toString());
+          if (pOff.contains(e.key)) continue; // the partner switched it OFF
+
           cp = c;
           j = k;
           break;

@@ -475,6 +475,21 @@ class _CpPageState extends State<CpPage> {
               onPressed: () => showCpCelebration(context, Me.name, e.key, e.value),
               icon: const Icon(Icons.play_circle_fill_rounded, color: kGold),
             ),
+            // ON = this CP shows between the mics, OFF = hidden on the mics
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Transform.scale(
+                scale: 0.75,
+                child: Switch(
+                  value: Me.opts['cpOff_${e.key}'] != true,
+                  activeColor: kGold,
+                  onChanged: (v) {
+                    setState(() => v ? Me.opts.remove('cpOff_${e.key}') : Me.opts['cpOff_${e.key}'] = true);
+                    Me.save();
+                  },
+                ),
+              ),
+              const Text('Mic', style: TextStyle(fontSize: 10, color: kSub)),
+            ]),
             TextButton(
               onPressed: () async {
                 // ending a CP needs a Separation card from the Store (cheap): Love -> Love Separation,

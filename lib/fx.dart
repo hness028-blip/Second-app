@@ -368,6 +368,7 @@ Map<String, dynamic> myTags() => {
       'flv': myFamLevel(),
       'cp': Me.cps.isEmpty ? '' : '${Me.cps.keys.first}|${Me.cps.values.first}',
       'cps': [for (final e in Me.cps.entries) '${e.key}|${e.value}'], // every CP (brother, sister ... too)
+      'cpOff': [for (final e in Me.cps.entries) if (Me.opts['cpOff_${e.key}'] == true) e.key], // CPs switched OFF for the mics
     };
 
 String _mySeatSkin() {
