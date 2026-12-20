@@ -9,12 +9,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-// ---- hacker look for SHUT UP Control: black screen, neon green, monospace text
-const hkGreen = Color(0xFF39FF14);
-const hkText = Color(0xFFB8FFB0);
-const hkDim = Color(0xFF4FA35A);
-const hkPanel = Color(0xFF07140A);
-const hkBg2 = Color(0xFF041008);
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -28,6 +22,13 @@ import 'owner.dart' show Owner;
 import 'ownerhub.dart' show OwnerHubPage, CoinsPage;
 import 'picguard.dart' show PicReportsPage;
 import 'ui.dart';
+
+// ---- hacker look for SHUT UP Control: black screen, neon green, monospace text
+const hkGreen = Color(0xFF39FF14);
+const hkText = Color(0xFFB8FFB0);
+const hkDim = Color(0xFF4FA35A);
+const hkPanel = Color(0xFF07140A);
+const hkBg2 = Color(0xFF041008);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -687,9 +688,9 @@ class _LinksPage extends StatelessWidget {
     ['Claude API billing', 'https://console.anthropic.com/settings/billing'],
     ['Claude API usage', 'https://console.anthropic.com/usage'],
     ['— Builds / code (GitHub) —', ''],
-    ['Second + Mehfil + Control code (GitHub)', 'https://github.com/hness028-blip/Second-'],
-    ['Builds (GitHub Actions)', 'https://github.com/hness028-blip/Second-/actions'],
-    ['All APKs (GitHub Releases)', 'https://github.com/hness028-blip/Second-/releases'],
+    ['Second + Mehfil + Control code (GitHub)', 'https://github.com/hness028-blip/Second-app'],
+    ['Builds (GitHub Actions)', 'https://github.com/hness028-blip/Second-app/actions'],
+    ['All APKs (GitHub Releases)', 'https://github.com/hness028-blip/Second-app/releases'],
     ['ShutUp / AFFI code + servers (GitHub)', 'https://github.com/hness028-blip/Affi'],
     ['ShutUp builds + server deploys', 'https://github.com/hness028-blip/Affi/actions'],
     ['Old voice chat app (GitHub)', 'https://github.com/hness028-blip/Voice-chat-app'],
