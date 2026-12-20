@@ -23,11 +23,11 @@ import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
 import 'ownerpro.dart' show reportUser, logMod;
-import 'salary.dart' show MicTimePage;
+import 'salary.dart' show MicTimePage, SendSalaryPage;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'ownertools.dart' show ownerStopSheet;
-import 'ownerplus.dart' show can;
+import 'ownerplus.dart' show can, AppCfg;
 import 'cpfx.dart' show cpTag;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
@@ -778,6 +778,21 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                       logMod('banned ID + phone', d);
                       if (context.mounted) toast(context, r['ok'] == true ? '$name and all their phones are banned' : 'Not done: ${r['error'] ?? 'error'}');
                     },
+                  ),
+                ),
+              ),
+            // salary straight from the ID: on the owner's card and every official coin seller's card
+            if (id.isNotEmpty && id != Me.shownId &&
+                (id == '143' || ((AppCfg.c['sellers'] as List?) ?? const []).whereType<Map>().any((x) => (x['id'] ?? '').toString() == id)))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E9E6B)),
+                    icon: const Icon(Icons.payments_rounded, color: Colors.white),
+                    label: Text('Send salary / dollars to $name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SendSalaryPage())),
                   ),
                 ),
               ),
