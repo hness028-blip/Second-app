@@ -56,6 +56,7 @@ import 'carrom.dart' show openCarrom;
 import 'domino.dart' show openDomino;
 import 'cards.dart' show openCards;
 
+const kMicChatBubble = false; // typed text over a mic: off (owner's choice)
 const kSeats = 30; // most seats a room can have (owner picks 10 / 15 / 20 / 25 / 30)
 const kSeatChoices = [10, 15, 20, 25, 30];
 // rooms I am in right now (so the join line is sent once, not again from the bubble)
@@ -3006,7 +3007,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     backgroundColor: Colors.black87,
                     child: Icon(Icons.mic_off_rounded, size: 12, color: Color(0xFFFF6B6B)))),
           // chat bubble over the mic for 8 seconds (like before): shiny rounded, not a corner box
-          if (taken && _said[d['uid'].toString()] != null &&
+          // owner: what people type shows ONLY in the chat below, never on or over their picture
+          if (kMicChatBubble && taken && _said[d['uid'].toString()] != null &&
               DateTime.now().difference(_said[d['uid'].toString()]!.$2).inSeconds < 8)
             Positioned(
               // ABOVE the picture, never over the DP (it used to cover the person's picture)
