@@ -327,6 +327,37 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (mounted) showUserCard(context, card);
   }
 
+  /// owner / admin: pick someone in the room (not on a mic) and invite them to this mic - they get a line
+  /// in the chat that mentions them and a private message
+  void _inviteToMic(int i) {
+    final onMic = seats.where((x) => x != null && x['uid'] != null).map((x) => x!['uid'].toString()).toSet();
+    final list = members.where((m) => !onMic.contains((m['uid'] ?? '').toString()) && (m['uid'] ?? '') != myUid).toList();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: kCard,
+      builder: (c) => SafeArea(
+        child: list.isEmpty
+            ? const Padding(padding: EdgeInsets.all(24), child: Text('Nobody in the room to invite right now', style: TextStyle(color: kSub)))
+            : ListView(shrinkWrap: true, children: [
+                Padding(padding: const EdgeInsets.all(12), child: Text('Invite to mic NO.${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                for (final m in list)
+                  ListTile(
+                    leading: Avatar((m['name'] ?? '?').toString(), pic: (m['pic'] ?? '').toString(), size: 38, ring: false),
+                    title: Text((m['name'] ?? '').toString()),
+                    subtitle: Text('ID ${m['sid'] ?? ''}', style: const TextStyle(color: kSub, fontSize: 12)),
+                    trailing: const Icon(Icons.mic_rounded, color: kGold),
+                    onTap: () {
+                      Navigator.pop(c);
+                      final n = (m['name'] ?? '').toString();
+                      _say('text', '@$n please come to mic NO.${i + 1}', {'mentions': [(m['sid'] ?? '').toString()]});
+                      toast(context, '$n invited to mic NO.${i + 1}');
+                    },
+                  ),
+              ]),
+      ),
+    );
+  }
+
   /// owner / room boss: mention or delete a chat line (deleted for everyone)
   void _msgMenu(Map<String, dynamic> m) {
     showModalBottomSheet(
@@ -867,6 +898,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // ------------------------------------------------------------------ Menu
   bool get _boss =>
       iOwn || ((info['admins'] as List?) ?? const []).contains(myUid) || ((info['sups'] as List?) ?? const []).contains(myUid);
+
+  /// who can undo a "mic permanently off": room owner / app owner 3, supervisor 2, admin 1
+  int get _myRank => iOwn ? 3 : (((info['sups'] as List?) ?? const []).contains(myUid) ? 2 : (((info['admins'] as List?) ?? const []).contains(myUid) ? 1 : 0));
+  static String _rankName(int r) => r >= 3 ? 'the room owner' : (r == 2 ? 'a supervisor' : 'an admin');
 
   // room supervisor (Sup) / super admin: gets the owner's room settings too
   bool get _sup => iOwn || ((info['sups'] as List?) ?? const []).contains(myUid);
@@ -1658,7 +1693,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // remember the NEW seat first: the seat list can refresh while it is being written, and with the old
       // number still remembered the new seat was taken for a copy and cleared (ID vanished on a mic move)
       _mySeatIdx = i;
-      final seat = {...myPublic(), 'aid': Rtc.myUid, 'muted': muted || _lockMuted, if (_lockMuted) 'lockMute': true, 'locked': false, 'hb': FieldValue.serverTimestamp(), if (Me.hidden) 'ghost': true};
+      // a seat whose mic is permanently off: whoever sits there stays muted until a boss opens it
+      final off = cur != null && cur['micOff'] == true;
+      if (off) {
+        _lockMuted = true;
+        muted = true;
+      }
+      final seat = {...myPublic(), 'aid': Rtc.myUid, 'muted': muted || _lockMuted, if (_lockMuted) 'lockMute': true, 'locked': false, 'hb': FieldValue.serverTimestamp(), if (Me.hidden) 'ghost': true,
+        if (off) 'micOff': true, if (off) 'micOffBy': cur['micOffBy'] ?? 1, if (off) 'lockBy': cur['micOffBy'] ?? 1};
       try {
         await seatsCol.doc('$i').set(seat);
       } catch (_) {
@@ -1688,6 +1730,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// empty a seat: delete it, or if the server refuses, overwrite it as an empty seat
   Future<void> _freeSeatDoc(int i) async {
     if (i < 0 || i >= kSeats) return;
+    final s0 = seats[i];
+    if (s0 != null && s0['micOff'] == true) {
+      // the seat's "mic permanently off" stays after the person leaves
+      try {
+        await seatsCol.doc('$i').set({'micOff': true, 'micOffBy': s0['micOffBy'] ?? 1});
+        return;
+      } catch (_) {}
+    }
     try {
       await seatsCol.doc('$i').delete();
     } catch (_) {
@@ -1756,18 +1806,78 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   const SizedBox(width: 8),
                   Text('Take mic NO.${i + 1}', style: const TextStyle(fontSize: 13)),
                 ])),
-            if (canLock) PopupMenuItem(
-                value: 'lock',
-                height: 38,
-                child: Row(children: [
-                  Icon(d?['locked'] == true ? Icons.lock_open_rounded : Icons.lock_rounded, size: 18, color: kGold),
-                  const SizedBox(width: 8),
-                  Text(d?['locked'] == true ? 'Unlock mic' : 'Lock mic', style: const TextStyle(fontSize: 13)),
-                ])),
+            if (canLock) ...[
+              PopupMenuItem(
+                  value: 'lock',
+                  height: 38,
+                  child: Row(children: [
+                    Icon(d?['locked'] == true ? Icons.lock_open_rounded : Icons.lock_rounded, size: 18, color: kGold),
+                    const SizedBox(width: 8),
+                    Text(d?['locked'] == true ? 'Unlock mic' : 'Lock mic', style: const TextStyle(fontSize: 13)),
+                  ])),
+              const PopupMenuItem(
+                  value: 'lockall',
+                  height: 38,
+                  child: Row(children: [
+                    Icon(Icons.lock_rounded, size: 18, color: kGold),
+                    SizedBox(width: 8),
+                    Text('Lock all empty mics', style: TextStyle(fontSize: 13)),
+                  ])),
+              const PopupMenuItem(
+                  value: 'unlockall',
+                  height: 38,
+                  child: Row(children: [
+                    Icon(Icons.lock_open_rounded, size: 18, color: kGold),
+                    SizedBox(width: 8),
+                    Text('Unlock all mics', style: TextStyle(fontSize: 13)),
+                  ])),
+              PopupMenuItem(
+                  value: 'micoff',
+                  height: 38,
+                  child: Row(children: [
+                    Icon(d?['micOff'] == true ? Icons.mic_rounded : Icons.mic_off_rounded, size: 18, color: const Color(0xFFFF6B6B)),
+                    const SizedBox(width: 8),
+                    Text(d?['micOff'] == true ? 'Turn this mic back on' : 'Mic permanently off', style: const TextStyle(fontSize: 13)),
+                  ])),
+              PopupMenuItem(
+                  value: 'invite',
+                  height: 38,
+                  child: Row(children: [
+                    const Icon(Icons.person_add_alt_1_rounded, size: 18, color: kGold),
+                    const SizedBox(width: 8),
+                    Text('Invite to mic NO.${i + 1}', style: const TextStyle(fontSize: 13)),
+                  ])),
+            ],
           ],
         ).then((v) {
           if (v == 'sit') _takeSeat(i);
           if (v == 'lock') seatsCol.doc('$i').set({'locked': !(d?['locked'] == true)});
+          if (v == 'lockall') {
+            for (var k = 0; k < nSeats; k++) {
+              if (seats[k] == null || seats[k]!['uid'] == null) seatsCol.doc('$k').set({'locked': true}).catchError((_) {});
+            }
+            toast(context, 'All empty mics locked');
+          }
+          if (v == 'unlockall') {
+            for (var k = 0; k < nSeats; k++) {
+              if (seats[k] != null && seats[k]!['uid'] == null && seats[k]!['locked'] == true) seatsCol.doc('$k').delete().catchError((_) {});
+            }
+            toast(context, 'All mics unlocked');
+          }
+          if (v == 'invite') _inviteToMic(i);
+          if (v == 'micoff') {
+            final isOff = d?['micOff'] == true;
+            final by = ((d?['micOffBy'] as num?) ?? 1).toInt();
+            if (isOff && _myRank < by) {
+              toast(context, 'Only ${_rankName(by)} (or higher) can turn this mic back on');
+            } else if (isOff) {
+              seatsCol.doc('$i').delete().catchError((_) {});
+              toast(context, 'Mic NO.${i + 1} is on again');
+            } else {
+              seatsCol.doc('$i').set({'micOff': true, 'micOffBy': _myRank}, SetOptions(merge: true)).catchError((_) {});
+              toast(context, 'Mic NO.${i + 1} permanently off - whoever sits there stays muted');
+            }
+          }
         });
       }
       return;
@@ -1811,11 +1921,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             onPressed: () {
               Navigator.pop(context);
               final on = d['lockMute'] != true;
-              seatsCol.doc('$i').update({'lockMute': on, if (on) 'muted': true}).catchError((_) {});
-              _say('text', on ? 'muted ${d['name']}\'s mic' : 'allowed ${d['name']} to talk again');
+              // permanently off: only someone of the same or higher rank can open it again
+              // (supervisor's lock = supervisor / owner; admin's lock = admin, supervisor or owner)
+              final by = ((d['lockBy'] as num?) ?? 1).toInt();
+              if (!on && _myRank < by) {
+                toast(context, 'Only ${_rankName(by)} (or higher) can open this mic');
+                return;
+              }
+              seatsCol.doc('$i').update({'lockMute': on, if (on) 'muted': true, 'lockBy': on ? _myRank : 0, if (!on) 'micOff': false}).catchError((_) {});
+              _say('text', on ? 'turned ${d['name']}\'s mic permanently off' : 'allowed ${d['name']} to talk again');
             },
             icon: Icon(d['lockMute'] == true ? Icons.mic_rounded : Icons.mic_off_rounded, color: const Color(0xFFFF6B6B)),
-            label: Text(d['lockMute'] == true ? 'Allow mic again' : 'Mute mic (locked)'),
+            label: Text(d['lockMute'] == true ? 'Turn mic back on' : 'Mic permanently off'),
           ),
         ),
       if (!mine && (iOwn || ((info['admins'] as List?) ?? const []).contains(myUid)) && !_protectedSeat(d))
@@ -2405,6 +2522,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ? SizedBox(width: sz, height: sz, child: d?['locked'] == true ? const Icon(Icons.lock_rounded, color: Colors.white70) : null)
                     : ShineSeat(size: sz, locked: d?['locked'] == true, accent: _acc)),
           ),
+          // empty seat with its mic permanently off: a small red mic-off mark
+          if (!taken && d?['micOff'] == true)
+            const Positioned(
+                right: 6,
+                bottom: 6,
+                child: CircleAvatar(radius: 9, backgroundColor: Color(0xFFD32F2F), child: Icon(Icons.mic_off_rounded, size: 12, color: Colors.white))),
           if (taken && d['muted'] == true)
             const Positioned(
                 right: 6,
