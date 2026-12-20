@@ -78,7 +78,7 @@ class Guard {
         return;
       }
       if (dev.isEmpty) return;
-      final r = await post('/ban/seen', {'dev': dev, 'id': Me.uid, 'name': Me.name, 'model': model});
+      final r = await post('/ban/seen', {'dev': dev, 'id': Me.uid, 'sid': Me.shownId, 'name': Me.name, 'model': model});
       // VIP / SVIP the owner gave this ID (owner panel: Devices & bans > Give VIP)
       final g = r['grant'];
       if (g is Map) {

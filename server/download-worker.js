@@ -520,12 +520,16 @@ async function banRoutes(req, env, url) {
     }
     if (await env.KV.get(K("bandev:" + dev))) return Response.json({ blocked: true, why: "This phone is blocked" });
     if (id && await env.KV.get(K("banid:" + id))) return Response.json({ blocked: true, why: "This ID is blocked" });
-    const grant = id ? await get("vip:" + id) : null;     // VIP / SVIP the owner gave this ID
-    const role = id ? ((await env.KV.get(K("role:" + id))) || "") : "";   // staff power the owner gave
-    let gold = 0;                                          // gold the owner / a reseller sent; handed over once
-    if (id) {
-      gold = +((await env.KV.get(K("gold:" + id))) || 0);
-      if (gold !== 0) await env.KV.delete(K("gold:" + id)).catch(() => {});
+    // the app's real ID and the ID people see (a special ID like 143) both count: the owner / Control
+    // may have typed either one
+    const sid = String(b.sid || "").slice(0, 20);
+    const keys = [...new Set([id, sid].filter(Boolean))];
+    let grant = null, role = "", gold = 0;
+    for (const k of keys) {
+      if (!grant) grant = await get("vip:" + k);           // VIP / SVIP the owner gave this ID
+      if (!role) role = (await env.KV.get(K("role:" + k))) || "";   // staff power the owner gave
+      const g = +((await env.KV.get(K("gold:" + k))) || 0); // gold sent; handed over once
+      if (g !== 0) { gold += g; await env.KV.delete(K("gold:" + k)).catch(() => {}); }
     }
     return Response.json({ blocked: false, grant: grant || null, role, gold });
   }
