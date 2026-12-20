@@ -1,8 +1,7 @@
 name: Build Control
 
 on:
-  push:
-    branches: [main]
+  # Control builds only by hand now (Actions > Build Control > Run workflow), not on every push
   workflow_dispatch:
 
 permissions:
