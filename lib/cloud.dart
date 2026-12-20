@@ -220,7 +220,6 @@ class Cloud {
       // Google forgets the account on this phone: next login asks which Gmail again
       final gs = GoogleSignIn();
       await gs.signOut().timeout(const Duration(seconds: 4));
-      await gs.disconnect().timeout(const Duration(seconds: 4));
     } catch (_) {}
     if (ready) await auth.signOut();
   }
@@ -251,7 +250,6 @@ class Cloud {
     try {
       final gs = GoogleSignIn();
       await gs.signOut().timeout(const Duration(seconds: 4));
-      await gs.disconnect().timeout(const Duration(seconds: 4));
     } catch (_) {}
     try {
       if (ready) await auth.signOut();
