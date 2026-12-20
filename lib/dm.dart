@@ -38,6 +38,25 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
   }
 }
 
+/// Following someone puts their chat in my Chats list right away (no message needed, nothing unread).
+Future<void> addChatFor(String id, String name, String pic) async {
+  if (Cloud.user == null || id.isEmpty || id == Me.shownId) return;
+  try {
+    final chat = _chats.doc(_pair(Me.shownId, id));
+    final s = await chat.get();
+    if (s.exists) return;
+    await chat.set({
+      'ids': [Me.shownId, id],
+      'names': {Me.shownId: Me.isOwner ? 'SHUT UP' : Me.name, id: name},
+      'pics': {Me.shownId: Me.thumb, if (pic.isNotEmpty) id: pic},
+      'last': 'You followed $name - say hi!',
+      'lastFrom': Me.shownId,
+      'at': FieldValue.serverTimestamp(),
+      'unread': {id: 0, Me.shownId: 0},
+    }, SetOptions(merge: true));
+  } catch (_) {}
+}
+
 void openDm(BuildContext context, {required String id, required String name, String pic = ''}) {
   if (id.isEmpty || id == Me.shownId) return;
   Navigator.push(context, MaterialPageRoute(builder: (_) => DmPage(id: id, name: name, pic: pic)));

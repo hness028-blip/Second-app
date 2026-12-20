@@ -181,7 +181,7 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
                 end: Alignment(3 - sh * 2, 0),
                 tileMode: TileMode.repeated,
                 // like his reference (Berlin Reseller card): royal purple flowing into teal-cyan, with a bright light passing
-                colors: const [Color(0xFF8A4DFF), Color(0xFFB36BFF), Color(0xFF2FD3E6), Color(0xFF14B8C8), Color(0xFFD9F7FF), Color(0xFF8A4DFF)],
+                colors: const [Color(0xFF5B1FC7), Color(0xFF7A35E0), Color(0xFF0F9FB3), Color(0xFF0B7F8F), Color(0xFF8FDDEB), Color(0xFF5B1FC7)],
               ).createShader(r),
               child: letters(base.copyWith(color: Colors.white)),
             ),
@@ -189,8 +189,8 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
             letters(base.copyWith(
                 foreground: Paint()
                   ..style = PaintingStyle.stroke
-                  ..strokeWidth = 0.7
-                  ..color = const Color(0x993A1477))),
+                  ..strokeWidth = 0.9
+                  ..color = const Color(0xDD1E0A40))),
           ]);
         },
       );
@@ -483,6 +483,9 @@ Future<Map<String, dynamic>> freshPublic(Map<String, dynamic> d) async {
 }
 
 /// Opens the small card with the person's newest VIP / SVIP / badges.
+/// set by the room while it is open: the user card then shows a "Mention" button (puts @Name in the room chat box)
+void Function(Map<String, dynamic> d)? cardMentionHook;
+
 Future<void> showUserCard(BuildContext context, Map<String, dynamic> d,
     {VoidCallback? onGift, List<Widget> extra = const []}) async {
   final f = await freshPublic(d);
@@ -566,7 +569,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     onTap: () => copyId(c, id),
                     child: Row(children: [
                       (id == '143' || isSpecialId(d)) // special ID only for those who take one, not for VIP
-                          ? VipIdPill(id, tier: id == '143' ? 8 : (ii(d['sv']) > 0 ? ii(d['sv']) : ii(d['vip'])), special: isSpecialId(d))
+                          ? SpecialIdPill(id, special: true, level: id == '143' ? 99 : wl) // crisp, like the Me page
                           : ShinyId(id, level: wl, size: 14),
                       const SizedBox(width: 4),
                       const Icon(Icons.copy_rounded, size: 14, color: kSub),
@@ -575,12 +578,12 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     ]),
                   ),
                   const SizedBox(height: 6),
-                  Wrap(spacing: 4, runSpacing: 4, children: [
+                  Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     for (final r in sortRoles(roles)) roleTag(r),
                     if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
                     if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
-                    lvBadge(wl),
-                    lvBadge(cl, charm: true),
+                    levelPill(wl),
+                    levelPill(cl, charm: true),
                   ]),
                   const SizedBox(height: 4),
                   idLevelMedal(wl, size: 34),
@@ -602,6 +605,11 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 Navigator.pop(c);
                 Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: d)));
               }),
+              if (cardMentionHook != null && id.isNotEmpty && id != Me.shownId)
+                _btn(c, Icons.alternate_email_rounded, 'Mention', () {
+                  Navigator.pop(c);
+                  cardMentionHook?.call({'name': id == '143' ? 'SHUT UP' : name, 'sid': id});
+                }),
               if (id.isNotEmpty && id != Me.shownId)
                 _btn(c, Icons.block_rounded, isBlocked(id) ? 'Unblock' : 'Block', () async {
                   Navigator.pop(c);
@@ -772,14 +780,15 @@ class FullProfilePage extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
+              // rank order and size: Owner > CEO > ... > Official, then SVIP, VIP, then levels
+              for (final r in sortRoles(roles)) shinyRoleBadge(r),
               if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
               tapBig(context, medal, idLevelMedal(wl, size: 30 + (wl / 10).clamp(0, 10).toDouble()), title: 'Level $wl'),
-              lvBadge(wl),
-              lvBadge(cl, charm: true),
+              levelPill(wl),
+              levelPill(cl, charm: true),
               if (mine && Me.family.isNotEmpty)
                 tapBig(context, 'nameplate_leader', familyBadge(Me.family, height: 32, lv: myFamLevel()), title: 'Family Leader'),
-              for (final r in roles) shinyRoleBadge(r),
             ],
           ),
         ),

@@ -717,7 +717,7 @@ class _MeTabState extends State<MeTab> {
             ]);
           }),
           const SizedBox(height: 8),
-          Wrap(spacing: 5, runSpacing: 4, children: [
+          Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final r in myRoles()) roleTag(r),
             if (Me.svipNow > 0) svipBadge(Me.svipNow),
             if (Me.vipNow > 0) vipBadge(Me.vipNow),

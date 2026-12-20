@@ -451,6 +451,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void initState() {
     super.initState();
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
+    cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
     WorldGifts.toStrip = (d) {
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
       if ((d['roomId'] ?? '').toString() == widget.roomId) return true; // this room's own gift is already in the strip
@@ -2248,6 +2249,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   @override
   void dispose() {
     if (WorldGifts.toStrip != null) WorldGifts.toStrip = null;
+    cardMentionHook = null;
     if (Updater.inRoom == widget.roomId && MiniRoom.roomId != widget.roomId) Updater.inRoom = '';
     RoomRoles.admins = {};
     RoomRoles.sups = {};

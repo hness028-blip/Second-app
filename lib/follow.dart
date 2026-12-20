@@ -1,6 +1,7 @@
 // Real follow / followers / friends / visitors, kept online (Firestore), so everyone sees the true numbers.
 // follows/{fromId}_{toId}  and  visits/{fromId}_{toId}   (ids = the shown ID, e.g. 143)
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dm.dart' show addChatFor;
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
@@ -36,6 +37,8 @@ class Follow {
         'toPic': (d['pic'] ?? '').toString(),
         'at': FieldValue.serverTimestamp(),
       });
+      // followed: their chat shows up in my Chats list at once
+      addChatFor(id, (d['name'] ?? '').toString(), (d['pic'] ?? '').toString());
     }
   }
 
