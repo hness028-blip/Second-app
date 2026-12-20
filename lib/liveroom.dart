@@ -2114,7 +2114,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           ]),
         ),
-      if (!mine && _canRemoveFromMic(d) && !_protectedSeat(d))
+      if (!mine && _canRemoveFromMic(d) && (Me.isOwner || !_protectedSeat(d)))
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: OutlinedButton.icon(
@@ -2149,7 +2149,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           ),
         ),
       // only people BELOW me: supervisor removes admins + users, admin only users, room owner everyone
-      if (!mine && _canRemoveFromMic(d) && !_protectedSeat(d))
+      if (!mine && _canRemoveFromMic(d) && (Me.isOwner || !_protectedSeat(d)))
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: OutlinedButton.icon(
