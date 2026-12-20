@@ -3280,9 +3280,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   left: 8,
                   right: 8,
                   top: 4,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: banners),
+                  child: IgnorePointer(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: banners)),
                 ),
-                Positioned.fill(child: Stack(alignment: Alignment.center, children: fx)),
+                // effects never catch taps (a stuck animation used to block every button in the room)
+                Positioned.fill(child: IgnorePointer(child: Stack(alignment: Alignment.center, children: fx))),
               ]),
             ),
             // bottom bar like his reference: a few small round buttons on the left (chat, messages, menu,
