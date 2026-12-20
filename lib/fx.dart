@@ -1007,8 +1007,8 @@ class _EntryStripState extends State<EntryStrip> with TickerProviderStateMixin {
   ];
   Widget _slide(BuildContext context, int t) {
     // a slim strip: shorter and a little flatter than the 3:1 art (owner asked for a thinner entry strip)
-    final w = MediaQuery.of(context).size.width * 0.76;
-    final h = w / 3.6;
+    final w = MediaQuery.of(context).size.width * 0.68;
+    final h = w / 4.2; // about 1/6 of the screen width tall - thin like the strips in other apps
     final o = _holes[t - 1];
     final dw = (o[1] - o[0]) * w, dh = (o[3] - o[2]) * h;
     final d = (dw < dh ? dw : dh) * 1.04;
