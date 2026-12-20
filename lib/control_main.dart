@@ -486,6 +486,42 @@ class _PayoutsPageState extends State<_PayoutsPage> {
       ]);
 }
 
+// ------------------------------------------------------------------ account delete requests (Play Store rule)
+class _DelReqPage extends StatefulWidget {
+  final String pass;
+  const _DelReqPage({required this.pass});
+  @override
+  State<_DelReqPage> createState() => _DelReqPageState();
+}
+
+class _DelReqPageState extends State<_DelReqPage> {
+  List l = [];
+  String note = 'Loading...';
+  @override
+  void initState() {
+    super.initState();
+    Guard.post('/ban/delreqs', {'pass': widget.pass}).then((r) {
+      if (!mounted) return;
+      setState(() {
+        l = (r['list'] as List?) ?? [];
+        note = r['ok'] == true ? (l.isEmpty ? 'Koi request nahi' : '') : 'Error: ${r['error'] ?? r}';
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+        const Text('Page: shutup.hness028.workers.dev/delete-account  ·  30 din ke andar delete karna hai', style: TextStyle(color: hkDim, fontSize: 12)),
+        if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, style: const TextStyle(color: hkDim))),
+        for (final x in l)
+          ListTile(
+            title: Text('${(x as Map)['kind']}  ·  ${x['app']}  ·  ID ${x['id']}', style: const TextStyle(color: hkText, fontWeight: FontWeight.w800)),
+            subtitle: Text('${x['contact']}\n${x['note'] ?? ''}  ${_when((x['at'] as num?)?.toInt() ?? 0)}', style: const TextStyle(color: hkGreen)),
+            isThreeLine: true,
+          ),
+      ]);
+}
+
 // ------------------------------------------------------------------ home
 class ControlHome extends StatelessWidget {
   final String pass;
@@ -552,6 +588,8 @@ class ControlHome extends StatelessWidget {
                   () => open('Users', const _UsersPage())),
               tile(Icons.meeting_room_rounded, const Color(0xFF8B5CF6), 'Rooms', 'Sab rooms, owner, level, lock',
                   () => open('Rooms', const _RoomsPage())),
+              tile(Icons.person_remove_rounded, const Color(0xFFEF4444), 'Delete requests (Play Store)', 'Log jo /delete-account form se account delete ya sawal bhejte hain',
+                  () => open('Delete requests', _DelReqPage(pass: pass))),
               tile(Icons.account_balance_rounded, const Color(0xFF3B82F6), 'Salary accounts (hosts)', 'Har host ne salary ke liye kaunsa JazzCash / Easypaisa / bank / USDT diya',
                   () => open('Salary accounts', _PayoutsPage(pass: pass))),
               tile(Icons.campaign_rounded, const Color(0xFF25D366), 'Coin sellers (app mein ad)', 'Reseller ka naam, ID, JazzCash / WhatsApp number - Wallet mein sab ko dikhta hai',
@@ -950,6 +988,10 @@ String _when(int ms) {
 class _LinksPage extends StatelessWidget {
   const _LinksPage();
   static const links = [
+    ['— Play Store —', ''],
+    ['Privacy policy (Play Console mein daalo)', 'https://shutup.hness028.workers.dev/privacy'],
+    ['Delete account page (Play Console mein daalo)', 'https://shutup.hness028.workers.dev/delete-account'],
+    ['Play Store files (Second.aab / Mehfil.aab)', 'https://github.com/hness028-blip/Second-app/releases'],
     ['— Salary & coin papers —', ''],
     ['Host salary paper (aapka poora hisaab)', 'https://claude.ai/artifact/MioMKL6ijWyohVvwGuygB1'],
     ['Host salary sheet (calculator)', 'https://claude.ai/artifact/RvezJJxGTQR4W9zmhgSqkE'],

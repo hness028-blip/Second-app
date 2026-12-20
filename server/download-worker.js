@@ -219,8 +219,53 @@ async function imgSave(req, env, origin) {
   await env.KV.put("img:" + name, bin.buffer, { metadata: { id } });
   return Response.json({ ok: true, url: origin + "/img/" + name + ".jpg" });
 }
+// ---- Play Store: privacy policy + account deletion pages (Second and Mehfil)
+const LEGAL_CSS = "body{font-family:system-ui,sans-serif;max-width:760px;margin:auto;padding:22px;line-height:1.55;color:#222}h1{font-size:24px}h2{font-size:17px;margin-top:22px}";
+const PRIVACY = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy - Second and Mehfil</title><style>${LEGAL_CSS}</style></head><body>
+<h1>Privacy Policy</h1><p>For the apps <b>Second</b> and <b>Mehfil</b> (voice rooms, live video and chat). Last updated: 19 December 2026.</p>
+<h2>What we collect</h2><ul>
+<li>Sign-in details: your Google account name, email and picture, or your phone number if you sign in with a phone code.</li>
+<li>Your profile: name, ID, profile and cover pictures, level, followers and the items you own.</li>
+<li>What you post: room chat, private messages, pictures you send, and gifts you send or receive.</li>
+<li>Voice and video: the microphone and camera are used only while you are on a mic seat or live. We do not record or store calls.</li>
+<li>Device: an Android device ID and phone model, used to stop banned users and fraud.</li>
+<li>Payments: coin purchases are made with an official coin seller. Hosts may give a payout account (JazzCash, Easypaisa, bank or USDT) so their salary can be paid.</li>
+</ul>
+<h2>How we use it</h2><p>To run the app (rooms, chat, gifts, levels), to pay hosts, to keep users safe, and to stop spam, cheating and abuse.</p>
+<h2>Safety and moderation</h2><p>To deal with reports and complaints, the app owner and the safety team may read private messages and pictures of the users involved. Pictures may be checked automatically for adult content.</p>
+<h2>Sharing</h2><p>We do not sell your data. It is stored with Google Firebase and Cloudflare. Voice and video go through Agora. Sign-in uses Google. We share data with police only when the law requires it.</p>
+<h2>Keeping and deleting</h2><p>Your data is kept while your account exists. You can ask us to delete your account and its data at any time: see <a href="/delete-account">Delete my account</a>. We delete it within 30 days, except records we must keep for fraud or the law (for example coin and payment records), which are kept up to 1 year.</p>
+<h2>Children</h2><p>The apps are for people aged 18 and over.</p>
+<h2>Contact</h2><p>Use the form on <a href="/delete-account">this page</a> (choose "Question"), or message the official account ID 143 inside the app.</p>
+</body></html>`;
+const DELETE_PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete my account - Second and Mehfil</title><style>${LEGAL_CSS}</style></head><body>
+<h1>Delete my account</h1><p>Apps: <b>Second</b> and <b>Mehfil</b>, by ShutUp.</p>
+<h2>How to ask</h2><p>Fill in this form. We delete the account within 30 days.</p>
+<form method="post" action="/delete-account">
+<p><select name="app"><option>Second</option><option>Mehfil</option></select>
+<select name="kind"><option>Delete my account</option><option>Question</option></select></p>
+<p><input name="id" placeholder="Your app ID" required style="width:100%;padding:8px"></p>
+<p><input name="contact" placeholder="Google email or phone number you sign in with" required style="width:100%;padding:8px"></p>
+<p><textarea name="note" placeholder="Anything else (optional)" style="width:100%;padding:8px"></textarea></p>
+<p><button style="padding:10px 18px">Send</button></p></form>
+<h2>What is deleted</h2><p>Your profile, pictures, followers, messages, items, levels and sign-in details.</p>
+<h2>What is kept</h2><p>Coin, gift and payment records are kept for up to 1 year for fraud checks and the law, then deleted. Coins and items left in the account are lost.</p>
+</body></html>`;
+
 async function siteRoutes(req, env, url) {
   const p = url.pathname, origin = url.origin;
+  if (p === "/privacy") return new Response(PRIVACY, { headers: { "content-type": "text/html; charset=utf-8" } });
+  if (p === "/delete-account" && req.method === "POST") {    // the owner sees these in Control > Delete requests
+    const f = await req.formData().catch(() => null);
+    const v = (k) => String((f && f.get(k)) || "").slice(0, 300);
+    if (!v("id") || !v("contact")) return new Response("Please fill in your ID and contact.", { status: 400 });
+    const key = "ban:second:delreq";
+    const all = JSON.parse((await env.KV.get(key)) || "[]");
+    all.unshift({ app: v("app"), kind: v("kind"), id: v("id"), contact: v("contact"), note: v("note"), at: Date.now() });
+    await env.KV.put(key, JSON.stringify(all.slice(0, 500)));
+    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${LEGAL_CSS}</style><h1>Received</h1><p>Thank you. We will handle it within 30 days.</p>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (p === "/delete-account") return new Response(DELETE_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
   if (p === "/site/save" && req.method === "POST") return siteSave(req, env, origin);
   if (p === "/site/img" && req.method === "POST") return imgSave(req, env, origin);
   if (p.startsWith("/s/")) {
@@ -628,6 +673,7 @@ async function banRoutes(req, env, url) {
     await put("staff", all);
     return Response.json({ ok: true });
   }
+  if (url.pathname === "/ban/delreqs") return Response.json({ ok: true, list: (await get("delreq")) || [] });
   if (url.pathname === "/ban/payouts") {    // owner: every host's salary account
     return Response.json({ ok: true, payouts: (await get("payouts")) || {} });
   }

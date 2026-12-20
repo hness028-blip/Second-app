@@ -13,6 +13,8 @@ import 'ownerplus.dart' show AppCfg;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int kMyBuild = int.fromEnvironment('BUILD', defaultValue: 0);
+/// Play Store build: Google Play updates it, so the app never downloads APKs itself (Play rule)
+const bool kPlayBuild = bool.fromEnvironment('PLAY', defaultValue: false);
 // each app checks ITS OWN page: Mehfil never gets told to install Second
 const String kUpdatePage = kVibe ? 'https://shutup.hness028.workers.dev/mehfil' : 'https://shutup.hness028.workers.dev/second';
 
@@ -34,7 +36,7 @@ class Updater {
   }
 
   static void start() {
-    if (kMyBuild == 0) return; // a build without a number (test build): no checks
+    if (kMyBuild == 0 || kPlayBuild) return; // test build or Play Store build: no own update checks
     Future.delayed(const Duration(seconds: 8), check);
     _t?.cancel();
     _t = Timer.periodic(const Duration(minutes: 3), (_) => check()); // every phone looks every 3 min
