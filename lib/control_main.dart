@@ -19,7 +19,7 @@ import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'errlog.dart' show explainError;
 import 'owner.dart' show Owner;
-import 'ownerhub.dart' show OwnerHubPage, CoinsPage;
+import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate;
 import 'picguard.dart' show PicReportsPage;
 import 'ui.dart';
 
@@ -211,8 +211,20 @@ class _RatesPage extends StatefulWidget {
 
 class _RatesPageState extends State<_RatesPage> {
   static const coinsPerUsd = 1400;
-  double pkr = 278; // US$1 in Pakistani rupees (19 Dec 2026 ~277.6) - change it here
-  final ctl = TextEditingController(text: '278');
+  double pkr = 185; // his own fixed rupee rate for US$1 (market was ~277.6 on 19 Dec 2026); saved, Coins page uses it too
+  final ctl = TextEditingController(text: '185');
+
+  @override
+  void initState() {
+    super.initState();
+    pkrRate().then((v) {
+      if (!mounted) return;
+      setState(() {
+        pkr = v;
+        ctl.text = v.toStringAsFixed(0);
+      });
+    });
+  }
   // level: gift target (coins), salary US$ ; every level = 4 hours a day on mic, every day
   static const second = [[200000, 40], [500000, 100], [1000000, 200], [2000000, 400], [5000000, 1000], [10000000, 2000], [20000000, 4000]];
   static const mehfil = [[150000, 30], [400000, 80], [800000, 160], [1500000, 300], [3000000, 600], [6000000, 1200], [12000000, 2400]];
@@ -273,7 +285,12 @@ class _RatesPageState extends State<_RatesPage> {
               controller: ctl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900),
-              onChanged: (v) => setState(() => pkr = double.tryParse(v) ?? pkr),
+              onChanged: (v) {
+                final r = double.tryParse(v);
+                if (r == null || r <= 0) return;
+                setState(() => pkr = r);
+                setPkrRate(r); // saved: the Coins page shows money with the same rate
+              },
             ),
           ),
         ]),

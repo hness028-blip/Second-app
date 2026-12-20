@@ -189,11 +189,41 @@ class _CoinsBox extends StatefulWidget {
   State<_CoinsBox> createState() => _CoinsBoxState();
 }
 
+/// money value of coins: 1,400 coins = US$1; the owner's own rupee rate per US$1 (saved, Control > Salary & coin rates)
+const kCoinsPerUsd = 1400;
+Future<double> pkrRate() async => (await SharedPreferences.getInstance()).getDouble('pkrRate') ?? 185;
+Future<void> setPkrRate(double r) async => (await SharedPreferences.getInstance()).setDouble('pkrRate', r);
+String coinMoney(int coins, double pkr) {
+  String g(num v) {
+    final t = v.round().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < t.length; i++) {
+      if (i > 0 && (t.length - i) % 3 == 0) b.write(',');
+      b.write(t[i]);
+    }
+    return b.toString();
+  }
+  final usd = coins / kCoinsPerUsd;
+  return '\$${usd >= 100 ? g(usd) : usd.toStringAsFixed(2)}  =  Rs ${g(usd * pkr)}';
+}
+
 class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
   final amt = TextEditingController();
   bool toReseller = false; // user wallet  OR  a reseller's stock
+  double pkr = 185;
   @override
   String get pass => widget.pass;
+
+  @override
+  void initState() {
+    super.initState();
+    pkrRate().then((v) {
+      if (mounted) setState(() => pkr = v);
+    });
+    amt.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
 
   void _go(int sign) {
     final n = int.tryParse(amt.text.replaceAll(',', '').trim()) ?? 0;
@@ -204,10 +234,11 @@ class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
     if (toReseller) {
       // reseller stock: the reseller then sells from it (every send is logged)
       run('/ban/rstock', {'rid': id.text.trim(), 'add': n * sign},
-          sign > 0 ? '$n coins reseller ${id.text.trim()} ke stock mein daal diye' : '$n coins reseller ke stock se wapas le liye');
+          sign > 0 ? '$n coins reseller ${id.text.trim()} ke stock mein daal diye  (${coinMoney(n, pkr)})' : '$n coins reseller ke stock se wapas le liye  (${coinMoney(n, pkr)})');
       return;
     }
-    run('/ban/gold', {'gold': n * sign}, sign > 0 ? '$n coins bhej diye ID ${id.text.trim()} ko' : '$n coins wapas le liye');
+    final money = coinMoney(n, pkr);
+    run('/ban/gold', {'gold': n * sign}, sign > 0 ? '$n coins bhej diye ID ${id.text.trim()} ko  ($money)' : '$n coins wapas le liye  ($money)');
   }
 
   @override
@@ -224,6 +255,16 @@ class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
         const SizedBox(height: 10),
         ...head(),
         TextField(controller: amt, keyboardType: TextInputType.number, style: const TextStyle(color: kText, fontSize: 18), decoration: _dec('Coins (jaise 100000)')),
+        // what these coins are worth in money (his rate: Control > Salary & coin rates)
+        Builder(builder: (_) {
+          final c = int.tryParse(amt.text.replaceAll(',', '').trim()) ?? 0;
+          if (c <= 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Ye coins = ${coinMoney(c, pkr)}   (US\$1 = Rs ${pkr.toStringAsFixed(0)})',
+                style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 15)),
+          );
+        }),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           for (final q in [10000, 100000, 1000000, 10000000])
