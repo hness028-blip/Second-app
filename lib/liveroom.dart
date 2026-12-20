@@ -45,6 +45,7 @@ import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
 import 'social.dart';
+import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
 import 'state.dart';
 import 'ui.dart';
@@ -1048,6 +1049,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }),
       if (_boss)
         MenuItem('Clear chat', Icons.cleaning_services_rounded, const [Color(0xFF4FC3F7), Color(0xFF1565C0)], _clearChat),
+      MenuItem('Share room', Icons.share_rounded, g6, () {
+        final sid = (info['sid'] ?? widget.roomId).toString();
+        openShareSheet(context,
+            what: 'room',
+            text: 'Join my room "${(info['title'] ?? 'Room')}" on Second - Room ID $sid\n$kAppLink',
+            roomId: widget.roomId, roomSid: (info['sid'] ?? '').toString(), roomTitle: (info['title'] ?? 'Room').toString());
+      }),
       MenuItem('Invite', Icons.person_add_alt_1_rounded, g6,
           () => openInviteSheet(context,
               roomId: widget.roomId, roomSid: (info['sid'] ?? '').toString(), title: (info['title'] ?? 'Room').toString())),

@@ -22,6 +22,7 @@ import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
+import 'share.dart' show openShareSheet, kAppLink;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can;
 import 'cpfx.dart' show cpTag;
@@ -653,6 +654,11 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 Navigator.pop(c);
                 Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: d)));
               }),
+              if (id.isNotEmpty)
+                _btn(c, Icons.share_rounded, 'Share ID', () {
+                  Navigator.pop(c);
+                  openShareSheet(context, what: 'ID', text: 'Find ${name.isEmpty ? 'SHUT UP' : name} on Second - ID $id\n$kAppLink');
+                }),
               if (cardMentionHook != null && id.isNotEmpty && id != Me.shownId)
                 _btn(c, Icons.alternate_email_rounded, 'Mention', () {
                   Navigator.pop(c);
