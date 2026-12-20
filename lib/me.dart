@@ -995,23 +995,46 @@ class _WalletPageState extends State<WalletPage> {
     toast(context, '+${fmt(n)} gold');
   }
 
-  Widget head(String label, String value, String img, List<Color> cols) => Container(
-        height: 140,
-        margin: const EdgeInsets.all(12),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24), gradient: LinearGradient(colors: cols)),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(label, style: const TextStyle(fontSize: 14)),
-              const SizedBox(height: 6),
-              Text(value, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900)),
-            ]),
-          ),
-          img.contains("coin") ? ZipAnim("assets/coin_anim.zip", size: 110, fps: 12) : pic(img, 100), // the dragon gold coin turns and shines
-        ]),
-      );
+  // premium wallet card: Second = black + molten gold, Mehfil = royal wine + champagne (own look)
+  Widget head(String label, String value, String img, List<Color> cols) {
+    final gold = img.contains("coin");
+    final bg = !gold
+        ? cols
+        : kVibe
+            ? const [Color(0xFF2A0716), Color(0xFF6E1238), Color(0xFFB0476E)]
+            : const [Color(0xFF0E0A04), Color(0xFF3A2408), Color(0xFFC98A1E)];
+    final edge = kVibe ? const Color(0xFFF3D9A4) : const Color(0xFFFFD45E);
+    final shine = kVibe
+        ? const [Color(0xFFFFF3DC), Color(0xFFF3D9A4), Color(0xFFE6A0B8)]
+        : const [Color(0xFFFFF6C8), Color(0xFFFFD45E), Color(0xFFC98A1E)];
+    return Container(
+      height: 150,
+      margin: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(kVibe ? 30 : 22),
+        gradient: LinearGradient(colors: bg, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        border: Border.all(color: edge.withOpacity(0.85), width: 1.6),
+        boxShadow: [BoxShadow(color: edge.withOpacity(0.35), blurRadius: 18, spreadRadius: 1)],
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(label.toUpperCase(),
+                style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w800, color: edge.withOpacity(0.9))),
+            const SizedBox(height: 6),
+            ShaderMask(
+              shaderCallback: (r) => LinearGradient(colors: shine, begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(r),
+              child: Text(value,
+                  style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: Colors.white,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2))])),
+            ),
+          ]),
+        ),
+        gold ? ZipAnim("assets/coin_anim.zip", size: 118, fps: 12) : pic(img, 100), // the dragon gold coin turns and shines
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1028,8 +1051,11 @@ class _WalletPageState extends State<WalletPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  color: const Color(0xFF3A2410),
-                  border: Border.all(color: kGold)),
+                  gradient: LinearGradient(colors: kVibe
+                      ? const [Color(0xFF3A0B20), Color(0xFF5E1531)]
+                      : const [Color(0xFF2A1A06), Color(0xFF4A2E0C)]),
+                  border: Border.all(color: kGold, width: 1.2),
+                  boxShadow: [BoxShadow(color: kGold.withOpacity(0.25), blurRadius: 10)]),
               child: Row(children: [
                 pic('assets/rw_chest.png', 46),
                 const SizedBox(width: 10),
