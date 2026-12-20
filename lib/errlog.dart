@@ -31,7 +31,7 @@ class ErrLog {
 String explainError(String where, String msg) {
   final m = msg.toLowerCase();
   if (m.contains('limit') || m.contains('quota') || m.contains('1101') || m.contains('daily write')) {
-    return 'Cloudflare free plan daily limit reached - the coins/ban server can't write today. It resets at 7 pm (Toronto), or use Workers Paid (\$5/month).';
+    return 'Cloudflare free plan daily limit reached - the coins/ban server cannot write today. It resets at 7 pm (Toronto), or use Workers Paid (\$5/month).';
   }
   if (m.contains('permission') || m.contains('denied')) {
     return 'Firebase database rules are blocking this - paste the rules again in the Firebase console.';
@@ -40,7 +40,7 @@ String explainError(String where, String msg) {
   if (m.contains('password') || m.contains('403') || m.contains('no"') || m == 'no') return 'Owner password ghalat ya purana - Control mein dobara login karo.';
   if (m.contains('http 5') || m.contains('502') || m.contains('500')) return 'The server had an internal error - try again in a while; if it keeps happening the server code needs a look.';
   if (m.contains('socket') || m.contains('timeout') || m.contains('failed host') || m.contains('network')) {
-    return 'That phone's internet was weak/off or couldn't reach the server - check the phone's connection.';
+    return 'The phone internet was weak/off or could not reach the server - check the phone connection.';
   }
   if (m.contains('-17') || m.contains('agora')) return 'Voice (Agora) connection got stuck - leaving and re-entering the room fixes it.';
   if (m.contains('not enough stock')) return 'Reseller is out of stock - give stock from Control.';

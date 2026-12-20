@@ -234,7 +234,7 @@ class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
     if (toReseller) {
       // reseller stock: the reseller then sells from it (every send is logged)
       run('/ban/rstock', {'rid': id.text.trim(), 'add': n * sign},
-          sign > 0 ? '$n coins added to reseller ${id.text.trim()}'s stock  (${coinMoney(n, pkr)})' : '$n coins taken back from the reseller's stock  (${coinMoney(n, pkr)})');
+          sign > 0 ? '$n coins added to reseller ${id.text.trim()} stock  (${coinMoney(n, pkr)})' : '$n coins taken back from the reseller stock  (${coinMoney(n, pkr)})');
       return;
     }
     final money = coinMoney(n, pkr);
