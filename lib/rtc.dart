@@ -80,6 +80,8 @@ class Rtc {
 
   /// Agora uids talking right now (0 = me).
   static final talking = ValueNotifier<Set<int>>(<int>{});
+  static bool _meTalking = false;
+  static Set<int> _othersTalking = <int>{};
 
   /// Remote users in the channel (for live video: the host).
   static final remotes = ValueNotifier<List<int>>(<int>[]);
@@ -133,11 +135,20 @@ class Rtc {
         remotes.value = remotes.value.where((x) => x != uid).toList();
       },
       onAudioVolumeIndication: (RtcConnection c, List<AudioVolumeInfo> speakers, int n, int total) {
+        // Agora sends two separate reports: one for me (uid 0) and one for everyone else.
+        // Each used to wipe the other, so the speaking wave on the mics hardly ever showed. Keep both.
+        final local = speakers.length == 1 && (speakers.first.uid ?? 0) == 0;
         final s = <int>{};
         for (final sp in speakers) {
-          if ((sp.volume ?? 0) > 12) s.add(sp.uid ?? 0);
+          final u = sp.uid ?? 0;
+          if ((sp.volume ?? 0) > 8 || (u == 0 && (sp.vad ?? 0) == 1 && (sp.volume ?? 0) > 3)) s.add(u);
         }
-        talking.value = s;
+        if (local) {
+          _meTalking = s.contains(0);
+        } else {
+          _othersTalking = s..remove(0);
+        }
+        talking.value = {..._othersTalking, if (_meTalking) 0};
       },
       onError: (ErrorCodeType err, String msg) => status = 'error ${err.name}',
       // another app grabbed the mic / sound (a call, WhatsApp voice, Claude voice...): when it lets go,
