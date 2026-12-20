@@ -13,6 +13,7 @@ import 'state.dart';
 import 'ui.dart';
 import 'me.dart' show toast;
 import 'worldgift.dart' show WorldGifts;
+import 'bubbles.dart' show VipBubble;
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
 CollectionReference<Map<String, dynamic>> get _chats => Cloud.db.collection('chats');
@@ -179,6 +180,9 @@ class _DmPageState extends State<DmPage> {
         'from': Me.shownId,
         'type': type,
         'text': body,
+        // my VIP / SVIP level and chosen bubble: private messages show the same bubble as in rooms
+        'tier': Me.svipNow > 0 ? 10 + Me.svipNow : Me.vipNow,
+        if (Me.bubble.isNotEmpty) 'bb': Me.bubble,
         ...extra,
         'at': FieldValue.serverTimestamp(),
       });
@@ -338,6 +342,27 @@ class _DmPageState extends State<DmPage> {
       ]);
     } else {
       body = Text((m['text'] ?? '').toString(), style: TextStyle(color: mine ? Colors.black : kText, fontSize: 15));
+      // VIP / SVIP (or a bubble from the Store): the better the VIP, the better the bubble - same as in rooms
+      final tier = (m['tier'] is num) ? (m['tier'] as num).toInt() : 0;
+      final bb = (m['bb'] ?? '').toString();
+      if (tier > 0 || bb.isNotEmpty) {
+        return Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
+              child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+                VipBubble(
+                    tier: tier,
+                    skin: bb,
+                    child: Text((m['text'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 15))),
+                if (at is Timestamp) Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)),
+              ]),
+            ),
+          ),
+        );
+      }
     }
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
