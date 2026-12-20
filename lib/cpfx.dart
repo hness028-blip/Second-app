@@ -266,16 +266,7 @@ class _CpSeatLinksState extends State<CpSeatLinks> with SingleTickerProviderStat
                         ),
                     ]),
                   ),
-                  Container(
-                    margin: const EdgeInsets.only(top: 1),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      gradient: LinearGradient(colors: [look[1] as Color, look[0] as Color]),
-                      boxShadow: [BoxShadow(color: (look[0] as Color).withValues(alpha: 0.6), blurRadius: 6)],
-                    ),
-                    child: Text('CP Lv.$lv', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
-                  ),
+                  // no 'CP Lv' label here - the CP level already shows in the chat bubble (owner 20 Dec)
                 ]),
               ));
             }
