@@ -83,26 +83,44 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
               final kids = <Widget>[];
               // gift wall: rows of the gift fill the upper screen one after another
               if (pile) {
-                // exactly like his reference: the same gift fills the screen in rows, one gift per play,
-                // rows dropping in one after another (5 a row, up to 40 shown)
-                const perRow = 5;
-                final shown = min(widget.count, 40);
+                // like his reference video: a thick WALL of the same gift over the middle of the room -
+                // 6 a row, rows tightly overlapping, building up from the bottom, plus one tall stacked
+                // column in the centre that rises with the count (up to 48 shown in the wall)
+                const perRow = 6;
+                final shown = min(widget.count, 48);
                 final rows = (shown / perRow).ceil();
-                final cell = w / perRow;
+                final cell = w / 4.6;
+                final stepX = (w - cell) / (perRow - 1);
+                final stepY = cell * 0.42;
+                final baseY = h * 0.08 + (rows - 1) * stepY;
                 for (var r = 0; r < rows; r++) {
-                  final rt = ((t - r * 0.06) / 0.22).clamp(0.0, 1.0);
+                  final rt = ((t - r * 0.05) / 0.2).clamp(0.0, 1.0);
                   if (rt <= 0) continue;
+                  final drop = Curves.easeOutBack.transform(rt);
                   for (var c = 0; c < perRow; c++) {
                     if (r * perRow + c >= shown) break;
-                    final drop = Curves.easeOutBack.transform(rt);
                     kids.add(Positioned(
-                      left: c * cell + (r.isOdd ? cell * 0.25 : -cell * 0.05),
-                      top: h * 0.04 + r * cell * 0.62 - (1 - drop) * cell * 1.5,
+                      left: c * stepX + (r.isOdd ? stepX * 0.5 : 0) - (r.isOdd ? stepX * 0.25 : 0),
+                      top: baseY - r * stepY - (1 - drop) * cell,
                       width: cell,
                       height: cell,
                       child: Opacity(opacity: (rt * out).clamp(0.0, 1.0), child: giftPic(widget.gift, cell)),
                     ));
                   }
+                }
+                // tall centre column (gifts stacked on each other), like the reference
+                final col = min(1 + widget.count ~/ 4, 8);
+                final cw = w * 0.34;
+                for (var k = 0; k < col; k++) {
+                  final kt = ((t - 0.1 - k * 0.04) / 0.18).clamp(0.0, 1.0);
+                  if (kt <= 0) continue;
+                  kids.add(Positioned(
+                    left: (w - cw) / 2 + sin((t * 6 + k) * pi) * 3,
+                    top: h * 0.62 - k * cw * 0.3 - (1 - Curves.easeOut.transform(kt)) * cw * 0.6,
+                    width: cw,
+                    height: cw,
+                    child: Opacity(opacity: (kt * out).clamp(0.0, 1.0), child: giftPic(widget.gift, cw)),
+                  ));
                 }
               }
               // gold coins shower when the lucky gift paid out
@@ -113,17 +131,17 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
               kids.add(Positioned(
                 left: 0,
                 right: 0,
-                top: h * (pile ? 0.5 : 0.3),
+                top: h * (pile ? 0.74 : 0.3),
                 child: Opacity(
                   opacity: out.clamp(0.0, 1.0),
                   child: Transform.scale(
                     scale: 0.3 + 0.7 * pop,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        SizedBox(width: w * 0.12, height: w * 0.12, child: giftPic(widget.gift, w * 0.12)),
+                        SizedBox(width: w * (pile ? 0.09 : 0.12), height: w * (pile ? 0.09 : 0.12), child: giftPic(widget.gift, w * (pile ? 0.09 : 0.12))),
                         const SizedBox(width: 6),
-                        _number('x', w * 0.07),
-                        _number('${widget.count}', w * 0.16),
+                        _number('x', w * (pile ? 0.05 : 0.07)),
+                        _number('${widget.count}', w * (pile ? 0.1 : 0.16)),
                       ]),
                       if (times > 1)
                         Container(
