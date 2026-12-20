@@ -66,7 +66,9 @@ class _WaveRingState extends State<WaveRing> with SingleTickerProviderStateMixin
       child: Stack(alignment: Alignment.center, children: [
         // RULE: nothing shows by itself - only a mic wave the person picked plays while they speak
         // music playing and no wave picked: a soft light ring pulses (owner 20 Dec)
-        if (widget.on && st == null && widget.music)
+        // no wave picked: a soft light ring blinks round the mic while they speak (owner 20 Dec 2:44 pm:
+        // so everyone sees who is talking), a little brighter while they play music
+        if (widget.on && st == null)
           AnimatedBuilder(
             animation: a,
             builder: (_, __) => CustomPaint(
@@ -75,8 +77,8 @@ class _WaveRingState extends State<WaveRing> with SingleTickerProviderStateMixin
                 t: a.value,
                 r: widget.size / 2,
                 style: 'ripple',
-                c1: Colors.white.withValues(alpha: 0.55),
-                c2: const Color(0xFFFFE9A8).withValues(alpha: 0.45),
+                c1: Colors.white.withValues(alpha: widget.music ? 0.55 : 0.38),
+                c2: const Color(0xFFFFE9A8).withValues(alpha: widget.music ? 0.45 : 0.3),
               ),
             ),
           ),

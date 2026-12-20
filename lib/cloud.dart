@@ -97,7 +97,17 @@ class Cloud {
   static Future<bool> loadOrCreate({String name = ''}) async {
     final u = auth.currentUser!;
     final ref = db.collection('users').doc(u.uid);
-    final snap = await ref.get();
+    // ask the SERVER (not the phone's cache): a slow / cached answer must never look like "no account"
+    // and make a NEW ID for someone who already has one
+    DocumentSnapshot<Map<String, dynamic>>? snap;
+    for (var i = 0; i < 4 && snap == null; i++) {
+      try {
+        snap = await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 12));
+      } catch (_) {
+        await Future.delayed(Duration(seconds: 2 + i * 2));
+      }
+    }
+    if (snap == null) throw Exception('No internet - could not load your ID. Please try again.');
     if (snap.exists) {
       final d = snap.data() ?? {};
       Me.name = (d['name'] ?? Me.name).toString();
@@ -114,7 +124,13 @@ class Cloud {
       return true;
     }
     if (name.trim().length < 2) return false;
-    final id = await _claimId(u.uid);
+    // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
+    String? id;
+    try {
+      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server));
+      if (had.docs.isNotEmpty) id = had.docs.first.id;
+    } catch (_) {}
+    id ??= await _claimId(u.uid);
     await ref.set({
       'name': name.trim(),
       'shortId': id,

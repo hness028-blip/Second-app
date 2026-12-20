@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dm.dart' show openDm;
+import 'liveroom.dart' show LiveRoomPage;
 // Who-is-who: my public data for rooms/lives, the small bottom user card, ID copy.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -689,6 +690,24 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 _btn(c, Icons.flag_rounded, 'Report', () {
                   Navigator.pop(c);
                   reportUser(context, d);
+                }),
+              // Track: go to the room this person is sitting in right now (hidden IDs can't be tracked)
+              if (id.isNotEmpty && id != Me.shownId)
+                _btn(c, Icons.my_location_rounded, 'Track', () async {
+                  Navigator.pop(c);
+                  try {
+                    final p = (await Cloud.db.collection('pub').doc(id).get()).data() ?? {};
+                    final rid = (p['room'] ?? '').toString();
+                    final at = p['roomAt'];
+                    final fresh = at is Timestamp && DateTime.now().difference(at.toDate()).inMinutes <= 3;
+                    if (p['hid'] == true || rid.isEmpty || !fresh) {
+                      if (context.mounted) toast(context, '${name.isEmpty ? 'This person' : name} is not in any room right now');
+                      return;
+                    }
+                    if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: rid)));
+                  } catch (_) {
+                    if (context.mounted) toast(context, 'Could not find the room - try again');
+                  }
                 }),
               if (id.isNotEmpty)
                 _btn(c, Icons.share_rounded, 'Share ID', () {

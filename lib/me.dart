@@ -22,7 +22,7 @@ import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
-import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage;
+import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage, RoomPowersPage;
 import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
@@ -2380,6 +2380,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'How many people are online and which rooms are full right now'),
             row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
                 sub: 'Complaints from users - warn or stop from here'),
+            row('Room powers & blocks', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomPowersPage())),
+                sub: 'Who is admin / supervisor in whose room, who is blacklisted / kicked where - with date and time'),
             row('All blocks', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AllBlocksPage())),
                 sub: 'Everyone blocked / kicked / mic off in ANY room + everyone stopped in the whole app'),
             row('Admin actions log', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModLogPage())),

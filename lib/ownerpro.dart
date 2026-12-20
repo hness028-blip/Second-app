@@ -311,3 +311,103 @@ class AllBlocksPage extends StatelessWidget {
         ),
       );
 }
+
+
+/// Owner: in EVERY room - who is supervisor / admin, who is blacklisted or kicked, with date and time
+class RoomPowersPage extends StatefulWidget {
+  const RoomPowersPage({super.key});
+  @override
+  State<RoomPowersPage> createState() => _RoomPowersPageState();
+}
+
+class _RoomPowersPageState extends State<RoomPowersPage> {
+  final _q = TextEditingController();
+  late final Future<QuerySnapshot<Map<String, dynamic>>> _f = Cloud.db.collection(kVibe ? 'v_rooms' : 'rooms').limit(1000).get();
+
+  String _d(dynamic v) => v is num && v > 0 ? DateTime.fromMillisecondsSinceEpoch(v.toInt()).toString().substring(0, 16) : '';
+
+  List<(String, String, String, String, String)> _rows(QuerySnapshot<Map<String, dynamic>> q, int tab) {
+    // (person, what, room title, room id, date)
+    final out = <(String, String, String, String, String)>[];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final r in q.docs) {
+      final m = r.data();
+      final title = (m['title'] ?? m['name'] ?? r.id).toString();
+      final rid = (m['sid'] ?? r.id).toString();
+      Map nm(String k) => (m[k] as Map?) ?? const {};
+      if (tab == 0) {
+        for (final u in (m['sups'] as List?) ?? const []) {
+          out.add(((nm('supNames')[u] ?? u).toString(), 'Supervisor', title, rid, _d(nm('supsAt')[u])));
+        }
+        for (final u in (m['admins'] as List?) ?? const []) {
+          out.add(((nm('adminNames')[u] ?? u).toString(), 'Admin', title, rid, _d(nm('adminsAt')[u])));
+        }
+      } else {
+        for (final u in (m['black'] as List?) ?? const []) {
+          out.add(((nm('blackNames')[u] ?? u).toString(), 'Blacklisted', title, rid, _d(nm('blackAt')[u])));
+        }
+        for (final e in nm('kicks').entries) {
+          final v = e.value;
+          if (v is! num || (v != 0 && v < now)) continue;
+          out.add(((nm('kickNames')[e.key] ?? e.key).toString(), v == 0 ? 'Kicked forever' : 'Kicked until ${_d(v)}', title, rid, ''));
+        }
+        for (final e in nm('mutes').entries) {
+          final v = e.value;
+          final un = v is Map ? (v['until'] as num?) ?? 0 : 0;
+          if (un != 0 && un < now) continue;
+          out.add((((v is Map ? v['name'] : null) ?? e.key).toString(), un == 0 ? 'Mic off forever' : 'Mic off until ${_d(un)}', title, rid, ''));
+        }
+      }
+    }
+    final f = _q.text.trim().toLowerCase();
+    return f.isEmpty ? out : out.where((x) => '${x.$1} ${x.$3} ${x.$4}'.toLowerCase().contains(f)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Room powers & blocks'),
+            bottom: const TabBar(tabs: [Tab(text: 'Admins / Supervisors'), Tab(text: 'Blacklist / Kicks')]),
+          ),
+          body: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            future: _f,
+            builder: (_, s) {
+              if (s.data == null) return const Center(child: CircularProgressIndicator());
+              return Column(children: [
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: TextField(
+                    controller: _q,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name, room name or room ID'),
+                  ),
+                ),
+                Expanded(
+                  child: TabBarView(children: [
+                    for (final tab in [0, 1])
+                      Builder(builder: (_) {
+                        final rows = _rows(s.data!, tab);
+                        if (rows.isEmpty) return const Center(child: Text('Nothing here', style: TextStyle(color: kSub)));
+                        return ListView(children: [
+                          Padding(padding: const EdgeInsets.all(8), child: Text('${rows.length} in all', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+                          for (final x in rows)
+                            ListTile(
+                              dense: true,
+                              leading: Icon(
+                                  x.$2 == 'Supervisor' ? Icons.star_rounded : (x.$2 == 'Admin' ? Icons.shield_rounded : Icons.block_rounded),
+                                  color: x.$2 == 'Supervisor' ? const Color(0xFF9C7BFF) : (x.$2 == 'Admin' ? kGold : const Color(0xFFFF6B6B))),
+                              title: Text('${x.$1}  -  ${x.$2}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                              subtitle: Text('Room: ${x.$3} (ID ${x.$4})${x.$5.isEmpty ? '' : '\n${x.$5}'}', style: const TextStyle(color: kSub, fontSize: 12)),
+                            ),
+                        ]);
+                      }),
+                  ]),
+                ),
+              ]);
+            },
+          ),
+        ),
+      );
+}

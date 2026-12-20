@@ -6,10 +6,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'swipereply.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'cloud.dart';
-import 'picguard.dart' show pickChatPicture, pictureIsClean;
+import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'flavor.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -241,7 +242,8 @@ class _DmPageState extends State<DmPage> {
 
   Future<void> _pickPicture(ImageSource src) async {
     // the whole picture (no crop), any camera; checked for dirty pictures before it goes
-    final bytes = await pickChatPicture(src);
+    final bytes = await pickChatPictureCrop(context, src);
+      if (bytes == null) return; // cancelled
     if (bytes == null) {
       if (mounted) toast(context, 'Could not send this picture - try another one');
       return;
@@ -364,15 +366,17 @@ class _DmPageState extends State<DmPage> {
           Clipboard.setData(ClipboardData(text: t));
           toast(context, 'Message copied');
         },
-        onHorizontalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0).abs() < 250 || m['type'] != 'text') return;
-          final t = (m['text'] ?? '').toString();
-          setState(() => _replyTo = {
-                'name': m['from'] == Me.shownId ? Me.name : widget.name,
-                'text': t.length > 80 ? '${t.substring(0, 80)}...' : t,
-              });
-        },
-        child: _bubble0(m),
+        // swipe left / right = reply (raw finger moves, any message)
+        child: SwipeReply(
+          onReply: () {
+            final t = (m['text'] ?? '').toString();
+            setState(() => _replyTo = {
+                  'name': m['from'] == Me.shownId ? Me.name : widget.name,
+                  'text': m['type'] == 'image' ? '[picture]' : (t.length > 80 ? '${t.substring(0, 80)}...' : t),
+                });
+          },
+          child: _bubble0(m),
+        ),
       );
 
   Widget _quote(Map q, {bool dark = false}) => Container(

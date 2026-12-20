@@ -505,7 +505,14 @@ async function banRoutes(req, env, url) {
     // free KV allows only ~1000 writes a day: write only when something changed or every 6 hours
     const d = (await get("dev:" + dev)) || { ids: [] };
     const before = JSON.stringify([d.ids, d.name, d.model, d.lastId]);
-    if (id && !d.ids.includes(id)) d.ids = [id, ...d.ids].slice(0, 20);
+    // how many IDs this phone may make: the owner's number for this phone, else the app default (0 = no limit)
+    if (id && !d.ids.includes(id)) {
+      const cfg = (await get("config")) || {};
+      const lim = +(d.allow ?? cfg.idsPerPhone ?? 0) || 0;
+      if (lim > 0 && d.ids.length >= lim && String(b.sid || "") !== "143")
+        return Response.json({ blocked: true, why: "This phone already has " + d.ids.length + " ID(s). Log in with your old ID - or ask the owner to allow more IDs on this phone." });
+      d.ids = [id, ...d.ids].slice(0, 20);
+    }
     d.name = String(b.name || d.name || "").slice(0, 40); d.model = String(b.model || d.model || "").slice(0, 60);
     d.lastId = id;
     const changed = before !== JSON.stringify([d.ids, d.name, d.model, d.lastId]);
@@ -664,6 +671,14 @@ async function banRoutes(req, env, url) {
     for (const d of devs) { if (on) await env.KV.put(K("bandev:" + d), "1"); else await env.KV.delete(K("bandev:" + d)); }
     return Response.json({ ok: true, devices: devs.length });
   }
+  if (url.pathname === "/ban/allow") {      // owner: how many IDs this phone may have (0 = no limit)
+    const dev = String(b.dev || "").slice(0, 80);
+    if (!dev) return Response.json({ ok: false, error: "No phone" });
+    const d = (await get("dev:" + dev)) || { ids: [] };
+    d.allow = Math.max(0, Math.floor(+b.n || 0));
+    await put("dev:" + dev, d);
+    return Response.json({ ok: true, allow: d.allow });
+  }
   if (url.pathname === "/ban/role") {       // owner gives a staff power to an ID ("" = remove)
     const id = String(b.id || ""), role = String(b.role || "").slice(0, 20);
     if (!id) return Response.json({ ok: false, error: "No ID" });
@@ -757,7 +772,7 @@ async function banRoutes(req, env, url) {
     const out = [];
     for (const dev of list) {
       const d = (await get("dev:" + dev)) || {};
-      out.push({ dev, ids: d.ids || [], name: d.name || "", model: d.model || "", last: d.last || 0,
+      out.push({ dev, ids: d.ids || [], name: d.name || "", model: d.model || "", last: d.last || 0, allow: d.allow ?? null,
                  blocked: !!(await env.KV.get(K("bandev:" + dev))) });
     }
     const idBlocked = b.id ? !!(await env.KV.get(K("banid:" + b.id))) : false;

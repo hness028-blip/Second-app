@@ -26,7 +26,7 @@ import 'invite.dart';
 import 'roomthemes.dart';
 import 'roomlock.dart';
 import 'worldgift.dart';
-import 'picguard.dart' show pickChatPicture, pictureIsClean;
+import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
 import 'roommenu.dart';
 import 'roommusic.dart';
@@ -51,6 +51,7 @@ import 'rtc.dart';
 import 'social.dart';
 import 'broadcast.dart' show ownerAnnounce;
 import 'ownerpro.dart' show logMod, goldRain;
+import 'swipereply.dart';
 import 'salary.dart' show addMicMinute;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
@@ -81,6 +82,8 @@ int? kickedUntil(Map<String, dynamic> room, String? uid) {
   if (u == 0 || u > DateTime.now().millisecondsSinceEpoch) return u;
   return null;
 }
+
+String _dt(int ms) => DateTime.fromMillisecondsSinceEpoch(ms).toString().substring(0, 16);
 
 String kickText(int until) =>
     until == 0 ? 'forever' : 'until ${DateTime.fromMillisecondsSinceEpoch(until).toString().substring(0, 16)}';
@@ -1425,16 +1428,45 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   title: Text((d['name'] ?? '').toString()),
                   onTap: () {
                     Navigator.pop(context);
-                    room.update({'admins': FieldValue.arrayUnion([d['uid']]), 'adminNames.${d['uid']}': d['name'] ?? ''});
+                    room.update({'admins': FieldValue.arrayUnion([d['uid']]), 'adminNames.${d['uid']}': d['name'] ?? '', 'adminsAt.${d['uid']}': DateTime.now().millisecondsSinceEpoch});
                     toast(context, '${d['name']} is now an admin');
                   },
                 ),
           ]);
         },
       ),
+      // supervisors first: how many + who + since when
+      ...(() {
+        final sups = ((info['sups'] as List?) ?? const []).map((e) => e.toString()).toList();
+        final sn = (info['supNames'] as Map?) ?? const {};
+        final sa = (info['supsAt'] as Map?) ?? const {};
+        return <Widget>[
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              child: Text('Supervisors (${sups.length}/6)  -  Admins (${list.length}/200)', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+          for (final u in sups)
+            ListTile(
+              leading: const Icon(Icons.star_rounded, color: Color(0xFF9C7BFF)),
+              title: Text((sn[u] ?? u).toString()),
+              subtitle: Text('Supervisor${sa[u] is num ? '  since ${_dt((sa[u] as num).toInt())}' : ''}', style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: _sup
+                  ? TextButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        room.update({'sups': FieldValue.arrayRemove([u])});
+                      },
+                      child: const Text('Remove'))
+                  : null,
+            ),
+          if (list.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Admins', style: TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+        ];
+      })(),
       for (final u in list)
         ListTile(
           leading: const Icon(Icons.shield_rounded, color: kGold),
+          subtitle: (((info['adminsAt'] as Map?) ?? const {})[u] is num)
+              ? Text('Admin since ${_dt((((info['adminsAt'] as Map?) ?? const {})[u] as num).toInt())}', style: const TextStyle(color: kSub, fontSize: 12))
+              : null,
           title: Text((((info['adminNames'] as Map?) ?? const {})[u] ?? u).toString()),
           trailing: TextButton(
             onPressed: () {
@@ -1469,7 +1501,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     final u = seats[i]!['uid'];
                     Navigator.pop(context);
                     if (i >= 0) seatsCol.doc('$i').delete().catchError((_) {});
-                    room.update({'black': FieldValue.arrayUnion([u]), 'blackNames.$u': seats[i]!['name'] ?? ''});
+                    room.update({'black': FieldValue.arrayUnion([u]), 'blackNames.$u': seats[i]!['name'] ?? '', 'blackAt.$u': DateTime.now().millisecondsSinceEpoch});
                     logMod('blocked from room', {...seats[i]!}, room: widget.roomId);
                     toast(context, 'Blocked from this room');
                   },
@@ -1525,6 +1557,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         ListTile(
           leading: const Icon(Icons.person_off_rounded),
           title: Text((((info['blackNames'] as Map?) ?? const {})[u] ?? u).toString()),
+          subtitle: (((info['blackAt'] as Map?) ?? const {})[u] is num)
+              ? Text('Blocked ${_dt((((info['blackAt'] as Map?) ?? const {})[u] as num).toInt())}', style: const TextStyle(color: kSub, fontSize: 12))
+              : null,
           trailing: TextButton(
             onPressed: () {
               Navigator.pop(context);
@@ -2788,7 +2823,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           toast(context, 'Most $max ${what.toLowerCase()}s in a room');
           return;
         }
-        await room.update({key: FieldValue.arrayUnion([u]), '$names.$u': d['name'] ?? ''});
+        await room.update({key: FieldValue.arrayUnion([u]), '$names.$u': d['name'] ?? '', '${key}At.$u': DateTime.now().millisecondsSinceEpoch});
         _say('text', '${d['name']} is now $what');
         logMod('made $what', d, room: widget.roomId);
       }
@@ -3442,7 +3477,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _sendPicture() {
     Future<void> go(ImageSource src) async {
       // the whole picture (no crop), any camera; checked for dirty pictures before it goes
-      final bytes = await pickChatPicture(src);
+      final bytes = await pickChatPictureCrop(context, src);
+      if (bytes == null) return; // cancelled
       if (bytes == null) {
         if (mounted) toast(context, 'Could not send this picture - try another one');
         return;
@@ -3552,9 +3588,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
       onLongPress: () => _msgMenu(m), // Copy / Reply / Mention (+ Delete for the owner and room bosses)
       // swipe a message left or right = reply: that person is mentioned and their line is quoted
-      onHorizontalDragEnd: type == 'text' ? (d) {
-        if ((d.primaryVelocity ?? 0).abs() > 250) _reply(m);
-      } : null,
+      child: SwipeReply(
+      // any line from a person (text, gift, picture ...) can be answered
+      onReply: (m['sid'] ?? '').toString().isNotEmpty && (m['sid'] ?? '').toString() != Me.shownId ? () => setState(() => _reply(m)) : null,
       child: Align(
         alignment: Alignment.centerLeft,
         child: Container(
@@ -3601,6 +3637,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   ]),
           ),
         ),
+      ),
       ),
     );
   }

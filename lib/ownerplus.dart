@@ -142,6 +142,21 @@ class _AppControlTabState extends State<AppControlTab> {
         title: const Text('Free gold from games / daily / spin / lucky box (OFF = nobody can take free gold)'),
         onChanged: (v) => _save({'freeGold': v}),
       ),
+      // how many IDs one phone may make (0 = no limit); per phone the owner can allow more in Users
+      ListTile(
+        leading: const Icon(Icons.phone_android_rounded),
+        title: const Text('IDs allowed per phone'),
+        subtitle: Text(((c['idsPerPhone'] as num?) ?? 0) == 0 ? 'No limit' : '${c['idsPerPhone']} ID(s) - more only if you allow that phone'),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+              onPressed: () => _save({'idsPerPhone': (((c['idsPerPhone'] as num?) ?? 0).toInt() - 1).clamp(0, 20)}),
+              icon: const Icon(Icons.remove_circle_outline)),
+          Text('${((c['idsPerPhone'] as num?) ?? 0).toInt()}'),
+          IconButton(
+              onPressed: () => _save({'idsPerPhone': (((c['idsPerPhone'] as num?) ?? 0).toInt() + 1).clamp(0, 20)}),
+              icon: const Icon(Icons.add_circle_outline)),
+        ]),
+      ),
       SwitchListTile(
         value: c['walletOff'] == true,
         title: const Text('Hide gold prices in Wallet'),

@@ -244,6 +244,25 @@ class _BansPageState extends State<BansPage> {
     await _load();
   }
 
+  Future<void> _allow(Map d) async {
+    final ctl = TextEditingController(text: '${d['allow'] ?? (d['ids'] as List).length + 1}');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (x) => AlertDialog(
+        title: Text('IDs allowed on ${d['model']}'),
+        content: TextField(controller: ctl, keyboardType: TextInputType.number, decoration: const InputDecoration(helperText: '0 = no limit')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(x, int.tryParse(ctl.text.trim()) ?? 0), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (n == null) return;
+    final r = await Guard.post('/ban/allow', {'pass': passCtl.text, 'dev': d['dev'], 'n': n});
+    setState(() => note = r['ok'] == true ? 'This phone: ${n == 0 ? 'no limit' : '$n IDs'} allowed' : (r['error'] ?? 'error').toString());
+    await _load();
+  }
+
   Future<void> _role(String id, String role) async {
     final r = await Guard.post('/ban/role', {'pass': passCtl.text, 'id': id, 'role': role});
     setState(() => note = r['ok'] == true
@@ -412,6 +431,16 @@ class _BansPageState extends State<BansPage> {
                         child: Text('ID $id', style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w800)),
                       ),
                     ),
+                  // how many IDs this phone may have - tap to change (you can allow as many as you want)
+                  InkWell(
+                    onTap: () => _allow(d),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white38)),
+                      child: Text(d['allow'] == null ? 'Allowed: default' : (d['allow'] == 0 ? 'Allowed: no limit' : 'Allowed: ${d['allow']} IDs'),
+                          style: const TextStyle(color: kText, fontSize: 11)),
+                    ),
+                  ),
                   if ((d['ids'] as List).length > 1)
                     Text('${(d['ids'] as List).length} IDs on this phone', style: const TextStyle(color: Color(0xFFFF8A65), fontSize: 11, fontWeight: FontWeight.w700)),
                   Text(_ago((d['last'] as num?)?.toInt() ?? 0), style: const TextStyle(color: kSub, fontSize: 12)),

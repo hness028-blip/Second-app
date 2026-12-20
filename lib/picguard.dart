@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'cropper.dart' show cropPicture;
 import 'package:image_picker/image_picker.dart';
 
 import 'chatcheck.dart' show ChatCheckPage;
@@ -141,4 +142,47 @@ String _when(dynamic t) {
   final d = t.toDate();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.day}/${d.month} ${two(d.hour)}:${two(d.minute)}';
+}
+
+
+/// pick a picture for chat, then choose: send the whole picture or crop it first (screenshots too)
+Future<Uint8List?> pickChatPictureCrop(BuildContext context, ImageSource src) async {
+  final bytes = await pickChatPicture(src);
+  if (bytes == null || !context.mounted) return bytes;
+  final crop = await showModalBottomSheet<bool>(
+    context: context,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(10), child: Image.memory(bytes, height: 180, fit: BoxFit.contain)),
+        ListTile(leading: const Icon(Icons.send_rounded), title: const Text('Send whole picture'), onTap: () => Navigator.pop(c, false)),
+        ListTile(leading: const Icon(Icons.crop_rounded), title: const Text('Crop first'), onTap: () => Navigator.pop(c, true)),
+      ]),
+    ),
+  );
+  if (crop == null) return null;
+  if (!crop || !context.mounted) return bytes;
+  double aspect = 1;
+  try {
+    final codec = await ui.instantiateImageCodec(bytes);
+    final fr = await codec.getNextFrame();
+    aspect = fr.image.width / fr.image.height;
+  } catch (_) {}
+  if (!context.mounted) return bytes;
+  // pinch to zoom in on the part you want, drag to move, Done
+  final out = await cropPicture(context, bytes, aspect: aspect, outWidth: 900);
+  if (out == null) return null;
+  // keep it small enough to send
+  var b = out;
+  for (final w in [720, 560, 440]) {
+    if (b.length <= _kMaxBytes) break;
+    try {
+      final codec = await ui.instantiateImageCodec(b, targetWidth: w);
+      final fr = await codec.getNextFrame();
+      final data = await fr.image.toByteData(format: ui.ImageByteFormat.png);
+      if (data != null) b = data.buffer.asUint8List();
+    } catch (_) {
+      break;
+    }
+  }
+  return b;
 }
