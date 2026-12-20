@@ -19,7 +19,7 @@ import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'errlog.dart' show explainError;
 import 'owner.dart' show Owner;
-import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate;
+import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate, coinMoney;
 import 'picguard.dart' show PicReportsPage;
 import 'ui.dart';
 
@@ -660,10 +660,14 @@ class _HisaabPage extends StatefulWidget {
 class _HisaabPageState extends State<_HisaabPage> {
   List log = [], goldlog = [], rs = [];
   String note = 'Loading...', filter = '';
+  double pkr = 185; // his rupee rate (Salary & coin rates page)
 
   @override
   void initState() {
     super.initState();
+    pkrRate().then((v) {
+      if (mounted) setState(() => pkr = v);
+    });
     _load();
   }
 
@@ -710,6 +714,9 @@ class _HisaabPageState extends State<_HisaabPage> {
           _box('Owner ne diye (7 din)', since(l2, 7 * 86400000)),
           _box('Owner ne diye (sab)', _sum(l2)),
         ]),
+        const SizedBox(height: 6),
+        Text('Sab milake: ${_k(_sum(l1) + _sum(l2))} gold = ${coinMoney(_sum(l1) + _sum(l2), pkr)}   (US\$1 = Rs ${pkr.toStringAsFixed(0)})',
+            style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
         Text('Resellers (${rs.length})', style: const TextStyle(fontWeight: FontWeight.w900, color: hkGreen)),
         for (final x in rs)
@@ -724,7 +731,8 @@ class _HisaabPageState extends State<_HisaabPage> {
           ListTile(
             dense: true,
             title: Text('${(x as Map)['rid']} -> ${x['to']} : ${x['n']} gold'),
-            subtitle: Text('${_when((x['at'] as num?)?.toInt() ?? 0)}  ${x['note'] ?? ''}', style: const TextStyle(color: hkDim)),
+            subtitle: Text('${coinMoney(((x['n'] as num?) ?? 0).toInt(), pkr)}  ·  ${_when((x['at'] as num?)?.toInt() ?? 0)}  ${x['note'] ?? ''}',
+                style: const TextStyle(color: hkDim)),
           ),
         const SizedBox(height: 10),
         Text('Owner -> user (${l2.length})', style: const TextStyle(fontWeight: FontWeight.w900, color: hkGreen)),
@@ -732,7 +740,8 @@ class _HisaabPageState extends State<_HisaabPage> {
           ListTile(
             dense: true,
             title: Text('To ${(x as Map)['id']} : ${x['n']} gold'),
-            subtitle: Text(_when((x['at'] as num?)?.toInt() ?? 0), style: const TextStyle(color: hkDim)),
+            subtitle: Text('${coinMoney(((x['n'] as num?) ?? 0).toInt(), pkr)}  ·  ${_when((x['at'] as num?)?.toInt() ?? 0)}',
+                style: const TextStyle(color: hkDim)),
           ),
       ]),
     );
@@ -744,6 +753,8 @@ class _HisaabPageState extends State<_HisaabPage> {
         decoration: BoxDecoration(color: hkPanel, borderRadius: BorderRadius.circular(12)),
         child: Column(children: [
           Text(_k(v), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: hkGreen)),
+          // the money these coins are worth, at his rate
+          Text(coinMoney(v, pkr), textAlign: TextAlign.center, style: const TextStyle(color: hkText, fontSize: 10.5, fontWeight: FontWeight.w700)),
           Text(t, textAlign: TextAlign.center, style: const TextStyle(color: hkDim, fontSize: 11)),
         ]),
       );
