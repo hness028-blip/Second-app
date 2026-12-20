@@ -3066,38 +3066,22 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 Positioned.fill(child: Stack(alignment: Alignment.center, children: fx)),
               ]),
             ),
-            // bottom bar
+            // bottom bar like his reference: a few small round buttons on the left (chat, messages, menu,
+            // and the mic only while you sit on a seat), the gift on the right - nothing else, not crowded
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               child: Row(children: [
-                Expanded(
-                  // tap = typing panel above the keyboard (full width, you see what you write + the chat)
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() => typing = true);
-                      WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
-                    },
-                    child: Container(
-                      height: 36,
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(color: (kVibe ? const Color(0xFF2A0C1A) : const Color(0xFF111B33)).withValues(alpha: 0.35), borderRadius: BorderRadius.circular(24), border: Border.all(color: kGold.withValues(alpha: 0.35))),
-                      child: Row(children: [
-                        const Expanded(child: Text('Say something...', maxLines: 1, style: TextStyle(color: kSub))),
-                        Icon(Icons.send_rounded, color: Skin.s.accent, size: 18),
-                      ]),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _round(Icons.image_rounded, Skin.s.card, _sendPicture),
-                const SizedBox(width: 6),
-                _round(Icons.emoji_emotions_rounded, Skin.s.card, _openEmojis),
-                const SizedBox(width: 6),
+                _round(Icons.chat_bubble_rounded, Skin.s.card, () {
+                  setState(() => typing = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
+                }),
+                const SizedBox(width: 8),
                 // private messages: red count of unread, tap = inbox
                 const PmBell(size: 36),
-                const SizedBox(width: 6),
-                // mic button shows only after sitting on a seat: tap = mute / unmute (never takes a seat by itself)
+                const SizedBox(width: 8),
+                _round(Icons.grid_view_rounded, const Color(0xFF7B3CFF), _openMenu),
+                const SizedBox(width: 8),
+                // mic button shows only after sitting on a seat: tap = mute / unmute
                 if (on) _round(muted ? Icons.mic_off_rounded : Icons.mic_rounded,
                     muted ? kCard2 : _acc, () {
                   if (!on) {
@@ -3112,9 +3096,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     _toggleMute();
                   }
                 }),
-                const SizedBox(width: 6),
-                _round(Icons.grid_view_rounded, const Color(0xFF7B3CFF), _openMenu),
-                const SizedBox(width: 6),
+                const Spacer(),
                 _round(Icons.card_giftcard_rounded, kPink, () => _openGifts()),
               ]),
             ),
@@ -3183,6 +3165,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ),
                   ),
                   Row(children: [
+                    _round(Icons.image_rounded, Skin.s.card, () {
+                      typeFocus.unfocus();
+                      setState(() => typing = false);
+                      _sendPicture();
+                    }),
+                    const SizedBox(width: 6),
+                    _round(Icons.emoji_emotions_rounded, Skin.s.card, () {
+                      typeFocus.unfocus();
+                      setState(() => typing = false);
+                      _openEmojis();
+                    }),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: TextField(
                         controller: ctl,
