@@ -2505,8 +2505,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   boxShadow: [BoxShadow(color: kGold.withValues(alpha: 0.35), blurRadius: 10)])
               : null,
           child: VipBubble(
-            skin: type == 'join' ? '' : (m['bb'] ?? '').toString(),
-            tier: type == 'join' ? 0 : tierOf(m),
+            // the "joined the room" line wears the same bubble as the person's messages (never a black box)
+            skin: (m['bb'] ?? '').toString(),
+            tier: tierOf(m),
             // text, join and gift lines all look the same: DP, name with badges, then the line
             child: (type == 'text' || type == 'join' || type == 'gift')
                 ? Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2524,7 +2525,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                             Flexible(child: Text((m['to'] ?? '') != '' ? '$txt to ${m['to']}' : txt, style: const TextStyle(fontSize: 14, color: kText))),
                           ])
                         else
-                          _mentionText(txt, type == 'join' ? kSub : kText),
+                          _mentionText(txt, kText),
                       ]),
                     ),
                   ])
