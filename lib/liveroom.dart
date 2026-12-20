@@ -619,6 +619,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         _exit();
         return;
       }
+      final tm = (s.data() ?? {})['topMsg'];
+      if (tm is Map && tm['at'] is Timestamp && tm['at'] != (info['topMsg'] is Map ? (info['topMsg'] as Map)['at'] : null)) {
+        Future.delayed(const Duration(seconds: 13), () {
+          if (mounted) setState(() {});
+        });
+      }
       final oldClear = info['chatClear'];
       setState(() => info = s.data() ?? {});
       // chat cleared by the owner / an admin: empty it right away on this phone too
@@ -1049,6 +1055,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           toast(context, on ? 'Owner lock ON - nobody can open or enter this room but you' : 'Owner lock OFF');
         }, state: info['ownerLock'] == true ? 'ON' : 'OFF'),
       // app owner: room-wide tools
+      if (Me.isOwner)
+        MenuItem('Message on top of room', Icons.campaign_outlined, const [Color(0xFFFFC93C), Color(0xFF6A1FC0)], _sendTopMsg),
       if (Me.isOwner)
         MenuItem('Announce to whole app', Icons.campaign_rounded, const [Color(0xFFFFC93C), Color(0xFF6A1FC0)], () => ownerAnnounce(context)),
       if (_boss)
@@ -2008,6 +2016,54 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   int? _mySeatIdx;
   /// my own entry already played locally
   bool _myJoinShown = false;
+  /// owner's message on top of the room
+  bool get _topMsgOn {
+    final t = info['topMsg'];
+    if (t is! Map) return false;
+    final at = t['at'];
+    return at is Timestamp && DateTime.now().difference(at.toDate()).inSeconds < 12 && (t['text'] ?? '').toString().isNotEmpty;
+  }
+
+  Widget _topMsgBar() {
+    final t = info['topMsg'] as Map;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: const LinearGradient(colors: [Color(0xE66A1FC0), Color(0xE6B8860B)]),
+        border: Border.all(color: const Color(0xFFFFE08A)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.campaign_rounded, color: Color(0xFFFFE08A), size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('${t['name'] ?? 'SHUT UP'}: ${t['text']}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _sendTopMsg() async {
+    final ctl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Message on top of the room'),
+        content: TextField(controller: ctl, maxLength: 120, maxLines: 2, decoration: const InputDecoration(hintText: 'Everyone in this room sees it on top')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Show on top')),
+        ],
+      ),
+    );
+    if (ok != true || ctl.text.trim().isEmpty) return;
+    await room.update({'topMsg': {'text': ctl.text.trim(), 'name': Me.name, 'at': FieldValue.serverTimestamp()}}).catchError((_) {});
+    Future.delayed(const Duration(seconds: 13), () {
+      if (mounted) setState(() {});
+    });
+  }
   /// last chat line of each person + when (shown over their mic for 8 s)
   final _said = <String, (String, DateTime)>{};
   /// newest 'someone moved me to another mic' mark already taken
@@ -3409,6 +3465,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 canClose: _boss,
                 onClose: () => room.update({'video': ''}).catchError((_) {}),
               ),
+            // the app owner's message on top of the room (shows for everyone for 12 seconds)
+            if (_topMsgOn) _topMsgBar(),
             WinStrip(key: _winKey, level: roomLevel(info)),
             // seats (effects never cover them)
             ValueListenableBuilder<Set<int>>(
