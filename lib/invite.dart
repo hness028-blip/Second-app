@@ -68,12 +68,12 @@ class _InviteState extends State<_Invite> {
     var ok = 0;
     for (final p in picked.values) {
       final sent = await sendPmTo((p['sid'] ?? '').toString(), (p['name'] ?? '').toString(), (p['pic'] ?? '').toString(), 'invite',
-          'Aao mere room mein: ${widget.title} (Room ID ${widget.roomSid})', {'room': widget.roomId, 'roomSid': widget.roomSid});
+          'Join my room: ${widget.title} (Room ID ${widget.roomSid})', {'room': widget.roomId, 'roomSid': widget.roomSid});
       if (sent) ok++;
     }
     if (!mounted) return;
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$ok logon ko invite chala gaya')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invite sent to $ok people')));
   }
 
   Widget _row(Map<String, dynamic> d) {
@@ -130,7 +130,7 @@ class _InviteState extends State<_Invite> {
                             onSubmitted: (_) => _find(),
                             decoration: InputDecoration(
                                 isDense: true,
-                                hintText: 'User ID likho',
+                                hintText: 'Enter User ID',
                                 filled: true,
                                 fillColor: Colors.white10,
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
@@ -144,7 +144,7 @@ class _InviteState extends State<_Invite> {
                   : l == null
                       ? const Center(child: CircularProgressIndicator())
                       : l.isEmpty
-                          ? Center(child: Text('Koi ${tabs[tab][1]} nahi', style: const TextStyle(color: kSub)))
+                          ? Center(child: Text('No ${tabs[tab][1]}', style: const TextStyle(color: kSub)))
                           : ListView(children: [for (final d in l) _row(d)]),
             ),
             Padding(
@@ -159,7 +159,7 @@ class _InviteState extends State<_Invite> {
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.send_rounded),
-                    label: Text(sending ? 'Bhej rahe hain...' : 'Invite bhejo (${picked.length})'),
+                    label: Text(sending ? 'Sending...' : 'Send invite (${picked.length})'),
                     onPressed: picked.isEmpty || sending ? null : _send,
                   ),
                 ),

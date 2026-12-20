@@ -31,19 +31,19 @@ class ErrLog {
 String explainError(String where, String msg) {
   final m = msg.toLowerCase();
   if (m.contains('limit') || m.contains('quota') || m.contains('1101') || m.contains('daily write')) {
-    return 'Cloudflare free plan ki roz ki had poori - coins/ban server aaj likh nahi pa raha. Raat 7 baje (Toronto) reset hogi, ya Workers Paid (\$5/mahina) le lo.';
+    return 'Cloudflare free plan daily limit reached - the coins/ban server can't write today. It resets at 7 pm (Toronto), or use Workers Paid (\$5/month).';
   }
   if (m.contains('permission') || m.contains('denied')) {
-    return 'Firebase database rules is kaam ko rok rahe hain - Firebase console mein rules dobara paste karne honge.';
+    return 'Firebase database rules are blocking this - paste the rules again in the Firebase console.';
   }
-  if (m.contains('wrong reseller') || m.contains('pin')) return 'Reseller ki ID ya PIN ghalat hai - Control > VIP resellers / Coins mein PIN check karo.';
+  if (m.contains('wrong reseller') || m.contains('pin')) return 'Reseller ID or PIN is wrong - check the PIN in Control > VIP resellers / Coins.';
   if (m.contains('password') || m.contains('403') || m.contains('no"') || m == 'no') return 'Owner password ghalat ya purana - Control mein dobara login karo.';
-  if (m.contains('http 5') || m.contains('502') || m.contains('500')) return 'Server ne andar error diya - thodi der baad dobara try karo; bar bar ho to server ka code dekhna hoga.';
+  if (m.contains('http 5') || m.contains('502') || m.contains('500')) return 'The server had an internal error - try again in a while; if it keeps happening the server code needs a look.';
   if (m.contains('socket') || m.contains('timeout') || m.contains('failed host') || m.contains('network')) {
-    return 'Us phone ka internet kamzor/band tha ya server tak pahunch nahi hui - phone ka net check karo.';
+    return 'That phone's internet was weak/off or couldn't reach the server - check the phone's connection.';
   }
-  if (m.contains('-17') || m.contains('agora')) return 'Awaaz (Agora) ka connection atka - room se nikal kar dobara aane se theek ho jata hai.';
-  if (m.contains('not enough stock')) return 'Reseller ke paas stock khatam - Control se stock do.';
-  if (where.startsWith('crash')) return 'App ke andar ek code error - ye note karke bhejo, agle update mein theek kar dunga.';
-  return 'Naya masla - neeche likha message bhejo, dekh ke theek kar dunga.';
+  if (m.contains('-17') || m.contains('agora')) return 'Voice (Agora) connection got stuck - leaving and re-entering the room fixes it.';
+  if (m.contains('not enough stock')) return 'Reseller is out of stock - give stock from Control.';
+  if (where.startsWith('crash')) return 'A code error inside the app - note it and send it; it will be fixed in the next update.';
+  return 'New problem - send the message below so it can be checked and fixed.';
 }

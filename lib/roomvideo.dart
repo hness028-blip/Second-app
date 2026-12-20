@@ -227,7 +227,7 @@ class _VideoPickerState extends State<_VideoPicker> {
                   minimumSize: const Size.fromHeight(48),
                 ),
                 icon: const Icon(Icons.play_circle_fill_rounded),
-                label: Text(_isVideo ? 'Room mein chalao' : 'Koi video kholo, phir yahan dabao',
+                label: Text(_isVideo ? 'Play in room' : 'Open a video, then tap here',
                     style: const TextStyle(fontWeight: FontWeight.w900)),
                 onPressed: () async {
                   final u = await c.currentUrl() ?? url;

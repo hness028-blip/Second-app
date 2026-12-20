@@ -621,7 +621,7 @@ class RocketPanel extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 10),
-          child: Text('Is hafte room ke gifts: ${fmt(week)}  ·  har Monday naya',
+          child: Text('Room gifts this week: ${fmt(week)}  ·  resets every Monday',
               style: const TextStyle(color: Color(0xFFBFD4FF), fontSize: 12, fontWeight: FontWeight.w700)),
         ),
         Expanded(

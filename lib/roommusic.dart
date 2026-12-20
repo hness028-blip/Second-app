@@ -208,7 +208,7 @@ class _SongFinderState extends State<_SongFinder> {
         height: MediaQuery.of(context).size.height * 0.8,
         child: Column(children: [
           const SizedBox(height: 12),
-          Text(songs == null ? 'Phone mein gaane dhoond rahe hain...' : 'Phone ke gaane (${songs!.length})',
+          Text(songs == null ? 'Searching songs on your phone...' : 'Phone songs (${songs!.length})',
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
@@ -217,7 +217,7 @@ class _SongFinderState extends State<_SongFinder> {
               decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: const Icon(Icons.search_rounded),
-                hintText: 'Gaana dhoondo',
+                hintText: 'Search songs',
                 filled: true,
                 fillColor: Colors.white10,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -228,7 +228,7 @@ class _SongFinderState extends State<_SongFinder> {
             child: songs == null
                 ? const Center(child: CircularProgressIndicator())
                 : list.isEmpty
-                    ? const Center(child: Text('Koi gaana nahi mila (Music permission allow karo)', style: TextStyle(color: kSub)))
+                    ? const Center(child: Text('No songs found (allow Music permission)', style: TextStyle(color: kSub)))
                     : ListView.builder(
                         itemCount: list.length,
                         itemBuilder: (_, i) {
@@ -251,7 +251,7 @@ class _SongFinderState extends State<_SongFinder> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: songs == null || list.isEmpty ? null : () => Navigator.pop(context, list),
-                  child: const Text('Sab add karo'),
+                  child: const Text('Add all'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -274,7 +274,7 @@ class _SongFinderState extends State<_SongFinder> {
 /// Opens the music sheet. [onMic]: only people sitting on a mic can play for the room.
 void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onYouTube}) {
   if (!onMic) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Music chalane ke liye pehle mic pe baitho')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Take a mic first to play music')));
     return;
   }
   RoomMusic._watchEnd();
@@ -293,7 +293,7 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
             const SizedBox(height: 12),
             const Text('Music', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
             const SizedBox(height: 4),
-            Text(RoomMusic.now.isEmpty ? 'Koi gaana nahi chal raha' : RoomMusic.now,
+            Text(RoomMusic.now.isEmpty ? 'No song playing' : RoomMusic.now,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               IconButton(icon: const Icon(Icons.skip_previous_rounded, size: 34), onPressed: RoomMusic.prev),
@@ -331,7 +331,7 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
             Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
               FilledButton.icon(
                 icon: const Icon(Icons.queue_music_rounded),
-                label: const Text('Phone ke sab gaane'),
+                label: const Text('All phone songs'),
                 onPressed: () => _phoneSongs(c),
               ),
               if (onYouTube != null)
@@ -385,7 +385,7 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
             const Divider(color: Colors.white12),
             Expanded(
               child: RoomMusic.list.isEmpty
-                  ? const Center(child: Text('Gaane add karo - poora room sunega', style: TextStyle(color: kSub)))
+                  ? const Center(child: Text('Add songs - the whole room will hear them', style: TextStyle(color: kSub)))
                   : ListView.builder(
                       itemCount: RoomMusic.list.length,
                       itemBuilder: (_, i) => ListTile(

@@ -108,25 +108,25 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
             },
           ),
         ),
-        section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'ID likho, coins bhejo ya wapas lo',
+        section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'Enter an ID, send or take back coins',
             () => _open('Send coins', _CoinsBox(pass: p))),
-        section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'ID likho, phir Reseller, Admin, BD... chuno',
+        section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'Enter an ID, then pick Reseller, Admin, BD...',
             () => _open('Give power', _PowerBox(pass: p))),
-        section(Icons.diamond_rounded, const Color(0xFFE2408A), 'VIP / SVIP', 'ID likho, VIP1-8 ya SVIP1-8 do (30 din) ya hatao',
+        section(Icons.diamond_rounded, const Color(0xFFE2408A), 'VIP / SVIP', 'Enter an ID, give VIP1-8 or SVIP1-8 (30 days) or remove',
             () => _open('VIP / SVIP', _VipBox(pass: p))),
-        section(Icons.block_rounded, const Color(0xFFD9443B), 'Block / Unblock', 'ID ya us ke phones block karo',
+        section(Icons.block_rounded, const Color(0xFFD9443B), 'Block / Unblock', 'Block an ID or its phones',
             () => _open('Block / Unblock', _BlockBox(pass: p))),
-        section(Icons.point_of_sale_rounded, const Color(0xFF2E9E6B), 'Resellers', 'Stock, PIN, freeze, wapas lo, log',
+        section(Icons.point_of_sale_rounded, const Color(0xFF2E9E6B), 'Resellers', 'Stock, PIN, freeze, take back, log',
             () => _open('Resellers', ResellerTab(pass: p))),
-        section(Icons.payments_rounded, const Color(0xFF3B82F6), 'Salaries', 'Staff ki salary (US\$), paid mark karo',
+        section(Icons.payments_rounded, const Color(0xFF3B82F6), 'Salaries', 'Staff salary (US\$), mark as paid',
             () => _open('Salaries', SalaryTab(pass: p))),
         section(Icons.tune_rounded, const Color(0xFF8B5CF6), 'App control', 'Games, gifts on/off, notice, maintenance, WhatsApp',
             () => _open('App control', AppControlTab(pass: p))),
-        section(Icons.no_photography_rounded, const Color(0xFFE04848), 'Dirty pictures', 'Kis ID ne gandi picture bhejne ki koshish ki (room / PM)',
+        section(Icons.no_photography_rounded, const Color(0xFFE04848), 'Dirty pictures', 'IDs that tried to send dirty pictures (room / PM)',
             () => _open('Dirty pictures', const PicReportsPage())),
-        section(Icons.forum_rounded, const Color(0xFF0EA5E9), 'Check chats', 'Complaint wali ID likho, us ke PM parho (sirf parhna)',
+        section(Icons.forum_rounded, const Color(0xFF0EA5E9), 'Check chats', 'Enter the reported ID and read its PMs (read only)',
             () => _open('Check chats', const ChatCheckPage())),
-        section(Icons.groups_rounded, const Color(0xFF64748B), 'Staff list & phones', 'Sab staff, naye phones, host requests',
+        section(Icons.groups_rounded, const Color(0xFF64748B), 'Staff list & phones', 'All staff, new phones, host requests',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => BansPage(pass: p)))),
       ]),
     );
@@ -153,7 +153,7 @@ abstract class _IdBoxState<T extends StatefulWidget> extends State<T> {
   Future<void> run(String path, Map<String, dynamic> body, String okText) async {
     final who = id.text.trim();
     if (who.isEmpty) {
-      setState(() => note = 'Pehle ID likho');
+      setState(() => note = 'Enter an ID first');
       return;
     }
     setState(() => busy = true);
@@ -228,17 +228,17 @@ class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
   void _go(int sign) {
     final n = int.tryParse(amt.text.replaceAll(',', '').trim()) ?? 0;
     if (n <= 0) {
-      setState(() => note = 'Kitne coins? number likho');
+      setState(() => note = 'How many coins? Enter a number');
       return;
     }
     if (toReseller) {
       // reseller stock: the reseller then sells from it (every send is logged)
       run('/ban/rstock', {'rid': id.text.trim(), 'add': n * sign},
-          sign > 0 ? '$n coins reseller ${id.text.trim()} ke stock mein daal diye  (${coinMoney(n, pkr)})' : '$n coins reseller ke stock se wapas le liye  (${coinMoney(n, pkr)})');
+          sign > 0 ? '$n coins added to reseller ${id.text.trim()}'s stock  (${coinMoney(n, pkr)})' : '$n coins taken back from the reseller's stock  (${coinMoney(n, pkr)})');
       return;
     }
     final money = coinMoney(n, pkr);
-    run('/ban/gold', {'gold': n * sign}, sign > 0 ? '$n coins bhej diye ID ${id.text.trim()} ko  ($money)' : '$n coins wapas le liye  ($money)');
+    run('/ban/gold', {'gold': n * sign}, sign > 0 ? '$n coins sent to ID ${id.text.trim()}  ($money)' : '$n coins taken back  ($money)');
   }
 
   @override
@@ -261,7 +261,7 @@ class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
           if (c <= 0) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Ye coins = ${coinMoney(c, pkr)}   (US\$1 = Rs ${pkr.toStringAsFixed(0)})',
+            child: Text('These coins = ${coinMoney(c, pkr)}   (US\$1 = Rs ${pkr.toStringAsFixed(0)})',
                 style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 15)),
           );
         }),
@@ -296,11 +296,11 @@ class _PowerBoxState extends _IdBoxState<_PowerBox> {
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
         ...head(),
-        const Text('Kaunsi power deni hai? (us ke neeche wali sab powers khud on ho jayengi)', style: TextStyle(color: kSub)),
+        const Text('Which power to give? (all powers below it turn on automatically)', style: TextStyle(color: kSub)),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final r in kStaffRoles)
-            FilledButton.tonal(onPressed: () => run('/ban/role', {'role': r}, 'ID ${id.text.trim()} ab $r hai'), child: Text(r)),
+            FilledButton.tonal(onPressed: () => run('/ban/role', {'role': r}, 'ID ${id.text.trim()} is now $r'), child: Text(r)),
         ]),
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -330,17 +330,17 @@ class _VipBoxState extends _IdBoxState<_VipBox> {
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var v = 1; v <= 8; v++)
-            FilledButton.tonal(onPressed: () => run('/ban/vip', {'vip': v, 'svip': 0, 'days': 30}, 'VIP$v de diya'), child: Text('VIP$v')),
+            FilledButton.tonal(onPressed: () => run('/ban/vip', {'vip': v, 'svip': 0, 'days': 30}, 'VIP$v given'), child: Text('VIP$v')),
         ]),
         const SizedBox(height: 12),
         const Text('SVIP (30 din)', style: TextStyle(color: kSub)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var v = 1; v <= 8; v++)
-            FilledButton.tonal(onPressed: () => run('/ban/vip', {'vip': 0, 'svip': v, 'days': 30}, 'SVIP$v de diya'), child: Text('SVIP$v')),
+            FilledButton.tonal(onPressed: () => run('/ban/vip', {'vip': 0, 'svip': v, 'days': 30}, 'SVIP$v given'), child: Text('SVIP$v')),
         ]),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: () => run('/ban/vip', {'vip': 0, 'svip': 0}, 'VIP/SVIP hata diya'), child: const Text('Remove VIP / SVIP')),
+        OutlinedButton(onPressed: () => run('/ban/vip', {'vip': 0, 'svip': 0}, 'VIP/SVIP removed'), child: const Text('Remove VIP / SVIP')),
         foot(),
       ]);
 }

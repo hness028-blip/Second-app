@@ -529,11 +529,11 @@ class _RocketTriggersState extends State<RocketTriggers> with SingleTickerProvid
 
   Future<void> _open(int i) async {
     if (widget.week < kRocket4Goal[i]) {
-      toastBox(context, 'Room ke gifts ${_n(kRocket4Goal[i])} hone par ye box khulega');
+      toastBox(context, 'This box opens when room gifts reach ${_n(kRocket4Goal[i])}');
       return;
     }
     if (opened.contains(i)) {
-      toastBox(context, 'Is hafte khol liya - Monday ko phir milega');
+      toastBox(context, 'Opened this week - available again on Monday');
       return;
     }
     // a rocket box gives EVERYTHING shown inside it

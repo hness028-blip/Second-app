@@ -715,7 +715,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       [Icons.support_agent_rounded, 'BD center', kChain.containsKey(Me.role) ? const MyTeamPage() : const _BdCenterPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
-      [Icons.account_balance_rounded, 'Salary account (weekly salary yahan aayegi)', const _PayoutPage()],
+      [Icons.account_balance_rounded, 'Salary account (weekly salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
       [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
       [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
@@ -3054,7 +3054,7 @@ class _PayoutPageState extends State<_PayoutPage> {
 
   Future<void> _save() async {
     if (acc.text.trim().isEmpty) {
-      setState(() => note = 'Number / account likho');
+      setState(() => note = 'Enter number / account');
       return;
     }
     setState(() => busy = true);
@@ -3075,7 +3075,7 @@ class _PayoutPageState extends State<_PayoutPage> {
   Widget build(BuildContext context) => page(
         'Salary account',
         ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Host ho? Har hafte ki salary kahan bhejni hai, yahan likho. Sirf owner dekh sakta hai.',
+          const Text('Are you a host? Enter where your weekly salary should be sent. Only the owner can see this.',
               style: TextStyle(color: kSub)),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -3091,7 +3091,7 @@ class _PayoutPageState extends State<_PayoutPage> {
                 filled: true),
           ),
           const SizedBox(height: 10),
-          TextField(controller: holder, decoration: const InputDecoration(labelText: 'Account kis ke naam pe hai', filled: true)),
+          TextField(controller: holder, decoration: const InputDecoration(labelText: 'Account holder name', filled: true)),
           const SizedBox(height: 16),
           FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving...' : 'Save')),
           if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(note, style: const TextStyle(color: kGold))),
