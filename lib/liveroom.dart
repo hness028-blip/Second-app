@@ -1250,29 +1250,31 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return null;
   }
 
-  /// small shiny logo for room powers (owner gold crown, admin mint shield, supervisor purple star)
-  Widget _roomRoleLogo(String r) {
-    final cols = r == 'Owner'
-        ? const [Color(0xFFFFE08A), Color(0xFFE0A100)]
-        : r == 'Admin'
-            ? const [Color(0xFF7DFFD8), Color(0xFF12A487)]
-            : const [Color(0xFFD9A8FF), Color(0xFF7B3CFF)];
-    final ic = r == 'Owner' ? Icons.workspace_premium_rounded : (r == 'Admin' ? Icons.shield_rounded : Icons.star_rounded);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(3, 1, 5, 1),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: cols),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white70, width: 0.8),
-        boxShadow: [BoxShadow(color: cols.last.withValues(alpha: 0.6), blurRadius: 5)],
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(ic, size: 10, color: Colors.white),
-        const SizedBox(width: 1),
-        Text(r, style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.white)),
-      ]),
-    );
-  }
+  /// small shiny gem badge for the room power (owner / admin / supervisor), shown after the name
+  Widget _roomRoleLogo(String r) => RoleGem(r);
+
+  /// the room announcement as the first chat line
+  Widget _noticeLine(String note) => Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(colors: [Color(0xCC3A1C5E), Color(0xCC1C2A5E)]),
+            border: Border.all(color: kGold.withValues(alpha: 0.8), width: 1),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.campaign_rounded, size: 16, color: kGold),
+              SizedBox(width: 4),
+              Text('Announcement', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 12.5)),
+            ]),
+            const SizedBox(height: 3),
+            Text(note, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.3)),
+          ]),
+        ),
+      );
 
   /// Video: room owner / admin puts a YouTube (or any video) link; everyone in the room gets a Watch button
   Future<void> _shareVideo() async {
@@ -1399,8 +1401,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   return ListTile(
                     leading: Avatar((m['name'] ?? '?').toString(), pic: (m['pic'] ?? '').toString(), size: 42),
                     title: Row(children: [
-                      if (_roomRole(m) != null) ...[_roomRoleLogo(_roomRole(m)!), const SizedBox(width: 4)],
                       Flexible(child: ShinyName((m['name'] ?? '').toString(), tier: tierOf(m), size: 16)),
+                      if (_roomRole(m) != null) ...[const SizedBox(width: 4), _roomRoleLogo(_roomRole(m)!)],
                     ]),
                     subtitle: Text('ID ${m['sid'] ?? ''}${onSeat ? '  ·  on mic' : ''}', style: const TextStyle(color: kSub, fontSize: 12)),
                     onTap: () {
@@ -2607,9 +2609,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     // just the name, no box behind it
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       // room power logo before the name: room owner / admin / supervisor
-                      if (_roomRole(d) != null) ...[_roomRoleLogo(_roomRole(d)!), const SizedBox(width: 3)],
                       ShinyName((d['name'] ?? '').toString(),
                           tier: (d['sid'] ?? '').toString() == '143' ? 18 : tierOf(d), size: 15, special: isSpecialId(d), roleCols: roleShine(d), royal: false),
+                      if (_roomRole(d) != null) ...[const SizedBox(width: 3), _roomRoleLogo(_roomRole(d)!)],
                     ]),
                   ),
                 )
@@ -2697,8 +2699,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 30, ring: false)),
                 const SizedBox(width: 6),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  if (_roomRole(m) != null) Padding(padding: const EdgeInsets.only(bottom: 2), child: _roomRoleLogo(_roomRole(m)!)),
-                  badgeName(m),
+                  badgeName(m, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
                   const SizedBox(height: 4),
                   // the picture pops in with a little bounce; tap to see it big
                   TweenAnimationBuilder<double>(
@@ -2760,8 +2761,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        if (_roomRole(m) != null) Padding(padding: const EdgeInsets.only(bottom: 2), child: _roomRoleLogo(_roomRole(m)!)),
-                  badgeName(m),
+                  badgeName(m, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
                         const SizedBox(height: 4),
                         if (type == 'gift')
                           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -3009,12 +3009,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                             : _chatTab == 'Gifts'
                                 ? msgs.where((m) => m['type'] == 'gift').toList()
                                 : msgs;
+                        // the room announcement is the first line of the chat (right under the mics) when you come in
+                        final note = (info['notice'] ?? '').toString().trim();
+                        final hasNote = note.isNotEmpty && _chatTab == 'All';
+                        final cnt = shown.length > 40 ? 40 : shown.length;
                         return ListView.builder(
                           reverse: true,
                           padding: const EdgeInsets.fromLTRB(8, 30, 4, 4),
-                          itemCount: shown.length > 40 ? 40 : shown.length,
-                          itemBuilder: (_, i) => Transform.scale(
-                              scale: 0.94, alignment: Alignment.centerLeft, child: _msg(shown[shown.length - 1 - i])),
+                          itemCount: cnt + (hasNote ? 1 : 0),
+                          itemBuilder: (_, i) => i == cnt
+                              ? _noticeLine(note)
+                              : Transform.scale(
+                                  scale: 0.94, alignment: Alignment.centerLeft, child: _msg(shown[shown.length - 1 - i])),
                         );
                       }),
                     ),
@@ -3362,4 +3368,75 @@ class _SlideLineState extends State<SlideLine> {
         physics: const NeverScrollableScrollPhysics(),
         child: widget.child,
       );
+}
+
+/// Room power badge: a little gem plate (gradient, white edge, glow) with a light sweeping over it
+class RoleGem extends StatefulWidget {
+  final String role;
+  const RoleGem(this.role, {super.key});
+  @override
+  State<RoleGem> createState() => _RoleGemState();
+}
+
+class _RoleGemState extends State<RoleGem> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.role;
+    final cols = r == 'Owner'
+        ? const [Color(0xFFFFF1B0), Color(0xFFF5B800), Color(0xFFB87300)]
+        : r == 'Admin'
+            ? const [Color(0xFFB8FFF0), Color(0xFF19C9A0), Color(0xFF0B7A62)]
+            : const [Color(0xFFF0D2FF), Color(0xFF9A4DFF), Color(0xFF5517B8)];
+    final ic = r == 'Owner' ? Icons.workspace_premium_rounded : (r == 'Admin' ? Icons.shield_rounded : Icons.star_rounded);
+    final plate = Container(
+      height: 17,
+      padding: const EdgeInsets.fromLTRB(2, 0, 6, 0),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cols),
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(9), right: Radius.circular(5)),
+        border: Border.all(color: Colors.white, width: 0.9),
+        boxShadow: [BoxShadow(color: cols[1].withValues(alpha: 0.7), blurRadius: 6)],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 13,
+          height: 13,
+          decoration: BoxDecoration(
+              shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.28), border: Border.all(color: Colors.white70, width: 0.6)),
+          child: Icon(ic, size: 9.5, color: Colors.white),
+        ),
+        const SizedBox(width: 2),
+        Text(r,
+            style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+                letterSpacing: 0.2,
+                shadows: [Shadow(color: Colors.black45, blurRadius: 2, offset: Offset(0, 0.6))])),
+      ]),
+    );
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, child) {
+        final t = a.value * 3 - 1;
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (rc) => LinearGradient(
+            begin: Alignment(t - 0.35, -1),
+            end: Alignment(t + 0.35, 1),
+            colors: const [Color(0x00FFFFFF), Color(0x99FFFFFF), Color(0x00FFFFFF)],
+          ).createShader(rc),
+          child: child,
+        );
+      },
+      child: plate,
+    );
+  }
 }

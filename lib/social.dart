@@ -416,14 +416,20 @@ class _ShinyIdState extends State<ShinyId> with SingleTickerProviderStateMixin {
 
 /// Name on top, then the badge row like the big apps: wealth level, receiving level,
 /// family plate, VIP/SVIP, then the shiny role badges (Owner, Seller, BD, Agency...).
-Widget badgeName(Map<String, dynamic> d, {double size = 16}) {
+Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
   final tier = tierOf(d);
   final c = tier > 10 ? const Color(0xFFFF8AC6) : (tier > 0 ? vipColors(tier).first : kGold);
   final fam = (d['fam'] ?? '').toString();
   final wl = (d['wl'] is num) ? (d['wl'] as num).toInt() : 1;
   final cl = (d['cl'] is num) ? (d['cl'] as num).toInt() : 1;
   return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-    ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
+    after == null
+        ? ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d))
+        // name first, then the room power badge right after it on the same line
+        : Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 2, children: [
+            ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
+            after,
+          ]),
     const SizedBox(height: 3),
     // every badge the same height, in one even line that simply continues on the next line
     Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 4, children: [
