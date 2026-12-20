@@ -144,34 +144,55 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
               // win bar: name, gift, +coins
               if (widget.won > 0) {
                 final slide = Curves.easeOutBack.transform(((t - 0.15) / 0.25).clamp(0.0, 1.0));
+                // slim, centred golden win pill (smaller than before): gift pic, name, gift xN, +coins
                 kids.add(Positioned(
-                  left: 10 - (1 - slide) * w,
-                  right: 10 + (1 - slide) * w,
-                  top: h * 0.58,
-                  child: Opacity(
-                    opacity: out.clamp(0.0, 1.0),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        gradient: const LinearGradient(colors: [Color(0xEE00BCD4), Color(0xEE7C4DFF)]),
-                        border: Border.all(color: const Color(0xFFFFE08A), width: 1.4),
-                      ),
-                      child: Row(children: [
-                        Expanded(
-                          child: Text('${widget.name}  ${widget.gift.name} x${widget.count}',
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  left: 0,
+                  right: 0,
+                  top: h * 0.6,
+                  child: Center(
+                    child: Transform.translate(
+                      offset: Offset(-(1 - slide) * w, 0),
+                      child: Opacity(
+                        opacity: out.clamp(0.0, 1.0),
+                        child: Container(
+                          constraints: BoxConstraints(maxWidth: w * 0.78),
+                          padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            gradient: const LinearGradient(colors: [Color(0xFFD50000), Color(0xFFFF6D00)]),
+                            borderRadius: BorderRadius.circular(20),
+                            gradient: const LinearGradient(colors: [Color(0xE63A1C00), Color(0xE67A3E00), Color(0xE63A1C00)]),
+                            border: Border.all(color: const Color(0xFFFFD54F), width: 1),
+                            boxShadow: const [BoxShadow(color: Color(0x88FFB300), blurRadius: 12)],
                           ),
-                          child: Text('+${fmt(widget.won)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFFFFF59D))),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox(width: 26, height: 26, child: giftPic(widget.gift, 26)),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(text: '${widget.name} ', style: const TextStyle(color: Color(0xFFFFE9A8), fontWeight: FontWeight.w800)),
+                                  TextSpan(text: 'x${widget.count}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                                ]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                gradient: const LinearGradient(colors: [Color(0xFFFFF59D), Color(0xFFFFC107), Color(0xFFFF8F00)]),
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.monetization_on_rounded, size: 13, color: Color(0xFF6D3B00)),
+                                const SizedBox(width: 2),
+                                Text('+${fmt(widget.won)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF5A2E00))),
+                              ]),
+                            ),
+                          ]),
                         ),
-                      ]),
+                      ),
                     ),
                   ),
                 ));
