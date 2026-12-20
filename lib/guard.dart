@@ -1,6 +1,7 @@
 // Device + ID blocks. The app reports this phone to the server on start and every
 // 2 minutes; a blocked phone (or blocked ID) gets a lock screen. A blocked phone
 // can't be used with ANY other ID either. Owner page: Owner > Devices & bans.
+import 'cpreq.dart' show CpReq;
 import 'dart:async';
 import 'errlog.dart';
 import 'dart:convert';
@@ -61,6 +62,7 @@ class Guard {
 
   static bool _checking = false; // never two checks at once (sent gold must be counted only once)
   static Future<void> check() async {
+    CpReq.start(); // CP card requests reach me anywhere in the app
     if (_checking) return;
     _checking = true;
     try {

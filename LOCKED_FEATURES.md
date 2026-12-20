@@ -51,3 +51,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - SVIP opens by playing (SVIP1 3.2M ... SVIP8 500M), VIP by buying; SVIP ladder, Hide SVIP badge switch
 - Shiny level line on top of the gift panel; every progress bar shines (ShinyLevelBar)
 - Chat badges: sending level bigger than receiving, family badge visible
+- CP card = request: love card on everyone's screen, other person Accept / Reject anywhere in the app, card back on Reject; only ONE love (Couple) CP, other CP types unlimited
+- Rocket box opened = rocket rain for everyone in the room; mic blinks while that person plays music; bubble corner medal per VIP/SVIP level

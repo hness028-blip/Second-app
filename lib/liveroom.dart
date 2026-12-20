@@ -32,6 +32,7 @@ import 'roommusic.dart';
 import 'dm.dart' show PmBell, PmPopup;
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
+import 'cpreq.dart' show CpReq, CpLoveCard, hasLoveCp;
 import 'gifts100.dart' show luckyRoll;
 import 'gamesbox.dart' show GamesTile, openGamesBox, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
@@ -665,6 +666,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (mounted) setState(() {});
     }
     RoomMusic.tick.addListener(musicMark);
+    // I accept a CP card while in this room: everyone sees the CP celebration
+    CpReq.onAccepted = (req) {
+      if (!mounted) return;
+      _say('cp', '${req['fromName'] ?? ''} and ${Me.name} are now ${req['type'] ?? 'Couple'} CP!',
+          {'target': (req['from'] ?? '').toString(), 'targetName': (req['fromName'] ?? '').toString(), 'cpType': (req['type'] ?? 'Couple').toString(), 'cpWith': Me.name});
+    };
     _musicMarkOff = () => RoomMusic.tick.removeListener(musicMark);
     subs.add(seatsCol.snapshots().listen((q) {
       if (!mounted) return;
@@ -1740,6 +1747,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (m['type'] == 'gift') _playGift(m);
       if (m['type'] == 'join' && !(m['uid'] == myUid && _myJoinShown)) _playJoin(m);
       // a CP card was played on me: I get the CP too (both sides), celebration for everyone
+      // a CP card was played: the love card shows on everyone's screen while the other person decides
+      if (m['type'] == 'cpreq') {
+        late Widget lc;
+        lc = CpLoveCard(
+          key: ValueKey('cpq${fxKey++}'),
+          fromName: (m['name'] ?? '').toString(), fromPic: (m['pic'] ?? '').toString(),
+          toName: (m['targetName'] ?? '').toString(), toPic: (m['targetPic'] ?? '').toString(),
+          type: (m['cpType'] ?? 'Couple').toString(),
+          onDone: () {
+            if (mounted) setState(() => luckyFx.remove(lc));
+          },
+        );
+        setState(() => luckyFx.add(lc));
+      }
       if (m['type'] == 'cp') {
         if (m['target'] == myUid && (m['cpWith'] ?? '').toString().isNotEmpty) {
           Me.cps[(m['cpWith']).toString()] = (m['cpType'] ?? 'Couple').toString();
@@ -1763,15 +1784,28 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   final _winKey = GlobalKey<WinStripState>();
-  /// Play a CP card from the gift panel's Bag: both people get the CP, everyone sees the celebration.
+  /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
+  /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
+  /// Only ONE love (Couple) CP each; Brother / Sister / Best Friend ... are unlimited.
   Future<void> _playCpCard(List<Object> card, Map<String, dynamic> to) async {
     final key = card[0] as String, type = card[5] as String;
     if (Me.cards(key) <= 0) return;
     final name = (to['name'] ?? '').toString();
-    Me.bag[key] = Me.cards(key) - 1;
-    Me.cps[name] = type;
+    if (type == 'Couple' && hasLoveCp()) {
+      toast(context, 'You already have a love CP - only one love CP is allowed');
+      return;
+    }
+    if (Me.cps[name] == type) {
+      toast(context, 'You are already $type CP with $name');
+      return;
+    }
+    Me.bag[key] = Me.cards(key) - 1; // given back if they say no
     await Me.save();
-    await _say('cp', '${Me.name} and $name are now $type CP!', {'target': (to['uid'] ?? '').toString(), 'targetName': name, 'cpType': type, 'cpWith': Me.name});
+    await CpReq.send(toUid: (to['uid'] ?? '').toString(), toName: name, type: type, card: key);
+    await _say('cpreq', '${Me.name} sent a $type CP card to $name', {
+      'target': (to['uid'] ?? '').toString(), 'targetName': name, 'targetPic': (to['pic'] ?? '').toString(), 'cpType': type,
+    });
+    if (mounted) toast(context, 'CP card sent - waiting for $name to accept');
   }
 
   String _lastGift = '';
@@ -3098,6 +3132,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   @override
   void dispose() {
     _musicMarkOff?.call();
+    CpReq.onAccepted = null;
     if (WorldGifts.toStrip != null) WorldGifts.toStrip = null;
     cardMentionHook = null;
     if (Updater.inRoom == widget.roomId && MiniRoom.roomId != widget.roomId) Updater.inRoom = '';
