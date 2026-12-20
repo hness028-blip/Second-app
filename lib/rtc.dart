@@ -185,7 +185,10 @@ class Rtc {
       final token = await _token(ch, uid);
       await e.disableVideo();
       await e.enableAudio();
-      await e.enableLocalAudio(onSeat); // only people on a seat open the mic; listeners never hold it
+      // the phone's mic is held ONLY while I'm on a seat AND unmuted - a new seat starts muted, so
+      // WhatsApp voice notes / calls / other apps keep their mic while I sit muted in a room
+      await e.enableLocalAudio(onSeat && !micMuted);
+      await e.muteLocalAudioStream(micMuted);
       await e.setDefaultAudioRouteToSpeakerphone(true);
       video = false;
       channel = ch;

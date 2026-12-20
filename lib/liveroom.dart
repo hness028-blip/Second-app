@@ -1687,7 +1687,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     final old = mySeat;
     // a new seat always starts with the mic OFF - the person taps the mic to talk (never unmuted by itself)
-    if (old == null) muted = true;
+    if (old == null) {
+      muted = true;
+      Rtc.micMuted = true; // the voice engine also starts with the phone's mic released
+    }
     try {
       // voice not joined yet (or it dropped)? join now straight as a speaker
       if (Rtc.channel != 'room_${widget.roomId}') {
