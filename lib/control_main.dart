@@ -203,6 +203,8 @@ class _GateState extends State<_Gate> {
 }
 
 // ------------------------------------------------------------------ salary + coin rates (his plan, 19 Dec 2026)
+const _posterBase = 'https://raw.githubusercontent.com/hness028-blip/Second-app/main/posters/';
+
 class _RatesPage extends StatefulWidget {
   const _RatesPage();
   @override
@@ -312,6 +314,27 @@ class _RatesPageState extends State<_RatesPage> {
         ]),
         const SizedBox(height: 10),
         const Text('Asal bachat dono ke beech: kuch gifts hosts ko jaate hain, kuch aam users ko.', style: TextStyle(color: hkDim, fontSize: 12)),
+        // the pictures he sends to hosts / buyers (kept in the public repo, not inside the app)
+        head('Logon ko bhejne wali tasveerein'),
+        for (final f in const ['Second-salary-simple', 'Mehfil-salary-simple', 'Second-coins-simple', 'Mehfil-coins-simple'])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(f.replaceAll('-', ' '), style: const TextStyle(color: hkText, fontWeight: FontWeight.w700))),
+                IconButton(
+                  tooltip: 'Kholo / share / save',
+                  icon: const Icon(Icons.open_in_new_rounded, color: hkGreen),
+                  onPressed: () => launchUrl(Uri.parse('$_posterBase$f.png'), mode: LaunchMode.externalApplication),
+                ),
+              ]),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.network('$_posterBase$f.png',
+                    errorBuilder: (_, __, ___) => const Text('Tasveer load nahi hui (internet?)', style: TextStyle(color: hkDim))),
+              ),
+            ]),
+          ),
       ]);
 }
 
