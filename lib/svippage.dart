@@ -345,6 +345,8 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                 Center(child: HoleFrame(key: ValueKey(fr), frame: fr, size: math.min(w * 0.72, 300), child: dp)),
                 const SizedBox(height: 4),
                 Center(child: nm(myName, 32)),
+                // my level line, like the Room Level bar: VIP = gold bought towards the next VIP, SVIP = days left
+                _LevelLine(vip: vip),
                 if (vip)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -718,6 +720,67 @@ class _StripLoopState extends State<_StripLoop> {
           if (mounted) setState(() => k++);
         },
       ),
+    );
+  }
+}
+
+/// "Lv.3 ━━━━━━━━──── Lv.4" with what is left, like the Room Level bar
+class _LevelLine extends StatelessWidget {
+  final bool vip;
+  const _LevelLine({required this.vip});
+
+  @override
+  Widget build(BuildContext context) {
+    late final int cur;
+    late final double v;
+    late final String left;
+    if (vip) {
+      cur = Me.vipFromBought(Me.bought);
+      final steps = Me.vipSteps;
+      if (Me.isOwner || cur >= 8) {
+        v = 1;
+        left = 'Top level reached';
+      } else {
+        final from = cur == 0 ? 0 : steps[cur - 1], to = steps[cur];
+        v = ((Me.bought - from) / (to - from)).clamp(0.0, 1.0);
+        final need = to - Me.bought;
+        left = '${need >= 1000 ? '${(need / 1000).toStringAsFixed(1)}K' : need} gold left to VIP${cur + 1}';
+      }
+    } else {
+      cur = Me.svipNow;
+      final days = ((Me.svipUntil - nowSec()) / 86400).ceil().clamp(0, 30);
+      v = Me.isOwner ? 1 : days / 30;
+      left = Me.isOwner ? 'Forever' : (cur == 0 ? 'No SVIP yet' : '$days days left');
+    }
+    final tag = vip ? 'VIP' : 'SVIP';
+    final next = vip ? (cur >= 8 ? 8 : cur + 1) : cur;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
+      child: Column(children: [
+        Row(children: [
+          Text('$tag$cur', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFFFD45E))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Stack(children: [
+                Container(height: 9, color: Colors.white12),
+                FractionallySizedBox(
+                  widthFactor: v,
+                  child: Container(
+                    height: 9,
+                    decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFFB300), Color(0xFFFFE08A)])),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(vip ? '$tag$next' : '30d', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFFFD45E))),
+        ]),
+        const SizedBox(height: 3),
+        Text(left, style: const TextStyle(color: Color(0xFFFF8A65), fontSize: 12.5, fontWeight: FontWeight.w700)),
+      ]),
     );
   }
 }
