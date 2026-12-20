@@ -143,27 +143,26 @@ class _LiveDashboardPageState extends State<LiveDashboardPage> {
   Future<void> _load() async {
     setState(() => busy = true);
     try {
-      final q = await FirebaseFirestore.instance.collectionGroup('here').get();
+      // every room's own "here" list (the all-rooms search is not allowed by the server rules)
+      final rq = await Cloud.db.collection('rooms').limit(400).get();
       final cut = DateTime.now().subtract(const Duration(minutes: 5));
       final per = <String, int>{};
-      final ref = <String, DocumentReference>{};
-      for (final d in q.docs) {
-        final at = d.data()['at'];
-        if (at is Timestamp && at.toDate().isBefore(cut)) continue;
-        final r = d.reference.parent.parent;
-        if (r == null || r.parent.id != (kVibe ? 'v_rooms' : 'rooms')) continue;
-        per[r.id] = (per[r.id] ?? 0) + 1;
-        ref[r.id] = r;
-      }
       final out = <(String, String, int)>[];
-      for (final e in per.entries) {
-        var title = e.key;
+      await Future.wait(rq.docs.map((r) async {
         try {
-          final s = await ref[e.key]!.get();
-          title = ((s.data() as Map?)?['title'] ?? e.key).toString();
+          final h = await r.reference.collection('here').get();
+          var n = 0;
+          for (final d in h.docs) {
+            final at = d.data()['at'];
+            if (at is Timestamp && at.toDate().isBefore(cut)) continue;
+            n++;
+          }
+          if (n > 0) {
+            per[r.id] = n;
+            out.add((r.id, '${(r.data()['title'] ?? r.id)}  (ID ${r.data()['sid'] ?? ''})', n));
+          }
         } catch (_) {}
-        out.add((e.key, title, e.value));
-      }
+      }));
       out.sort((a, b) => b.$3.compareTo(a.$3));
       setState(() {
         rooms = out;
@@ -279,33 +278,8 @@ class AllBlocksPage extends StatelessWidget {
             bottom: const TabBar(tabs: [Tab(text: 'Rooms (every room)'), Tab(text: 'App (whole app)')]),
           ),
           body: TabBarView(children: [
-            // every room: kicked out, blocked, mic off, taken off mic - who did it, to whom, which room, when
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: Cloud.db.collection('modlog').orderBy('at', descending: true).limit(500).snapshots(),
-              builder: (_, s) {
-                final docs = (s.data?.docs ?? const []).where((r) {
-                  final a = (r.data()['action'] ?? '').toString().toLowerCase();
-                  return _roomWords.any(a.contains) && !a.contains('unblock');
-                }).toList();
-                if (s.data == null) return const Center(child: CircularProgressIndicator());
-                if (docs.isEmpty) return const Center(child: Text('No room blocks yet', style: TextStyle(color: kSub)));
-                return ListView(children: [
-                  for (final r in docs)
-                    ListTile(
-                      leading: const Icon(Icons.block_rounded, color: Color(0xFFFF6B6B)),
-                      // every block has its Unblock: takes away kick + blacklist + mic off in that room
-                      trailing: (r.data()['room'] ?? '').toString().isEmpty
-                          ? null
-                          : TextButton(onPressed: () => _unblock(context, r.data()), child: const Text('Unblock')),
-                      title: Text('${r['target']}  (ID ${r['targetSid']})', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(
-                          '${r['action']}  by ${r['by']} (ID ${r['bySid']})\n${(r['room'] ?? '').toString().isEmpty ? '' : 'Room ${r['room']}  '}${_when(r['at'])}',
-                          style: const TextStyle(color: kSub, fontSize: 12)),
-                      isThreeLine: true,
-                    ),
-                ]);
-              },
-            ),
+            // every room as it is NOW: blacklisted / kicked / mic off - room name + ID, date, Unblock
+            const _RoomBlocksNow(),
             // whole app: every ID with something stopped (ID closed, gifts, emoji, voice, pictures, PM, chat, DP)
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: Cloud.db.collection('restrict').limit(500).snapshots(),
@@ -595,6 +569,94 @@ class _BlockFinderPageState extends State<BlockFinderPage> {
               ),
             ),
         ],
+      ]),
+    );
+  }
+}
+
+
+class _RoomBlocksNow extends StatefulWidget {
+  const _RoomBlocksNow();
+  @override
+  State<_RoomBlocksNow> createState() => _RoomBlocksNowState();
+}
+
+class _RoomBlocksNowState extends State<_RoomBlocksNow> {
+  // (room doc, room name, room ID, uid, person, what, kind)
+  List<(String, String, String, String, String, String, String)>? rows;
+
+  String _d(dynamic v) => v is num && v > 0 ? DateTime.fromMillisecondsSinceEpoch(v.toInt()).toString().substring(0, 16) : '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final out = <(String, String, String, String, String, String, String)>[];
+    try {
+      final q = await Cloud.db.collection('rooms').limit(1000).get();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final r in q.docs) {
+        final m = r.data();
+        final t = (m['title'] ?? r.id).toString(), rid = (m['sid'] ?? '').toString();
+        Map nm(String k) => (m[k] as Map?) ?? const {};
+        for (final u in (m['black'] as List?) ?? const []) {
+          final at = _d(nm('blackAt')[u]);
+          out.add((r.id, t, rid, u.toString(), (nm('blackNames')[u] ?? u).toString(), 'Blacklisted${at.isEmpty ? '' : '  $at'}', 'black'));
+        }
+        for (final e in nm('kicks').entries) {
+          final v = e.value;
+          if (v is! num || (v != 0 && v < now)) continue;
+          out.add((r.id, t, rid, e.key.toString(), (nm('kickNames')[e.key] ?? e.key).toString(), v == 0 ? 'Kicked forever' : 'Kicked until ${_d(v)}', 'kick'));
+        }
+        for (final e in nm('mutes').entries) {
+          final v = e.value;
+          final un = v is Map ? (v['until'] as num?) ?? 0 : 0;
+          if (v is! Map || (un != 0 && un < now)) continue;
+          out.add((r.id, t, rid, e.key.toString(), (v['name'] ?? e.key).toString(), un == 0 ? 'Mic off forever' : 'Mic off until ${_d(un)}', 'mute'));
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() => rows = out);
+  }
+
+  Future<void> _undo((String, String, String, String, String, String, String) x) async {
+    final ref = Cloud.db.collection('rooms').doc(x.$1);
+    final u = x.$4;
+    try {
+      if (x.$7 == 'black') await ref.update({'black': FieldValue.arrayRemove([u]), 'blackAt.$u': FieldValue.delete()});
+      if (x.$7 == 'kick') {
+        await ref.update({'kicks.$u': FieldValue.delete(), 'kickNames.$u': FieldValue.delete()});
+        await Guard.post('/ban/rkick', {'room': x.$1, 'uid': u, 'remove': true}).catchError((_) => <String, dynamic>{});
+      }
+      if (x.$7 == 'mute') await ref.update({'mutes.$u': FieldValue.delete()});
+      logMod('unblocked in room (${x.$7})', {'name': x.$5, 'uid': u}, room: x.$1);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${x.$5}: unblocked in ${x.$2}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not unblock: $e')));
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = rows;
+    if (l == null) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(children: [
+        Padding(padding: const EdgeInsets.all(10), child: Text('${l.length} blocked in rooms right now', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+        if (l.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Nobody is blocked in any room', style: TextStyle(color: kSub)))),
+        for (final x in l)
+          ListTile(
+            leading: Icon(x.$7 == 'mute' ? Icons.mic_off_rounded : Icons.block_rounded, color: const Color(0xFFFF6B6B)),
+            title: Text(x.$5, style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${x.$6}\nRoom: ${x.$2}${x.$3.isEmpty ? '' : ' (ID ${x.$3})'}', style: const TextStyle(color: kSub, fontSize: 12)),
+            isThreeLine: true,
+            trailing: TextButton(onPressed: () => _undo(x), child: const Text('Unblock')),
+          ),
       ]),
     );
   }
