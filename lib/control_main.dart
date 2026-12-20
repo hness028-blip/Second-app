@@ -202,6 +202,102 @@ class _GateState extends State<_Gate> {
       );
 }
 
+// ------------------------------------------------------------------ salary + coin rates (his plan, 19 Dec 2026)
+class _RatesPage extends StatefulWidget {
+  const _RatesPage();
+  @override
+  State<_RatesPage> createState() => _RatesPageState();
+}
+
+class _RatesPageState extends State<_RatesPage> {
+  static const coinsPerUsd = 1400;
+  double pkr = 278; // US$1 in Pakistani rupees (19 Dec 2026 ~277.6) - change it here
+  final ctl = TextEditingController(text: '278');
+  // level: gift target (coins), salary US$ ; every level = 4 hours a day on mic, every day
+  static const second = [[200000, 40], [500000, 100], [1000000, 200], [2000000, 400], [5000000, 1000], [10000000, 2000], [20000000, 4000]];
+  static const mehfil = [[150000, 30], [400000, 80], [800000, 160], [1500000, 300], [3000000, 600], [6000000, 1200], [12000000, 2400]];
+  static const packs = [[1, 1400], [5, 7000], [10, 14000], [25, 35000], [50, 70000], [100, 140000]];
+  static const resell = [[100, 10], [300, 15], [500, 20], [1000, 25]];
+
+  String n(num v) {
+    final s = v.round().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  String usd(num v) => '\$${v % 1 == 0 ? n(v) : v.toStringAsFixed(2)}';
+  String rs(num usdV) => 'Rs ${n(usdV * pkr)}';
+
+  Widget head(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      child: Text(t, style: TextStyle(color: hkTitle, fontWeight: FontWeight.w900, fontSize: 16)));
+
+  Widget table(List<String> cols, List<List<String>> rows) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingTextStyle: const TextStyle(color: hkGreen, fontWeight: FontWeight.w800, fontSize: 12),
+          dataTextStyle: const TextStyle(color: hkText, fontSize: 13),
+          columnSpacing: 18,
+          headingRowHeight: 36,
+          dataRowMinHeight: 34,
+          dataRowMaxHeight: 40,
+          columns: [for (final c in cols) DataColumn(label: Text(c))],
+          rows: [for (final r in rows) DataRow(cells: [for (final c in r) DataCell(Text(c))])],
+        ),
+      );
+
+  Widget salary(String app, List<List<int>> l) {
+    final rows = <List<String>>[];
+    for (var i = 0; i < l.length; i++) {
+      final rev = l[i][0] / coinsPerUsd, sal = l[i][1];
+      final keep = rev - sal - rev * 0.05;
+      rows.add(['LV ${i + 1}', n(l[i][0]), '4 h roz', usd(sal), rs(sal), usd(keep), rs(keep)]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      head('$app - host salary (roz 4 ghante mic, har din)'),
+      table(['Level', 'Gift target', 'Mic', 'Salary \$', 'Salary Rs', 'Aapko \$', 'Aapko Rs'], rows),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+        Row(children: [
+          const Expanded(child: Text('US\$1 = kitne Rupay', style: TextStyle(color: hkText, fontWeight: FontWeight.w700))),
+          SizedBox(
+            width: 110,
+            child: TextField(
+              controller: ctl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900),
+              onChanged: (v) => setState(() => pkr = double.tryParse(v) ?? pkr),
+            ),
+          ),
+        ]),
+        const Text('1,400 coins = US\$1. Host ko kamai ka 28%, agency 5%, aapko baaki. Server ka kharcha alag.',
+            style: TextStyle(color: hkDim, fontSize: 12)),
+        salary('Second', second),
+        salary('Mehfil', mehfil),
+        head('Coins - users ke liye (dono apps)'),
+        table(['US\$', 'Rupay', 'Coins'], [for (final p in packs) [usd(p[0]), rs(p[0]), n(p[1])]]),
+        const Text('Pehli recharge pe +20% extra gold.', style: TextStyle(color: hkDim, fontSize: 12)),
+        head('Reseller rates (bonus)'),
+        table(['Reseller deta', 'Rupay', 'Bonus', 'Kul coins', 'Aapko (sab hosts ko)', 'Aapko (koi host nahi)'], [
+          for (final r in resell)
+            () {
+              final coins = r[0] * coinsPerUsd * (100 + r[1]) / 100;
+              final cost = coins / coinsPerUsd * 0.33; // 28% host + 5% agency when all go to hosts
+              return [usd(r[0]), rs(r[0]), '${r[1]}%', n(coins), '${usd(r[0] - cost)} / ${rs(r[0] - cost)}', '${usd(r[0])} / ${rs(r[0])}'];
+            }(),
+        ]),
+        const SizedBox(height: 10),
+        const Text('Asal bachat dono ke beech: kuch gifts hosts ko jaate hain, kuch aam users ko.', style: TextStyle(color: hkDim, fontSize: 12)),
+      ]);
+}
+
 // ------------------------------------------------------------------ home
 class ControlHome extends StatelessWidget {
   final String pass;
@@ -266,6 +362,8 @@ class ControlHome extends StatelessWidget {
                   () => open('Users', const _UsersPage())),
               tile(Icons.meeting_room_rounded, const Color(0xFF8B5CF6), 'Rooms', 'Sab rooms, owner, level, lock',
                   () => open('Rooms', const _RoomsPage())),
+              tile(Icons.request_quote_rounded, const Color(0xFFE0A100), 'Salary & coin rates', 'Host targets, salary, coin prices, reseller bonus - US\$ aur Rupay, aapka munafa',
+                  () => open('Salary & coin rates', const _RatesPage())),
               tile(Icons.receipt_long_rounded, const Color(0xFF2E9E6B), 'Hisaab / History', 'Kis ne kitne coins diye / liye, resellers ka poora log, totals',
                   () => open('Hisaab', _HisaabPage(pass: pass))),
               tile(Icons.admin_panel_settings_rounded, const Color(0xFFE0A100), 'Owner tools', 'Coins, power, VIP, block, resellers, salary, app control, staff',
