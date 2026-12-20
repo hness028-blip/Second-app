@@ -2,6 +2,7 @@
 // sending salary (diamonds) to the owner or an official coin seller, who pays it out.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'fx.dart' show ShinyLevelBar;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'cloud.dart';
@@ -70,7 +71,7 @@ class MicTimePage extends StatelessWidget {
                     const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(value: target <= 0 ? 0 : (v / target).clamp(0.0, 1.0), minHeight: 10, color: kGold, backgroundColor: Colors.white12),
+                      child: ShinyLevelBar(value: (target <= 0 ? 0 : (v / target).clamp(0.0, 1.0)).toDouble(), level: 60, height: (10).toDouble()),
                     ),
                   ]),
                 ),

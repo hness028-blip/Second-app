@@ -81,11 +81,13 @@ final List<Gift> kMoreGifts = () {
     if (have.isNotEmpty && !have.contains(slug)) continue;
     out.add(Gift(_title(price, _kOrder[i][1]), 'f3d/$slug', price, _tabFor(price)));
   }
-  // lucky 3D gifts (like his reference video: stars, gold, hearts): may win back 2x ... 500x
+  // lucky 3D gifts like his reference panel, all shining gold: may win back 2x ... 500x
   for (final l in const [
-    ['star', 'Lucky Star', 10], ['glowing_star', 'Lucky Shine', 20], ['coin', 'Lucky Gold', 30], ['rose', 'Lucky Rose', 50],
-    ['red_heart', 'Lucky Heart', 66], ['four_leaf_clover', 'Lucky Clover', 99], ['money_bag', 'Lucky Bag', 199],
-    ['gem_stone', 'Lucky Gem', 299], ['crown', 'Lucky Crown', 499],
+    ['peacock', 'Peacock Feather', 10], ['star', 'Lucky Star', 20], ['four_leaf_clover', 'Lucky Clover', 50],
+    ['bell', 'Lucky Bell', 50], ['cat_face', 'Lucky Cat', 50], ['crescent_moon', 'Lucky Moon', 70],
+    ['gem_stone', 'Lucky Diamond', 100], ['rose', 'Golden Rose', 200], ['crystal_ball', 'Lucky Orb', 300],
+    ['red_heart', 'Lucky Heart', 399], ['coin', 'Lucky Gold', 499], ['teapot', 'Magic Lamp', 999],
+    ['money_bag', 'Lucky Bag', 1999], ['crown', 'Lucky Crown', 4999],
   ]) {
     if (have.isNotEmpty && !have.contains(l[0])) continue;
     out.add(Gift(l[1] as String, 'f3d/${l[0]}', l[2] as int, 'Lucky'));
@@ -355,3 +357,13 @@ class _FxPainter extends CustomPainter {
   @override
   bool shouldRepaint(_FxPainter o) => true;
 }
+
+
+/// lucky gifts shine gold (his reference panel): the 3D picture turned gold + a light passing over it
+const _kGold = <double>[
+  0.55, 0.45, 0.10, 0, 30,
+  0.42, 0.40, 0.08, 0, 14,
+  0.12, 0.14, 0.05, 0, -10,
+  0, 0, 0, 1, 0,
+];
+Widget goldenGift(Widget img) => ColorFiltered(colorFilter: const ColorFilter.matrix(_kGold), child: img);

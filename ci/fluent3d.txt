@@ -205,3 +205,6 @@ Four leaf clover
 Mushroom
 Dizzy
 Bubbles
+Bell
+Cat face
+Teapot

@@ -4,6 +4,7 @@
 import 'flavor.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'fx.dart' show ShinyLevelBar;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -623,7 +624,7 @@ class _RocketTriggersState extends State<RocketTriggers> with SingleTickerProvid
       const SizedBox(height: 4),
       ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: LinearProgressIndicator(value: prog, minHeight: 7, backgroundColor: const Color(0xFF3A2414), color: const Color(0xFFFFC23A)),
+        child: ShinyLevelBar(value: (prog).toDouble(), level: 60, height: (7).toDouble()),
       ),
       const SizedBox(height: 8),
       // what's inside: the first prize big, the rest small beside it

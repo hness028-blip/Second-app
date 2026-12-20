@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
@@ -303,8 +304,7 @@ class _FamilyPageState extends State<FamilyPage> {
                 Text('${members.length} members', style: const TextStyle(color: kSub, fontSize: 12)),
               ]),
               const SizedBox(height: 8),
-              LinearProgressIndicator(
-                  value: (exp % 1000) / 1000, color: kGold, backgroundColor: kCard2, minHeight: 6),
+              ShinyLevelBar(value: ((exp % 1000) / 1000).toDouble(), level: 60, height: (6).toDouble()),
               const SizedBox(height: 3),
               Text('EXP ${fmt(exp)} / ${fmt(need)}', style: const TextStyle(color: kSub, fontSize: 11)),
             ]),
@@ -607,10 +607,7 @@ class _DailyPageState extends State<DailyPage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(m[1] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                LinearProgressIndicator(
-                    value: min(1.0, ((prog[m[0]] ?? 0) as int) / (m[2] as int)),
-                    color: kGold,
-                    backgroundColor: kCard2),
+                ShinyLevelBar(value: (min(1.0, ((prog[m[0]] ?? 0) as int) / (m[2] as int))).toDouble(), level: 60, height: (8).toDouble()),
               ]),
             ),
             const SizedBox(width: 10),

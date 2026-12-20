@@ -2943,13 +2943,29 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           padding: const EdgeInsets.all(4),
                           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                             // the picked gift moves (its real SVGA) right inside the panel
-                            SizedBox(
-                              width: 52,
-                              height: 52,
-                              child: sel == g && giftAnimPath(g) == null
-                                  ? SvgaView(giftSvga(g), placeholder: pic(g.path, 46))
-                                  : giftPic(g, 46),
-                            ),
+                            Stack(clipBehavior: Clip.none, children: [
+                              SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: sel == g && giftAnimPath(g) == null && !g.pic.startsWith('f3d/')
+                                    ? SvgaView(giftSvga(g), placeholder: pic(g.path, 46))
+                                    : giftPic(g, 46),
+                              ),
+                              // green "Lucky" tag on lucky gifts (like his reference panel)
+                              if (g.tab == 'Lucky')
+                                Positioned(
+                                  left: -6,
+                                  top: -4,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(6),
+                                      gradient: const LinearGradient(colors: [Color(0xFF2ECC71), Color(0xFF1E8E4E)]),
+                                    ),
+                                    child: const Text('Lucky', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white)),
+                                  ),
+                                ),
+                            ]),
                             Text(g.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

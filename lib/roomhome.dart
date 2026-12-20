@@ -4,6 +4,7 @@ import 'flavor.dart';
 // room level, Room:ID, notice line and a fire count.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'fx.dart' show ShinyLevelBar;
 
 import 'cloud.dart';
 import 'search.dart' show SearchPage;
@@ -352,12 +353,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: f,
-                        minHeight: 5,
-                        backgroundColor: const Color(0x22000000),
-                        valueColor: const AlwaysStoppedAnimation(Color(0xFF29B6F6)),
-                      ),
+                      child: ShinyLevelBar(value: (f).toDouble(), level: lv, height: (5).toDouble()),
                     ),
                   ),
                   const SizedBox(width: 6),

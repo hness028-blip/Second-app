@@ -9,7 +9,7 @@ import 'svga.dart';
 import 'flavor.dart';
 import 'rocketbox.dart' show hueTint;
 import 'ui.dart';
-import 'gifts100.dart' show isGift3d, Gift3dShow;
+import 'gifts100.dart' show isGift3d, Gift3dShow, goldenGift;
 
 /// SVGA file name of a gift (every gift has one, small or big).
 String giftSvga(Gift g) {
@@ -37,6 +37,7 @@ Widget giftPic(Gift g, double size) {
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
   if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? -14 : 0);
+  if (g.tab == 'Lucky' && g.pic.startsWith('f3d/')) return goldenGift(pic(g.path, size));
   return pic(g.path, size);
 }
 

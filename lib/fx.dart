@@ -1257,7 +1257,7 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(children: [
         Row(children: [
-          Text('Lv.$lv', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: c[1])),
+          Text('Lv.$lv', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: c[1])),
           const SizedBox(width: 8),
           Expanded(
             child: AnimatedBuilder(
@@ -1265,7 +1265,7 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
               builder: (_, __) => ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: SizedBox(
-                  height: 8,
+                  height: 11,
                   child: Stack(children: [
                     Container(color: Colors.white12),
                     FractionallySizedBox(
@@ -1273,12 +1273,10 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
                       child: Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(colors: [c[0], c[1]]),
-                          boxShadow: t == 0 ? null : [BoxShadow(color: c[0].withValues(alpha: 0.6), blurRadius: 4.0 + t)],
+                          boxShadow: [BoxShadow(color: c[0].withValues(alpha: 0.6), blurRadius: 4.0 + t)], // always shiny (owner 20 Dec)
                         ),
                         // the light running along the bar (none for low levels)
-                        child: t == 0
-                            ? null
-                            : LayoutBuilder(builder: (_, bc) {
+                        child: LayoutBuilder(builder: (_, bc) {
                                 final x = (a.value * 1.4 - 0.2) * bc.maxWidth;
                                 return Stack(children: [
                                   Positioned(
@@ -1306,11 +1304,11 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
             ),
           ),
           const SizedBox(width: 8),
-          Text(lv >= 100 ? 'MAX' : 'Lv.${lv + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: c[1])),
+          Text(lv >= 100 ? 'MAX' : 'Lv.${lv + 1}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: c[1])),
         ]),
         const SizedBox(height: 2),
-        Text(lv >= 100 ? 'Top level' : '${left >= 1000 ? '${(left / 1000).toStringAsFixed(1)}K' : left} gold to the next level',
-            style: const TextStyle(fontSize: 11, color: Color(0xFFFF8A65), fontWeight: FontWeight.w700)),
+        Text(lv >= 100 ? 'Top level' : '${left >= 1000 ? '${(left / 1000).toStringAsFixed(1)}K' : left} gold left - play more to reach Lv.${lv + 1}',
+            style: const TextStyle(fontSize: 13, color: Color(0xFFFF8A65), fontWeight: FontWeight.w700)),
       ]),
     );
   }

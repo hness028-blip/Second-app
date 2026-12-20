@@ -39,3 +39,15 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Nothing automatic on anyone's DP / profile / mic (no auto frame, ring or wave) - only what they put on.
 - Typed chat shows only in the chat below (owner's own over-mic bubble only when his switch is ON).
 - Rules are for users, never for ID 143.
+
+## Added 20 Dec (locked too)
+- Big CP card on Me page + full profile; worn nameplate on Me page + room card; family badge after VIP in the badge line (shiny name)
+- Room picture tap = Room Info (settings, join fee, members); members pill = 1-2 pictures + count
+- Emoji panel = 3D only (his 16 / Love / Faces / More) + Live
+- 7 unique moving bubbles; 6 live-drawn entries (Comet, Wings, Portal, Thunder, Carpet, Galaxy)
+- Floating Music button (drag anywhere); Chat tab rises over mics, see-through; room video 86% width
+- 130+ 3D gifts (4 coins ... 1,000,000) each with its own show; Mega tab
+- Gift count show (big 3D number, gift wall at 10+), lucky win multiplier + win bar, golden Lucky gifts with Lucky tag
+- SVIP opens by playing (SVIP1 3.2M ... SVIP8 500M), VIP by buying; SVIP ladder, Hide SVIP badge switch
+- Shiny level line on top of the gift panel; every progress bar shines (ShinyLevelBar)
+- Chat badges: sending level bigger than receiving, family badge visible

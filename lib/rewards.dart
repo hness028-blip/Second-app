@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'fx.dart' show ShinyLevelBar;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
@@ -126,7 +127,7 @@ class _RewardsPageState extends State<RewardsPage> {
             const SizedBox(height: 5),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(value: prog.clamp(0.0, 1.0), minHeight: 7, backgroundColor: Colors.white12, color: const Color(0xFFFFC23A)),
+              child: ShinyLevelBar(value: (prog.clamp(0.0, 1.0)).toDouble(), level: 60, height: (7).toDouble()),
             ),
             const SizedBox(height: 5),
             Text(reward, style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 12.5)),

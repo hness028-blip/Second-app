@@ -2215,8 +2215,7 @@ class _LevelsPageState extends State<LevelsPage> {
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                    value: prog, minHeight: 10, backgroundColor: Colors.white24, color: Colors.white),
+                child: ShinyLevelBar(value: (prog).toDouble(), level: 60, height: (10).toDouble()),
               ),
               const SizedBox(height: 8),
               Text(
@@ -2503,11 +2502,7 @@ class _RoomRewardPageState extends State<RoomRewardPage> {
                     const SizedBox(height: 4),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                          value: (g / kRoomTiers[i][0]).clamp(0.0, 1.0).toDouble(),
-                          minHeight: 7,
-                          backgroundColor: Colors.white12,
-                          color: kGold),
+                      child: ShinyLevelBar(value: ((g / kRoomTiers[i][0]).clamp(0.0, 1.0).toDouble()).toDouble(), level: 60, height: (7).toDouble()),
                     ),
                     const SizedBox(height: 4),
                     Row(children: [

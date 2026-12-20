@@ -101,6 +101,8 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
                   }
                 }
               }
+              // sparkles bursting around the number (no round circle behind it)
+              kids.add(Positioned.fill(child: CustomPaint(painter: _Spark(t, _cols, pile ? 0.38 : 0.31))));
               // the big number + times tag
               kids.add(Positioned(
                 left: 0,
@@ -112,10 +114,10 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
                     scale: 0.3 + 0.7 * pop,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        SizedBox(width: w * 0.16, height: w * 0.16, child: giftPic(widget.gift, w * 0.16)),
+                        SizedBox(width: w * 0.12, height: w * 0.12, child: giftPic(widget.gift, w * 0.12)),
                         const SizedBox(width: 6),
-                        _number('x', w * 0.1),
-                        _number('${widget.count}', w * 0.24),
+                        _number('x', w * 0.07),
+                        _number('${widget.count}', w * 0.16),
                       ]),
                       if (times > 1)
                         Container(
@@ -173,4 +175,38 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
           );
         }),
       );
+}
+
+class _Spark extends CustomPainter {
+  final double t, y;
+  final List<Color> cols;
+  _Spark(this.t, this.cols, this.y);
+  static final _r = List.generate(60, (i) => Random(i * 13 + 5).nextDouble());
+  @override
+  void paint(Canvas c, Size s) {
+    final o = Offset(s.width / 2, s.height * y + s.width * 0.08);
+    for (var i = 0; i < 26; i++) {
+      final a = _r[i] * pi * 2;
+      final p = ((t * 1.3 + _r[i + 26]) % 1);
+      final d = s.width * 0.12 + p * s.width * 0.3;
+      final pos = o + Offset(cos(a) * d, sin(a) * d * 0.6);
+      final sz = 2 + 4 * (1 - p);
+      final paint = Paint()..color = cols[i % cols.length].withValues(alpha: (1 - p) * 0.9);
+      // little 4-point star
+      final path = Path()
+        ..moveTo(pos.dx, pos.dy - sz * 1.6)
+        ..lineTo(pos.dx + sz * 0.4, pos.dy - sz * 0.4)
+        ..lineTo(pos.dx + sz * 1.6, pos.dy)
+        ..lineTo(pos.dx + sz * 0.4, pos.dy + sz * 0.4)
+        ..lineTo(pos.dx, pos.dy + sz * 1.6)
+        ..lineTo(pos.dx - sz * 0.4, pos.dy + sz * 0.4)
+        ..lineTo(pos.dx - sz * 1.6, pos.dy)
+        ..lineTo(pos.dx - sz * 0.4, pos.dy - sz * 0.4)
+        ..close();
+      c.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Spark o) => true;
 }
