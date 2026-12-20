@@ -1011,7 +1011,8 @@ Future<void> loadBlocked() async {
   _blockLoaded = true;
 }
 
-bool isBlocked(String id) => id.isNotEmpty && blockedUsers.containsKey(id);
+// nobody can block the app owner (ID 143): his messages always reach everyone
+bool isBlocked(String id) => id.isNotEmpty && id != '143' && blockedUsers.containsKey(id);
 
 Future<void> _saveBlocked() async {
   final p = await SharedPreferences.getInstance();

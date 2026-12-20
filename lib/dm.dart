@@ -178,6 +178,11 @@ class _DmPageState extends State<DmPage> {
     if (Me.isOwner) return true;
     try {
       final msgs = chat.collection('msgs');
+      // anyone the owner wrote to can always answer him (no follow needed)
+      if (widget.id == '143') {
+        final his = await msgs.where('from', isEqualTo: '143').limit(1).get();
+        if (his.docs.isNotEmpty) return true;
+      }
       final theirs = await msgs.where('from', isEqualTo: widget.id).limit(1).get();
       if (theirs.docs.isNotEmpty) return true; // they wrote to me
       final f = await Cloud.db.collection('follows').doc('${widget.id}_${Me.shownId}').get();
