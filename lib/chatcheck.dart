@@ -1,5 +1,5 @@
 // Owner Panel > Check chats: when someone gets a complaint, the owner puts their ID and reads their PMs
-// (read only - nothing is sent, nothing is marked read).
+// (nothing is sent, nothing is marked read). Long-press a message or a chat = delete it.
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -76,6 +76,26 @@ class _ChatCheckPageState extends State<ChatCheckPage> {
                           final names = (m['names'] as Map?) ?? const {};
                           final title = '${names[id] ?? id}  ↔  ${names[other] ?? other} (ID $other)';
                           return ListTile(
+                            // owner: long-press = delete this whole chat (both sides)
+                            onLongPress: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  title: const Text('Delete this whole chat?'),
+                                  content: Text(title),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+                                    TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+                                  ],
+                                ),
+                              );
+                              if (ok != true) return;
+                              final ms = await d.reference.collection('msgs').limit(500).get();
+                              for (final x in ms.docs) {
+                                await x.reference.delete().catchError((_) {});
+                              }
+                              await d.reference.delete().catchError((_) {});
+                            },
                             leading: const Icon(Icons.forum_rounded, color: kGold),
                             title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text((m['last'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kSub)),
@@ -123,7 +143,24 @@ class _ChatRead extends StatelessWidget {
                 } catch (_) {}
               }
               final at = m['at'];
-              return Align(
+              return GestureDetector(
+                // owner: long-press a message = delete it (gone for both people)
+                onLongPress: () => showDialog(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('Delete this message?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('No')),
+                      TextButton(
+                          onPressed: () {
+                            Navigator.pop(c);
+                            docs[i].reference.delete().catchError((_) {});
+                          },
+                          child: const Text('Delete')),
+                    ],
+                  ),
+                ),
+                child: Align(
                 alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   margin: const EdgeInsets.symmetric(vertical: 3),
@@ -139,6 +176,7 @@ class _ChatRead extends StatelessWidget {
                     body,
                   ]),
                 ),
+              ),
               );
             },
           );

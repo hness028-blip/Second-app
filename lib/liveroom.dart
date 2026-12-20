@@ -306,6 +306,32 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final _mentioned = <String, String>{};
 
   /// long-press a person (chat line or seat) = put @Name into the chat box
+  /// owner / room boss: mention or delete a chat line (deleted for everyone)
+  void _msgMenu(Map<String, dynamic> m) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: kCard,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.alternate_email_rounded, color: kGold), title: const Text('Mention'), onTap: () {
+            Navigator.pop(c);
+            _mention(m);
+          }),
+          ListTile(
+            leading: const Icon(Icons.delete_forever_rounded, color: Color(0xFFFF6B6B)),
+            title: const Text('Delete message (for everyone)'),
+            onTap: () {
+              Navigator.pop(c);
+              final id = (m['_id'] ?? '').toString();
+              if (id.isNotEmpty) msgCol.doc(id).delete().catchError((_) {});
+              setState(() => msgs.removeWhere((x) => x['_id'] == id));
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
   void _mention(Map<String, dynamic> m) {
     final n = (m['name'] ?? '').toString().trim();
     final sid = (m['sid'] ?? '').toString();
@@ -1395,7 +1421,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           final who = (m['uid'] ?? m['sid'] ?? m['name'] ?? '').toString();
           if (!joined.add(who)) continue;
         }
-        list.add(m);
+        list.add({...m, '_id': d.id});
       }
       msgs
         ..clear()
@@ -2500,7 +2526,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final mentionsMe = ((m['mentions'] as List?) ?? const []).map((e) => e.toString()).contains(Me.shownId);
     return GestureDetector(
       onTap: () => showUserCard(context, m),
-      onLongPress: () => _mention(m), // long-press = @mention this person
+      // long-press = @mention this person; the app owner / room boss also gets "Delete message"
+      onLongPress: () => (Me.isOwner || _boss) ? _msgMenu(m) : _mention(m),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Container(

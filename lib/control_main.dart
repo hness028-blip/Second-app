@@ -823,6 +823,42 @@ class _UserPage extends StatelessWidget {
             label: const Text('VIP / SVIP do'),
             onPressed: () => showVipPicker(context, sid),
           ),
+          // owner: block this ID for ever (and all its phones) and delete its rooms
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E)),
+            icon: const Icon(Icons.person_remove_rounded),
+            label: const Text('Delete ID'),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: Text('Delete ID $sid?'),
+                  content: const Text('This ID and all its phones are blocked for ever, and its rooms are deleted. (Unblock later from Owner tools.)'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+                    TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+                  ],
+                ),
+              );
+              if (ok != true) return;
+              final p = (await SharedPreferences.getInstance()).getString('ownerPass') ?? '';
+              final r1 = await Guard.post('/ban/set', {'pass': p, 'id': sid, 'devices': true, 'on': true});
+              final short = (data['shortId'] ?? '').toString();
+              if (short.isNotEmpty && short != sid) await Guard.post('/ban/set', {'pass': p, 'id': short, 'devices': true, 'on': true});
+              var rooms = 0;
+              try {
+                final q = await Cloud.db.collection('rooms').where('ownerId', isEqualTo: id).get();
+                for (final x in q.docs) {
+                  await x.reference.delete();
+                  rooms++;
+                }
+              } catch (_) {}
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(r1['ok'] == true ? 'ID $sid deleted (blocked + ${r1['devices'] ?? 0} phones), $rooms room(s) removed' : 'Error: ${r1['error'] ?? r1}')));
+              }
+            },
+          ),
           OutlinedButton.icon(
             icon: const Icon(Icons.forum_rounded),
             label: const Text('PM check'),
@@ -874,11 +910,75 @@ class _RoomsPage extends StatelessWidget {
                 subtitle: Text(
                     'Room ID ${d.data()['sid'] ?? d.id}  ·  owner ${d.data()['ownerName'] ?? d.data()['ownerId'] ?? ''}  ·  admins ${((d.data()['admins'] as List?) ?? const []).length}',
                     style: const TextStyle(color: hkDim, fontSize: 12)),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _UserPage(id: d.id, data: d.data()))),
+                onTap: () => _roomActions(context, d),
               ),
           ]);
         },
       );
+}
+
+/// owner: everything he can do to any room
+void _roomActions(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) {
+  final r = d.reference;
+  void done(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  Future<void> wipe(String col) async {
+    final q = await r.collection(col).limit(500).get();
+    for (final x in q.docs) {
+      await x.reference.delete().catchError((_) {});
+    }
+  }
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: hkPanel,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text('${d.data()['title'] ?? 'Room'}  ·  ID ${d.data()['sid'] ?? d.id}', style: const TextStyle(fontWeight: FontWeight.w800))),
+        ListTile(leading: const Icon(Icons.info_outline_rounded), title: const Text('Details'), onTap: () {
+          Navigator.pop(c);
+          Navigator.push(context, MaterialPageRoute(builder: (_) => _UserPage(id: d.id, data: d.data())));
+        }),
+        ListTile(leading: const Icon(Icons.lock_open_rounded), title: const Text('Unlock room (remove PIN)'), onTap: () {
+          Navigator.pop(c);
+          r.update({'pin': '', 'lockType': ''}).then((_) => done('Room unlocked')).catchError((e) => done('$e'));
+        }),
+        ListTile(leading: const Icon(Icons.mic_off_rounded), title: const Text('Everyone off the mics'), onTap: () async {
+          Navigator.pop(c);
+          await wipe('seats');
+          done('All mics cleared');
+        }),
+        ListTile(leading: const Icon(Icons.cleaning_services_rounded), title: const Text('Clear room chat (all messages)'), onTap: () async {
+          Navigator.pop(c);
+          await r.update({'chatClear': FieldValue.serverTimestamp()}).catchError((_) {});
+          await wipe('messages');
+          done('Chat cleared');
+        }),
+        ListTile(
+          leading: const Icon(Icons.delete_forever_rounded, color: Color(0xFFFF6B6B)),
+          title: const Text('Delete room', style: TextStyle(color: Color(0xFFFF6B6B), fontWeight: FontWeight.w800)),
+          onTap: () async {
+            Navigator.pop(c);
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (x) => AlertDialog(
+                title: const Text('Delete this room for ever?'),
+                content: Text('${d.data()['title'] ?? 'Room'} (ID ${d.data()['sid'] ?? d.id}) - everyone inside is sent out.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('No')),
+                  TextButton(onPressed: () => Navigator.pop(x, true), child: const Text('Delete')),
+                ],
+              ),
+            );
+            if (ok != true) return;
+            for (final col in ['seats', 'here', 'messages']) {
+              await wipe(col);
+            }
+            await r.delete().then((_) => done('Room deleted')).catchError((e) => done('$e'));
+          },
+        ),
+      ]),
+    ),
+  );
 }
 
 // ------------------------------------------------------------------ hisaab (coin history)
