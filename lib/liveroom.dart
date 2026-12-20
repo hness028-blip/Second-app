@@ -707,7 +707,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       });
     }));
     // the owner gets a long history (every message is kept on the server); others only need the newest
-    subs.add(msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 500 : 60).snapshots().listen(_onMsgs));
+    subs.add(msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots().listen(_onMsgs));
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
     var gFirst = true;
@@ -3209,7 +3209,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         // only a real announcement (no default welcome text - it took too much space)
                         final note = (info['notice'] ?? '').toString().trim();
                         final hasNote = note.isNotEmpty && _chatTab == 'All';
-                        final cap = Me.isOwner ? 500 : 40;
+                        final cap = Me.isOwner ? 150 : 40;
                         final cnt = shown.length > cap ? cap : shown.length;
                         return ListView.builder(
                           reverse: true,
