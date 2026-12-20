@@ -252,7 +252,7 @@ class _CpSeatLinksState extends State<CpSeatLinks> with SingleTickerProviderStat
                     width: w * 1.3,
                     height: w * 0.9,
                     child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                      CustomPaint(size: Size(w * 1.3, w * 0.9), painter: _CpEmblem(p.$3, a.value, look[0] as Color, look[1] as Color)),
+                      CustomPaint(size: Size(w * 1.3, w * 0.9), painter: _CpEmblem(p.$3, a.value, cpLvColors(look[0] as Color, lv).$1, cpLvColors(look[1] as Color, lv).$2)),
                       for (var k = 0; k < 4; k++)
                         Transform.translate(
                           offset: Offset(cos(a.value * 2 * pi + k * pi / 2) * w * 0.62, sin(a.value * 2 * pi + k * pi / 2) * w * 0.4),
@@ -471,4 +471,14 @@ class _CpEmblem extends CustomPainter {
 
   @override
   bool shouldRepaint(_CpEmblem o) => true;
+}
+
+
+/// CP colours get richer as the CP level goes up (owner 20 Dec):
+/// Lv1-3 the CP's own colour, Lv4-6 warmer with gold, Lv7-9 royal purple-gold, Lv10 shining diamond-gold.
+(Color, Color) cpLvColors(Color base, int lv) {
+  if (lv >= 10) return (const Color(0xFFFFD45E), const Color(0xFFFFFFFF));
+  if (lv >= 7) return (Color.lerp(base, const Color(0xFF9B30FF), 0.45)!, const Color(0xFFFFE08A));
+  if (lv >= 4) return (Color.lerp(base, const Color(0xFFFFB300), 0.25)!, Color.lerp(base, const Color(0xFFFFF3C4), 0.6)!);
+  return (base, Color.lerp(base, Colors.white, 0.55)!);
 }
