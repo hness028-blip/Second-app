@@ -21,6 +21,7 @@ import 'cloud.dart';
 import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
+import 'broadcast.dart' show ownerAnnounce;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -744,6 +745,7 @@ class _MeTabState extends State<MeTab> {
     final items = <List<Object>>[
       [Icons.diamond_outlined, 'Level', const LevelsPage()],
       if (Me.isOwner) [Icons.admin_panel_settings_rounded, 'Owner Panel (coins, powers, VIP)', const OwnerHubPage()],
+      if (Me.isOwner) [Icons.campaign_rounded, 'Announce to whole app', const _AnnouncePage()],
       if (Me.isOwner) [Icons.sell_rounded, 'My tags (add tags, hide levels)', const OwnerTagsPage()],
       [Icons.forum_outlined, 'Messages', const InboxPage()],
       [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
@@ -3268,4 +3270,26 @@ Uint8List? _shrinkGif(Uint8List data) {
     }
   } catch (_) {}
   return null;
+}
+
+
+/// owner: opens the announce box at once and comes back
+class _AnnouncePage extends StatefulWidget {
+  const _AnnouncePage();
+  @override
+  State<_AnnouncePage> createState() => _AnnouncePageState();
+}
+
+class _AnnouncePageState extends State<_AnnouncePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ownerAnnounce(context);
+      if (mounted) Navigator.pop(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox());
 }

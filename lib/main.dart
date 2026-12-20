@@ -36,6 +36,7 @@ import 'room.dart';
 import 'state.dart';
 import 'vibe.dart';
 import 'ui.dart';
+import 'broadcast.dart' show BroadcastBanner;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,7 +88,7 @@ class SecondApp extends StatelessWidget {
               // accessibleNavigation off: with an assistant / accessibility app on the phone, Flutter keeps
               // every small message (like '+140K gold') on screen for ever; now they go away by themselves
               data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.12), accessibleNavigation: false),
-              child: Stack(children: [child ?? const SizedBox.shrink(), const MiniBubble()]),
+              child: Stack(children: [child ?? const SizedBox.shrink(), const MiniBubble(), const BroadcastBanner()]),
             ),
         home: const SplashPage(),
       ),

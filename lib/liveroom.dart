@@ -45,6 +45,7 @@ import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
 import 'social.dart';
+import 'broadcast.dart' show ownerAnnounce;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
 import 'state.dart';
@@ -301,6 +302,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final v = ctl.text.trim();
     if (v.isEmpty) return;
     if (Restrict.blocked(context, 'chat', 'room chat')) return;
+    if (info['chatLock'] == true && !_boss) {
+      toast(context, 'Chat is frozen in this room right now');
+      return;
+    }
     // @Name in the text -> that person gets told (highlighted line + small note)
     final ments = <String>[];
     for (final e in _mentioned.entries) {
@@ -603,6 +608,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // the app owner locked this room: everyone else has to leave
       if ((s.data() ?? {})['ownerLock'] == true && !Me.isOwner) {
         toast(context, 'The app owner closed this room');
+        _exit();
+        return;
+      }
+      // the app owner sent everyone out of this room (after I came in)
+      final ka = (s.data() ?? {})['kickAll'];
+      if (ka is Timestamp && ka.toDate().isAfter(_cameIn) && !Me.isOwner) {
+        toast(context, 'The app owner cleared this room');
         _exit();
         return;
       }
@@ -1035,6 +1047,39 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           room.update({'ownerLock': on}).catchError((_) {});
           toast(context, on ? 'Owner lock ON - nobody can open or enter this room but you' : 'Owner lock OFF');
         }, state: info['ownerLock'] == true ? 'ON' : 'OFF'),
+      // app owner: room-wide tools
+      if (Me.isOwner)
+        MenuItem('Announce to whole app', Icons.campaign_rounded, const [Color(0xFFFFC93C), Color(0xFF6A1FC0)], () => ownerAnnounce(context)),
+      if (_boss)
+        MenuItem(info['chatLock'] == true ? 'Chat freeze: ON' : 'Chat freeze: OFF', Icons.speaker_notes_off_rounded,
+            const [Color(0xFF4FC3F7), Color(0xFF1565C0)], () {
+          final on = info['chatLock'] != true;
+          room.update({'chatLock': on}).catchError((_) {});
+          toast(context, on ? 'Chat frozen - only room bosses can type' : 'Chat open for everyone');
+        }, state: info['chatLock'] == true ? 'ON' : 'OFF'),
+      if (_boss)
+        MenuItem('Mute all mics', Icons.mic_off_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
+          for (var k = 0; k < kSeats; k++) {
+            final v = seats[k];
+            if (v != null && v['uid'] != null && v['uid'] != myUid && (Me.isOwner || !_protectedSeat(v))) {
+              seatsCol.doc('$k').set({'muted': true, 'lockMute': true, 'muteUntil': 0}, SetOptions(merge: true)).catchError((_) {});
+            }
+          }
+          toast(context, 'All mics muted (tap a mic to open one again)');
+        }),
+      if (Me.isOwner)
+        MenuItem('Clear all mics', Icons.event_seat_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
+          for (var k = 0; k < kSeats; k++) {
+            final v = seats[k];
+            if (v != null && v['uid'] != null && v['uid'] != myUid) seatsCol.doc('$k').delete().catchError((_) {});
+          }
+          toast(context, 'Everyone taken off the mics');
+        }),
+      if (Me.isOwner)
+        MenuItem('Kick everyone out', Icons.exit_to_app_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
+          room.update({'kickAll': FieldValue.serverTimestamp()}).catchError((_) {});
+          toast(context, 'Everyone sent out of this room');
+        }),
       // app owner, in ANY room: change its name / picture / frame, or wipe a bad picture or name at once
       if (Me.isOwner)
         MenuItem('Edit room (name, picture)', Icons.edit_rounded, const [Color(0xFFFFC93C), Color(0xFFB8860B)],
