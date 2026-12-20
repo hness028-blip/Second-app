@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'fx.dart' show ShinyLevelBar;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'state.dart';
+import 'cloud.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
 import 'ui.dart';
 
 // [item key, picture, name, days]
@@ -558,6 +560,12 @@ class _RocketTriggersState extends State<RocketTriggers> with SingleTickerProvid
     }
     final prize = list.first;
     await Me.save();
+    // everyone sitting in the room gets a share too (their phones see this and add it)
+    try {
+      await Cloud.db.collection('rooms').doc(widget.roomId).update({
+        'rocketRain': {'at': FieldValue.serverTimestamp(), 'box': i, 'by': Me.name, 'uid': Cloud.user?.uid ?? ''},
+      });
+    } catch (_) {}
     final p = await SharedPreferences.getInstance();
     opened.add(i);
     await p.setStringList(_k, opened.map((e) => '$e').toList());

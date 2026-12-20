@@ -42,7 +42,7 @@ import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
 import 'roomplus.dart' show MiniRoom, MiniInfo;
 import 'svga.dart' show SvgaView, familyBadge;
-import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame;
+import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames, kCars, kWaves;
 import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
@@ -629,6 +629,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         Future.delayed(const Duration(seconds: 13), () {
           if (mounted) setState(() {});
         });
+      }
+      // a Treasure Rocket box was opened in this room: everyone sitting here gets a share too (owner 20 Dec)
+      final rr = (s.data() ?? {})['rocketRain'];
+      if (rr is Map && rr['at'] is Timestamp && (rr['at'] as Timestamp).toDate().isAfter(_cameIn) &&
+          rr['uid'] != myUid && '${rr['at']}' != _lastRain) {
+        _lastRain = '${rr['at']}';
+        _rocketShare(ii(rr['box'], 0), (rr['by'] ?? '').toString());
       }
       final oldClear = info['chatClear'];
       setState(() => info = s.data() ?? {});
@@ -1904,6 +1911,64 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           });
       setState(() => fx.add(e));
     }
+  }
+
+  String _lastRain = '';
+
+  /// my share of an opened rocket box: gold (bigger box = more) and, from box 3, a 1-day ride
+  void _rocketShare(int box, String by) {
+    // everyone gets something different: some gold, some a frame, some a ride, some a mic wave
+    // (bigger box = bigger gift), so people come to rooms where rockets open
+    const base = [500, 2000, 5000, 20000];
+    final rnd = Random();
+    final now = nowSec();
+    final days = 1 + box; // 1 ... 4 days
+    var gold = 0;
+    var extra = '';
+    void give(String key) {
+      final cur = Me.bag[key] ?? 0;
+      Me.bag[key] = (cur > now ? cur : now) + days * 86400;
+    }
+    final roll = rnd.nextInt(100);
+    if (roll < 45) {
+      final b = base[box.clamp(0, 3)] * kCoinX;
+      gold = b ~/ 2 + rnd.nextInt(b ~/ 2 + 1);
+      Me.gold += gold;
+    } else if (roll < 65 && kFrames.isNotEmpty) {
+      final it = kFrames[rnd.nextInt(kFrames.length)];
+      give(it.key);
+      extra = '${it.name} frame for $days day${days > 1 ? 's' : ''}';
+    } else if (roll < 85 && kCars.isNotEmpty) {
+      final it = kCars[rnd.nextInt(kCars.length)];
+      give(it.key);
+      extra = '${it.name} for $days day${days > 1 ? 's' : ''}';
+    } else if (kWaves.isNotEmpty) {
+      final it = kWaves[rnd.nextInt(kWaves.length)];
+      give(it.key);
+      extra = '${it.name} mic wave for $days day${days > 1 ? 's' : ''}';
+    } else {
+      gold = base[box.clamp(0, 3)] * kCoinX;
+      Me.gold += gold;
+    }
+    final what = gold > 0 ? '${fmt(gold)} gold' : extra;
+    Me.save();
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (c) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1030),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: kGold)),
+        title: const Text('Rocket rain!', textAlign: TextAlign.center, style: TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.rocket_launch_rounded, color: kGold, size: 54),
+          const SizedBox(height: 8),
+          Text('$by opened Rocket ${box + 1} in this room.\nYou got $what!',
+              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Collect', style: TextStyle(color: kGold)))],
+      ),
+    );
   }
 
   Future<void> _say(String type, String text, [Map<String, dynamic> extra = const {}]) async {

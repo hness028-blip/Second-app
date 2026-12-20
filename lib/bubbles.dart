@@ -222,7 +222,8 @@ class _VipBubbleState extends State<VipBubble> with SingleTickerProviderStateMix
         Positioned(
           right: 2,
           top: -6,
-          child: Image.asset('assets/badge_crown.png', width: 22, height: 22, errorBuilder: (_, __, ___) => const SizedBox()),
+          // owner 20 Dec: the round corner medal is NOT the same for everyone - its own colour + sign per VIP / SVIP level
+          child: _tierMedal(svip, lv),
         ),
     ]);
   }
@@ -359,4 +360,35 @@ class _FxPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FxPainter o) => true;
+}
+
+
+/// round corner medal of a chat bubble: same size for all, own colours + sign for each VIP / SVIP level
+Widget _tierMedal(bool svip, int lv) {
+  const vipCols = [
+    [Color(0xFFB0BEC5), Color(0xFF546E7A)], [Color(0xFF80DEEA), Color(0xFF00838F)], [Color(0xFFA5D6A7), Color(0xFF2E7D32)],
+    [Color(0xFF90CAF9), Color(0xFF1565C0)], [Color(0xFFCE93D8), Color(0xFF6A1B9A)], [Color(0xFFFFAB91), Color(0xFFD84315)],
+    [Color(0xFFF48FB1), Color(0xFFAD1457)], [Color(0xFFFFE082), Color(0xFFFF8F00)],
+  ];
+  const svipCols = [
+    [Color(0xFFE1BEE7), Color(0xFF4A148C)], [Color(0xFFB3E5FC), Color(0xFF311B92)], [Color(0xFFC8E6C9), Color(0xFF1B5E20)],
+    [Color(0xFFFFCDD2), Color(0xFF880E4F)], [Color(0xFFFFE0B2), Color(0xFFBF360C)], [Color(0xFFFFF59D), Color(0xFF6A1B9A)],
+    [Color(0xFFFFD54F), Color(0xFF3E2723)], [Color(0xFFFFFFFF), Color(0xFFFF4081)],
+  ];
+  const signs = [Icons.star_rounded, Icons.favorite_rounded, Icons.local_florist_rounded, Icons.diamond_rounded,
+    Icons.local_fire_department_rounded, Icons.bolt_rounded, Icons.auto_awesome_rounded, Icons.workspace_premium_rounded];
+  final i = (lv - 1).clamp(0, 7);
+  final c = (svip ? svipCols : vipCols)[i];
+  return Container(
+    width: 22,
+    height: 22,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(colors: [c[0], c[1]]),
+      border: Border.all(color: svip ? const Color(0xFFFFD45E) : Colors.white70, width: svip ? 1.6 : 1),
+      boxShadow: [BoxShadow(color: c[0].withValues(alpha: 0.7), blurRadius: svip ? 8 : 4)],
+    ),
+    alignment: Alignment.center,
+    child: Icon(signs[i], size: 13, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 2)]),
+  );
 }
