@@ -741,10 +741,7 @@ public class AffiLive {
                     + "at once with the tools, no confirmation questions. Do exactly what he says, nothing else. "
                     + "Never open Google or a web search unless he clearly says search / dhoondo / talash: "
                     + "for questions, answer from your own knowledge. When he says to open an app, ShutUp opens it "
-                    + "itself - do not call a tool for it and do not open a browser instead. "
-                    + "Listen ONLY to the one person talking to you right now. Ignore background voices, TV, music, "
-                    + "other people and noise - never answer them and never stop talking because of them. "
-                    + "Answer only what he just said; do not bring back earlier talk unless he asks about it.";
+                    + "itself - do not call a tool for it and do not open a browser instead.";
             setup.put("systemInstruction", new JSONObject().put("parts",
                     new JSONArray().put(new JSONObject().put("text", sys))));
             if (advanced) {
@@ -756,7 +753,7 @@ public class AffiLive {
                         .put("silenceDurationMs", 480);   // same as MYRA: answers right after he stops  // answer right after he stops
                 setup.put("realtimeInputConfig", new JSONObject()
                         .put("automaticActivityDetection", aad)
-                        .put("activityHandling", "NO_INTERRUPTION")); // outside noise no longer cuts her off; "bas karo / ruko" still stops her (ShutUp catches it)
+                        .put("activityHandling", "START_OF_ACTIVITY_INTERRUPTS"));
                 setup.put("contextWindowCompression", new JSONObject()
                         .put("slidingWindow", new JSONObject()));
             }
@@ -1056,7 +1053,7 @@ public class AffiLive {
             // suppression / auto-gain / noise gate are OFF - soft and far voices pass
             boolean onHead = btOn || headset;
             try { if (AcousticEchoCanceler.isAvailable()) { AcousticEchoCanceler ec = AcousticEchoCanceler.create(rec.getAudioSessionId()); if (ec != null) ec.setEnabled(!onHead); } } catch (Exception ignored) { }
-            try { if (NoiseSuppressor.isAvailable()) { NoiseSuppressor ns = NoiseSuppressor.create(rec.getAudioSessionId()); if (ns != null) ns.setEnabled(false); /* the phone noise filter cut his voice too (302 did not hear) - kept off like build 255 */ } } catch (Exception ignored) { }
+            try { if (NoiseSuppressor.isAvailable()) { NoiseSuppressor ns = NoiseSuppressor.create(rec.getAudioSessionId()); if (ns != null) ns.setEnabled(!onHead); /* owner 20 Dec: noise filter for outside sound on the phone mic / loudspeaker; earbuds keep their own (unchanged) */ } } catch (Exception ignored) { }
             try { if (AutomaticGainControl.isAvailable()) { AutomaticGainControl ag = AutomaticGainControl.create(rec.getAudioSessionId()); if (ag != null) ag.setEnabled(false); } } catch (Exception ignored) { }
             rec.startRecording();
             micThread = new Thread(new Runnable() {
