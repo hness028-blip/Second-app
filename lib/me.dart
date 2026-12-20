@@ -620,19 +620,43 @@ class _MeTabState extends State<MeTab> {
     ];
     final wl = levelOf(Me.sent), cl = levelOf(Me.received);
     const teal = kVibe ? Color(0xFFFFB38A) : Color(0xFF8FC8FF); // Mehfil: rose-gold
-    Widget shortcut(IconData ic, String t, Widget page) => Expanded(
-          child: InkWell(
-            onTap: () => go(page),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(children: [
-                Icon(ic, color: teal, size: 34),
-                const SizedBox(height: 6),
-                Text(t, style: const TextStyle(fontSize: 15, color: Colors.white)),
-              ]),
+    // Wallet / Badges / Store / VIP: each its own small premium badge-card (like the SVIP / VIP cards above),
+    // not plain settings icons
+    Widget shortcut(IconData ic, String t, Widget page) {
+      final cols = switch (t) {
+        'Wallet' => kVibe ? const [Color(0xFF8C5A12), Color(0xFF3A1E06)] : const [Color(0xFFC98A1E), Color(0xFF5A3406)],
+        'Badges' => kVibe ? const [Color(0xFF7A1E4E), Color(0xFF2E0A1E)] : const [Color(0xFF7B3CFF), Color(0xFF2A0F66)],
+        'Store' => kVibe ? const [Color(0xFF9C3B5A), Color(0xFF3A0F1E)] : const [Color(0xFF1FA3B8), Color(0xFF0A3A4A)],
+        _ => kVibe ? const [Color(0xFF6E1238), Color(0xFF240B18)] : const [Color(0xFF5B2A9E), Color(0xFF1E0F4A)],
+      };
+      final edge = kVibe ? const Color(0xFFF3D9A4) : const Color(0xFFFFD45E);
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => go(page),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(kVibe ? 20 : 16),
+              gradient: LinearGradient(colors: cols, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              border: Border.all(color: edge.withValues(alpha: 0.8), width: 1.3),
+              boxShadow: [BoxShadow(color: cols.first.withValues(alpha: 0.45), blurRadius: 10, offset: const Offset(0, 3))],
             ),
+            child: Column(children: [
+              ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (r) => LinearGradient(
+                        colors: [Colors.white, edge], begin: Alignment.topCenter, end: Alignment.bottomCenter)
+                    .createShader(r),
+                child: Icon(ic, size: 30, color: Colors.white),
+              ),
+              const SizedBox(height: 6),
+              Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: edge)),
+            ]),
           ),
-        );
+        ),
+      );
+    }
     // clean: a soft blue-gold silk picture behind, darkened so the text stays easy to read
     return Container(
       decoration: const BoxDecoration(
@@ -747,12 +771,8 @@ class _MeTabState extends State<MeTab> {
             ]),
           const SizedBox(height: 12),
           // Wallet / Badges / Store / VIP
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              color: (kVibe ? const Color(0xFF153A33) : const Color(0xFF1A2F55)),
-              border: Border.all(color: teal.withValues(alpha: 0.35)),
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             // Mehfil: same shortcuts in its own order
             child: Row(children: kVibe
                 ? [
@@ -762,10 +782,10 @@ class _MeTabState extends State<MeTab> {
                     shortcut(Icons.verified_outlined, 'Badges', const StorePage()),
                   ]
                 : [
-                    shortcut(Icons.account_balance_wallet_outlined, 'Wallet', const WalletPage()),
-                    shortcut(Icons.verified_outlined, 'Badges', const StorePage()),
-                    shortcut(Icons.shopping_basket_outlined, 'Store', const StorePage()),
-                    shortcut(Icons.workspace_premium_outlined, 'VIP', const VipPage()),
+                    shortcut(Icons.account_balance_wallet_rounded, 'Wallet', const WalletPage()),
+                    shortcut(Icons.verified_rounded, 'Badges', const StorePage()),
+                    shortcut(Icons.storefront_rounded, 'Store', const StorePage()),
+                    shortcut(Icons.workspace_premium_rounded, 'VIP', const VipPage()),
                   ]),
           ),
           const SizedBox(height: 8),
