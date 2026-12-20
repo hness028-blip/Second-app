@@ -448,11 +448,12 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
       // sending level (100) as big as the green receiving level
       for (final e in <(double, Widget)>[
         for (final r in sortRoles(rolesOf(d))) (_roleH(r), shinyRoleBadge(r, h: 18)),
+        // his order everywhere: roles, sending level, receiving level, SVIP, VIP, then family
+        (22.0, levelPill(wl)),
+        (22.0, levelPill(cl, charm: true)),
         if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
         if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
-        (22.0, levelPill(wl)),
         if (fam.isNotEmpty) (20.0, familyBadge(fam, height: 20, lv: ii(d['flv'], 1))),
-        (22.0, levelPill(cl, charm: true)),
         if ((d['cp'] ?? '').toString().contains('|'))
           (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
       ])
@@ -635,14 +636,14 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   const SizedBox(height: 6),
                   Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     for (final r in sortRoles(roles)) roleTag(r),
+                    // his order: roles, sending level, receiving level, SVIP, VIP, then family + medal
+                    levelPill(wl),
+                    levelPill(cl, charm: true),
                     if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
                     if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
-                    // his order: level, then family (with its level), then the medal badge, then the other level
-                    levelPill(wl),
                     if ((d['fam'] ?? '').toString().isNotEmpty)
                       familyBadge((d['fam'] ?? '').toString(), height: 22, lv: ii(d['flv'], 1)),
                     idLevelMedal(wl, size: 30),
-                    levelPill(cl, charm: true),
                     // the badge they wear (bought, or free with VIP)
                     if ((d['bdg'] ?? '').toString().isNotEmpty) SizedBox(width: 60, height: 34, child: badgeArt(d['bdg'].toString(), size: 34)),
                   ]),
@@ -848,11 +849,11 @@ class FullProfilePage extends StatelessWidget {
             children: [
               // rank order and size: Owner > CEO > ... > Official, then SVIP, VIP, then levels
               for (final r in sortRoles(roles)) shinyRoleBadge(r),
+              levelPill(wl),
+              levelPill(cl, charm: true),
               if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
               tapBig(context, medal, idLevelMedal(wl, size: 30 + (wl / 10).clamp(0, 10).toDouble()), title: 'Level $wl'),
-              levelPill(wl),
-              levelPill(cl, charm: true),
               if (mine && Me.family.isNotEmpty)
                 tapBig(context, 'nameplate_leader', familyBadge(Me.family, height: 32, lv: myFamLevel()), title: 'Family Leader'),
             ],
@@ -1256,12 +1257,12 @@ class _YumiProfileState extends State<YumiProfile> {
             const SizedBox(height: 10),
             // badges: SVIP, VIP, levels, special, roles
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
-              if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
+              for (final r in sortRoles(roles)) shinyRoleBadge(r),
               levelPill(wl),
               levelPill(cl, charm: true),
+              if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
+              if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
               if (cp.contains('|')) cpTag(cp.split('|').first, cp.split('|').last),
-              for (final r in roles) shinyRoleBadge(r),
             ]),
           ]),
         ),

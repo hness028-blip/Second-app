@@ -39,7 +39,7 @@ import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
 import 'roomplus.dart' show MiniRoom, MiniInfo;
 import 'svga.dart' show SvgaView, familyBadge;
-import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt;
+import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame;
 import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
@@ -2690,7 +2690,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ? _seatPic(d, sz) // frame taken off
                     : (d['fr'] ?? '').toString().startsWith('frame_pulse_')
                     // a VIP / SVIP frame the person picked to wear (Store > Wear)
-                    ? SeatFrame(frame: (d['fr'] ?? '').toString(), size: sz, d: d)
+                    ? SeatFrame(frame: bestPulseFrame((d['fr'] ?? '').toString(), tierOf(d)), size: sz, d: d)
                     : tierOf(d) > 10 && (d['fr'] ?? '').toString().isEmpty
                     ? SeatFrame(frame: 'frame_pulse_svip${(tierOf(d) - 10).clamp(1, 8)}', size: sz, d: d)
                     : (tierOf(d) >= 1 && tierOf(d) <= 8 && (d['fr'] ?? '').toString().isEmpty)

@@ -22,34 +22,23 @@ _Look _look(int tier) {
   if (tier <= 0) return const _Look([Color(0x55000000), Color(0x55000000)], Colors.transparent, 0, false, false, false);
   final svip = tier > 10;
   final lv = (svip ? tier - 10 : tier).clamp(1, 8);
-  const vip = [
-    [Color(0xFF4B5563), Color(0xFF374151)], // VIP1 slate
-    [Color(0xFF0F766E), Color(0xFF115E59)], // VIP2 teal
-    [Color(0xFF1D4ED8), Color(0xFF1E3A8A)], // VIP3 blue
-    [Color(0xFF6D28D9), Color(0xFF1D4ED8)], // VIP4 purple-blue
-    [Color(0xFFBE185D), Color(0xFF6D28D9)], // VIP5 magenta-purple
-    [Color(0xFFB91C1C), Color(0xFF7C2D12)], // VIP6 ruby
-    [Color(0xFF047857), Color(0xFFB8862B)], // VIP7 emerald-gold
-    [Color(0xFFB8862B), Color(0xFF7C2D12)], // VIP8 royal gold
-  ];
-  const sv = [
-    [Color(0xFF7A2CFF), Color(0xFF2C6BFF)],
-    [Color(0xFF00B7C2), Color(0xFF7A2CFF)],
-    [Color(0xFFFF4FA3), Color(0xFF7A2CFF)],
-    [Color(0xFFFF8A2C), Color(0xFFB0124F)],
-    [Color(0xFFE9B949), Color(0xFFB0124F)],
-    [Color(0xFFFFD45E), Color(0xFF7A2CFF)],
-    [Color(0xFFFFE9A8), Color(0xFFE08A1E), Color(0xFF7A2CFF)],
-    [Color(0xFFFFF3C4), Color(0xFFFF7A00), Color(0xFFB0124F)],
-  ];
-  final base = svip ? sv[lv - 1] : vip[lv - 1];
-  // low levels stay softer / more see-through; higher levels get fuller colour
-  final dark = svip ? 0.3 : (lv <= 3 ? 0.45 : 0.35);
-  final alpha = svip ? 0.9 : (lv <= 3 ? 0.7 : 0.85);
-  final cols = [for (final c in base) Color.lerp(c, Colors.black, dark)!.withValues(alpha: alpha)];
-  final border = svip
-      ? const Color(0xFFFFE08A)
-      : (lv >= 6 ? const Color(0xFFFFD45E) : (lv >= 4 ? base.first.withValues(alpha: 0.9) : base.first.withValues(alpha: 0.5)));
+  // same colours as the cards on the Me page: VIP = purple (like the VIP card), SVIP = royal blue
+  // (like the SVIP card); every level a little richer and brighter, gold edge like the cards
+  final t = (lv - 1) / 7; // 0 at level 1 .. 1 at level 8
+  final cols = svip
+      ? [
+          Color.lerp(const Color(0xFF1B3463), const Color(0xFF2D5BB8), t)!,
+          Color.lerp(const Color(0xFF23407A), const Color(0xFF3A6FE0), t)!,
+          Color.lerp(const Color(0xFF111F3D), const Color(0xFF162E66), t)!,
+        ].map((c) => c.withValues(alpha: 0.93)).toList()
+      : [
+          Color.lerp(const Color(0xFF2A1450), const Color(0xFF5B23B0), t)!,
+          Color.lerp(const Color(0xFF4A2490), const Color(0xFF7B3AE0), t)!,
+          Color.lerp(const Color(0xFF1A0C33), const Color(0xFF2E1166), t)!,
+        ].map((c) => c.withValues(alpha: 0.9)).toList();
+  final border = svip || lv >= 6
+      ? const Color(0xFFE0B354)
+      : (lv >= 4 ? const Color(0xCCE0B354) : const Color(0x88B79CFF));
   return _Look(cols, border, svip ? 12 : (lv >= 6 ? 8 : (lv >= 4 ? 4 : 0)), svip || lv >= 4, svip || lv >= 6, svip && lv >= 3);
 }
 

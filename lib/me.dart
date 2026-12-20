@@ -386,6 +386,20 @@ void toast(BuildContext c, String t) {
   });
 }
 
+/// A worn VIP / SVIP frame never stays below what the person has now: wearing a VIP1 frame while
+/// being SVIP8 shows the SVIP8 frame (tier: VIP1-8 = 1-8, SVIP1-8 = 11-18).
+int _pulseRank(String fr) {
+  final m = RegExp(r'^frame_pulse_(svip|vipx)(\d)').firstMatch(fr);
+  if (m == null) return 0;
+  return (m.group(1) == 'svip' ? 10 : 0) + int.parse(m.group(2)!);
+}
+
+String bestPulseFrame(String fr, int tier) {
+  if (tier <= 0) return fr;
+  final best = tier > 10 ? 'frame_pulse_svip${(tier - 10).clamp(1, 8)}' : 'frame_pulse_vipx${tier.clamp(1, 8)}';
+  return _pulseRank(fr) < _pulseRank(best) ? best : fr;
+}
+
 /// My picture (round) with my frame (or my SVIP frame) around it.
 class MyAvatar extends StatelessWidget {
   final double size;
@@ -397,7 +411,7 @@ class MyAvatar extends StatelessWidget {
     if (Me.frame == 'none') {
       fr = null; // frame taken off
     } else if (Me.frame.startsWith('frame_pulse_')) {
-      fr = Me.frame; // VIP / SVIP frame picked to wear
+      fr = bestPulseFrame(Me.frame, Me.svipNow > 0 ? 10 + Me.svipNow : Me.vipNow); // VIP / SVIP frame (never below my level)
     } else if (Me.frame.isNotEmpty) {
       final it = kFrames.where((f) => f.key == Me.frame);
       if (it.isNotEmpty) fr = it.first.pic;
@@ -842,7 +856,7 @@ class _MeTabState extends State<MeTab> {
             const Spacer(),
             IconButton(onPressed: () => go(const SettingsPage()), icon: const Icon(Icons.settings_outlined, color: Colors.white)),
           ]),
-          SizedBox(height: kVibe ? 60 : 86), // the profile sits lower, over the bottom of the background
+          SizedBox(height: kVibe ? 60 : 160), // Second: picture, name and ID sit BELOW the background picture, not on it
           // header: framed picture, shiny name, special ID, counts
           // Second: picture left, name on the right.  Mehfil: picture in the middle, name and ID under it
           Builder(builder: (_) {
@@ -910,15 +924,18 @@ class _MeTabState extends State<MeTab> {
                     const Icon(Icons.copy_rounded, size: 16, color: Colors.white54),
                   ]),
                 ),
-                const SizedBox(height: 8),
-                FollowCounts(id: Me.shownId),
+                if (kVibe) ...[const SizedBox(height: 8), FollowCounts(id: Me.shownId)],
               ]);
             if (kVibe) return Column(children: [Center(child: avatar), info]);
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              avatar,
-              // a clear gap: the big frame, the name and the ID never touch each other
-              const SizedBox(width: 30),
-              Expanded(child: info),
+            return Column(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                avatar,
+                // a clear gap: the big frame, the name and the ID never touch each other
+                const SizedBox(width: 30),
+                Expanded(child: info),
+              ]),
+              // Friends / Following / Followers / Visitors across the full width (they were squeezed together)
+              FollowCounts(id: Me.shownId),
             ]);
           }),
           ]),
@@ -926,10 +943,10 @@ class _MeTabState extends State<MeTab> {
           const SizedBox(height: 8),
           Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final r in myRoles()) roleTag(r),
-            if (Me.svipNow > 0) svipBadge(Me.svipNow),
-            if (Me.vipNow > 0) vipBadge(Me.vipNow),
             levelPill(wl),
             levelPill(cl, charm: true),
+            if (Me.svipNow > 0) svipBadge(Me.svipNow),
+            if (Me.vipNow > 0) vipBadge(Me.vipNow),
           ]),
           // family in one clear line: level shield, family plate, family name, family level
           if (Me.family.isNotEmpty)
