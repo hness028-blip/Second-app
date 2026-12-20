@@ -2508,7 +2508,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // bigger rooms get smaller seats so 25-30 still fit
     final w = MediaQuery.of(context).size.width;
     final perRow = nSeats <= 20 ? 5 : 6;
-    final double sz = (w / perRow) * (nSeats <= 15 ? 0.62 : (nSeats <= 20 ? 0.54 : 0.56));
+    final double sz = (w / perRow) * (nSeats <= 15 ? 0.68 : (nSeats <= 20 ? 0.6 : 0.58)); // mics a bit bigger than his reference
     final d = seats[i];
     // hidden owner (invisible mode): his seat looks like an empty mic for everyone, even on his own phone
     final taken = d != null && d['uid'] != null && d['ghost'] != true;
