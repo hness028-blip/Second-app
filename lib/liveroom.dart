@@ -1266,20 +1266,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         alignment: Alignment.centerLeft,
         child: Container(
           margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: const LinearGradient(colors: [Color(0xCC3A1C5E), Color(0xCC1C2A5E)]),
-            border: Border.all(color: kGold.withValues(alpha: 0.8), width: 1),
+            borderRadius: BorderRadius.circular(18),
+            color: const Color(0x66505A66),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.campaign_rounded, size: 16, color: kGold),
+              Icon(Icons.campaign_rounded, size: 20, color: kGold),
               SizedBox(width: 4),
-              Text('Announcement', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 12.5)),
+              Text('Announcement', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 15)),
             ]),
             const SizedBox(height: 3),
-            Text(note, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.3)),
+            Text(note, style: const TextStyle(color: Color(0xFF8FE3FF), fontSize: 16.5, height: 1.3)),
           ]),
         ),
       );
@@ -2523,9 +2522,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final emoFresh = taken &&
         d['emo'] != null &&
         DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < 3500;
+    // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
+    final colW = ((w - 8) / perRow).floorToDouble();
     return GestureDetector(
       onTap: () => _tapSeat(i),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SizedBox(width: colW, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Stack(key: seatKeys[i], alignment: Alignment.center, clipBehavior: Clip.none, children: [
           // the person's bought seat frame (armchair / throne) sits behind them on the mic
           if (taken && (d['ss'] ?? '').toString().isNotEmpty)
@@ -2608,7 +2609,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         ]),
         const SizedBox(height: 2),
         SizedBox(
-          width: sz + 30, // a bit wider so names stay big and readable (not squeezed small)
+          width: colW - 2, // whole column wide so names stay big and readable (not squeezed small)
           child: taken
               // the name on the mic shines like everywhere else (VIP/SVIP colours, special ID, owner)
               ? Center(
@@ -2618,7 +2619,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       // room power logo before the name: room owner / admin / supervisor
                       ShinyName((d['name'] ?? '').toString(),
-                          tier: (d['sid'] ?? '').toString() == '143' ? 18 : tierOf(d), size: 15, special: isSpecialId(d), roleCols: roleShine(d), royal: false),
+                          tier: (d['sid'] ?? '').toString() == '143' ? 18 : tierOf(d), size: 16, special: isSpecialId(d), roleCols: roleShine(d), royal: false),
                       if (_roomRole(d) != null) ...[const SizedBox(width: 3), _roomRoleLogo(_roomRole(d)!)],
                     ]),
                   ),
@@ -2628,11 +2629,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.w600),
                 ),
         ),
         const SizedBox(height: 6),
-      ]),
+      ])),
     );
   }
 
@@ -2775,7 +2776,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           Row(mainAxisSize: MainAxisSize.min, children: [
                             pic(giftByName((m['gift'] ?? '').toString()).path, 20),
                             const SizedBox(width: 4),
-                            Flexible(child: Text((m['to'] ?? '') != '' ? '$txt to ${m['to']}' : txt, style: const TextStyle(fontSize: 14, color: kText))),
+                            Flexible(child: Text((m['to'] ?? '') != '' ? '$txt to ${m['to']}' : txt, style: const TextStyle(fontSize: 16, color: kText))),
                           ])
                         else
                           _mentionText(txt, kText),
@@ -2797,7 +2798,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// chat text with @Names in gold
   Widget _mentionText(String txt, Color c) {
-    if (!txt.contains('@')) return Text(txt, style: TextStyle(fontSize: 14, color: c));
+    if (!txt.contains('@')) return Text(txt, style: TextStyle(fontSize: 16, color: c));
     final spans = <TextSpan>[];
     final re = RegExp(r'@[^\s@]+(?: [^\s@]+)?');
     var last = 0;
@@ -2985,9 +2986,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 child: Stack(key: _seatArea, children: [
                   Wrap(
                     // a bit more room between mics (side to side and row to row)
-                    alignment: WrapAlignment.spaceEvenly,
-                    spacing: 6,
-                    runSpacing: 14,
+                    alignment: WrapAlignment.center,
+                    spacing: 0,
+                    runSpacing: 4,
                     children: [for (var i = 0; i < nSeats; i++) KeyedSubtree(key: _seatKeys[i], child: _seat(i, talking))],
                   ),
                   Positioned.fill(child: CpSeatLinks(pairs: _cpPairs(), area: _seatArea)),
@@ -3019,7 +3020,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 ? msgs.where((m) => m['type'] == 'gift').toList()
                                 : msgs;
                         // the room announcement is the first line of the chat (right under the mics) when you come in
-                        final note = (info['notice'] ?? '').toString().trim();
+                        final n0 = (info['notice'] ?? '').toString().trim();
+                        final note = n0.isEmpty ? 'Welcome everyone!' : n0;
                         final hasNote = note.isNotEmpty && _chatTab == 'All';
                         final cnt = shown.length > 40 ? 40 : shown.length;
                         return ListView.builder(
@@ -3028,8 +3030,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           itemCount: cnt + (hasNote ? 1 : 0),
                           itemBuilder: (_, i) => i == cnt
                               ? _noticeLine(note)
-                              : Transform.scale(
-                                  scale: 0.94, alignment: Alignment.centerLeft, child: _msg(shown[shown.length - 1 - i])),
+                              : _msg(shown[shown.length - 1 - i]),
                         );
                       }),
                     ),
@@ -3079,13 +3080,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
                     },
                     child: Container(
-                      height: 42,
+                      height: 36,
                       alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(color: (kVibe ? const Color(0xFF2A0C1A) : const Color(0xFF111B33)).withValues(alpha: 0.85), borderRadius: BorderRadius.circular(24), border: Border.all(color: kGold.withValues(alpha: 0.35))),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(color: (kVibe ? const Color(0xFF2A0C1A) : const Color(0xFF111B33)).withValues(alpha: 0.35), borderRadius: BorderRadius.circular(24), border: Border.all(color: kGold.withValues(alpha: 0.35))),
                       child: Row(children: [
                         const Expanded(child: Text('Say something...', maxLines: 1, style: TextStyle(color: kSub))),
-                        Icon(Icons.send_rounded, color: Skin.s.accent, size: 20),
+                        Icon(Icons.send_rounded, color: Skin.s.accent, size: 18),
                       ]),
                     ),
                   ),
@@ -3096,7 +3097,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 _round(Icons.emoji_emotions_rounded, Skin.s.card, _openEmojis),
                 const SizedBox(width: 6),
                 // private messages: red count of unread, tap = inbox
-                const PmBell(),
+                const PmBell(size: 36),
                 const SizedBox(width: 6),
                 // mic button shows only after sitting on a seat: tap = mute / unmute (never takes a seat by itself)
                 if (on) _round(muted ? Icons.mic_off_rounded : Icons.mic_rounded,
@@ -3244,8 +3245,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return GestureDetector(
       onTap: f,
       child: Container(
-        width: 44,
-        height: 44,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: LinearGradient(
@@ -3253,11 +3254,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               end: Alignment.bottomRight,
               colors: hot
                   ? (kVibe ? const [Color(0xFFE9A6B6), Color(0xFF8E2A4C)] : const [Color(0xFFFFD36A), Color(0xFFB8862B)])
-                  : [base.withValues(alpha: 0.92), Color.lerp(base, Colors.black, 0.5)!.withValues(alpha: 0.92)]),
+                  : [base.withValues(alpha: 0.45), Color.lerp(base, Colors.black, 0.5)!.withValues(alpha: 0.45)]),
           border: Border.all(color: kGold.withValues(alpha: hot ? 0.9 : 0.45), width: 1),
           boxShadow: [BoxShadow(color: kGold.withValues(alpha: 0.18), blurRadius: 8)],
         ),
-        child: Icon(i, color: hot ? const Color(0xFF2A0A12) : (c == kCard2 ? kSub : kGold), size: 22),
+        child: Icon(i, color: hot ? const Color(0xFF2A0A12) : (c == kCard2 ? kSub : kGold), size: 19),
       ),
     );
   }
