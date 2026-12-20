@@ -110,7 +110,25 @@ class _RoomsHomeState extends State<RoomsHome> {
           stops: [0, 0.18, 0.4, 1],
         ),
       ),
-      child: SafeArea(
+      child: Stack(children: [
+        // his festive palace picture behind the top of Home (fades into the page)
+        if (!kVibe)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ShaderMask(
+              shaderCallback: (r) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Colors.white, Colors.transparent],
+                stops: [0, 0.75, 1],
+              ).createShader(r),
+              blendMode: BlendMode.dstIn,
+              child: Image.asset('assets/home_header_bg.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true),
+            ),
+          ),
+        SafeArea(
         child: Column(children: [
           // top tabs + home + search
           Padding(
@@ -126,7 +144,8 @@ class _RoomsHomeState extends State<RoomsHome> {
                           style: TextStyle(
                               fontSize: tab == i ? 24 : 17,
                               fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600,
-                              color: tab == i ? _ink : _ink.withValues(alpha: 0.7))),
+                              color: kVibe ? (tab == i ? _ink : _ink.withValues(alpha: 0.7)) : (tab == i ? Colors.white : Colors.white70),
+                              shadows: kVibe ? null : const [Shadow(color: Color(0xAA000000), blurRadius: 6)])),
                       Container(
                           width: 22,
                           height: 4,
@@ -270,6 +289,7 @@ class _RoomsHomeState extends State<RoomsHome> {
           ),
         ]),
       ),
+      ]),
     );
   }
 

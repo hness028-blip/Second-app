@@ -82,7 +82,14 @@ class RoomThemeBg extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = roomThemeOf(theme);
-    if (t == null) return SkinBg(child: child);
+    if (t == null) {
+      if (kVibe) return SkinBg(child: child);
+      // no theme picked: his royal black-gold room picture
+      return Stack(children: [
+        Positioned.fill(child: Image.asset('assets/room_bg_royal.jpg', fit: BoxFit.cover, gaplessPlayback: true)),
+        Positioned.fill(child: child),
+      ]);
+    }
     return Stack(children: [
       Positioned.fill(child: ThemeAnim(theme: t, count: 32)), // fewer particles: smooth on every phone
       Positioned.fill(child: child),
