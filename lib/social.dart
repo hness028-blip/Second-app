@@ -1645,7 +1645,22 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
             onTap: () async {
               Navigator.pop(c);
               if (!Me.canGif) {
-                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SvipPage(vip: true)));
+                // tell them it is a VIP thing, with a button to get VIP
+                final go = await showDialog<bool>(
+                  context: context,
+                  builder: (x) => AlertDialog(
+                    backgroundColor: const Color(0xFF1E1530),
+                    title: const Text('Moving GIF picture'),
+                    content: const Text('This is only for VIP6, VIP7, VIP8 and SVIP.\nGet VIP to put a moving picture that everyone sees.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('OK')),
+                      FilledButton(onPressed: () => Navigator.pop(x, true), child: const Text('Get VIP')),
+                    ],
+                  ),
+                );
+                if (go == true && context.mounted) {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SvipPage(vip: true)));
+                }
                 done();
                 return;
               }
