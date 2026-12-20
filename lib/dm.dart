@@ -5,6 +5,7 @@ import 'ownertools.dart' show Restrict;
 import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'cloud.dart';
@@ -356,6 +357,13 @@ class _DmPageState extends State<DmPage> {
   /// swipe a message left or right = reply to it (it is quoted above my answer)
   Map<String, String>? _replyTo;
   Widget _bubble(Map<String, dynamic> m) => GestureDetector(
+        // long-press = copy the message
+        onLongPress: () {
+          final t = (m['text'] ?? '').toString();
+          if (t.isEmpty || m['type'] == 'image') return;
+          Clipboard.setData(ClipboardData(text: t));
+          toast(context, 'Message copied');
+        },
         onHorizontalDragEnd: (d) {
           if ((d.primaryVelocity ?? 0).abs() < 250 || m['type'] != 'text') return;
           final t = (m['text'] ?? '').toString();

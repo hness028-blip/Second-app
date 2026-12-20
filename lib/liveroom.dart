@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'cpfx.dart' show CpSeatLinks, cpLevel, cpLook, showCpCelebration;
@@ -414,10 +415,23 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       backgroundColor: kCard,
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // copy any message (owner 20 Dec: messages could not be copied anywhere)
+          if ((m['text'] ?? '').toString().isNotEmpty)
+            ListTile(leading: const Icon(Icons.copy_rounded, color: kGold), title: const Text('Copy'), onTap: () {
+              Navigator.pop(c);
+              Clipboard.setData(ClipboardData(text: (m['text'] ?? '').toString()));
+              toast(context, 'Message copied');
+            }),
+          if (m['type'] == 'text' && (m['sid'] ?? '').toString() != Me.shownId)
+            ListTile(leading: const Icon(Icons.reply_rounded, color: kGold), title: const Text('Reply'), onTap: () {
+              Navigator.pop(c);
+              _reply(m);
+            }),
           ListTile(leading: const Icon(Icons.alternate_email_rounded, color: kGold), title: const Text('Mention'), onTap: () {
             Navigator.pop(c);
             _mention(m);
           }),
+          if (Me.isOwner || _boss)
           ListTile(
             leading: const Icon(Icons.delete_forever_rounded, color: Color(0xFFFF6B6B)),
             title: const Text('Delete message (for everyone)'),
@@ -3477,7 +3491,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return GestureDetector(
       onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
-      onLongPress: () => (Me.isOwner || _boss) ? _msgMenu(m) : _mention(m),
+      onLongPress: () => _msgMenu(m), // Copy / Reply / Mention (+ Delete for the owner and room bosses)
       // swipe a message left or right = reply: that person is mentioned and their line is quoted
       onHorizontalDragEnd: type == 'text' ? (d) {
         if ((d.primaryVelocity ?? 0).abs() > 250) _reply(m);
