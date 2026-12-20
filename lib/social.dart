@@ -555,10 +555,14 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    // the whole card always fits: it may rise higher and scrolls when it is long (VIP cards were cut at the bottom)
+    isScrollControlled: true,
     builder: (c) => SafeArea(
+      child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.9),
       child: GestureDetector(
       onDoubleTap: () => openFull(c),
-      child: Container(
+      child: SingleChildScrollView(child: Container(
         margin: const EdgeInsets.all(10),
         child: _creatureBehind(d, vipCardBg(d, Glossy(
           colors: _cardCreature(d) == null
@@ -587,7 +591,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 ),
               ),
             Row(children: [
-              if (!isSpecialId(d)) GestureDetector(
+              if (!isSpecialId(d) && ii(d['vip']) <= 0) GestureDetector(
                 onTap: () => openFull(c),
                 child: tierOf(d) > 0 || id == '143'
                     // VIP / SVIP: their moving crown frame, floating up and down, picture inside
@@ -742,6 +746,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
             ...extra,
           ]),
         ))),
+      )),
       ),
       ),
     ),
