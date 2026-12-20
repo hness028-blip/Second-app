@@ -180,9 +180,23 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
                 begin: Alignment(-1 - sh * 2, 0),
                 end: Alignment(3 - sh * 2, 0),
                 tileMode: TileMode.repeated,
-                // like his reference (Berlin Reseller card): royal purple flowing into teal-cyan, with a bright light passing
-                colors: const [Color(0xFF5B1FC7), Color(0xFF7A35E0), Color(0xFF0F9FB3), Color(0xFF0B7F8F), Color(0xFF8FDDEB), Color(0xFF5B1FC7)],
+                // many shiny colours flowing through his name: purple, pink, gold, green, cyan, blue
+                colors: const [Color(0xFF7A35E0), Color(0xFFFF4FA3), Color(0xFFFFC93C), Color(0xFF3DDC84), Color(0xFF00D4FF),
+                  Color(0xFF4D7CFF), Color(0xFF7A35E0)],
               ).createShader(r),
+              child: letters(base.copyWith(color: Colors.white)),
+            ),
+            // a bright white light sweeping over the letters every ~2 s (extra shine)
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (r) {
+                final p = (ms % 2200) / 2200.0 * 2.6 - 0.8;
+                return LinearGradient(
+                  begin: Alignment(p * 2 - 1, -0.6),
+                  end: Alignment(p * 2 - 0.4, 0.6),
+                  colors: const [Color(0x00FFFFFF), Color(0xCCFFFFFF), Color(0x00FFFFFF)],
+                ).createShader(r);
+              },
               child: letters(base.copyWith(color: Colors.white)),
             ),
             // hair-thin golden edge on every letter: the corners stay sharp, never blurry
@@ -267,16 +281,24 @@ class _SpecialIdPillState extends State<SpecialIdPill> with SingleTickerProvider
         final pill = kVibe ? const [Color(0xFF3A1024), Color(0xFF1A0710)] : const [Color(0xFF2A0606), Color(0xFF120202)];
         final edge = kVibe ? const Color(0xFFE9C58E) : const Color(0xFFFFC94D);
         final crest = kVibe ? const [Color(0xFFFFF1D6), Color(0xFFD9A86C)] : const [Color(0xFFFFF0B3), Color(0xFFE0A12A)];
-        final nc = kVibe
-            ? const [Color(0xFFFFD9C9), Color(0xFFF29AB3), Color(0xFFFFF3E6), Color(0xFFF29AB3), Color(0xFFFFD9C9)]
-            : const [Color(0xFFFF2A2A), Color(0xFFFF7A5C), Color(0xFFFFE0D6), Color(0xFFFF2A2A), Color(0xFFB30000)];
+        final nc = widget.id == '143'
+            // the owner's ID: many bright colours flowing (like his name) with white flashes
+            ? const [Color(0xFFFF4FA3), Color(0xFFFFC93C), Color(0xFFFFFFFF), Color(0xFF3DDC84), Color(0xFF00D4FF), Color(0xFF9D6BFF), Color(0xFFFF4FA3)]
+            : kVibe
+                ? const [Color(0xFFFFD9C9), Color(0xFFF29AB3), Color(0xFFFFF3E6), Color(0xFFF29AB3), Color(0xFFFFD9C9)]
+                : const [Color(0xFFFF2A2A), Color(0xFFFF7A5C), Color(0xFFFFE0D6), Color(0xFFFF2A2A), Color(0xFFB30000)];
         return Container(
           padding: const EdgeInsets.fromLTRB(3, 2, 12, 2),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: LinearGradient(colors: pill),
             border: Border.all(color: edge, width: 1.2),
-            boxShadow: [BoxShadow(color: edge.withValues(alpha: 0.25 + 0.35 * (0.5 - (t - 0.5).abs()) * 2), blurRadius: 10)],
+            boxShadow: [
+              BoxShadow(color: edge.withValues(alpha: 0.25 + 0.35 * (0.5 - (t - 0.5).abs()) * 2), blurRadius: 10),
+              // owner: an extra colour glow that changes with the flow
+              if (widget.id == '143')
+                BoxShadow(color: HSVColor.fromAHSV(1, (t * 360) % 360, 0.7, 1).toColor().withValues(alpha: 0.45), blurRadius: 14),
+            ],
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
