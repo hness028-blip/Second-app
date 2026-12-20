@@ -226,7 +226,7 @@ class Rtc {
           await e.muteLocalAudioStream(true);
         } catch (_) {}
       }
-      keepAlive(true); // the room keeps playing in the background (mic gets muted when the app is left)
+      keepAlive(true, mic: onSeat); // the room keeps playing in the background (mic gets muted when the app is left)
       return null;
     } catch (e) {
       channel = null;
@@ -264,6 +264,7 @@ class Rtc {
     micOpen = onSeat && !muted;
     if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
     await _scenario(onSeat && (!muted || mixing));
+    if (channel != null && !video) keepAlive(true, mic: onSeat); // background service: microphone type only on a mic
     try {
       await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
     } catch (_) {}
@@ -533,7 +534,7 @@ class Rtc {
   static final exitRequest = ValueNotifier<int>(0);
   static bool _exitHooked = false;
 
-  static void keepAlive(bool on) {
+  static void keepAlive(bool on, {bool mic = false}) {
     if (!_exitHooked) {
       _exitHooked = true;
       _keep.setMethodCallHandler((call) async {
@@ -544,7 +545,7 @@ class Rtc {
         return null;
       });
     }
-    _keep.invokeMethod(on ? 'start' : 'stop').catchError((_) => false);
+    _keep.invokeMethod(on ? 'start' : 'stop', {'mic': mic}).catchError((_) => false);
   }
 
   /// Makes a safe Agora channel name.

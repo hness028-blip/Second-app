@@ -52,7 +52,8 @@ class KeepAliveService : Service() {
             .build()
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                val mic = intent.getBooleanExtra("mic", false)
+                startForeground(7, n, if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             } else {
                 startForeground(7, n)
             }

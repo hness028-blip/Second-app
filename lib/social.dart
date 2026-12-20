@@ -23,6 +23,7 @@ import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
 import 'share.dart' show openShareSheet, kAppLink;
+import 'owner.dart' show kStaffRoles;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can;
 import 'cpfx.dart' show cpTag;
@@ -721,6 +722,20 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     icon: const Icon(Icons.workspace_premium_rounded, color: Colors.white),
                     label: Text('Give VIP / SVIP to $name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                     onPressed: () => _giveVipFromCard(context, id, name),
+                  ),
+                ),
+              ),
+            // owner: give / remove a power badge (Official, Admin, Manager, Host ...) right here
+            if (id.isNotEmpty && id != Me.shownId && Me.isOwner)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB8860B)),
+                    icon: const Icon(Icons.verified_rounded, color: Colors.white),
+                    label: Text('Give badge / power to $name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () => _giveRoleFromCard(context, id, name),
                   ),
                 ),
               ),
@@ -1777,6 +1792,53 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
 
 
 /// Owner (password saved on the phone) or a reseller (PIN) sends coins to this ID right from the card.
+Future<void> _giveRoleFromCard(BuildContext context, String id, String name) async {
+  final p = await SharedPreferences.getInstance();
+  final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
+  if (pass.isEmpty) {
+    if (context.mounted) toast(context, 'Open Owner Panel once and put your password');
+    return;
+  }
+  if (!context.mounted) return;
+  Future<void> give(String role) async {
+    final r = await Guard.post('/ban/role', {'pass': pass, 'id': id, 'role': role});
+    if (context.mounted) {
+      toast(context, r['ok'] == true ? (role.isEmpty ? 'Badge removed from $name' : '$name is now $role') : 'Not done: ${r['error'] ?? 'error'}');
+    }
+  }
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: kCard,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.all(12), child: Text('Badge / power for $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+            for (final r in kStaffRoles)
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(c);
+                  give(r);
+                },
+                child: roleTag(r),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          ListTile(
+            leading: const Icon(Icons.person_remove_rounded, color: Color(0xFFFF6B6B)),
+            title: const Text('Remove badge / power'),
+            onTap: () {
+              Navigator.pop(c);
+              give('');
+            },
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
 Future<void> _giveVipFromCard(BuildContext context, String id, String name) async {
   final p = await SharedPreferences.getInstance();
   final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';

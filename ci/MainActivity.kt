@@ -42,6 +42,8 @@ class MainActivity : FlutterActivity() {
             }
             try {
                 val i = Intent(this, KeepAliveService::class.java)
+                // listening only = media playback type (no microphone in use); on a mic = microphone type
+                i.putExtra("mic", (call.argument<Boolean>("mic") ?: false))
                 if (call.method == "start") {
                     if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
                 } else {
