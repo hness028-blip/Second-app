@@ -638,9 +638,13 @@ class _MeTabState extends State<MeTab> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(kVibe ? 20 : 16),
-              gradient: LinearGradient(colors: cols, begin: Alignment.topLeft, end: Alignment.bottomRight),
-              border: Border.all(color: edge.withValues(alpha: 0.8), width: 1.3),
-              boxShadow: [BoxShadow(color: cols.first.withValues(alpha: 0.45), blurRadius: 10, offset: const Offset(0, 3))],
+              // light, soft theme (he wants it subtle like the page): see-through colour, thin gold edge
+              gradient: LinearGradient(
+                  colors: [cols.first.withValues(alpha: 0.38), cols.last.withValues(alpha: 0.30)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight),
+              border: Border.all(color: edge.withValues(alpha: 0.45), width: 1),
+              boxShadow: [BoxShadow(color: cols.first.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(children: [
               ShaderMask(
