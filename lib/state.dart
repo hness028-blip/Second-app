@@ -137,6 +137,7 @@ class Me {
     final p = await SharedPreferences.getInstance();
     name = p.getString('name') ?? '';
     uid = p.getString('uid') ?? '';
+    authUid = p.getString('authUid') ?? '';
     hideMe = p.getBool('ownerHidden') ?? false;
     final raw = p.getString('state');
     if (raw == null) return;
@@ -225,14 +226,18 @@ class Me {
     }
   }
 
+  /// each account's wallet / VIP / items are kept on ITS account in the cloud (Cloud sets this hook),
+  /// so a second account on the same phone never gets the first one's VIP, gold or name
+  static void Function(Map<String, dynamic> state)? onSaved;
+  static String authUid = '';
+
   static Future<void> save() async {
     final p = await SharedPreferences.getInstance();
+    if (authUid.isNotEmpty) await p.setString('authUid', authUid);
     await p.setString('name', name);
     await p.setString('uid', uid);
     await p.setBool('ownerHidden', hideMe);
-    await p.setString(
-        'state',
-        jsonEncode({
+    final st = <String, dynamic>{
           'bio': bio,
           'oname': ownerName,
           'nf': nameFont,
@@ -274,7 +279,20 @@ class Me {
           'bag': bag,
           'cps': cps,
           'opts': opts,
-        }));
+        };
+    await p.setString('state', jsonEncode(st));
+    try {
+      onSaved?.call({...st, 'name': name, 'uid': uid});
+    } catch (_) {}
+  }
+
+  /// put a saved account state (from the cloud) on this phone and load it
+  static Future<void> restore(Map<String, dynamic> st) async {
+    final p = await SharedPreferences.getInstance();
+    if ((st['name'] ?? '').toString().isNotEmpty) await p.setString('name', st['name'].toString());
+    if ((st['uid'] ?? '').toString().isNotEmpty) await p.setString('uid', st['uid'].toString());
+    await p.setString('state', jsonEncode(st));
+    await load();
   }
 
   static Future<void> reset() async {
@@ -282,6 +300,10 @@ class Me {
     await p.clear();
     name = '';
     uid = '';
+    authUid = '';
+    ownerName = nameFont = '';
+    ownerTags = [];
+    ownerHide = {};
     gold = 20000;
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = 0;
     firstBonusUsed = false;
@@ -290,6 +312,11 @@ class Me {
     roomClaimed = [];
     bag = {};
     cps = {};
+    badge = '';
+    earnSeen = 0;
+    demoWiped = true;
+    hideMe = false;
+    opts = {'bgAudio': true, 'dmFriends': true, 'showLevels': true};
   }
 }
 

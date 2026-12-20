@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'flavor.dart';
 // Firebase: real login and a fixed 6-digit ID for every user.
 import 'dart:math';
@@ -94,8 +95,34 @@ class Cloud {
 
   /// Load my profile from the cloud, or make a new one with a fresh ID.
   /// Returns false when the profile is new and has no name yet.
+  static Timer? _walletT;
+  static Map<String, dynamic>? _walletPending;
+
+  /// every save also goes up to MY account (a few seconds later, once): users/<uid>.wallet
+  static void hookWallet() {
+    Me.onSaved = (st) {
+      final u = ready ? auth.currentUser : null;
+      if (u == null || Me.authUid != u.uid) return; // never write one account's things onto another
+      _walletPending = st;
+      _walletT?.cancel();
+      _walletT = Timer(const Duration(seconds: 4), flushWallet);
+    };
+  }
+
+  static Future<void> flushWallet() async {
+    _walletT?.cancel();
+    final st = _walletPending;
+    final u = ready ? auth.currentUser : null;
+    if (st == null || u == null || Me.authUid != u.uid) return;
+    _walletPending = null;
+    try {
+      await db.collection('users').doc(u.uid).set({'wallet': st, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
   static Future<bool> loadOrCreate({String name = ''}) async {
     final u = auth.currentUser!;
+    hookWallet();
     final ref = db.collection('users').doc(u.uid);
     // ask the SERVER (not the phone's cache): a slow / cached answer must never look like "no account"
     // and make a NEW ID for someone who already has one
@@ -110,6 +137,14 @@ class Cloud {
     if (snap == null) throw Exception('No internet - could not load your ID. Please try again.');
     if (snap.exists) {
       final d = snap.data() ?? {};
+      // this phone was holding ANOTHER account's things (gold, VIP, items): clear them and bring THIS
+      // account's own from the cloud. Same account (or a phone from before this change): keep as it is.
+      final w = d['wallet'];
+      if (Me.authUid != u.uid) {
+        if (Me.authUid.isNotEmpty) await Me.reset();
+        if (w is Map) await Me.restore(Map<String, dynamic>.from(w));
+        Me.authUid = u.uid;
+      }
       Me.name = (d['name'] ?? Me.name).toString();
       Me.uid = (d['shortId'] ?? Me.uid).toString();
       Me.bio = (d['bio'] ?? Me.bio).toString();
@@ -124,6 +159,9 @@ class Cloud {
       return true;
     }
     if (name.trim().length < 2) return false;
+    // a NEW account starts new: nothing from the account that was on this phone before (no VIP, gold, name)
+    await Me.reset();
+    Me.authUid = u.uid;
     // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
     String? id;
     try {
@@ -167,6 +205,7 @@ class Cloud {
   }
 
   static Future<void> signOut() async {
+    await flushWallet(); // my things are safe on my account before leaving
     if (ready) await auth.signOut();
   }
 }

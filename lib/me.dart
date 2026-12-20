@@ -2404,6 +2404,12 @@ class _SettingsPageState extends State<SettingsPage> {
             onLongPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerPage())),
             child: row('About', () => _about(context), sub: 'Second - voice rooms & live', right: 'v0.3'),
           ),
+          // which Gmail / number this ID is logged in with (each ID shows its own)
+          Builder(builder: (_) {
+            final u = Cloud.user;
+            final who = (u?.email ?? '').isNotEmpty ? u!.email! : ((u?.phoneNumber ?? '').isNotEmpty ? u!.phoneNumber! : 'Not linked');
+            return row('Logged in with', () {}, sub: who, right: 'ID ${Me.shownId}');
+          }),
           row('Log out', () {
             showDialog(
               context: context,
