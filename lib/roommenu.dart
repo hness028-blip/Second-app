@@ -16,10 +16,14 @@ const kEmoMore = ['heart', 'brokenheart', 'pinkheart', 'hearthands', 'peace', 'p
 const kEmoStickers = ['zip:bear_cool'];
 
 /// His moving glossy emojis (GIFs keyed out, 2026-12-19).
+/// His 3D emojis (green-screen MP4s keyed out, 2026-12-20).
+const kEmoHis = ['h_happy', 'h_laugh', 'h_wink', 'h_cool', 'h_shy', 'h_wow', 'h_cry', 'h_angry', 'h_sleepy', 'h_fireface',
+    'h_heart', 'h_fingerheart', 'h_rose', 'h_teddy', 'h_rings', 'h_tea'];
+
 const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', 'g_laugh', 'g_diamond', 'g_music'];
 
 /// Emojis that have a moving version (assets/emo_<name>.webp, his MP4s keyed out).
-const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kEmoGlow};
+const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kEmoGlow, ...kEmoHis};
 
 Widget emoPic(String e, double size) {
   // real smooth animated emojis (Google Noto, downloaded by the build): 'n:<code>'
@@ -48,6 +52,7 @@ class EmoImgPop extends StatefulWidget {
 class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMixin {
   late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
     ..repeat();
+  final int _born = DateTime.now().millisecondsSinceEpoch;
   @override
   void dispose() {
     a.dispose();
@@ -58,8 +63,18 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: a,
         builder: (_, __) {
-          // the animated emojis move by themselves: just a soft pop, no bouncing
-          if (widget.id.startsWith('n:')) return Transform.scale(scale: 1.0 + 0.04 * sin(a.value * pi * 2), child: emoPic(widget.id, widget.size));
+          // moving emojis play by themselves: they pop in once (small -> big -> settle) with a soft glow, no wobble
+          if (widget.id.startsWith('n:') || kEmoAnim.contains(widget.id)) {
+            final t = (DateTime.now().millisecondsSinceEpoch - _born) / 450.0;
+            final k = t >= 1 ? 1.0 : Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
+            return Transform.scale(
+              scale: 0.3 + 0.75 * k,
+              child: DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: const Color(0x66FFE08A), blurRadius: 18 * k)]),
+                child: emoPic(widget.id, widget.size * 1.15),
+              ),
+            );
+          }
           final b = sin(a.value * pi * 2).abs();
           return Transform.translate(
             offset: Offset(0, -b * widget.size * 0.22),
@@ -73,8 +88,8 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
 void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
   final tabs = kVibe
-      ? {'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
-      : {if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'], 'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
+      ? {'3D': kEmoHis, 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
+      : {'3D': kEmoHis, if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'], 'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
   var tab = tabs.keys.first;
   showModalBottomSheet(
     context: context,
