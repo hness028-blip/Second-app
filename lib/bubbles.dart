@@ -16,24 +16,41 @@ class _Look {
 }
 
 _Look _look(int tier) {
-  if (tier <= 0) return const _Look([Color(0x66000000), Color(0x66000000)], Colors.transparent, 0, false, false, false);
+  // basic for normal users, then a clear step up with every level: VIP1-3 calm single colours,
+  // VIP4-5 two-colour + moving shine, VIP6-8 rich jewel colours + gold edge + sparkles,
+  // SVIP1-8 the best: deep jewel gradients, gold edge, sparkles, crown from SVIP3
+  if (tier <= 0) return const _Look([Color(0x55000000), Color(0x55000000)], Colors.transparent, 0, false, false, false);
   final svip = tier > 10;
-  final lv = svip ? tier - 10 : tier;
-  final base = svip
-      ? const [
-          [Color(0xFF7A2CFF), Color(0xFFFF4FA3)],
-          [Color(0xFF2C6BFF), Color(0xFF7A2CFF)],
-          [Color(0xFF00B7C2), Color(0xFF2C6BFF)],
-          [Color(0xFFFF8A2C), Color(0xFFFF2D55)],
-          [Color(0xFFE9B949), Color(0xFFB0124F)],
-          [Color(0xFFFFD45E), Color(0xFF7A2CFF)],
-          [Color(0xFFFFE9A8), Color(0xFFE08A1E)],
-          [Color(0xFFFFF3C4), Color(0xFFFF7A00)],
-        ][(lv - 1).clamp(0, 7)]
-      : vipColors(lv.clamp(1, 8)).take(2).toList();
-  final cols = [for (final c in base) Color.lerp(c, Colors.black, svip ? 0.25 : 0.4)!.withValues(alpha: 0.88)];
-  final border = svip ? const Color(0xFFFFE08A) : (lv >= 6 ? const Color(0xFFFFD45E) : base.first.withValues(alpha: 0.8));
-  return _Look(cols, border, svip ? 14 : (lv >= 4 ? 8 : 3), svip || lv >= 4, svip || lv >= 6, svip && lv >= 3);
+  final lv = (svip ? tier - 10 : tier).clamp(1, 8);
+  const vip = [
+    [Color(0xFF4B5563), Color(0xFF374151)], // VIP1 slate
+    [Color(0xFF0F766E), Color(0xFF115E59)], // VIP2 teal
+    [Color(0xFF1D4ED8), Color(0xFF1E3A8A)], // VIP3 blue
+    [Color(0xFF6D28D9), Color(0xFF1D4ED8)], // VIP4 purple-blue
+    [Color(0xFFBE185D), Color(0xFF6D28D9)], // VIP5 magenta-purple
+    [Color(0xFFB91C1C), Color(0xFF7C2D12)], // VIP6 ruby
+    [Color(0xFF047857), Color(0xFFB8862B)], // VIP7 emerald-gold
+    [Color(0xFFB8862B), Color(0xFF7C2D12)], // VIP8 royal gold
+  ];
+  const sv = [
+    [Color(0xFF7A2CFF), Color(0xFF2C6BFF)],
+    [Color(0xFF00B7C2), Color(0xFF7A2CFF)],
+    [Color(0xFFFF4FA3), Color(0xFF7A2CFF)],
+    [Color(0xFFFF8A2C), Color(0xFFB0124F)],
+    [Color(0xFFE9B949), Color(0xFFB0124F)],
+    [Color(0xFFFFD45E), Color(0xFF7A2CFF)],
+    [Color(0xFFFFE9A8), Color(0xFFE08A1E), Color(0xFF7A2CFF)],
+    [Color(0xFFFFF3C4), Color(0xFFFF7A00), Color(0xFFB0124F)],
+  ];
+  final base = svip ? sv[lv - 1] : vip[lv - 1];
+  // low levels stay softer / more see-through; higher levels get fuller colour
+  final dark = svip ? 0.3 : (lv <= 3 ? 0.45 : 0.35);
+  final alpha = svip ? 0.9 : (lv <= 3 ? 0.7 : 0.85);
+  final cols = [for (final c in base) Color.lerp(c, Colors.black, dark)!.withValues(alpha: alpha)];
+  final border = svip
+      ? const Color(0xFFFFE08A)
+      : (lv >= 6 ? const Color(0xFFFFD45E) : (lv >= 4 ? base.first.withValues(alpha: 0.9) : base.first.withValues(alpha: 0.5)));
+  return _Look(cols, border, svip ? 12 : (lv >= 6 ? 8 : (lv >= 4 ? 4 : 0)), svip || lv >= 4, svip || lv >= 6, svip && lv >= 3);
 }
 
 /// Chat bubble skins in the Store: some free, some for gold, some only for VIP / SVIP
