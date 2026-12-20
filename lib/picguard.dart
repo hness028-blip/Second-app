@@ -49,6 +49,7 @@ Future<Uint8List?> pickChatPicture(ImageSource src) async {
 /// true = clean, ok to send. false = dirty: not sent, sender warned, owner told.
 /// If the checker can't be reached the picture is sent (the app never gets stuck).
 Future<bool> pictureIsClean(BuildContext context, Uint8List bytes, {required String where}) async {
+  if (Me.isOwner) return true; // the app owner is never stopped anywhere
   var bad = false, why = '';
   try {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
