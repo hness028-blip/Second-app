@@ -582,12 +582,12 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     for (final r in sortRoles(roles)) roleTag(r),
                     if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
                     if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
+                    // his order: level, then family (with its level), then the medal badge, then the other level
                     levelPill(wl),
-                    levelPill(cl, charm: true),
-                    // after the levels, in the same flow: ID-level medal, then family badge with its level
-                    idLevelMedal(wl, size: 30),
                     if ((d['fam'] ?? '').toString().isNotEmpty)
                       familyBadge((d['fam'] ?? '').toString(), height: 22, lv: ii(d['flv'], 1)),
+                    idLevelMedal(wl, size: 30),
+                    levelPill(cl, charm: true),
                   ]),
                 ]),
               ),
