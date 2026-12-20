@@ -597,12 +597,11 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Center(
-                    child: tierOf(d) > 0
+                    // only the frame the person put on themselves (nothing automatic from their VIP level)
+                    child: (d['fr'] ?? '').toString().startsWith('frame_pulse_')
                         ? FloatBob(
                             child: HoleFrame(
-                              frame: tierOf(d) > 10
-                                  ? 'frame_pulse_svip${(tierOf(d) - 10).clamp(1, 8)}'
-                                  : 'frame_pulse_vipx${tierOf(d).clamp(1, 8)}',
+                              frame: (d['fr'] ?? '').toString(),
                               size: 190,
                               bigPhoto: true,
                               child: (dd) => Avatar(name, size: dd, pic: (d['pic'] ?? '').toString()),
