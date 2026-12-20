@@ -1244,11 +1244,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   String? _roomRole(Map<String, dynamic> d) {
     final u = (d['uid'] ?? '').toString();
     if (u.isEmpty) return null;
+    // the app owner (143) already wears the big Owner badge: no extra room-owner gem after his name
+    if ((d['sid'] ?? '').toString() == '143') return null;
     if (u == info['ownerId']) return 'Owner';
     if (((info['admins'] as List?) ?? const []).contains(u)) return 'Admin';
     if (((info['sups'] as List?) ?? const []).contains(u)) return 'Sup';
     return null;
   }
+
+  /// a person's picture on a mic: the same size as an empty mic seat (sitting down never makes the mic bigger)
+  Widget _seatPic(Map<String, dynamic> d, double sz) => SizedBox(
+      width: sz,
+      height: sz,
+      child: Center(child: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: sz * kSeatPic)));
 
   /// small shiny gem badge for the room power (owner / admin / supervisor), shown after the name
   Widget _roomRoleLogo(String r) => RoleGem(r);
@@ -2541,7 +2549,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             color: _acc,
             child: taken
                 ? ((d['fr'] ?? '').toString() == 'none'
-                    ? Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: sz) // frame taken off
+                    ? _seatPic(d, sz) // frame taken off
                     : (d['fr'] ?? '').toString().startsWith('frame_pulse_')
                     // a VIP / SVIP frame the person picked to wear (Store > Wear)
                     ? SeatFrame(frame: (d['fr'] ?? '').toString(), size: sz, d: d)
@@ -2560,7 +2568,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                   top: -sz * 0.14,
                                   child: IgnorePointer(child: FlowFrame(pic: 'assets/${d['fr']}.png', size: sz * 1.28))),
                             ]))
-                        : Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: sz))
+                        : _seatPic(d, sz))
                 : ((info['seatSkin'] ?? '').toString().isNotEmpty
                     ? SizedBox(width: sz, height: sz, child: d?['locked'] == true ? const Icon(Icons.lock_rounded, color: Colors.white70) : null)
                     : kVibe
@@ -3260,6 +3268,9 @@ int seatRand(int n) => Random().nextInt(n);
 
 /// Seat with a VIP/SVIP frame: the picture is a perfect circle as big as an empty mic seat,
 /// and the moving frame is drawn around it (larger than the seat) so its hole fits the picture.
+/// picture size on a mic, as a part of the seat: matches the gold ring of an empty mic
+const double kSeatPic = 0.72;
+
 class SeatFrame extends StatelessWidget {
   final String frame;
   final double size;
@@ -3272,8 +3283,10 @@ class SeatFrame extends StatelessWidget {
     // the picture stays as big as an empty mic seat; the frame is drawn bigger around it (its full design shows)
     // frame big enough that its hole fits the picture; the picture then sits INSIDE the hole
     // (never over the frame's design), so frame and picture are each clearly seen
-    final fs = (size * 0.98 / h[2]).clamp(size, size * 1.5); // frames stay in their own seat space (never over the next mic)
-    final ps = math.min(size * 0.98, fs * h[2] * 0.96);
+    // picture as big as an empty mic seat (never smaller inside a frame); the frame grows a little so its hole fits it
+    final want = size * kSeatPic;
+    final fs = (want / h[2]).clamp(size, size * 1.75);
+    final ps = math.min(want, fs * h[2] * 1.04);
     return SizedBox(
       width: size,
       height: size,
