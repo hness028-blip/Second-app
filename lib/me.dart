@@ -2338,6 +2338,13 @@ class _SettingsPageState extends State<SettingsPage> {
               setState(() => Me.hideMe = v);
               Me.save();
             }))),
+            card('My message over my mic', 'What you type in a room also shows over your mic for 8 seconds', () {
+              setState(() => Me.opts['micBubble'] = Me.opts['micBubble'] != true);
+              Me.save();
+            }, right: Transform.scale(scale: 0.8, child: Switch(value: Me.opts['micBubble'] == true, activeColor: _edge, onChanged: (v) {
+              setState(() => Me.opts['micBubble'] = v);
+              Me.save();
+            }))),
             row('My tags', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerTagsPage())),
                 sub: 'Add any tags to your name, hide levels / VIP / SVIP / family'),
             row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),

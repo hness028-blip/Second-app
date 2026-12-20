@@ -1056,6 +1056,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }, state: info['ownerLock'] == true ? 'ON' : 'OFF'),
       // app owner: room-wide tools
       if (Me.isOwner)
+        MenuItem(Me.opts['micBubble'] == true ? 'My message over my mic: ON' : 'My message over my mic: OFF', Icons.chat_bubble_rounded,
+            const [Color(0xFFFFC93C), Color(0xFF6A1FC0)], () {
+          setState(() => Me.opts['micBubble'] = Me.opts['micBubble'] != true);
+          Me.save();
+          toast(context, Me.opts['micBubble'] == true ? 'What you type now also shows over your mic' : 'Your messages only in the chat below');
+        }, state: Me.opts['micBubble'] == true ? 'ON' : 'OFF'),
+      if (Me.isOwner)
         MenuItem('Message on top of room', Icons.campaign_outlined, const [Color(0xFFFFC93C), Color(0xFF6A1FC0)], _sendTopMsg),
       if (Me.isOwner)
         MenuItem('Announce to whole app', Icons.campaign_rounded, const [Color(0xFFFFC93C), Color(0xFF6A1FC0)], () => ownerAnnounce(context)),
@@ -1644,7 +1651,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           fresh.add(d.data());
           final sm = d.data();
           // what someone on a mic writes shows in a small bubble over their mic for 8 seconds
-          if (sm['type'] == 'text' && sm['uid'] != null && (sm['text'] ?? '').toString().isNotEmpty) {
+          if (sm['type'] == 'text' && sm['uid'] != null && (sm['text'] ?? '').toString().isNotEmpty && (kMicChatBubble || sm['bub'] == true)) {
             final u = sm['uid'].toString();
             _said[u] = ((sm['text']).toString(), DateTime.now());
             Future.delayed(const Duration(seconds: 8, milliseconds: 100), () {
@@ -1867,6 +1874,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     missionStep(type == 'text' ? 'chat' : type); // daily missions (join / gift / chat)
     final m = {
       ...myPublic(),
+      // owner's switch: his typed message also shows over his mic for 8 s
+      if (type == 'text' && Me.isOwner && Me.opts['micBubble'] == true) 'bub': true,
       'type': type,
       'text': text.length > 300 ? text.substring(0, 300) : text,
       ...extra,
@@ -3064,7 +3073,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     child: Icon(Icons.mic_off_rounded, size: 12, color: Color(0xFFFF6B6B)))),
           // chat bubble over the mic for 8 seconds (like before): shiny rounded, not a corner box
           // owner: what people type shows ONLY in the chat below, never on or over their picture
-          if (kMicChatBubble && taken && _said[d['uid'].toString()] != null &&
+          if (taken && _said[d['uid'].toString()] != null &&
               DateTime.now().difference(_said[d['uid'].toString()]!.$2).inSeconds < 8)
             Positioned(
               // ABOVE the picture, never over the DP (it used to cover the person's picture)
