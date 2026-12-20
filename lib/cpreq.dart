@@ -198,3 +198,66 @@ class _CpLoveCardState extends State<CpLoveCard> with SingleTickerProviderStateM
         ),
       );
 }
+
+/// CP level-up show for the whole room: "A & B reached CP Lv.5" with a beating heart and sparkles
+class CpLevelUp extends StatefulWidget {
+  final String couple;
+  final int level;
+  final VoidCallback onDone;
+  const CpLevelUp({super.key, required this.couple, required this.level, required this.onDone});
+  @override
+  State<CpLevelUp> createState() => _CpLevelUpState();
+}
+
+class _CpLevelUpState extends State<CpLevelUp> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5000))
+    ..forward().whenComplete(() {
+      if (mounted) widget.onDone();
+    });
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (_, __) {
+            final t = a.value;
+            final pop = Curves.elasticOut.transform((t / 0.25).clamp(0.0, 1.0));
+            final out = t > 0.85 ? (1 - t) / 0.15 : 1.0;
+            return Align(
+              alignment: const Alignment(0, -0.15),
+              child: Opacity(
+                opacity: out.clamp(0.0, 1.0),
+                child: Transform.scale(
+                  scale: 0.3 + 0.7 * pop,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Transform.scale(
+                      scale: 1 + 0.15 * (0.5 + 0.5 * (t * 12 % 1)),
+                      child: const Icon(Icons.favorite_rounded, size: 96, color: Color(0xFFFF3D7F),
+                          shadows: [Shadow(color: Color(0xFFFF7EB6), blurRadius: 30)]),
+                    ),
+                    Text('CP Lv.${widget.level}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8),
+                        shadows: [Shadow(color: Color(0xFFB0145A), blurRadius: 14), Shadow(color: Colors.black, blurRadius: 4)])),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: const LinearGradient(colors: [Color(0xEEFF7EB6), Color(0xEEB0145A)]),
+                        border: Border.all(color: const Color(0xFFFFE9A8)),
+                      ),
+                      child: Text('${widget.couple} reached CP Lv.${widget.level}!',
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 15)),
+                    ),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}

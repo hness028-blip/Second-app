@@ -32,7 +32,7 @@ import 'roommusic.dart';
 import 'dm.dart' show PmBell, PmPopup;
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
-import 'cpreq.dart' show CpReq, CpLoveCard, hasLoveCp;
+import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyRoll;
 import 'gamesbox.dart' show GamesTile, openGamesBox, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
@@ -803,10 +803,37 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       }
       gFirst = false;
     }));
-    subs.add(Cloud.db.collection('tops').doc('cp').snapshots().listen((q) {
+    // CP points: gifts between CP partners are written to tops/cp2 (tops/cp was the old board and
+    // never grew any more - CP levels were stuck). A level going up plays a CP level-up show for the room.
+    var cpFirst = true;
+    subs.add(Cloud.db.collection('tops').doc('cp2').snapshots().listen((q) {
       final u = (q.data()?['u'] as Map?) ?? {};
       final m = <String, int>{};
-      u.forEach((k, v) => m[k.toString()] = (((v as Map?)?['v'] as num?) ?? 0).toInt());
+      final names = <String, String>{};
+      u.forEach((k, v) {
+        m[k.toString()] = (((v as Map?)?['v'] as num?) ?? 0).toInt();
+        names[k.toString()] = ((v as Map?)?['name'] ?? '').toString();
+      });
+      if (!cpFirst) {
+        final inRoom = {for (final d in seats) if (d != null) (d['uid'] ?? '').toString()};
+        m.forEach((k, v) {
+          final before = cpLevel(cpPoints[k] ?? 0), now = cpLevel(v);
+          final ids = k.split('_');
+          if (now > before && ids.any(inRoom.contains)) {
+            late Widget up;
+            up = CpLevelUp(
+              key: ValueKey('cplv${fxKey++}'),
+              couple: names[k] ?? '',
+              level: now,
+              onDone: () {
+                if (mounted) setState(() => luckyFx.remove(up));
+              },
+            );
+            if (mounted) setState(() => luckyFx.add(up));
+          }
+        });
+      }
+      cpFirst = false;
       if (mounted) setState(() => cpPoints = m);
     }, onError: (_) {}));
     _voice();
