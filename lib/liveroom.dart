@@ -38,7 +38,7 @@ import 'rocketbox.dart' show rocketLaunch;
 import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
 import 'roomplus.dart' show MiniRoom, MiniInfo;
-import 'svga.dart' show SvgaView;
+import 'svga.dart' show SvgaView, familyBadge;
 import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt;
 import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim;
