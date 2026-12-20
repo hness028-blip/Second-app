@@ -31,6 +31,7 @@ import 'vibe.dart';
 import 'flowfx.dart';
 import 'cropper.dart';
 import 'lvplates.dart';
+import 'badgewall.dart';
 import 'ownerplus.dart' show can, ResellerPage, AppCfg;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -85,6 +86,15 @@ const kFrames = [
   Item('fr_whitecrown', 'White-Gold Crown', 'frame_whitecrown', 2000),
   Item('fr_emerald2', 'Emerald Crown', 'frame_emerald2', 900),
   Item('fr_p_dragon', 'Golden Dragon', 'frame_p_dragon', 1375),
+  // our own gem frames with wings and a crown (tools/make_gem_art.py)
+  Item('fr_g_royal', 'Royal Purple Wings', 'frame_g_royal', 1100),
+  Item('fr_g_night', 'Night Violet Wings', 'frame_g_night', 1100),
+  Item('fr_g_sapphire', 'Sapphire Blue Wings', 'frame_g_sapphire', 1100),
+  Item('fr_g_ruby', 'Ruby Red Wings', 'frame_g_ruby', 1100),
+  Item('fr_g_emerald', 'Emerald Wings', 'frame_g_emerald', 1000),
+  Item('fr_g_midnight', 'Midnight Gold Wings', 'frame_g_midnight', 1300),
+  Item('fr_g_rose', 'Rose Pink Wings', 'frame_g_rose', 1000),
+  Item('fr_g_ice', 'Ice Crystal Wings', 'frame_g_ice', 1000),
 ];
 
 /// where the round photo sits inside each moving VIP frame (dx, dy, diameter as parts of the size)
@@ -163,7 +173,69 @@ const kBadges = [
   Item('bdg_diamond', 'Diamond Badge', 'badge_diamond', 2000),
   Item('bdg_flame', 'Flame Badge', 'badge_flame', 1500),
   Item('bdg_shield', 'Shield Badge', 'badge_shield', 1500),
+  // our own gem badges in many colours (tools/make_gem_art.py)
+  Item('bdg_nb_royal_king', 'Purple King Badge', 'nb_royal_king', 1800),
+  Item('bdg_nb_night_legend', 'Night Legend Badge', 'nb_night_legend', 2200),
+  Item('bdg_nb_sapphire_star', 'Blue Star Badge', 'nb_sapphire_star', 1600),
+  Item('bdg_nb_ruby_hero', 'Red Hero Badge', 'nb_ruby_hero', 1800),
+  Item('bdg_nb_emerald_elite', 'Emerald Elite Badge', 'nb_emerald_elite', 1800),
+  Item('bdg_nb_midnight_boss', 'Black Boss Badge', 'nb_midnight_boss', 2500),
+  Item('bdg_nb_rose_queen', 'Pink Queen Badge', 'nb_rose_queen', 1800),
+  Item('bdg_nb_ice_ace', 'Ice Ace Badge', 'nb_ice_ace', 1600),
 ];
+
+/// badges that come free with VIP / SVIP (wear them from Me > Badges): key, name, picture, vip, svip
+const kVipBadges = [
+  ['bdg_nb_royal_vip', 'VIP Purple Star', 'nb_royal_vip', 2, 0],
+  ['bdg_nb_sapphire_vip', 'VIP Blue Crown', 'nb_sapphire_vip', 4, 0],
+  ['bdg_nb_ruby_vip', 'VIP Red Gem', 'nb_ruby_vip', 6, 0],
+  ['bdg_nb_night_svip', 'SVIP Night Crown', 'nb_night_svip', 0, 1],
+];
+
+/// a badge picture: our gem badges are pictures with a moving shine, the others play as SVGA
+Widget badgeArt(String pic, {double size = 90}) => pic.startsWith('nb_')
+    ? ShineBadge('assets/$pic.png', size: size)
+    : SvgaView(pic, placeholder: const Icon(Icons.military_tech_rounded, color: kGold, size: 40));
+
+/// a picture with a soft light that sweeps across it again and again
+class ShineBadge extends StatefulWidget {
+  final String asset;
+  final double size;
+  const ShineBadge(this.asset, {super.key, this.size = 90});
+  @override
+  State<ShineBadge> createState() => _ShineBadgeState();
+}
+
+class _ShineBadgeState extends State<ShineBadge> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, child) {
+          final t = a.value * 3 - 1; // sweep, then rest
+          final s = 1 + 0.04 * (1 - (2 * (a.value - 0.5)).abs());
+          return Transform.scale(
+            scale: s,
+            child: ShaderMask(
+              blendMode: BlendMode.srcATop,
+              shaderCallback: (r) => LinearGradient(
+                begin: Alignment(t - 0.4, -1),
+                end: Alignment(t + 0.4, 1),
+                colors: const [Color(0x00FFFFFF), Color(0x88FFFFFF), Color(0x00FFFFFF)],
+              ).createShader(r),
+              child: child,
+            ),
+          );
+        },
+        child: Image.asset(widget.asset, width: widget.size, height: widget.size, fit: BoxFit.contain),
+      );
+}
 
 /// name plates for sale (owner's designs): the name is written on the plate
 const kPlates = [
@@ -227,6 +299,9 @@ Widget namePlate(String pic, String name, {double height = 40}) => SizedBox(
 String badgeSvga(String key) {
   for (final b in kBadges) {
     if (b.key == key) return b.pic;
+  }
+  for (final b in kVipBadges) {
+    if (b[0] == key) return b[2] as String;
   }
   return '';
 }
@@ -839,11 +914,11 @@ class _MeTabState extends State<MeTab> {
                     shortcut(Icons.workspace_premium_outlined, 'VIP', const VipPage()),
                     shortcut(Icons.shopping_basket_outlined, 'Store', const StorePage()),
                     shortcut(Icons.account_balance_wallet_outlined, 'Wallet', const WalletPage()),
-                    shortcut(Icons.verified_outlined, 'Badges', const StorePage()),
+                    shortcut(Icons.verified_outlined, 'Badges', const BadgesPage()),
                   ]
                 : [
                     shortcut(Icons.account_balance_wallet_rounded, 'Wallet', const WalletPage()),
-                    shortcut(Icons.verified_rounded, 'Badges', const StorePage()),
+                    shortcut(Icons.verified_rounded, 'Badges', const BadgesPage()),
                     shortcut(Icons.storefront_rounded, 'Store', const StorePage()),
                     shortcut(Icons.workspace_premium_rounded, 'VIP', const VipPage()),
                   ]),
@@ -1304,7 +1379,7 @@ class _StorePageState extends State<StorePage> {
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           slot == 'badge'
-              ? SizedBox(height: 120, width: 240, child: SvgaView(it.pic))
+              ? SizedBox(height: 120, width: 240, child: badgeArt(it.pic, size: 120))
               : slot == 'frame'
                   ? FlowFrame(pic: 'assets/${it.pic}.png', size: 120)
                   : slot == 'wave'
@@ -1354,7 +1429,7 @@ class _StorePageState extends State<StorePage> {
           : slot == 'plate'
               ? Center(child: namePlate(it.pic, Me.name, height: 34))
               : slot == 'badge'
-                  ? Center(child: SvgaView(it.pic, placeholder: const Icon(Icons.military_tech_rounded, color: kGold, size: 40)))
+                  ? Center(child: badgeArt(it.pic))
                   : Center(child: pic('assets/${it.pic}.png', 90));
 
   Widget grid(List<Item> items, String slot) => GridView.count(
@@ -2257,7 +2332,7 @@ class _RoomRewardPageState extends State<RoomRewardPage> {
 // ------------------------------------------------------------------ item preview (play button)
 void previewItem(BuildContext context, Item it, String slot, {String? svga}) {
   final fx = slot == 'car' ? entrySheet(it.key, 0) : null;
-  if (slot == 'badge') svga ??= it.pic;
+  if (slot == 'badge' && !it.pic.startsWith('nb_')) svga ??= it.pic;
   if (svga == null && slot == 'seat' && it.pic.startsWith('seatskin_') && !it.pic.endsWith('_on')) {
     svga = 'seat_${it.pic.substring(9)}';
   }
@@ -2277,6 +2352,8 @@ void previewItem(BuildContext context, Item it, String slot, {String? svga}) {
                   ? SvgaView(svga, placeholder: Image.asset('assets/${it.pic}.png'))
                   : fx != null
                       ? _LoopFx(name: fx)
+                      : slot == 'badge'
+                      ? Center(child: badgeArt(it.pic, size: 240))
                       : slot == 'frame' && !it.pic.startsWith('frame_pulse_vip')
                       ? Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 240))
                       : slot == 'frame'

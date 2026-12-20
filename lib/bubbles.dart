@@ -59,10 +59,20 @@ const kBubbleSkins = <BubbleSkin>[
   BubbleSkin('sunset', 'Sunset', [Color(0xDDFF7A00), Color(0xDFC1121F)], Color(0xFFFFE08A), price: 12000, shine: true),
   BubbleSkin('emerald', 'Emerald', [Color(0xDD1E9E63), Color(0xDD064028)], Color(0xFFFFE08A), price: 15000, shine: true),
   BubbleSkin('galaxy', 'Galaxy', [Color(0xDD3A0CA3), Color(0xDD7209B7), Color(0xDD240046)], Color(0xFFF72585), price: 25000, shine: true),
+  // purple / blue / red family
+  BubbleSkin('amethyst', 'Amethyst', [Color(0xDD7C3AED), Color(0xDD2E1065)], Color(0xFFD8B4FE), price: 6000, shine: true),
+  BubbleSkin('nightviolet', 'Night Violet', [Color(0xEE312E81), Color(0xEE1E1B4B), Color(0xEE0B0820)], Color(0xFFA5B4FC), price: 9000, shine: true),
+  BubbleSkin('royalblue', 'Royal Blue', [Color(0xDD2563EB), Color(0xDD172554)], Color(0xFF93C5FD), price: 7000, shine: true),
+  BubbleSkin('crimson', 'Crimson', [Color(0xDDDC2626), Color(0xDD450A0A)], Color(0xFFFCA5A5), price: 7000, shine: true),
+  BubbleSkin('purpleblue', 'Purple Blue Mix', [Color(0xDD7C3AED), Color(0xDD2563EB)], Color(0xFFE0E7FF), price: 11000, shine: true),
+  BubbleSkin('redpurple', 'Ruby Violet Mix', [Color(0xDDE11D48), Color(0xDD6D28D9)], Color(0xFFFFD1DC), price: 11000, shine: true),
   // VIP only (richer as the level goes up)
   BubbleSkin('v3', 'VIP Silver', [Color(0xDD6B7280), Color(0xDD1F2937)], Color(0xFFE5E7EB), vip: 3, shine: true),
   BubbleSkin('v5', 'VIP Sapphire', [Color(0xDD1D4ED8), Color(0xDD0B1F5C)], Color(0xFFBFDBFE), vip: 5, shine: true),
   BubbleSkin('v7', 'VIP Ruby', [Color(0xDDB91C1C), Color(0xDD450A0A)], Color(0xFFFFD45E), vip: 7, shine: true),
+  BubbleSkin('v2p', 'VIP Deep Purple', [Color(0xEE5B21B6), Color(0xEE1E0B3D)], Color(0xFFC4B5FD), vip: 2, shine: true),
+  BubbleSkin('v4b', 'VIP Midnight Blue', [Color(0xEE1E3A8A), Color(0xEE020617)], Color(0xFF60A5FA), vip: 4, shine: true),
+  BubbleSkin('v6r', 'VIP Velvet Red', [Color(0xEE9F1239), Color(0xEE3B0414)], Color(0xFFFFD45E), vip: 6, shine: true),
   BubbleSkin('v8', 'VIP Royal Gold', [Color(0xEEB8862B), Color(0xEE5A3A06)], Color(0xFFFFF1B8), vip: 8, shine: true),
   // SVIP only
   BubbleSkin('s2', 'SVIP Aurora', [Color(0xEE00B7C2), Color(0xEE7A2CFF)], Color(0xFFE0FBFF), svip: 2, shine: true),

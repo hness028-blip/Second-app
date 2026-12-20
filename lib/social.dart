@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'fx.dart';
-import 'me.dart' show myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
+import 'me.dart' show badgeArt, myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
 import 'dart:io';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -588,6 +588,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                       familyBadge((d['fam'] ?? '').toString(), height: 22, lv: ii(d['flv'], 1)),
                     idLevelMedal(wl, size: 30),
                     levelPill(cl, charm: true),
+                    // the badge they wear (bought, or free with VIP)
+                    if ((d['bdg'] ?? '').toString().isNotEmpty) SizedBox(width: 60, height: 34, child: badgeArt(d['bdg'].toString(), size: 34)),
                   ]),
                 ]),
               ),
