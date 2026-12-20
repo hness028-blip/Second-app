@@ -54,10 +54,8 @@ class Rtc {
       await leave();
       return;
     }
-    try {
-      // app in the background (other app / call): don't keep the phone's sound forced to the loudspeaker
-      await e?.setEnableSpeakerphone(false);
-    } catch (_) {}
+    // the sound route is NOT touched when the app goes to the background: switching speaker off and on
+    // again made earbuds / hands-free drop to the phone for a moment (Android sends calls to the right place itself)
     try {
       micOpen = false;
       micMuted = true;
@@ -279,7 +277,9 @@ class Rtc {
     if (e == null || channel == null || video) return;
     try {
       await e.enableAudio();
-      await e.setEnableSpeakerphone(true); // back in the room: loudspeaker again (earbuds / Bluetooth still win)
+      // only the DEFAULT route (used when nothing is plugged in) - never force the speaker, so earbuds /
+      // Bluetooth / hands-free keep playing without dropping to the phone
+      await e.setDefaultAudioRouteToSpeakerphone(true);
       if (micOpen) {
         await e.enableLocalAudio(false);
         await e.enableLocalAudio(true);
