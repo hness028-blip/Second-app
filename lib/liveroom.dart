@@ -32,6 +32,7 @@ import 'roommusic.dart';
 import 'dm.dart' show PmBell, PmPopup;
 import 'updater.dart' show Updater;
 import 'gamesbox.dart' show GamesTile, openGamesBox;
+import 'ownertools.dart' show Restrict, ownerStopSheet;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
 import 'rocketbox.dart' show rocketLaunch;
@@ -597,6 +598,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         Navigator.pop(context);
         return;
       }
+      // the app owner locked this room: everyone else has to leave
+      if ((s.data() ?? {})['ownerLock'] == true && !Me.isOwner) {
+        toast(context, 'The app owner closed this room');
+        _exit();
+        return;
+      }
       final oldClear = info['chatClear'];
       setState(() => info = s.data() ?? {});
       // chat cleared by the owner / an admin: empty it right away on this phone too
@@ -656,7 +663,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         final rm = ((info['mutes'] as Map?) ?? const {})[myUid];
         final roomMuted = rm is Map && (((rm['until'] as num?) ?? 0) == 0 || ((rm['until'] as num?) ?? 0) > nowMs);
-        final lk = !Me.isOwner && (roomMuted || seats.any((x) => x != null && x['uid'] == myUid && x['lockMute'] == true &&
+        final lk = !Me.isOwner && (roomMuted || Restrict.on('voice') || seats.any((x) => x != null && x['uid'] == myUid && x['lockMute'] == true &&
             (((x['muteUntil'] as num?) ?? 0) == 0 || ((x['muteUntil'] as num?) ?? 0) > nowMs)));
         if (lk && !_lockMuted) {
           _lockMuted = true;
@@ -1002,6 +1009,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         Rtc.engine?.muteAllRemoteAudioStreams(!roomSound);
         toast(context, roomSound ? 'Room sound ON' : 'Room sound OFF (only for you)');
       }, state: roomSound ? 'ON' : 'OFF'),
+      // app owner's own lock: nobody else can open it or come in (not even the room owner) until he opens it
+      if (Me.isOwner)
+        MenuItem(info['ownerLock'] == true ? 'Owner lock: ON' : 'Owner lock: OFF', Icons.lock_person_rounded,
+            const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
+          final on = info['ownerLock'] != true;
+          room.update({'ownerLock': on}).catchError((_) {});
+          toast(context, on ? 'Owner lock ON - nobody can open or enter this room but you' : 'Owner lock OFF');
+        }, state: info['ownerLock'] == true ? 'ON' : 'OFF'),
       if (_boss)
         MenuItem('Clear chat', Icons.cleaning_services_rounded, const [Color(0xFF4FC3F7), Color(0xFF1565C0)], _clearChat),
       MenuItem('Invite', Icons.person_add_alt_1_rounded, g6,
@@ -2220,6 +2235,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           ]),
         ),
+      // app owner: stop this person's ID / gifts / emojis / voice / pictures / PM for a time or for ever
+      if (!mine && Me.isOwner)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              ownerStopSheet(context, (d['uid'] ?? '').toString(), (d['name'] ?? '').toString());
+            },
+            icon: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFFFF6B6B)),
+            label: const Text('Owner tools (stop ID / gifts / emojis / voice / pictures / PM)'),
+          ),
+        ),
       if (!mine && _canKick(d))
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -2350,6 +2378,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   void _openEmojis() {
+    if (Restrict.blocked(context, 'emoji', 'emojis')) return;
     final s = mySeat;
     if (s == null) {
       toast(context, 'Take a seat first');
@@ -2367,6 +2396,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// Sends a gift to the chosen people (each one gets it), or to the room if nobody is chosen.
   void _sendGift(Gift g, List<Map<String, dynamic>> to, int count, {bool combo = false}) {
+    if (Restrict.blocked(context, 'gifts', 'gifts')) return;
     final n = to.isEmpty ? 1 : to.length;
     final total = g.price * count * n;
     if (!Me.spend(total)) {
@@ -2439,6 +2469,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   void _openGifts([Map<String, dynamic>? to]) {
+    if (Restrict.blocked(context, 'gifts', 'gifts')) return;
     final mic = _onMic;
     // who gets it: the person tapped, else everybody on the mic
     final picked = <String>{

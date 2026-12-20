@@ -15,6 +15,7 @@ import 'social.dart' show loadBlocked;
 import 'ownerplus.dart';
 import 'state.dart';
 import 'cloud.dart';
+import 'ownertools.dart' show Restrict;
 import 'rewards.dart' show Rw;
 import 'ui.dart';
 
@@ -72,6 +73,14 @@ class Guard {
       }
       await AppCfg.pull(); // owner's switches: games, gifts, notice, maintenance
       await Cloud.pullEarn(); // gift gold people sent me -> my exchange
+      await Restrict.pull(); // what the app owner stopped for me
+      if (Restrict.on('ban') && !blocked) {
+        blocked = true;
+        navKey.currentState?.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => BlockedPage(why: 'Your ID is closed by the app owner (${Restrict.untilText('ban')}).')),
+            (_) => false);
+        return;
+      }
       if (AppCfg.maintenance && !blocked) {
         blocked = true;
         navKey.currentState?.pushAndRemoveUntil(

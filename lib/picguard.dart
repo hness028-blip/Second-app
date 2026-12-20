@@ -1,3 +1,4 @@
+import 'ownertools.dart' show Restrict;
 // Chat pictures (room chat and PM): the WHOLE picture is sent (no crop, a tall screenshot stays whole),
 // any camera / gallery photo works, and every picture is checked first. A dirty (nude / sexual) picture
 // is not sent: the sender gets a warning and the app owner gets the sender's ID in Owner Panel > Dirty pictures.
@@ -50,6 +51,7 @@ Future<Uint8List?> pickChatPicture(ImageSource src) async {
 /// If the checker can't be reached the picture is sent (the app never gets stuck).
 Future<bool> pictureIsClean(BuildContext context, Uint8List bytes, {required String where}) async {
   if (Me.isOwner) return true; // the app owner is never stopped anywhere
+  if (Restrict.blocked(context, 'pics', 'pictures')) return false;
   var bad = false, why = '';
   try {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);

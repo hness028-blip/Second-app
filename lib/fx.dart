@@ -350,14 +350,15 @@ Widget tagsOf(Map<String, dynamic> d) {
 
 /// My badge data to put into seat / chat docs.
 Map<String, dynamic> myTags() => {
-      'vip': Me.vipNow,
-      'sv': Me.svipNow,
-      'wl': levelOf(Me.sent),
-      'cl': levelOf(Me.received),
+      // the owner can hide any of these from others (-1 level = hidden)
+      'vip': Me.isOwner && Me.ownerHide.contains('vip') ? 0 : Me.vipNow,
+      'sv': Me.isOwner && Me.ownerHide.contains('sv') ? 0 : Me.svipNow,
+      'wl': Me.isOwner && Me.ownerHide.contains('wl') ? -1 : levelOf(Me.sent),
+      'cl': Me.isOwner && Me.ownerHide.contains('cl') ? -1 : levelOf(Me.received),
       'nf': Me.nameFont, // my name font
       'sent': Me.sent, // total gold sent / received (shown on the full profile)
       'recv': Me.received,
-      'fam': Me.family,
+      'fam': Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.family,
       'wave': Me.wave,
       'fr': _myFramePic(),
       'ss': _mySeatSkin(), // my bought seat frame (armchair / throne) shows on my mic seat

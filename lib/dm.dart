@@ -1,3 +1,4 @@
+import 'ownertools.dart' show Restrict;
 // Private chat (1-on-1): text, pictures and moving emojis.
 // chats/{a_b} holds both IDs, names, small pictures, last line and unread counts;
 // chats/{a_b}/msgs holds the messages.
@@ -196,6 +197,7 @@ class _DmPageState extends State<DmPage> {
 
   Future<void> _send(String type, String body, [Map<String, dynamic> extra = const {}]) async {
     if (Cloud.user == null) return;
+    if (Restrict.blocked(context, 'pm', 'private messages')) return;
     if (!await _mayWrite()) {
       if (mounted) toast(context, 'You can send one message - wait until ${widget.name} replies or follows you back');
       return;

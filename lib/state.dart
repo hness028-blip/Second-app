@@ -14,6 +14,8 @@ class Me {
   // the owner shows SHUT UP until he sets his own name in Edit profile (then that name everywhere)
   static String ownerName = '';
   static String nameFont = ''; // font picked for my name in Edit profile
+  static List<String> ownerTags = []; // owner: the tags he picked for his name
+  static Set<String> ownerHide = {}; // owner: what he hides (wl, cl, vip, sv, fam)
   static String get name => isOwner ? (ownerName.isNotEmpty ? ownerName : 'SHUT UP') : _name;
   static set name(String v) => _name = v;
   static String get realName => _name;
@@ -126,6 +128,8 @@ class Me {
       bio = d['bio'] ?? '';
       ownerName = (d['oname'] ?? '').toString();
       nameFont = (d['nf'] ?? '').toString();
+      ownerTags = ((d['otags'] as List?) ?? const []).map((e) => e.toString()).toList();
+      ownerHide = ((d['ohide'] as List?) ?? const []).map((e) => e.toString()).toSet();
       gender = (d['gender'] ?? '').toString();
       country = (d['country'] ?? '').toString();
       birthday = (d['birthday'] ?? '').toString();
@@ -215,6 +219,8 @@ class Me {
           'bio': bio,
           'oname': ownerName,
           'nf': nameFont,
+          'otags': ownerTags,
+          'ohide': ownerHide.toList(),
           'gender': gender,
           'country': country,
           'birthday': birthday,

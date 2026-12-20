@@ -1,0 +1,175 @@
+// App-owner tools (ID 143 only):
+//  - stop a user's ID / gifts / emojis / voice / pictures / private messages for a time or for ever
+//  - his own tags: pick any role tags, hide any of his levels / VIP / SVIP / family
+// Restrictions live in Firestore restrict/<authUid> as {what: untilMs} (-1 = for ever).
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import 'cloud.dart';
+import 'roomplus.dart' show kRoleOrder;
+import 'state.dart';
+import 'ui.dart';
+
+class Restrict {
+  static Map<String, dynamic> r = {};
+
+  /// pull my own restrictions (every minute from Guard.check, and once at start)
+  static Future<void> pull() async {
+    final u = Cloud.user?.uid ?? '';
+    if (u.isEmpty || Me.isOwner) {
+      r = {};
+      return;
+    }
+    try {
+      final s = await Cloud.db.collection('restrict').doc(u).get();
+      r = s.data() ?? {};
+    } catch (_) {}
+  }
+
+  /// is this thing stopped for me right now ('ban', 'gifts', 'emoji', 'voice', 'pics', 'pm')
+  static bool on(String what) {
+    if (Me.isOwner) return false;
+    final v = r[what];
+    if (v is! num) return false;
+    return v < 0 || v > DateTime.now().millisecondsSinceEpoch;
+  }
+
+  static String untilText(String what) {
+    final v = r[what];
+    if (v is! num) return '';
+    if (v < 0) return 'for ever';
+    return 'until ${DateTime.fromMillisecondsSinceEpoch(v.toInt()).toString().substring(0, 16)}';
+  }
+
+  /// toast + true when stopped
+  static bool blocked(BuildContext context, String what, String label) {
+    if (!on(what)) return false;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Your $label is stopped by the app owner (${untilText(what)})')));
+    return true;
+  }
+}
+
+const kStopItems = [
+  ['ban', 'Close the whole ID', Icons.block_rounded],
+  ['gifts', 'Stop gifts', Icons.card_giftcard_rounded],
+  ['emoji', 'Stop emojis', Icons.emoji_emotions_rounded],
+  ['voice', 'Stop voice (mic) in every room', Icons.mic_off_rounded],
+  ['pics', 'Stop pictures (room + PM)', Icons.image_not_supported_rounded],
+  ['pm', 'Stop private messages', Icons.speaker_notes_off_rounded],
+];
+
+/// Owner: what to stop for this person, then for how long
+Future<void> ownerStopSheet(BuildContext context, String uid, String name) async {
+  if (uid.isEmpty) return;
+  Map<String, dynamic> cur = {};
+  try {
+    cur = (await Cloud.db.collection('restrict').doc(uid).get()).data() ?? {};
+  } catch (_) {}
+  if (!context.mounted) return;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  bool active(String k) {
+    final v = cur[k];
+    return v is num && (v < 0 || v > now);
+  }
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: kCard,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(12), child: Text('Owner tools - $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+        for (final it in kStopItems)
+          ListTile(
+            leading: Icon(it[2] as IconData, color: active(it[0] as String) ? const Color(0xFFFF6B6B) : kGold),
+            title: Text(it[1] as String),
+            subtitle: active(it[0] as String) ? const Text('ON now - tap to change or remove', style: TextStyle(color: Color(0xFFFF6B6B))) : null,
+            onTap: () async {
+              Navigator.pop(c);
+              final pick = await showModalBottomSheet<int>(
+                context: context,
+                backgroundColor: kCard,
+                builder: (c2) => SafeArea(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(padding: const EdgeInsets.all(12), child: Text(it[1] as String, style: const TextStyle(fontWeight: FontWeight.w900))),
+                    for (final o in const [['1 day', 1], ['2 days', 2], ['1 week', 7], ['1 month', 30], ['Permanent', -1], ['Remove (allow again)', 0]])
+                      ListTile(title: Text(o[0] as String), onTap: () => Navigator.pop(c2, o[1] as int)),
+                  ]),
+                ),
+              );
+              if (pick == null) return;
+              final k = it[0] as String;
+              try {
+                await Cloud.db.collection('restrict').doc(uid).set({
+                  k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 86400000),
+                }, SetOptions(merge: true));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(pick == 0 ? '${it[1]}: removed for $name' : '${it[1]}: done for $name (${pick < 0 ? 'permanent' : '$pick day(s)'})')));
+                }
+              } catch (e) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not saved: $e')));
+              }
+            },
+          ),
+      ]),
+    ),
+  );
+}
+
+/// Owner: his own tags - any role tags he wants, and hide any level / VIP / SVIP / family
+class OwnerTagsPage extends StatefulWidget {
+  const OwnerTagsPage({super.key});
+  @override
+  State<OwnerTagsPage> createState() => _OwnerTagsPageState();
+}
+
+class _OwnerTagsPageState extends State<OwnerTagsPage> {
+  static const hides = [
+    ['wl', 'Hide sending (wealth) level'],
+    ['cl', 'Hide receiving (charm) level'],
+    ['vip', 'Hide VIP'],
+    ['sv', 'Hide SVIP'],
+    ['fam', 'Hide family'],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final tags = Me.ownerTags.isEmpty ? ['OWNER', 'CEO', 'Official'] : Me.ownerTags;
+    return Scaffold(
+      appBar: AppBar(title: const Text('My tags')),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        const Text('Tags next to my name (pick as many as you like)', style: TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in kRoleOrder)
+            FilterChip(
+              label: Text(r),
+              selected: tags.contains(r),
+              onSelected: (v) => setState(() {
+                final l = List<String>.from(tags);
+                v ? l.add(r) : l.remove(r);
+                Me.ownerTags = l;
+                Me.save();
+              }),
+            ),
+        ]),
+        const SizedBox(height: 20),
+        const Text('Hide from others', style: TextStyle(fontWeight: FontWeight.w900)),
+        for (final h in hides)
+          SwitchListTile(
+            title: Text(h[1]),
+            value: Me.ownerHide.contains(h[0]),
+            onChanged: (v) => setState(() {
+              v ? Me.ownerHide.add(h[0]) : Me.ownerHide.remove(h[0]);
+              Me.save();
+            }),
+          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('Changes show on your seat, chat lines and card from your next message / seat.', style: TextStyle(color: kSub, fontSize: 12)),
+        ),
+      ]),
+    );
+  }
+}

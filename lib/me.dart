@@ -21,6 +21,7 @@ import 'cloud.dart';
 import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
+import 'ownertools.dart' show OwnerTagsPage;
 import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
 import 'guard.dart' show Guard;
 import 'owner.dart';
@@ -380,7 +381,7 @@ const kRoleCol = {
 
 /// Tags shown with my name: the owner (ID 143) gets OWNER, CEO and Official.
 List<String> myRoles() {
-  if (Me.isOwner) return ['OWNER', 'CEO', 'Official'];
+  if (Me.isOwner) return Me.ownerTags.isEmpty ? ['OWNER', 'CEO', 'Official'] : List<String>.from(Me.ownerTags);
   if (Me.role.isNotEmpty) return [Me.role];
   return [];
 }
@@ -564,7 +565,9 @@ Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource
 /// sending (wealth) level = the owner's dark emblem plates; receiving (charm) level = his round-icon pills
 // sending (wealth) level a little bigger, receiving (charm) level a little smaller
 // Mehfil swaps the two level sets so its level badges never look like Second's
-Widget levelPill(int lv, {bool charm = false}) => charm
+Widget levelPill(int lv, {bool charm = false}) => lv < 0
+    ? const SizedBox.shrink() // a hidden level (owner chose to hide it)
+    : charm
     ? LvBadge(lv, set: kVibe ? 'lvsend' : 'lvbadge', height: 18)
     : LvBadge(lv, set: kVibe ? 'lvbadge' : 'lvsend', height: 24);
 const _kSendRatio = [2.06, 2.235, 2.697, 2.185, 2.275, 2.15, 2.33, 1.945, 2.375, 2.28, 2.08];
@@ -737,6 +740,7 @@ class _MeTabState extends State<MeTab> {
     final items = <List<Object>>[
       [Icons.diamond_outlined, 'Level', const LevelsPage()],
       if (Me.isOwner) [Icons.admin_panel_settings_rounded, 'Owner Panel (coins, powers, VIP)', const OwnerHubPage()],
+      if (Me.isOwner) [Icons.sell_rounded, 'My tags (add tags, hide levels)', const OwnerTagsPage()],
       [Icons.forum_outlined, 'Messages', const InboxPage()],
       [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
       [Icons.shopping_bag_outlined, 'Bag', const BagPage()],

@@ -99,6 +99,11 @@ Future<bool> payJoinFee(BuildContext context, String roomId, Map<String, dynamic
     }
   } catch (_) {}
   if (!context.mounted) return false;
+  // the app owner's lock: only he can come in, nobody else (room owner and staff included)
+  if (d['ownerLock'] == true && !Me.isOwner) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This room is closed by the app owner')));
+    return false;
+  }
   final pin = (d['pin'] ?? '').toString();
   // the room's own owner, its admins and supervisors (and app staff Admin+) never need the code
   final myU = Cloud.user?.uid ?? '';
