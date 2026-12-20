@@ -51,7 +51,9 @@ import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
 import 'social.dart';
 import 'broadcast.dart' show ownerAnnounce;
-import 'ownerpro.dart' show logMod, goldRain;
+import 'ownerpro.dart' show logMod, goldRain, BlockFinderPage, AllBlocksPage, RoomPowersPage, ReportsPage, ModLogPage, LiveDashboardPage;
+import 'ownerhub.dart' show OwnerHubPage;
+import 'search.dart' show SearchPage;
 import 'swipereply.dart';
 import 'salary.dart' show addMicMinute;
 import 'share.dart' show openShareSheet, kAppLink;
@@ -1172,7 +1174,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     const g4 = [Color(0xFFFF6FB0), Color(0xFFE0337B)];
     const g5 = [Color(0xFF3DDC97), Color(0xFF169E6A)];
     const g6 = [Color(0xFFFFD45E), Color(0xFFE09E1A)];
-    showRoomMenu(context, [
+    final atmo = <MenuItem>[
       MenuItem('Lucky Box', Icons.card_giftcard_rounded, g1,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LuckyBoxPage())), pic: 'lucky'),
       MenuItem('Ludo', Icons.casino_rounded, g4, () => openLudo(context, room, roomOwner: iOwn), pic: 'game_ludo'),
@@ -1196,7 +1198,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         setState(() => showFx = !showFx);
         toast(context, showFx ? 'Gift animations ON' : 'Gift animations OFF');
       }, pic: 'fx', state: showFx ? 'ON' : 'OFF'),
-    ], [
+    ];
+    final manage = <MenuItem>[
       MenuItem('On-mic list', Icons.mic_external_on_rounded, g4, _onMicList, dot: _onMic.isNotEmpty, pic: 'onmic'),
       MenuItem(roomSound ? 'Sound: ON' : 'Sound: OFF', roomSound ? Icons.volume_up_rounded : Icons.volume_off_rounded, g5, () {
         setState(() => roomSound = !roomSound);
@@ -1305,7 +1308,29 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           state: (info['pin'] ?? '').toString().isNotEmpty ? 'ON' : 'OFF'),
       if (_sup) MenuItem('Administrator', Icons.admin_panel_settings_rounded, g4, _admins),
       if (Me.isOwner) MenuItem('Blacklist', Icons.block_rounded, g1, _blacklist),
-    ]);
+    ];
+    // the app owner: his owner-only room actions + his owner pages as ONE list at the bottom of the Menu
+    // (no need to minimize the room for them). Everyone else sees the Menu as before.
+    var own = <MenuItem>[];
+    if (Me.isOwner) {
+      const ownTitles = ['Owner lock', 'My message over my mic', 'Message on top of room', 'Announce to whole app', 'Clear all mics',
+        'Pinned on Home', 'Pin room on Home', 'Gold rain', 'Kick everyone out', 'Edit room (name', 'Remove room picture', 'Reset room name', 'Make me owner'];
+      own = manage.where((m) => ownTitles.any(m.title.startsWith)).toList();
+      manage.removeWhere((m) => own.contains(m));
+      const gp = [Color(0xFFFFC93C), Color(0xFF6A1FC0)];
+      void go(Widget p) => Navigator.push(context, MaterialPageRoute(builder: (_) => p));
+      own.addAll([
+        MenuItem('Owner Panel (VIP, coins, badges, powers)', Icons.workspace_premium_rounded, gp, () => go(const OwnerHubPage())),
+        MenuItem('Find any person or room', Icons.person_search_rounded, gp, () => go(const SearchPage())),
+        MenuItem('Find blocks by ID', Icons.manage_search_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () => go(const BlockFinderPage())),
+        MenuItem('All blocks', Icons.block_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () => go(const AllBlocksPage())),
+        MenuItem('Room powers & blocks (all rooms)', Icons.admin_panel_settings_rounded, gp, () => go(const RoomPowersPage())),
+        MenuItem('Reports inbox', Icons.flag_rounded, gp, () => go(const ReportsPage())),
+        MenuItem('Admin actions log', Icons.history_rounded, gp, () => go(const ModLogPage())),
+        MenuItem('Live dashboard', Icons.insights_rounded, gp, () => go(const LiveDashboardPage())),
+      ]);
+    }
+    showRoomMenu(context, atmo, manage, owner: own);
   }
 
   void _onMicList() {
@@ -4037,8 +4062,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         ),
                       ),
                       const Spacer(),
-                      _imgBtn('rbtn_games', () => openGamesBox(context, room, roomOwner: iOwn)),
-                      const SizedBox(width: 6),
+                      // games live in the Menu panel already (owner 20 Dec: no separate games button here)
                       _imgBtn('rbtn_menu', _openMenu),
                       const SizedBox(width: 6),
                       // mic: mute / unmute while on a seat; off the seat a tap takes a free seat

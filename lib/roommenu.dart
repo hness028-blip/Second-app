@@ -190,7 +190,7 @@ class MenuItem {
 }
 
 /// The room Menu: two sections of round, shiny icons.
-void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem> manage) {
+void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem> manage, {List<MenuItem> owner = const []}) {
   Widget section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(0, 10, 0, 6),
         child: Row(children: [
@@ -274,6 +274,28 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
             grid(c, atmosphere),
             section(kVibe ? 'Room Controls' : 'Manage'),
             grid(c, manage),
+            // app owner only: everything he can do while sitting in a room, as one list (nobody else sees it)
+            if (owner.isNotEmpty) ...[
+              section('Owner - only you'),
+              for (final m in owner)
+                ListTile(
+                  dense: true,
+                  leading: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: m.colors)),
+                    child: Icon(m.icon, color: Colors.white, size: 18),
+                  ),
+                  title: Text(m.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  trailing: m.state.isEmpty
+                      ? const Icon(Icons.chevron_right_rounded, color: Colors.white54)
+                      : Text(m.state, style: TextStyle(color: m.state == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848), fontWeight: FontWeight.w900)),
+                  onTap: () {
+                    Navigator.pop(c);
+                    m.onTap();
+                  },
+                ),
+            ],
           ]),
         ),
       ),
