@@ -24,18 +24,26 @@ import 'ownerplus.dart' show ResellerTab;
 import 'picguard.dart' show PicReportsPage;
 import 'ui.dart';
 
-// ---- hacker look for SHUT UP Control: black screen, neon green, monospace text
-const hkGreen = Color(0xFF39FF14);
-const hkText = Color(0xFFB8FFB0);
-const hkDim = Color(0xFF4FA35A);
-const hkPanel = Color(0xFF07140A);
-const hkBg2 = Color(0xFF041008);
-// "SHUT UP" title glows in a new neon colour every time Control opens
-final hkTitle = const [Color(0xFF39FF14), Color(0xFF00E5FF), Color(0xFFFF2BD6), Color(0xFFFFD400), Color(0xFFFF5F1F),
-  Color(0xFFB026FF), Color(0xFF00FF9C), Color(0xFFFF3860), Color(0xFF4D7CFF)][DateTime.now().microsecond % 9];
+// ---- SHUT UP Control look: smooth dark navy, soft lavender accent, normal font
+const hkGreen = Color(0xFF9D8CFF); // accent
+const hkText = Color(0xFFE9EAF2);
+const hkDim = Color(0xFF9AA0B8);
+const hkPanel = Color(0xFF1C2030);
+const hkBg2 = Color(0xFF151826);
+const hkBg = Color(0xFF0F1220);
+// the "SHUT UP" title takes the next soft colour every time Control opens (saved, so it always changes)
+const _kTitleCols = [Color(0xFF9D8CFF), Color(0xFF5EC8FF), Color(0xFFFF7EB6), Color(0xFFFFC857), Color(0xFF5BE3A8),
+  Color(0xFFFF9466), Color(0xFFB794F6), Color(0xFF7DD3FC), Color(0xFFF472B6)];
+Color hkTitle = _kTitleCols[0];
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final p = await SharedPreferences.getInstance();
+    final i = ((p.getInt('titleCol') ?? -1) + 1) % _kTitleCols.length;
+    await p.setInt('titleCol', i);
+    hkTitle = _kTitleCols[i];
+  } catch (_) {}
   ErrorWidget.builder = (d) => const SizedBox.shrink();
   runApp(const ControlApp());
 }
@@ -87,20 +95,21 @@ class ControlApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
-          scaffoldBackgroundColor: Colors.black,
-          fontFamily: 'monospace',
+          scaffoldBackgroundColor: hkBg,
           colorScheme: const ColorScheme.dark(primary: hkGreen, onPrimary: Colors.black, secondary: hkGreen, surface: hkBg2, onSurface: hkText),
           appBarTheme: AppBarTheme(
-              backgroundColor: Colors.black,
-              foregroundColor: hkGreen,
-              titleTextStyle: TextStyle(fontFamily: 'monospace', color: hkTitle, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              backgroundColor: hkBg,
+              foregroundColor: hkText,
+              elevation: 0,
+              titleTextStyle: TextStyle(color: hkTitle, fontSize: 19, fontWeight: FontWeight.w800)),
           inputDecorationTheme: const InputDecorationTheme(
               filled: true,
               fillColor: hkPanel,
               hintStyle: TextStyle(color: hkDim),
-              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x5539FF14))),
-              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: hkGreen))),
-          textTheme: const TextTheme().apply(bodyColor: hkText, displayColor: hkGreen, fontFamily: 'monospace'),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: Color(0x22FFFFFF))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: hkGreen))),
+          cardTheme: const CardThemeData(color: hkPanel, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+          textTheme: const TextTheme().apply(bodyColor: hkText, displayColor: hkText),
           useMaterial3: true,
         ),
         navigatorKey: _navKey,
@@ -180,7 +189,7 @@ class _GateState extends State<_Gate> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Icon(Icons.admin_panel_settings_rounded, size: 80, color: hkGreen),
               const SizedBox(height: 10),
-              Text('SHUT UP Control', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: hkTitle, shadows: [Shadow(color: hkTitle, blurRadius: 14)])),
+              Text('SHUT UP Control', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: hkTitle, shadows: [Shadow(color: hkTitle.withValues(alpha: 0.35), blurRadius: 10)])),
               const Text('Second + Mehfil - sab kuch ek jagah', style: TextStyle(color: hkDim)),
               const SizedBox(height: 28),
               TextField(
@@ -314,6 +323,14 @@ class _RatesPageState extends State<_RatesPage> {
         ]),
         const Text('Super reseller aapse \$1,000 mein 17.5 lakh leta hai, resellers ko 1,610 pe bechta hai (~9%). Reseller users ko 1,400 pe (15%). Aapko har \$1,000 pe \$1,000 pehle milte hain.',
             style: TextStyle(color: hkDim, fontSize: 12)),
+        head('Rs 1,000 mein kitne coins (aapke rate se: US\$1 = Rs ${pkr.toStringAsFixed(0)})'),
+        table(['Kaun', 'Coins / \$1', 'Rs 1,000 = coins'], [
+          ['Super reseller', '1,750', n(1000 / pkr * 1750)],
+          ['Reseller', '1,610', n(1000 / pkr * 1610)],
+          ['User', '1,400', n(1000 / pkr * 1400)],
+        ]),
+        Text('Host: LV1 pe 20,000 coins ke gifts = Rs 700. Rs 1,000 kamane ke liye host ko lagbhag ${n(1000 / 700 * 20000)} coins ke gifts chahiye.',
+            style: const TextStyle(color: hkDim, fontSize: 12)),
         head('Reseller rates (bonus)'),
         table(['Reseller deta', 'Rupay', 'Bonus', 'Kul coins', 'Aapko (sab hosts ko)', 'Aapko (koi host nahi)'], [
           for (final r in resell)

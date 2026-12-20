@@ -24,7 +24,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "second/keepalive")
         channel = ch
+        // a fresh app start is never inside a room: stop a room service left over from before (it held the mic)
+        try { stopService(Intent(this, KeepAliveService::class.java)) } catch (e: Exception) { }
         ch.setMethodCallHandler { call, result ->
+            if (call.method == "toBack") {
+                // Back on the home screen: hide the app instead of closing it, so opening it again
+                // comes straight back to where you were (and a room keeps going)
+                moveTaskToBack(true)
+                result.success(true)
+                return@setMethodCallHandler
+            }
             if (call.method == "device") {
                 // a fixed ID for this phone (same for every account on it) + the phone model
                 val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""

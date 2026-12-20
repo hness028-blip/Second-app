@@ -18,7 +18,12 @@ class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "EXIT_ROOM") {
+        // restarted by Android after the app was closed (no intent): there is no room any more - stop, free the mic
+        if (intent == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent.action == "EXIT_ROOM") {
             // Exit from the notification: leave the seat + voice, free the mic, close the notification
             MainActivity.exitRoom()
             try { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true) } catch (e: Exception) { }
@@ -58,7 +63,14 @@ class KeepAliveService : Service() {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
             lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "second:room").apply { acquire(48L * 3600 * 1000) }
         }
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    // app swiped away from recent apps: the room is gone, so let go of the mic too
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        try { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true) } catch (e: Exception) { }
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

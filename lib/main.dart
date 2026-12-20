@@ -517,7 +517,11 @@ class _HomePageState extends State<HomePage> {
         }
         final now = DateTime.now();
         if (now.difference(_lastBack).inMilliseconds < 2000) {
-          SystemNavigator.pop();
+          // hide the app, don't close it: opening it again comes straight back here
+          const MethodChannel('second/keepalive').invokeMethod('toBack').catchError((_) {
+            SystemNavigator.pop();
+            return null;
+          });
         } else {
           _lastBack = now;
           ScaffoldMessenger.of(context).showSnackBar(
