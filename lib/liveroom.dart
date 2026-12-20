@@ -1249,7 +1249,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _mergeSeated() {
     var add = false;
     for (final x in seats) {
-      if (x == null || x['uid'] == null) continue;
+      if (x == null || x['uid'] == null || x['ghost'] == true) continue;
       if (!members.any((m) => m['uid'] == x['uid'])) {
         members.add(Map<String, dynamic>.from(x));
         add = true;
@@ -1363,7 +1363,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final list = <Map<String, dynamic>>[];
     for (final e in _hereDocs.entries) {
       final v = e.value;
-      if (v['ghost'] == true && e.key != myUid) continue;
+      if (v['ghost'] == true) continue; // hidden owner: never in the members list or count (not even on his own phone)
       if (e.key != myUid) {
         final at = v['at'];
         final mark = at is Timestamp ? at.millisecondsSinceEpoch : -1;
@@ -2741,16 +2741,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     : kVibe
                         ? ShineSeat(size: sz, locked: d?['locked'] == true, accent: _acc)
                         // Second: a gold armchair in a gold ring (like his reference room), lock on top when locked
+                        // Second: his royal glass-orb seats (empty = black armchair, locked = gold padlock)
                         : SizedBox(
                             width: sz,
                             height: sz,
-                            child: Stack(alignment: Alignment.center, children: [
-                              Opacity(
-                                opacity: d?['locked'] == true ? 0.55 : 1,
-                                child: Image.asset('assets/seatskin_armchair.png', width: sz * 1.08, height: sz * 1.08, fit: BoxFit.contain, gaplessPlayback: true),
-                              ),
-                              if (d?['locked'] == true) Icon(Icons.lock_rounded, color: Colors.white, size: sz * 0.34),
-                            ]),
+                            child: Image.asset(d?['locked'] == true ? 'assets/seat_locked.png' : 'assets/seat_empty.png',
+                                width: sz, height: sz, fit: BoxFit.contain, gaplessPlayback: true),
                           )),
           ),
           // empty seat with its mic permanently off: a small red mic-off mark
@@ -3292,8 +3288,56 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 Positioned.fill(child: IgnorePointer(child: Stack(alignment: Alignment.center, children: fx))),
               ]),
             ),
-            // bottom bar like his reference: a few small round buttons on the left (chat, messages, menu,
-            // and the mic only while you sit on a seat), the gift on the right - nothing else, not crowded
+            // bottom bar (Second): his black-gold bar art, his gold buttons, big gift box in the middle hump
+            if (!kVibe)
+              SizedBox(
+                height: 74,
+                child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+                  Positioned.fill(top: 8, child: Image.asset('assets/room_bar.png', fit: BoxFit.fill, gaplessPlayback: true)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                      _imgBtn('rbtn_chat', () {
+                        setState(() => typing = true);
+                        WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
+                      }),
+                      const SizedBox(width: 6),
+                      const PmBell(size: 38),
+                      const SizedBox(width: 6),
+                      _imgBtn('rbtn_emoji', _openEmojis),
+                      const Spacer(),
+                      // big gift box in the middle (sits up in the bar's hump)
+                      Transform.translate(
+                        offset: const Offset(0, -12),
+                        child: GestureDetector(
+                          onTap: () => _openGifts(),
+                          child: Image.asset('assets/room_gift_btn.png', width: 62, height: 62, gaplessPlayback: true),
+                        ),
+                      ),
+                      const Spacer(),
+                      _imgBtn('rbtn_games', () => openGamesBox(context, room, roomOwner: iOwn)),
+                      const SizedBox(width: 6),
+                      _imgBtn('rbtn_menu', _openMenu),
+                      const SizedBox(width: 6),
+                      // mic: mute / unmute while on a seat; off the seat a tap takes a free seat
+                      _imgBtn(on && !muted ? 'rbtn_mic' : 'rbtn_micoff', () {
+                        if (!on) {
+                          final free = List.generate(nSeats, (i) => i)
+                              .where((i) => seats[i] == null || (seats[i]!['uid'] == null && seats[i]!['locked'] != true));
+                          if (free.isEmpty) {
+                            toast(context, 'All seats are taken');
+                          } else {
+                            _takeSeat(free.first);
+                          }
+                        } else {
+                          _toggleMute();
+                        }
+                      }),
+                    ]),
+                  ),
+                ]),
+              )
+            else
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               child: Row(children: [
@@ -3594,6 +3638,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
     return '${t.day} ${_months[t.month - 1]}  $h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
   }
+
+  /// one of his gold room buttons (black glass + gold rim)
+  Widget _imgBtn(String name, VoidCallback f) => GestureDetector(
+        onTap: f,
+        child: Image.asset('assets/$name.png', width: 40, height: 40, gaplessPlayback: true),
+      );
 
   Widget _round(IconData i, Color c, VoidCallback f) {
     final base = kVibe ? const Color(0xFF3A1226) : const Color(0xFF172443);

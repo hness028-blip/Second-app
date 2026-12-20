@@ -1,3 +1,4 @@
+import 'flavor.dart';
 // Real moving looks for frames and mic waves (no more still pictures that only shake).
 import 'dart:math';
 
@@ -62,7 +63,19 @@ class _WaveRingState extends State<WaveRing> with SingleTickerProviderStateMixin
       width: box,
       height: box,
       child: Stack(alignment: Alignment.center, children: [
-        if (widget.on)
+        // no wave bought: his golden glow ring pulses out while the person speaks
+        if (widget.on && st == null && !kVibe)
+          AnimatedBuilder(
+            animation: a,
+            builder: (_, __) => Opacity(
+              opacity: (1 - a.value * 0.7).clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: 1.0 + a.value * 0.22,
+                child: Image.asset('assets/seat_wave.png', width: widget.size * 1.3, height: widget.size * 1.3, gaplessPlayback: true),
+              ),
+            ),
+          )
+        else if (widget.on)
           AnimatedBuilder(
             animation: a,
             builder: (_, __) => CustomPaint(
