@@ -4,6 +4,7 @@
 // Restrictions live in Firestore restrict/<authUid> as {what: untilMs} (-1 = for ever).
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'roomplus.dart' show kRoleOrder;
@@ -12,9 +13,15 @@ import 'ui.dart';
 
 class Restrict {
   static Map<String, dynamic> r = {};
+  static int warnSeen = 0;
 
   /// pull my own restrictions (every minute from Guard.check, and once at start)
   static Future<void> pull() async {
+    if (warnSeen == 0) {
+      try {
+        warnSeen = (await SharedPreferences.getInstance()).getInt('warnSeen') ?? -1;
+      } catch (_) {}
+    }
     final u = Cloud.user?.uid ?? '';
     if (u.isEmpty || Me.isOwner) {
       r = {};
@@ -68,6 +75,39 @@ const kStopItems = [
   ['dp', 'Ban DP (picture removed, can\'t put a new one)', Icons.no_photography_rounded],
 ];
 
+/// Owner: send an official warning that pops up on that person's phone
+Future<void> ownerWarn(BuildContext context, String uid, String name) async {
+  final ctl = TextEditingController(text: 'Please follow the app rules. Next time your ID will be closed.');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('Official warning to $name'),
+      content: TextField(controller: ctl, maxLines: 3, maxLength: 200),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send warning')),
+      ],
+    ),
+  );
+  if (ok != true || ctl.text.trim().isEmpty) return;
+  try {
+    await Cloud.db.collection('restrict').doc(uid).set({'warn': ctl.text.trim(), 'warnAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Warning sent to $name')));
+  } catch (e) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e')));
+  }
+}
+
+/// a warning from the owner that I have not seen yet (shown once)
+String? takeWarning() {
+  final at = Restrict.r['warnAt'];
+  final t = (Restrict.r['warn'] ?? '').toString();
+  if (at is! num || t.isEmpty || at.toInt() <= Restrict.warnSeen) return null;
+  Restrict.warnSeen = at.toInt();
+  SharedPreferences.getInstance().then((p) => p.setInt('warnSeen', at.toInt())).catchError((_) => false);
+  return t;
+}
+
 /// Owner: what to stop for this person, then for how long
 Future<void> ownerStopSheet(BuildContext context, String uid, String name) async {
   if (uid.isEmpty) return;
@@ -89,6 +129,14 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
     builder: (c) => SafeArea(
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(padding: const EdgeInsets.all(12), child: Text('Owner tools - $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+        ListTile(
+          leading: const Icon(Icons.report_rounded, color: Color(0xFFFFC93C)),
+          title: const Text('Send official warning (pops up on their phone)'),
+          onTap: () {
+            Navigator.pop(c);
+            ownerWarn(context, uid, name);
+          },
+        ),
         for (final it in kStopItems)
           ListTile(
             leading: Icon(it[2] as IconData, color: active(it[0] as String) ? const Color(0xFFFF6B6B) : kGold),

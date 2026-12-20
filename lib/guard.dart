@@ -15,7 +15,7 @@ import 'social.dart' show loadBlocked;
 import 'ownerplus.dart';
 import 'state.dart';
 import 'cloud.dart';
-import 'ownertools.dart' show Restrict;
+import 'ownertools.dart' show Restrict, takeWarning;
 import 'rewards.dart' show Rw;
 import 'ui.dart';
 
@@ -74,6 +74,18 @@ class Guard {
       await AppCfg.pull(); // owner's switches: games, gifts, notice, maintenance
       await Cloud.pullEarn(); // gift gold people sent me -> my exchange
       await Restrict.pull(); // what the app owner stopped for me
+      final warn = takeWarning();
+      final wctx = navKey.currentContext;
+      if (warn != null && wctx != null) {
+        showDialog(
+          context: wctx,
+          builder: (c) => AlertDialog(
+            title: const Text('Official warning'),
+            content: Text(warn),
+            actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK, I understand'))],
+          ),
+        );
+      }
       if (Restrict.on('ban') && !blocked) {
         blocked = true;
         navKey.currentState?.pushAndRemoveUntil(

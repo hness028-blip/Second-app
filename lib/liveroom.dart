@@ -1076,6 +1076,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           toast(context, 'Everyone taken off the mics');
         }),
       if (Me.isOwner)
+        MenuItem(info['pinned'] == true ? 'Pinned on Home: ON' : 'Pin room on Home: OFF', Icons.push_pin_rounded,
+            const [Color(0xFFFFC93C), Color(0xFFB8860B)], () {
+          final on = info['pinned'] != true;
+          room.update({'pinned': on}).catchError((_) {});
+          toast(context, on ? 'This room now stays on top of Home for everyone' : 'Room unpinned');
+        }, state: info['pinned'] == true ? 'ON' : 'OFF'),
+      if (Me.isOwner)
         MenuItem('Kick everyone out', Icons.exit_to_app_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
           room.update({'kickAll': FieldValue.serverTimestamp()}).catchError((_) {});
           toast(context, 'Everyone sent out of this room');

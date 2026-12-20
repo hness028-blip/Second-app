@@ -174,6 +174,11 @@ class _RoomsHomeState extends State<RoomsHome> {
                       int wk(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
                           roomWeekGifts(d.data());
                       if (tab == 1) docs.sort((a, b) => wk(b).compareTo(wk(a)));
+                      // rooms the app owner pinned always sit on top
+                      if (tab != 0) {
+                        final pin = docs.where((d) => d.data()['pinned'] == true).toList();
+                        docs = [...pin, ...docs.where((d) => d.data()['pinned'] != true)];
+                      }
                       // My: my own room on top, then Follow / Recently / Admin
                       QueryDocumentSnapshot<Map<String, dynamic>>? mine;
                       if (tab == 0) {
