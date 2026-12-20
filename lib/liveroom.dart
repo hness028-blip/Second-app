@@ -788,7 +788,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);
-      if (!Me.hidden) _say('join', 'joined the room', {'car': Me.car});
+      if (!Me.hidden) {
+        final jx = {'car': Me.car, if (Me.opts['entryStrip'] == false) 'nostrip': true};
+        _say('join', 'joined the room', jx);
+        // my own entry strip / car plays on MY phone right away (it used to be lost in the first chat load)
+        _myJoinShown = true;
+        Future.delayed(const Duration(milliseconds: 700), () {
+          if (mounted) _playJoin({...myPublic(), ...jx, 'type': 'join'});
+        });
+      }
     }
     // one ID = one room: a different room that is still minimized is left completely first
     // (seat freed, voice off, out of its members list); coming back to the same room keeps it
@@ -1627,7 +1635,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     });
     for (final m in fresh.reversed) {
       if (m['type'] == 'gift') _playGift(m);
-      if (m['type'] == 'join') _playJoin(m);
+      if (m['type'] == 'join' && !(m['uid'] == myUid && _myJoinShown)) _playJoin(m);
       // a CP card was played on me: I get the CP too (both sides), celebration for everyone
       if (m['type'] == 'cp') {
         if (m['target'] == myUid && (m['cpWith'] ?? '').toString().isNotEmpty) {
@@ -1752,6 +1760,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   void _playJoin(Map<String, dynamic> m) {
+    // I turned off other people's entries (My entries): nothing plays for me (my own still shows)
+    if (Me.opts['seeEntries'] == false && m['uid'] != myUid) return;
     final k = fxKey++;
     late Widget w;
     final wl = ii(m['wl'], 1);
@@ -1759,7 +1769,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (mounted) setState(() => banners.remove(w));
     }
     // from level 18: the straight level strip (DP inside, darker and fiercer every 10 levels)
-    final showSlide = entryTierFor(wl) > 0 || tierOf(m) > 0; // under level 18 only VIPs get a slide
+    final showSlide = m['nostrip'] != true && (entryTierFor(wl) > 0 || tierOf(m) > 0); // under level 18 only VIPs get a slide; the person can turn theirs off
     w = entryTierFor(wl) > 0
         ? EntryStrip(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), pic: _picOf(m), level: wl, vip: tierOf(m), onDone: done)
         : EntryBanner(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), tier: tierOf(m), onDone: done);
@@ -1771,7 +1781,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       });
     }
     final t = tierOf(m);
-    final sh = entrySheet((m['car'] ?? '').toString(), t > 10 ? t - 10 : 0);
+    final sh = entrySheet((m['car'] ?? '').toString(), t > 10 ? t - 10 : 0, vip: t > 0 && t <= 10 ? t : 0);
     if (sh != null && showFx) {
       fx.clear(); // never two cars at once
       late Widget e;
@@ -1943,6 +1953,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// the seat I sit on now (so an old copy of me on another seat is cleared)
   int? _mySeatIdx;
+  /// my own entry already played locally
+  bool _myJoinShown = false;
   /// last chat line of each person + when (shown over their mic for 8 s)
   final _said = <String, (String, DateTime)>{};
   /// newest 'someone moved me to another mic' mark already taken

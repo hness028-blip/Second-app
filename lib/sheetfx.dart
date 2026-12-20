@@ -173,11 +173,16 @@ class _P extends CustomPainter {
 }
 
 /// Entry effect: an owned moving car / chariot, else SVIP7+ chariot, SVIP4+ gold supercar.
-String? entrySheet(String car, int svip) {
+String? entrySheet(String car, int svip, {int vip = 0}) {
   final c = kFxCars[car];
   if (c != null) return c;
-  if (car.isNotEmpty) return null; // an old picture car: keep its banner only
+  if (car.isNotEmpty) return null; // an old picture car, or 'none' (entry turned off): no effect
+  // nothing picked: the entry that comes with VIP / SVIP plays by itself
   if (svip >= 7) return 'fx_chariot_gold';
   if (svip >= 4) return 'svga:car_real';
+  if (svip >= 1) return 'fx_chariot_sapphire';
+  if (vip >= 8) return 'fx_car_gold';
+  if (vip >= 6) return 'fx_car_sapphire';
+  if (vip >= 4) return 'fx_car_silver';
   return null;
 }

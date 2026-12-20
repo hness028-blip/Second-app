@@ -21,6 +21,7 @@ import 'cloud.dart';
 import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
+import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
 import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
@@ -757,6 +758,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.checkroom_outlined, 'My dress', const BagPage()],
       [Icons.home_outlined, 'Family', const FamilyPage()],
       [Icons.favorite_border_rounded, 'CP', const CpPage()],
+      [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
       [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
