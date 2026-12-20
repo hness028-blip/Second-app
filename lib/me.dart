@@ -496,7 +496,7 @@ Future<void> pickMyGif(BuildContext context) async {
   }
   if (context.mounted) toast(context, 'Making your moving picture...');
   // everyone else sees a small square moving copy (made smaller until it fits), never a still picture
-  Uint8List? small = data.length <= 150 * 1024 ? data : await compute(_shrinkGif, data);
+  Uint8List? small = data.length <= 180 * 1024 ? data : await compute(_shrinkGif, data);
   Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}.gif');
   Me.photo = path;
@@ -523,7 +523,10 @@ Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource
     if (c == null) return;
     data = c;
   }
-  Me.thumb = await makeThumb(data); // small copy everyone sees in chat, seats and cards
+  // small copy everyone sees in chat, seats and cards: a GIF stays MOVING for everyone
+  Uint8List? small;
+  if (gif) small = data.length <= 180 * 1024 ? data : await compute(_shrinkGif, data);
+  Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}${gif ? '.gif' : '.png'}');
   Me.photo = path.isNotEmpty ? path : x.path;
   await Me.save();
@@ -3098,13 +3101,33 @@ class _PayoutPageState extends State<_PayoutPage> {
 
 /// a GIF made small (square, 96 down to 48 px, every frame kept) so it fits in a profile picture everyone sees move
 Uint8List? _shrinkGif(Uint8List data) {
+  // others get a small moving copy (kept under ~180 KB so it fits in seats / chat / cards).
+  // Try bigger sizes first (sharper); a long GIF keeps every 2nd/3rd/4th frame so it still MOVES.
   try {
     final g = img.decodeGif(data);
     if (g == null) return null;
-    for (final size in const [96, 80, 64, 48]) {
-      final r = img.copyResizeCropSquare(g, size: size, interpolation: img.Interpolation.average);
-      final out = img.encodeGif(r, samplingFactor: 20);
-      if (out.length <= 150 * 1024) return out;
+    const limit = 180 * 1024;
+    for (final step in const [1, 2, 3, 4, 6]) {
+      img.Image? src = g;
+      if (step > 1 && g.frames.length > 1) {
+        img.Image? a;
+        for (var i = 0; i < g.frames.length; i += step) {
+          final f = img.Image.from(g.frames[i], noAnimation: true);
+          f.frameDuration = g.frames[i].frameDuration * step;
+          if (a == null) {
+            a = f;
+          } else {
+            a.addFrame(f);
+          }
+        }
+        src = a;
+      }
+      if (src == null) continue;
+      for (final size in const [160, 128, 112, 96, 80]) {
+        final r = img.copyResizeCropSquare(src, size: size, interpolation: img.Interpolation.average);
+        final out = img.encodeGif(r, samplingFactor: 20);
+        if (out.length <= limit) return out;
+      }
     }
   } catch (_) {}
   return null;
