@@ -1410,12 +1410,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final cl = info['chatClear'];
         final clAt = cl is Timestamp ? cl.toDate() : _clearedAt;
         if (at is Timestamp && !at.toDate().isAfter(clAt.isAfter(_clearedAt) ? clAt : _clearedAt)) continue;
-        // everyone else: chat starts fresh on every entry (old lines and who came / went are hidden);
-        // only the app owner sees the earlier chat and every join / leave
+        // everyone else: chat starts fresh on every entry - nothing from before they came in (no old lines,
+        // no old joins); while they stay in the room they see new messages AND who comes in / goes out.
+        // Only the app owner sees the earlier chat too.
         if (!Me.isOwner) {
           if (_oldIds.contains(d.id)) continue;
           if (at is Timestamp && at.toDate().isBefore(_cameIn)) continue;
-          if (m['type'] == 'join' || m['type'] == 'leave') continue;
         }
         if (m['type'] == 'join') {
           final who = (m['uid'] ?? m['sid'] ?? m['name'] ?? '').toString();
