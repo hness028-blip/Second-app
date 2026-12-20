@@ -11,6 +11,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'cpfx.dart' show CpSeatLinks, cpLevel, cpLook, showCpCelebration;
 import 'ownerplus.dart' show AppCfg;
@@ -883,6 +884,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }, onError: (_) {}));
     _voice();
     if (!_inRooms.contains(widget.roomId)) _clearMyOldSeats(); // coming back from Minimize keeps my seat
+    _leaveOtherRooms(); // one ID = one room: out of every other room at once (all users)
     // tell my followers which room I'm in (Home > My > Follow > Users); every minute
     void here() {
       if (Me.shownId.isEmpty) return;
@@ -984,6 +986,46 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// on entering: if an old session left me sitting on a seat, free it
+  /// Entering this room: my seat and "here" mark in ANY other room are removed right now - the last room
+  /// this phone was in, the room my profile says I'm in, and any room still open in the background.
+  /// (owner 20 Dec: one ID was sitting active in two rooms at the same time)
+  Future<void> _leaveOtherRooms() async {
+    if (myUid.isEmpty) return;
+    final here = widget.roomId;
+    final others = <String>{..._inRooms.where((r) => r != here && r != MiniRoom.roomId)};
+    try {
+      final p = await SharedPreferences.getInstance();
+      final last = p.getString('lastRoom') ?? '';
+      if (last.isNotEmpty && last != here) others.add(last);
+      await p.setString('lastRoom', here);
+    } catch (_) {}
+    try {
+      if (Me.shownId.isNotEmpty) {
+        final pr = (await Cloud.db.collection('pub').doc(Me.shownId).get()).data() ?? {};
+        final r = (pr['room'] ?? '').toString();
+        if (r.isNotEmpty && r != here) others.add(r);
+      }
+    } catch (_) {}
+    for (final rid in others) {
+      final ref = roomsCol.doc(rid);
+      try {
+        final q = await ref.collection('seats').where('uid', isEqualTo: myUid).get();
+        for (final d in q.docs) {
+          final m = d.data();
+          // a seat's permanent "mic off" stays, only I leave it
+          if (m['micOff'] == true) {
+            await d.reference.set({'micOff': true, 'micOffBy': m['micOffBy'] ?? 1});
+          } else {
+            await d.reference.delete();
+          }
+        }
+      } catch (_) {}
+      ref.collection('here').doc(myUid).delete().catchError((_) {});
+      _inRooms.remove(rid);
+      _keptChat.remove(rid);
+    }
+  }
+
   Future<void> _clearMyOldSeats() async {
     if (myUid.isEmpty) return;
     // only OLD seats from before: if I already sat down again in this visit, never touch my new seat
