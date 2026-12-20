@@ -2118,9 +2118,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           }
           if (v == 'lockall') {
             for (var k = 0; k < nSeats; k++) {
-              if (seats[k] == null || seats[k]!['uid'] == null) seatsCol.doc('$k').set({'locked': true}).catchError((_) {});
+              // the app owner's "lock all" is his own lock: nobody but him can open these mics again
+              if (seats[k] == null || seats[k]!['uid'] == null) {
+                seatsCol.doc('$k').set({'locked': true, if (Me.isOwner) 'ownerLock': true}).catchError((_) {});
+              }
             }
-            toast(context, 'All empty mics locked');
+            toast(context, Me.isOwner ? 'All empty mics locked - only you can open them' : 'All empty mics locked');
           }
           if (v == 'unlockall') {
             for (var k = 0; k < nSeats; k++) {
