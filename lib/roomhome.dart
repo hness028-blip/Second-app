@@ -289,7 +289,7 @@ class _RoomsHomeState extends State<RoomsHome> {
       onTap: () => _open(id, d),
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.fromLTRB(2, 2, 8, 2),
+        padding: const EdgeInsets.fromLTRB(4, 6, 10, 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: [rowA, rowB]),
           border: kVibe ? Border.all(color: const Color(0x66E9C58E), width: 1) : null,
@@ -299,7 +299,8 @@ class _RoomsHomeState extends State<RoomsHome> {
         // Mehfil: room picture on the RIGHT and a little bigger (Second keeps it on the left)
         child: Row(textDirection: kVibe ? TextDirection.rtl : TextDirection.ltr, children: [
           // framed room picture
-          RoomPic(d, size: kVibe ? 66 : 60),
+          // big room picture so you can clearly see what the room has put up
+          RoomPic(d, size: kVibe ? 92 : 96),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -317,7 +318,28 @@ class _RoomsHomeState extends State<RoomsHome> {
                       style: const TextStyle(color: _teal, fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
               ]),
-              const SizedBox(height: 4),
+              const SizedBox(height: 5),
+              // room level progress (gifts this week towards the next level)
+              Builder(builder: (_) {
+                final unit = 50000 * kCoinX;
+                final f = lv >= 100 ? 1.0 : (roomWeekGifts(d) % unit) / unit;
+                return Row(children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: f,
+                        minHeight: 5,
+                        backgroundColor: const Color(0x22000000),
+                        valueColor: const AlwaysStoppedAnimation(Color(0xFF29B6F6)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text('Lv.$lv', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF2E7D32))),
+                ]);
+              }),
+              const SizedBox(height: 3),
               _InRoom(id),
               Row(children: [
                 Expanded(
@@ -380,7 +402,7 @@ class RoomPic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fr = roomFrame(d);
-    final inner = size * 0.74;
+    final inner = size * 0.84;
     // room picture; if the owner never set one, the owner's own DP is the room picture
     final bytes = picBytes((d['rpic'] ?? '').toString()) ?? picBytes((d['pic'] ?? '').toString());
     final title = (d['title'] ?? d['name'] ?? '?').toString();
