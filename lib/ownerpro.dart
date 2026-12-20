@@ -231,3 +231,83 @@ Future<void> goldRain(BuildContext context, DocumentReference<Map<String, dynami
   }).catchError((_) => room.collection('messages').doc());
   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gold rain: $amt gold sent to $n people')));
 }
+
+
+/// Owner: EVERY block in the app in one place - room blocks / kicks / mic off from any room, and app stops (ID closed, gifts, voice ...)
+class AllBlocksPage extends StatelessWidget {
+  const AllBlocksPage({super.key});
+
+  static const _roomWords = ['kick', 'block', 'mic off', 'took off mic'];
+
+  String _until(dynamic v) {
+    if (v is! num) return '';
+    if (v < 0) return 'permanent';
+    final t = DateTime.fromMillisecondsSinceEpoch(v.toInt());
+    return t.isBefore(DateTime.now()) ? 'ended' : 'until ${t.toString().substring(0, 16)}';
+  }
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('All blocks'),
+            bottom: const TabBar(tabs: [Tab(text: 'Rooms (every room)'), Tab(text: 'App (whole app)')]),
+          ),
+          body: TabBarView(children: [
+            // every room: kicked out, blocked, mic off, taken off mic - who did it, to whom, which room, when
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: Cloud.db.collection('modlog').orderBy('at', descending: true).limit(500).snapshots(),
+              builder: (_, s) {
+                final docs = (s.data?.docs ?? const []).where((r) {
+                  final a = (r.data()['action'] ?? '').toString().toLowerCase();
+                  return _roomWords.any(a.contains);
+                }).toList();
+                if (s.data == null) return const Center(child: CircularProgressIndicator());
+                if (docs.isEmpty) return const Center(child: Text('No room blocks yet', style: TextStyle(color: kSub)));
+                return ListView(children: [
+                  for (final r in docs)
+                    ListTile(
+                      leading: const Icon(Icons.block_rounded, color: Color(0xFFFF6B6B)),
+                      title: Text('${r['target']}  (ID ${r['targetSid']})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text(
+                          '${r['action']}  by ${r['by']} (ID ${r['bySid']})\n${(r['room'] ?? '').toString().isEmpty ? '' : 'Room ${r['room']}  '}${_when(r['at'])}',
+                          style: const TextStyle(color: kSub, fontSize: 12)),
+                      isThreeLine: true,
+                    ),
+                ]);
+              },
+            ),
+            // whole app: every ID with something stopped (ID closed, gifts, emoji, voice, pictures, PM, chat, DP)
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: Cloud.db.collection('restrict').limit(500).snapshots(),
+              builder: (_, s) {
+                if (s.data == null) return const Center(child: CircularProgressIndicator());
+                final now = DateTime.now().millisecondsSinceEpoch;
+                const keys = ['ban', 'gifts', 'emoji', 'voice', 'pics', 'pm', 'chat', 'dp'];
+                final rows = <Widget>[];
+                for (final d in s.data!.docs) {
+                  final m = d.data();
+                  final on = [
+                    for (final k in keys)
+                      if (m[k] is num && ((m[k] as num) < 0 || (m[k] as num) > now)) '$k ${_until(m[k])}'
+                  ];
+                  if (on.isEmpty) continue;
+                  rows.add(ListTile(
+                    leading: Icon(m['ban'] is num ? Icons.no_accounts_rounded : Icons.do_not_disturb_on_rounded, color: const Color(0xFFFF6B6B)),
+                    title: Text((m['name'] ?? '').toString().isEmpty ? 'ID ${d.id}' : '${m['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(on.join('\n'), style: const TextStyle(color: kSub, fontSize: 12)),
+                    trailing: TextButton(
+                      onPressed: () => ownerStopSheet(context, d.id, (m['name'] ?? '').toString()),
+                      child: const Text('Change'),
+                    ),
+                  ));
+                }
+                if (rows.isEmpty) return const Center(child: Text('Nobody is stopped in the app', style: TextStyle(color: kSub)));
+                return ListView(children: rows);
+              },
+            ),
+          ]),
+        ),
+      );
+}

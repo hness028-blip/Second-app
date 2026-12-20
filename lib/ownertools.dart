@@ -195,6 +195,7 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
               try {
                 await Cloud.db.collection('restrict').doc(uid).set({
                   k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 60000),
+                  'name': name, // so the owner's "All blocks" panel can show who it is
                 }, SetOptions(merge: true));
                 logMod(pick == 0 ? 'allowed again: ${it[1]}' : '${it[1]} (${pick < 0 ? 'permanent' : '$pick min'})', {'name': name});
                 if (context.mounted) {

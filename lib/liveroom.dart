@@ -1470,6 +1470,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     Navigator.pop(context);
                     if (i >= 0) seatsCol.doc('$i').delete().catchError((_) {});
                     room.update({'black': FieldValue.arrayUnion([u]), 'blackNames.$u': seats[i]!['name'] ?? ''});
+                    logMod('blocked from room', {...seats[i]!}, room: widget.roomId);
                     toast(context, 'Blocked from this room');
                   },
                 ),
