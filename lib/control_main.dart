@@ -303,6 +303,14 @@ class _RatesPageState extends State<_RatesPage> {
         head('Coins - users ke liye (dono apps)'),
         table(['US\$', 'Rupay', 'Coins'], [for (final p in packs) [usd(p[0]), rs(p[0]), n(p[1])]]),
         const Text('Pehli recharge pe +20% extra gold.', style: TextStyle(color: hkDim, fontSize: 12)),
+        head('Chain: Owner -> Super Reseller -> Reseller -> User  (US\$1,000 pe)'),
+        table(['Kaun', 'Coins / \$1', 'Coins / \$1,000', 'Kam se kam', 'Security'], [
+          ['User', '1,400', '14,00,000', '-', '-'],
+          ['Reseller', '1,610', '16,10,000', '\$100', '\$50'],
+          ['Super reseller', '1,750', '17,50,000', '\$500', '\$300'],
+        ]),
+        const Text('Super reseller aapse \$1,000 mein 17.5 lakh leta hai, resellers ko 1,610 pe bechta hai (~9%). Reseller users ko 1,400 pe (15%). Aapko har \$1,000 pe \$1,000 pehle milte hain.',
+            style: TextStyle(color: hkDim, fontSize: 12)),
         head('Reseller rates (bonus)'),
         table(['Reseller deta', 'Rupay', 'Bonus', 'Kul coins', 'Aapko (sab hosts ko)', 'Aapko (koi host nahi)'], [
           for (final r in resell)
@@ -316,7 +324,7 @@ class _RatesPageState extends State<_RatesPage> {
         const Text('Asal bachat dono ke beech: kuch gifts hosts ko jaate hain, kuch aam users ko.', style: TextStyle(color: hkDim, fontSize: 12)),
         // the pictures he sends to hosts / buyers (kept in the public repo, not inside the app)
         head('Logon ko bhejne wali tasveerein'),
-        for (final f in const ['Second-salary-simple', 'Mehfil-salary-simple', 'Second-coins-simple', 'Mehfil-coins-simple'])
+        for (final f in const ['Second-salary-simple', 'Mehfil-salary-simple', 'Second-coin-rates', 'Mehfil-coin-rates', 'Second-coins-simple', 'Mehfil-coins-simple'])
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
