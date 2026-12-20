@@ -1,6 +1,7 @@
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
 import 'dart:io';
+import 'dart:convert';
 import 'dm.dart' show InboxPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
@@ -10,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'roomplus.dart' show shinyRoleBadge, playBig;
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
@@ -472,6 +474,30 @@ class MyPhoto extends StatelessWidget {
       child: ClipOval(
           child: Image.file(File(p), width: size - 5, height: size - 5, fit: BoxFit.cover, gaplessPlayback: true)),
     );
+  }
+}
+
+/// Moving GIF profile picture (VIP6+ / SVIP6+ / owner): picked as a file so it stays a real GIF
+/// (the photo picker turns GIFs into still pictures). Small GIFs move for everyone (seats, chat, cards).
+Future<void> pickMyGif(BuildContext context) async {
+  if (!Me.canGif) {
+    toast(context, 'Moving (GIF) picture unlocks at VIP6, VIP7 and VIP8');
+    return;
+  }
+  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
+  final data = r?.files.single.bytes;
+  if (data == null) return;
+  if (data.length > 6 * 1024 * 1024) {
+    if (context.mounted) toast(context, 'GIF too big (max 6 MB)');
+    return;
+  }
+  // everyone else sees the small copy: the GIF itself if it is small enough, else its first picture
+  Me.thumb = data.length <= 150 * 1024 ? base64Encode(data) : await makeThumb(data);
+  final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}.gif');
+  Me.photo = path;
+  await Me.save();
+  if (context.mounted) {
+    toast(context, data.length <= 150 * 1024 ? 'Moving picture set - everyone sees it move' : 'Moving picture set (others see it still - use a GIF under 150 KB to move for everyone)');
   }
 }
 

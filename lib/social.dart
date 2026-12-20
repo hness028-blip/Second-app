@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'fx.dart';
-import 'me.dart' show badgeArt, myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
+import 'me.dart' show badgeArt, pickMyGif, myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
 import 'dart:io';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1611,6 +1611,17 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
             done();
           },
         ),
+        if (!cover)
+          ListTile(
+            leading: const Icon(Icons.gif_box_rounded, color: kGold),
+            title: const Text('Moving GIF picture'),
+            subtitle: Text(Me.canGif ? 'Pick a .gif - under 150 KB moves for everyone' : 'Unlocks at VIP6, VIP7, VIP8'),
+            onTap: () async {
+              Navigator.pop(c);
+              await pickMyGif(context);
+              done();
+            },
+          ),
         ListTile(
           leading: const Icon(Icons.photo_camera_rounded, color: kGold),
           title: const Text('Take a photo'),
