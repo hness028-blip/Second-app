@@ -164,7 +164,7 @@ class _SearchPageState extends State<SearchPage> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           leading: Avatar((user!['name'] ?? '?').toString(), pic: (user!['pic'] ?? '').toString(), size: 50),
-                          title: ShinyName((user!['name'] ?? '').toString(), tier: tierOf(user!), size: 16, special: isSpecialId(user!)),
+                          title: ShinyName((user!['name'] ?? '').toString(), font: (user!['nf'] ?? '').toString(), tier: tierOf(user!), size: 16, special: isSpecialId(user!)),
                           subtitle: Text('ID ${user!['sid'] ?? q.text.trim()}', style: const TextStyle(color: kSub)),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => showUserCard(context, {...user!, 'sid': user!['sid'] ?? q.text.trim()}),

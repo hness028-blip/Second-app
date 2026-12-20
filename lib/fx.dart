@@ -354,6 +354,7 @@ Map<String, dynamic> myTags() => {
       'sv': Me.svipNow,
       'wl': levelOf(Me.sent),
       'cl': levelOf(Me.received),
+      'nf': Me.nameFont, // my name font
       'sent': Me.sent, // total gold sent / received (shown on the full profile)
       'recv': Me.received,
       'fam': Me.family,

@@ -31,6 +31,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late String gender = Me.gender;
   late String country = Me.country;
   late String birthday = Me.birthday;
+  late String font = Me.nameFont;
   String err = '';
   bool saving = false;
 
@@ -61,6 +62,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     Me.gender = gender;
     Me.country = country;
     Me.birthday = birthday;
+    Me.nameFont = font;
     await Me.save();
     await Cloud.saveProfile();
     if (!mounted) return;
@@ -147,7 +149,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
         ]),
         _label('Name'),
-        TextField(controller: name, maxLength: 20, enabled: !Me.isOwner, decoration: _dec('Name')),
+        TextField(controller: name, maxLength: 20, decoration: _dec('Name'), onChanged: (_) => setState(() {})),
+        _label('Name style (font)'),
+        // pick a font for your name - shows on mic seats, chat, cards and your profile for everyone
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final f in const ['', 'Royal', 'GreatVibes', 'Pacifico', 'Lobster', 'Audiowide', 'Bungee', 'Righteous', 'Monoton', 'Anton'])
+            GestureDetector(
+              onTap: () => setState(() => font = f),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: font == f ? kGold.withValues(alpha: 0.25) : Colors.white10,
+                  border: Border.all(color: font == f ? kGold : Colors.white24, width: font == f ? 1.6 : 1),
+                ),
+                child: Text(name.text.trim().isEmpty ? 'Name' : name.text.trim(),
+                    style: TextStyle(fontFamily: f.isEmpty ? null : f, fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+              ),
+            ),
+        ]),
         _label('Gender'),
         Wrap(spacing: 8, children: [
           for (final g in const ['Male', 'Female', 'Other'])

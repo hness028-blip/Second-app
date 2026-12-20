@@ -13,6 +13,7 @@ class Me {
   // the app owner (ID 143) is always shown as SHUT UP everywhere: seats, chat, cards, rankings
   // the owner shows SHUT UP until he sets his own name in Edit profile (then that name everywhere)
   static String ownerName = '';
+  static String nameFont = ''; // font picked for my name in Edit profile
   static String get name => isOwner ? (ownerName.isNotEmpty ? ownerName : 'SHUT UP') : _name;
   static set name(String v) => _name = v;
   static String get realName => _name;
@@ -124,6 +125,7 @@ class Me {
       final d = jsonDecode(raw) as Map<String, dynamic>;
       bio = d['bio'] ?? '';
       ownerName = (d['oname'] ?? '').toString();
+      nameFont = (d['nf'] ?? '').toString();
       gender = (d['gender'] ?? '').toString();
       country = (d['country'] ?? '').toString();
       birthday = (d['birthday'] ?? '').toString();
@@ -212,6 +214,7 @@ class Me {
         jsonEncode({
           'bio': bio,
           'oname': ownerName,
+          'nf': nameFont,
           'gender': gender,
           'country': country,
           'birthday': birthday,

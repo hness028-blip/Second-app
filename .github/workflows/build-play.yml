@@ -60,6 +60,7 @@ jobs:
         run: |
           curl -fsSL -o fonts/CinzelDecorative-Black.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/cinzeldecorative/CinzelDecorative-Black.ttf \
             || cp fonts/Anton-Regular.ttf fonts/CinzelDecorative-Black.ttf
+          sh ci/fonts.sh
           ls -la fonts
 
       - name: Get packages

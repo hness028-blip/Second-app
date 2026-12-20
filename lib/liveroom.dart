@@ -874,7 +874,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                               Avatar((p['name'] ?? '?').toString(), pic: (p['pic'] ?? '').toString(), size: 42),
                             ]),
                           ),
-                          title: ShinyName((p['name'] ?? '').toString(), tier: tierOf(Map<String, dynamic>.from(p)), size: 14),
+                          title: ShinyName((p['name'] ?? '').toString(), font: (p['nf'] ?? '').toString(), tier: tierOf(Map<String, dynamic>.from(p)), size: 14),
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                             const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFC93C), size: 16),
                             const SizedBox(width: 3),
@@ -1423,7 +1423,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   return ListTile(
                     leading: Avatar((m['name'] ?? '?').toString(), pic: (m['pic'] ?? '').toString(), size: 42),
                     title: Row(children: [
-                      Flexible(child: ShinyName((m['name'] ?? '').toString(), tier: tierOf(m), size: 16)),
+                      Flexible(child: ShinyName((m['name'] ?? '').toString(), font: (m['nf'] ?? '').toString(), tier: tierOf(m), size: 16)),
                       if (_roomRole(m) != null) ...[const SizedBox(width: 4), _roomRoleLogo(_roomRole(m)!)],
                     ]),
                     subtitle: Text('ID ${m['sid'] ?? ''}${onSeat ? '  ·  on mic' : ''}', style: const TextStyle(color: kSub, fontSize: 12)),
@@ -2805,7 +2805,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     // just the name, no box behind it
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       // room power logo before the name: room owner / admin / supervisor
-                      ShinyName((d['name'] ?? '').toString(),
+                      ShinyName((d['name'] ?? '').toString(), font: (d['nf'] ?? '').toString(),
                           tier: (d['sid'] ?? '').toString() == '143' ? 18 : tierOf(d), size: 16, special: isSpecialId(d), roleCols: roleShine(d), royal: false),
                       if (_roomRole(d) != null) ...[const SizedBox(width: 3), _roomRoleLogo(_roomRole(d)!)],
                     ]),

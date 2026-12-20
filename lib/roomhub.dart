@@ -439,7 +439,7 @@ class _RoomProfileState extends State<_RoomProfile> {
                           Row(children: [
                             const Icon(Icons.home_rounded, size: 18, color: Color(0xFFFFC23A)),
                             const SizedBox(width: 4),
-                            Flexible(child: ShinyName((o['name'] ?? 'Owner').toString(), tier: sid == '143' ? 18 : tierOf(o), size: 16, color: Colors.white)),
+                            Flexible(child: ShinyName((o['name'] ?? 'Owner').toString(), font: (o['nf'] ?? '').toString(), tier: sid == '143' ? 18 : tierOf(o), size: 16, color: Colors.white)),
                           ]),
                           const SizedBox(height: 4),
                           tagsOf(o),
@@ -500,7 +500,7 @@ class _RoomProfileState extends State<_RoomProfile> {
                   bottom: 0,
                   child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF3DDC97), shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 2)))),
           ]),
-          title: ShinyName((m['name'] ?? '').toString(), tier: (m['sid'] ?? '').toString() == '143' ? 18 : tierOf(Map<String, dynamic>.from(m)), size: 14, color: Colors.white),
+          title: ShinyName((m['name'] ?? '').toString(), font: (m['nf'] ?? '').toString(), tier: (m['sid'] ?? '').toString() == '143' ? 18 : tierOf(Map<String, dynamic>.from(m)), size: 14, color: Colors.white),
           subtitle: Text('ID ${m['sid'] ?? ''}${member ? '  ·  member' : ''}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
           onTap: () => showUserCard(context, Map<String, dynamic>.from(m)),
         );

@@ -71,7 +71,7 @@ Widget nameLine(Map<String, dynamic> d, {double size = 13, Color? color}) {
   return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 3, runSpacing: 2, children: [
     for (final r in roles.take(2)) Transform.scale(scale: 0.85, child: roleTag(r)),
     tagsOf(d),
-    ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
+    ShinyName((d['name'] ?? '').toString(), font: (d['nf'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
   ]);
 }
 
@@ -126,7 +126,8 @@ class ShinyName extends StatefulWidget {
   final bool special; // special-ID holders: many colours + waving letters
   final List<Color>? roleCols; // staff / room admin / supervisor colour
   final bool royal; // false = normal bold font (names on mic seats in rooms)
-  const ShinyName(this.text, {super.key, required this.tier, this.size = 14, this.color = kGold, this.special = false, this.roleCols, this.royal = true});
+  final String font; // the name font the person picked in Edit profile ('' = the normal one)
+  const ShinyName(this.text, {super.key, required this.tier, this.size = 14, this.color = kGold, this.special = false, this.roleCols, this.royal = true, this.font = ''});
   @override
   State<ShinyName> createState() => _ShinyNameState();
 }
@@ -164,7 +165,9 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
                 // one clean steady word (the letter-by-letter shake looked broken under the mic)
                 child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
               );
-          final base = widget.royal
+          final base = widget.font.isNotEmpty
+              ? TextStyle(fontFamily: widget.font, fontSize: widget.size * 1.2, letterSpacing: 0.8, fontWeight: FontWeight.w900)
+              : widget.royal
               ? TextStyle(fontFamily: 'Royal', fontSize: widget.size * 1.25, letterSpacing: 1.2, fontWeight: FontWeight.w900)
               : TextStyle(fontSize: widget.size * 1.1, letterSpacing: 0.6, fontWeight: FontWeight.w900);
           return Stack(children: [
@@ -213,7 +216,7 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
     final t = Text(widget.text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: widget.size, fontWeight: FontWeight.w900, color: cols == null ? widget.color : Colors.white));
+        style: TextStyle(fontFamily: widget.font.isEmpty ? null : widget.font, fontSize: widget.font.isEmpty ? widget.size : widget.size * 1.1, fontWeight: FontWeight.w900, color: cols == null ? widget.color : Colors.white));
     if (cols == null) return t;
     final cc = cols;
     return AnimatedBuilder(
@@ -426,10 +429,10 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
   final cl = (d['cl'] is num) ? (d['cl'] as num).toInt() : 1;
   return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
     after == null
-        ? ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d))
+        ? ShinyName((d['name'] ?? '').toString(), font: (d['nf'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d))
         // name first, then the room power badge right after it on the same line
         : Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 2, children: [
-            ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
+            ShinyName((d['name'] ?? '').toString(), font: (d['nf'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
             after,
           ]),
     const SizedBox(height: 3),
@@ -611,7 +614,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   GestureDetector(
                     onTap: () => openFull(c),
-                    child: ShinyName(name.isEmpty ? 'SHUT UP' : name,
+                    child: ShinyName(name.isEmpty ? 'SHUT UP' : name, font: (d['nf'] ?? '').toString(),
                         tier: id == '143' ? 18 : tierOf(d), size: 20, special: isSpecialId(d)),
                   ),
                   GestureDetector(
@@ -1236,7 +1239,7 @@ class _YumiProfileState extends State<YumiProfile> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Flexible(child: ShinyName((owner && name.isEmpty ? 'SHUT UP' : name), tier: sv > 0 ? 10 + sv : vip, size: 24)),
+              Flexible(child: ShinyName((owner && name.isEmpty ? 'SHUT UP' : name), font: (d['nf'] ?? '').toString(), tier: sv > 0 ? 10 + sv : vip, size: 24)),
             ]),
             const SizedBox(height: 4),
             GestureDetector(
