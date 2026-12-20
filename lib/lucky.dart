@@ -23,8 +23,8 @@ class LuckyBurst extends StatefulWidget {
 }
 
 class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateMixin {
-  late final bool pile = widget.count >= 10;
-  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: pile ? 4200 : 2600))
+  late final bool pile = widget.count >= 2; // like his reference video: the gifts pile up row by row
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: pile ? 4800 : 3000))
     ..forward().whenComplete(() {
       if (mounted) widget.onDone();
     });
@@ -83,31 +83,37 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
               final kids = <Widget>[];
               // gift wall: rows of the gift fill the upper screen one after another
               if (pile) {
-                final rows = min(6, 2 + widget.count ~/ 15);
-                const perRow = 6;
+                // exactly like his reference: the same gift fills the screen in rows, one gift per play,
+                // rows dropping in one after another (5 a row, up to 40 shown)
+                const perRow = 5;
+                final shown = min(widget.count, 40);
+                final rows = (shown / perRow).ceil();
                 final cell = w / perRow;
                 for (var r = 0; r < rows; r++) {
-                  final rt = ((t - r * 0.08) / 0.25).clamp(0.0, 1.0);
+                  final rt = ((t - r * 0.06) / 0.22).clamp(0.0, 1.0);
                   if (rt <= 0) continue;
                   for (var c = 0; c < perRow; c++) {
-                    final drop = Curves.bounceOut.transform(rt);
+                    if (r * perRow + c >= shown) break;
+                    final drop = Curves.easeOutBack.transform(rt);
                     kids.add(Positioned(
-                      left: c * cell + (r.isOdd ? cell / 2 : 0) - cell * 0.1,
-                      top: h * 0.08 + r * cell * 0.72 - (1 - drop) * h * 0.4,
-                      width: cell * 1.1,
-                      height: cell * 1.1,
-                      child: Opacity(opacity: (0.6 + 0.4 * rt) * out, child: giftPic(widget.gift, cell * 1.1)),
+                      left: c * cell + (r.isOdd ? cell * 0.25 : -cell * 0.05),
+                      top: h * 0.04 + r * cell * 0.62 - (1 - drop) * cell * 1.5,
+                      width: cell,
+                      height: cell,
+                      child: Opacity(opacity: (rt * out).clamp(0.0, 1.0), child: giftPic(widget.gift, cell)),
                     ));
                   }
                 }
               }
+              // gold coins shower when the lucky gift paid out
+              if (widget.won > 0) kids.add(Positioned.fill(child: CustomPaint(painter: _Coins(t))));
               // sparkles bursting around the number (no round circle behind it)
-              kids.add(Positioned.fill(child: CustomPaint(painter: _Spark(t, _cols, pile ? 0.38 : 0.31))));
+              kids.add(Positioned.fill(child: CustomPaint(painter: _Spark(t, _cols, pile ? 0.55 : 0.35))));
               // the big number + times tag
               kids.add(Positioned(
                 left: 0,
                 right: 0,
-                top: h * (pile ? 0.32 : 0.26),
+                top: h * (pile ? 0.5 : 0.3),
                 child: Opacity(
                   opacity: out.clamp(0.0, 1.0),
                   child: Transform.scale(
@@ -209,4 +215,27 @@ class _Spark extends CustomPainter {
 
   @override
   bool shouldRepaint(_Spark o) => true;
+}
+
+class _Coins extends CustomPainter {
+  final double t;
+  _Coins(this.t);
+  static final _r = List.generate(80, (i) => Random(i * 7 + 11).nextDouble());
+  @override
+  void paint(Canvas c, Size s) {
+    for (var i = 0; i < 26; i++) {
+      final p = ((t * 1.4 + _r[i]) % 1);
+      final x = _r[i + 26] * s.width;
+      final y = -20 + p * (s.height * 0.75);
+      final w = 10 + 8 * _r[i + 52];
+      final sq = (sin((t * 6 + i) * pi)).abs();
+      final rect = Rect.fromCenter(center: Offset(x, y), width: w * (0.3 + 0.7 * sq), height: w);
+      c.drawOval(rect, Paint()..shader = const LinearGradient(colors: [Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFE65100)])
+          .createShader(rect));
+      c.drawOval(rect, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = const Color(0xFF8D5A00));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Coins o) => true;
 }

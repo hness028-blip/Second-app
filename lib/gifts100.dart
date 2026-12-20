@@ -82,11 +82,17 @@ final List<Gift> kMoreGifts = () {
     out.add(Gift(_title(price, _kOrder[i][1]), 'f3d/$slug', price, _tabFor(price)));
   }
   // lucky 3D gifts like his reference panel, all shining gold: may win back 2x ... 500x
+  // HIS moving golden lucky gifts (green-screen MP4s -> assets/lk_*.webp): these come first
   for (final l in const [
-    ['peacock', 'Peacock Feather', 10], ['star', 'Lucky Star', 20], ['four_leaf_clover', 'Lucky Clover', 50],
-    ['bell', 'Lucky Bell', 50], ['cat_face', 'Lucky Cat', 50], ['crescent_moon', 'Lucky Moon', 70],
-    ['gem_stone', 'Lucky Diamond', 100], ['rose', 'Golden Rose', 200], ['crystal_ball', 'Lucky Orb', 300],
-    ['red_heart', 'Lucky Heart', 399], ['coin', 'Lucky Gold', 499], ['teapot', 'Magic Lamp', 999],
+    ['lk_peacock', 'Peacock Feather', 10], ['lk_clover', 'Lucky Clover', 50], ['lk_bell', 'Lucky Bell', 50],
+    ['lk_moon', 'Lucky Moon', 70], ['lk_diamond', 'Lucky Diamond', 100], ['lk_rose', 'Golden Rose', 200],
+    ['lk_orb', 'Lucky Orb', 300], ['lk_heart', 'Lucky Heart', 399], ['lk_lamp', 'Magic Lamp', 999],
+  ]) {
+    out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Lucky'));
+  }
+  // more lucky ones from the 3D set (shining gold)
+  for (final l in const [
+    ['star', 'Lucky Star', 20], ['cat_face', 'Lucky Cat', 50], ['coin', 'Lucky Gold', 499],
     ['money_bag', 'Lucky Bag', 1999], ['crown', 'Lucky Crown', 4999],
   ]) {
     if (have.isNotEmpty && !have.contains(l[0])) continue;
