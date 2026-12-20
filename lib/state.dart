@@ -50,7 +50,7 @@ class Me {
   /// owner's invisible mode: no 'joined' message, no visitor mark, not counted as a viewer
   static bool hideMe = false; // kept in its own key so nothing else can switch it off
   static bool get hidden => isOwner && (hideMe || opts['hidden'] == true);
-  static bool get canGif => vipNow >= 6 || svipNow >= 6 || isOwner;
+  static bool get canGif => vipNow >= 6 || svipNow >= 1 || isOwner; // moving GIF DP: VIP6+ and every SVIP
   static Map<String, bool> opts = {'bgAudio': true, 'dmFriends': true, 'showLevels': true};
 
   static int get diamonds => received - diaUsed < 0 ? 0 : received - diaUsed;

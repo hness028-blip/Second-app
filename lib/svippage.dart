@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'bubbles.dart';
-import 'fx.dart' show vipColors, kVipPrice, plateWithName;
+import 'fx.dart' show vipColors, kVipPrice, plateWithName, EntryStrip, entryLevels;
 import 'flavor.dart';
 import 'flowfx.dart';
 import 'me.dart';
@@ -251,6 +251,8 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
             [Icons.celebration_rounded, 'Big entry', 4, null],
             [Icons.shield_rounded, 'Anti-kick', 5, null],
             [Icons.card_giftcard_rounded, 'VIP gifts', 6, null],
+            [Icons.gif_box_rounded, 'Moving (GIF) photo', 6, null],
+            [Icons.view_stream_rounded, 'Entry strip', 1, () => show('Entry strip', _stripDemo(lv, vip: true))],
             [Icons.vertical_align_top_rounded, 'Top of list', 7, null],
             [Icons.workspace_premium_rounded, 'Gold crown + 5% back', 8, null],
           ]
@@ -259,7 +261,8 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
             [Icons.badge_rounded, 'Nameplate', 1, () => playBig(context, nameplateFor(0, lv), title: 'Nameplate - SVIP$lv')],
             [Icons.military_tech_rounded, 'Exclusive page', 1, () => show('Exclusive page', _MiniProfile(lv: lv, small: false, dp: dp))],
             [Icons.flight_rounded, 'Wings on photo', 4, null],
-            [Icons.gif_box_rounded, 'Moving (GIF) photo', 6, null],
+            [Icons.gif_box_rounded, 'Moving (GIF) photo', 1, null], // every SVIP
+            [Icons.view_stream_rounded, 'Entry strip', 1, () => show('Entry strip', _stripDemo(lv, vip: false))],
             [Icons.workspace_premium_rounded, 'Crown badge', 8, null],
           ];
     final have = more.where((m) => lv >= (m[2] as int)).length;
@@ -684,4 +687,37 @@ class _FlourishPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlourishPainter o) => false;
+}
+
+/// the entry strip shown in the VIP / SVIP page: plays again and again (VIP1 = first strip, SVIP = higher strips)
+Widget _stripDemo(int lv, {required bool vip}) => _StripLoop(lv: lv, vip: vip);
+
+class _StripLoop extends StatefulWidget {
+  final int lv;
+  final bool vip;
+  const _StripLoop({required this.lv, required this.vip});
+  @override
+  State<_StripLoop> createState() => _StripLoopState();
+}
+
+class _StripLoopState extends State<_StripLoop> {
+  int k = 0;
+  @override
+  Widget build(BuildContext context) {
+    final ls = entryLevels();
+    final i = (widget.vip ? widget.lv - 1 : widget.lv).clamp(0, ls.length - 1);
+    return SizedBox(
+      height: 70,
+      child: EntryStrip(
+        key: ValueKey(k),
+        name: Me.name,
+        pic: Me.thumb,
+        level: ls[i],
+        vip: widget.vip ? widget.lv : 10 + widget.lv,
+        onDone: () {
+          if (mounted) setState(() => k++);
+        },
+      ),
+    );
+  }
 }
