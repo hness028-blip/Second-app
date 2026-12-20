@@ -416,6 +416,15 @@ class _ShinyIdState extends State<ShinyId> with SingleTickerProviderStateMixin {
 
 /// Name on top, then the badge row like the big apps: wealth level, receiving level,
 /// family plate, VIP/SVIP, then the shiny role badges (Owner, Seller, BD, Agency...).
+/// chat-line height of a role badge: Owner biggest, CEO a bit smaller, Official small
+double _roleH(String r) {
+  final k = r.toLowerCase();
+  if (k.contains('owner')) return 26;
+  if (k.contains('ceo')) return 23;
+  if (k.contains('official')) return 16;
+  return 19;
+}
+
 Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
   final tier = tierOf(d);
   final c = tier > 10 ? const Color(0xFFFF8AC6) : (tier > 0 ? vipColors(tier).first : kGold);
@@ -433,19 +442,21 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
     const SizedBox(height: 3),
     // every badge the same height, in one even line that simply continues on the next line
     Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 4, children: [
-      for (final w in <Widget>[
-        // same order as the user card: roles (Owner > CEO > Official...), SVIP, VIP,
-        // then sending level, family, receiving level
-        for (final r in sortRoles(rolesOf(d))) shinyRoleBadge(r, h: 18),
-        if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
-        if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
-        levelPill(wl),
-        if (fam.isNotEmpty) familyBadge(fam, height: 20, lv: ii(d['flv'], 1)),
-        levelPill(cl, charm: true),
+      // same order as the user card: roles (Owner > CEO > Official...), SVIP, VIP,
+      // then sending level, family, receiving level. Each kind has its own height:
+      // Owner big, CEO a bit smaller, Official small; SVIP big, VIP a bit smaller;
+      // sending level (100) as big as the green receiving level
+      for (final e in <(double, Widget)>[
+        for (final r in sortRoles(rolesOf(d))) (_roleH(r), shinyRoleBadge(r, h: 18)),
+        if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
+        if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
+        (22.0, levelPill(wl)),
+        if (fam.isNotEmpty) (20.0, familyBadge(fam, height: 20, lv: ii(d['flv'], 1))),
+        (22.0, levelPill(cl, charm: true)),
         if ((d['cp'] ?? '').toString().contains('|'))
-          cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10),
+          (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
       ])
-        SizedBox(height: 20, child: FittedBox(fit: BoxFit.contain, child: w)),
+        SizedBox(height: e.$1, child: FittedBox(fit: BoxFit.contain, child: e.$2)),
     ]),
   ]);
 }
