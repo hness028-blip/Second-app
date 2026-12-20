@@ -796,6 +796,10 @@ String _when(int ms) {
 class _LinksPage extends StatelessWidget {
   const _LinksPage();
   static const links = [
+    ['— Salary & coin papers —', ''],
+    ['Host salary paper (aapka poora hisaab)', 'https://claude.ai/artifact/MioMKL6ijWyohVvwGuygB1'],
+    ['Host salary sheet (calculator)', 'https://claude.ai/artifact/RvezJJxGTQR4W9zmhgSqkE'],
+    ['Pictures folder (salary + coins)', 'https://github.com/hness028-blip/Second-app/tree/main/posters'],
     ['— Download links (give to users) —', ''],
     ['Server health (all apps, live)', 'https://shutup.hness028.workers.dev/health'],
     ['SHUT UP Control (direct APK, only you)', 'https://shutup.hness028.workers.dev/control/apk'],
