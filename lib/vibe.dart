@@ -124,12 +124,19 @@ class _FamilyPageState extends State<FamilyPage> {
       toast(context, 'Write a family name (2+ letters)');
       return;
     }
+    // a family can be made only from this wealth level (owner can change it: config famLevel)
+    final need = (AppCfg.c['famLevel'] as num?)?.toInt() ?? 20;
+    if (!Me.isOwner && levelOf(Me.sent) < need) {
+      toast(context, 'You can make a family from wealth level $need (you are Lv.${levelOf(Me.sent)})');
+      return;
+    }
     if (!Me.spend(5000)) {
       toast(context, 'Making a family costs 5,000 gold');
       return;
     }
     Me.family = n;
     await Me.save();
+    VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
     VStore.d['famExp'] = 0;
     VStore.d['famMembers'] = [Me.name];
     await VStore.save();
@@ -171,7 +178,17 @@ class _FamilyPageState extends State<FamilyPage> {
     );
     if (ok == true) {
       final n = name.text.trim();
-      if (n.length >= 2) Me.family = n;
+      if (n.length >= 2 && n != Me.family) {
+        // the family name can change once a week
+        final last = (VStore.d['famRenamed'] as num?)?.toInt() ?? 0;
+        final left = last + 7 * 86400000 - DateTime.now().millisecondsSinceEpoch;
+        if (!Me.isOwner && left > 0) {
+          if (mounted) toast(context, 'Name can change once a week - wait ${(left / 86400000).ceil()} more day(s)');
+        } else {
+          Me.family = n;
+          VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
+        }
+      }
       VStore.d['famNote'] = note.text.trim();
       await Me.save();
       await VStore.save();
@@ -230,6 +247,9 @@ class _FamilyPageState extends State<FamilyPage> {
             const SizedBox(height: 12),
             TextField(controller: ctl, decoration: const InputDecoration(hintText: 'Family name')),
             const SizedBox(height: 12),
+            Text('Needs wealth level ${(AppCfg.c['famLevel'] as num?)?.toInt() ?? 20}+. The name can change once a week.',
+                style: const TextStyle(color: kSub, fontSize: 12)),
+            const SizedBox(height: 8),
             GoldButton('Create family - 5,000 gold', onTap: _create, height: 46),
           ]),
         ),
