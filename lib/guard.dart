@@ -14,6 +14,7 @@ import 'rtc.dart';
 import 'social.dart' show loadBlocked;
 import 'ownerplus.dart';
 import 'state.dart';
+import 'cloud.dart';
 import 'rewards.dart' show Rw;
 import 'ui.dart';
 
@@ -70,6 +71,7 @@ class Guard {
         }
       }
       await AppCfg.pull(); // owner's switches: games, gifts, notice, maintenance
+      await Cloud.pullEarn(); // gift gold people sent me -> my exchange
       if (AppCfg.maintenance && !blocked) {
         blocked = true;
         navKey.currentState?.pushAndRemoveUntil(

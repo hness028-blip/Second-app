@@ -27,6 +27,7 @@ class Me {
   static int recharged = 0; // gold I bought
   static int bought = 0; // all gold ever bought from the owner / a reseller (never goes down) -> VIP level
   static int diaUsed = 0;
+  static int earnSeen = 0; // gift gold others sent me, already added to received
   static bool firstBonusUsed = false;
   static bool demoWiped = false; // free test gold taken back once
   static int svip = 0;
@@ -132,6 +133,7 @@ class Me {
       recharged = d['recharged'] ?? 0;
       bought = d['bought'] ?? 0;
       diaUsed = d['diaUsed'] ?? 0;
+      earnSeen = d['earnSeen'] ?? 0;
       firstBonusUsed = d['firstBonusUsed'] ?? false;
       demoWiped = d['demoWiped'] ?? false;
       svip = d['svip'] ?? 0;
@@ -219,6 +221,7 @@ class Me {
           'recharged': recharged,
           'bought': bought,
           'diaUsed': diaUsed,
+          'earnSeen': earnSeen,
           'firstBonusUsed': firstBonusUsed,
           'demoWiped': demoWiped,
           'svip': svip,

@@ -2387,6 +2387,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           from: Me.name, gift: g.name, pic: g.path, count: count, to: label,
           roomId: widget.roomId, roomTitle: (info['title'] ?? '').toString());
     }
+    // every receiver gets the gift's gold in their exchange (diamonds), right away, even if they left the room
+    Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
     _say('gift', 'sent ${g.name} x$count', {
       'gift': g.name,
       'price': g.price,

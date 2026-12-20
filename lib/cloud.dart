@@ -9,6 +9,31 @@ import 'package:firebase_core/firebase_core.dart';
 import 'state.dart';
 
 class Cloud {
+  /// gifts others send me (even while I'm not in that room) land in earn/<myUid>.t; add the new part to my
+  /// received gold, so it shows in my exchange / diamonds
+  static Future<void> pullEarn() async {
+    final u = user?.uid ?? '';
+    if (u.isEmpty) return;
+    try {
+      final s = await db.collection('earn').doc(u).get();
+      final t = ((s.data()?['t'] as num?) ?? 0).toInt();
+      if (t > Me.earnSeen) {
+        Me.received += t - Me.earnSeen;
+        Me.earnSeen = t;
+        Me.save();
+      }
+    } catch (_) {}
+  }
+
+  /// sender side: put the gift's gold on each receiver's earn doc
+  static void addEarn(Iterable<String> uids, int each) {
+    if (each <= 0) return;
+    for (final u in uids) {
+      if (u.isEmpty) continue;
+      db.collection('earn').doc(u).set({'t': FieldValue.increment(each)}, SetOptions(merge: true)).catchError((_) {});
+    }
+  }
+
   static bool ready = false;
   static String error = '';
 
