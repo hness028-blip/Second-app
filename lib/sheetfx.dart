@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'codeentry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -40,6 +41,9 @@ const kFxCars = {
   'syacht_gold': 'svga:yacht_real', 'syacht_rose': 'svga:yacht_rose',
   'xchariot_gold': 'fx_chariot_gold', 'xchariot_silver': 'fx_chariot_silver',
   'xchariot_rose': 'fx_chariot_rose', 'xchariot_sapphire': 'fx_chariot_sapphire',
+  // our own live-drawn entries (lib/codeentry.dart)
+  'xe_comet': 'code:comet', 'xe_wings': 'code:wings', 'xe_portal': 'code:portal',
+  'xe_thunder': 'code:thunder', 'xe_carpet': 'code:carpet', 'xe_galaxy': 'code:galaxy',
 };
 
 String? sheetForPic(String pic) {
@@ -70,7 +74,7 @@ class _SheetFxState extends State<SheetFx> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (widget.name.startsWith('svga:')) return;
+    if (widget.name.startsWith('svga:') || widget.name.startsWith('code:')) return;
     if (widget.name.startsWith('webp:')) {
       // moving picture (animated webp): plays a few seconds, then done
       Future.delayed(const Duration(milliseconds: 5200), () {
@@ -109,6 +113,9 @@ class _SheetFxState extends State<SheetFx> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.name.startsWith('code:')) {
+      return CodeEntry(type: widget.name.substring(5), label: widget.label, onDone: widget.onDone);
+    }
     if (widget.name.startsWith('svga:')) {
       return SvgaFx(name: widget.name.substring(5), label: widget.label, onDone: widget.onDone);
     }

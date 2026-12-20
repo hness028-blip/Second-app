@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'codeentry.dart' show codeEntryIcon;
 import 'package:flutter/material.dart';
 import 'flavor.dart';
 
@@ -197,6 +198,8 @@ const kGifts = [
 
 /// A picture from assets, round-clipped if [round].
 Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.contain}) {
+  // our live-drawn entries have no picture file: show their moving preview
+  if (path.startsWith('assets/code_')) return codeEntryIcon(path.substring(12).replaceAll('.png', ''), size: size);
   final im = Image.asset(path, width: size, height: size, fit: fit,
       errorBuilder: (_, __, ___) => Icon(Icons.image_not_supported, size: size * 0.5, color: kSub));
   return round ? ClipOval(child: im) : im;

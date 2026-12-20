@@ -50,7 +50,8 @@ class BubbleSkin {
   final Color edge;
   final int price, vip, svip;
   final bool shine;
-  const BubbleSkin(this.id, this.name, this.colors, this.edge, {this.price = 0, this.vip = 0, this.svip = 0, this.shine = false});
+  final String fx; // unique moving effect: rainbow, neon, hearts, fire, snow, stars, royal
+  const BubbleSkin(this.id, this.name, this.colors, this.edge, {this.price = 0, this.vip = 0, this.svip = 0, this.shine = false, this.fx = ''});
 }
 
 const kBubbleSkins = <BubbleSkin>[
@@ -83,6 +84,14 @@ const kBubbleSkins = <BubbleSkin>[
   // SVIP only
   BubbleSkin('s2', 'SVIP Aurora', [Color(0xEE00B7C2), Color(0xEE7A2CFF)], Color(0xFFE0FBFF), svip: 2, shine: true),
   BubbleSkin('s5', 'SVIP Phoenix', [Color(0xEEFF4F4F), Color(0xEEFF8A3D), Color(0xEE7A0A0A)], Color(0xFFFFE08A), svip: 5, shine: true),
+  // UNIQUE moving bubbles (owner 20 Dec): each has its own live effect, nothing like the others
+  BubbleSkin('u_rainbow', 'Rainbow Flow', [Color(0xEE1A1033), Color(0xEE0B0618)], Color(0xFFFFFFFF), price: 30000, shine: true, fx: 'rainbow'),
+  BubbleSkin('u_neon', 'Neon Pulse', [Color(0xEE07121F), Color(0xEE1A0420)], Color(0xFF00F0FF), price: 20000, fx: 'neon'),
+  BubbleSkin('u_hearts', 'Floating Hearts', [Color(0xEEFF5C93), Color(0xEE8E1B4F)], Color(0xFFFFD1E0), price: 18000, shine: true, fx: 'hearts'),
+  BubbleSkin('u_fire', 'Fire Storm', [Color(0xEEB71C1C), Color(0xEE3E0A00)], Color(0xFFFFB300), price: 35000, shine: true, fx: 'fire'),
+  BubbleSkin('u_snow', 'Ice Crystal', [Color(0xEE4FC3F7), Color(0xEE0D3B66)], Color(0xFFE1F5FE), price: 22000, shine: true, fx: 'snow'),
+  BubbleSkin('u_stars', 'Starry Night', [Color(0xEE0B1140), Color(0xEE000010)], Color(0xFFFFE08A), price: 28000, fx: 'stars'),
+  BubbleSkin('u_royal', 'Dragon Royal Gold', [Color(0xEE3B2200), Color(0xEE120800)], Color(0xFFFFD45E), svip: 8, shine: true, fx: 'royal'),
   BubbleSkin('s8', 'SVIP Crystal Crown', [Color(0xEEFF3D7F), Color(0xEE9A3BE0), Color(0xEE40C4FF)], Color(0xFFFFF3C4), svip: 8, shine: true),
 ];
 
@@ -200,6 +209,15 @@ class _VipBubbleState extends State<VipBubble> with SingleTickerProviderStateMix
             ),
           ),
         ),
+      if (ctl != null && sk != null && sk.fx.isNotEmpty)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: ctl,
+              builder: (_, __) => CustomPaint(painter: _FxPainter(ctl.value, sk.fx, l.border)),
+            ),
+          ),
+        ),
       if (l.crown)
         Positioned(
           right: 2,
@@ -265,4 +283,80 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter o) => o.v != v;
+}
+
+
+/// The live effect of a unique bubble: a rainbow edge running round, a pulsing neon double edge,
+/// hearts / flames / snowflakes / stars floating up, or a gold sweep with little crowns.
+class _FxPainter extends CustomPainter {
+  final double t;
+  final String fx;
+  final Color edge;
+  _FxPainter(this.t, this.fx, this.edge);
+
+  void _icon(Canvas c, IconData i, Offset o, double size, Color col) {
+    final tp = TextPainter(
+      text: TextSpan(text: String.fromCharCode(i.codePoint),
+          style: TextStyle(fontFamily: i.fontFamily, package: i.fontPackage, fontSize: size, color: col,
+              shadows: [Shadow(color: col, blurRadius: 6)])),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(c, o - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    final r = RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(16));
+    switch (fx) {
+      case 'rainbow':
+      case 'royal':
+        final cols = fx == 'rainbow'
+            ? const [Color(0xFFFF3D3D), Color(0xFFFFD43D), Color(0xFF3DFF7A), Color(0xFF3DC8FF), Color(0xFFB03DFF), Color(0xFFFF3D3D)]
+            : const [Color(0xFFFFF3C4), Color(0xFFFFB300), Color(0xFF7A4A00), Color(0xFFFFD45E), Color(0xFFFFF3C4)];
+        c.drawRRect(r, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..shader = SweepGradient(colors: cols, transform: GradientRotation(t * 2 * pi)).createShader(Offset.zero & s));
+        if (fx == 'royal') {
+          for (var k = 0; k < 2; k++) {
+            final x = ((t + k * 0.5) % 1) * s.width;
+            _icon(c, Icons.workspace_premium_rounded, Offset(x, -4), 11, const Color(0xFFFFD45E));
+          }
+        }
+      case 'neon':
+        final p = 0.5 + 0.5 * sin(t * 2 * pi * 2);
+        c.drawRRect(r, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = const Color(0xFF00F0FF)
+          ..maskFilter = MaskFilter.blur(BlurStyle.solid, 2 + 4 * p));
+        c.drawRRect(r.deflate(3), Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = const Color(0xFFFF2BD6).withValues(alpha: 0.5 + 0.5 * (1 - p)));
+      default:
+        final icon = switch (fx) {
+          'hearts' => Icons.favorite_rounded,
+          'fire' => Icons.local_fire_department_rounded,
+          'snow' => Icons.ac_unit_rounded,
+          _ => Icons.star_rounded,
+        };
+        final col = switch (fx) {
+          'hearts' => const Color(0xFFFFB3CF),
+          'fire' => const Color(0xFFFFB300),
+          'snow' => Colors.white,
+          _ => const Color(0xFFFFE08A),
+        };
+        for (var k = 0; k < 5; k++) {
+          final ph = (t + k / 5) % 1;
+          final x = s.width * (0.12 + 0.19 * k);
+          final y = fx == 'stars' ? s.height * (0.2 + 0.6 * ((k * 37) % 10) / 10) : s.height - ph * (s.height + 10);
+          final a = fx == 'stars' ? (0.3 + 0.7 * (0.5 + 0.5 * sin((t + k * 0.2) * 2 * pi))) : (1 - ph);
+          _icon(c, icon, Offset(x + (fx == 'stars' ? 0 : 3 * sin(ph * 6)), y), fx == 'stars' ? 7 : 9, col.withValues(alpha: a.clamp(0.0, 1.0)));
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FxPainter o) => true;
 }

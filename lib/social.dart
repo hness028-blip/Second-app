@@ -661,6 +661,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     if ((d['fam'] ?? '').toString().isNotEmpty)
                       familyBadge((d['fam'] ?? '').toString(), height: 22, lv: ii(d['flv'], 1)),
                     idLevelMedal(wl, size: 30),
+                    // the nameplate they wear, with their name inside (shows in rooms too)
+                    if (wornNameplate(c, d, height: 30) != null) wornNameplate(c, d, height: 30)!,
                     // the badge they wear (bought, or free with VIP)
                     if ((d['bdg'] ?? '').toString().isNotEmpty) SizedBox(width: 60, height: 34, child: badgeArt(d['bdg'].toString(), size: 34)),
                   ]),

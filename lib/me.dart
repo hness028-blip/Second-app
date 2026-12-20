@@ -41,6 +41,7 @@ import 'ownerhub.dart' show OwnerHubPage;
 import 'vibe.dart';
 import 'flowfx.dart';
 import 'cropper.dart';
+import 'codeentry.dart' show codeEntryIcon;
 import 'lvplates.dart';
 import 'badgewall.dart';
 import 'ownerplus.dart' show can, ResellerPage, AppCfg;
@@ -89,6 +90,13 @@ const kCars = [
   Item('ride_rocket_m', 'Silver Rocket Ride', 'ga_rkt_m', 5555),
   Item('ride_rocket_b', 'Crown Rocket Ride', 'ga_rkt_b', 9999),
   Item('ride_rocket', 'Royal Rocket Ride', 'ga_rkt_l', 8888),
+  // our own live-drawn entries (lib/codeentry.dart) - owner 20 Dec "make entries"
+  Item('xe_comet', 'Golden Comet Entry', 'code_comet', 5555),
+  Item('xe_wings', 'Angel Wings Entry', 'code_wings', 6666),
+  Item('xe_portal', 'Magic Portal Entry', 'code_portal', 7777),
+  Item('xe_thunder', 'Thunder King Entry', 'code_thunder', 8888),
+  Item('xe_carpet', 'Royal Carpet Entry', 'code_carpet', 9999),
+  Item('xe_galaxy', 'Galaxy Storm Entry', 'code_galaxy', 12999),
 ];
 // the VIP4-8 "badge" frames were removed: they looked like badges and covered the face
 const kFrames = [
@@ -1002,16 +1010,9 @@ class _MeTabState extends State<MeTab> {
             levelPill(cl, charm: true),
             if (Me.svipNow > 0) svipBadge(Me.svipNow),
             if (Me.vipNow > 0) vipBadge(Me.vipNow),
+            // family badge right after VIP8 in the same badge line (like the room card), shiny name
+            if (Me.family.isNotEmpty && !(Me.isOwner && Me.ownerHide.contains('fam'))) familyBadge(Me.family, height: 26, lv: myFamLevel()),
           ]),
-          // family in one clear line: level shield, family plate, family name, family level
-          if (Me.family.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: familyBadge(Me.family, height: 26, lv: myFamLevel()),
-              ),
-            ),
           // my worn nameplate (with my name inside)
           Builder(builder: (_) {
             final np = wornNameplate(context, myPublic(), height: 46);
@@ -1565,7 +1566,9 @@ class _StorePageState extends State<StorePage> {
               ? Center(child: namePlate(it.pic, Me.name, height: 34))
               : slot == 'badge'
                   ? Center(child: badgeArt(it.pic))
-                  : Center(child: pic('assets/${it.pic}.png', 90));
+                  : it.pic.startsWith('code_')
+                      ? Center(child: codeEntryIcon(it.pic.substring(5), size: 90))
+                      : Center(child: pic('assets/${it.pic}.png', 90));
 
   Widget grid(List<Item> items, String slot) => GridView.count(
         crossAxisCount: 3,
@@ -1677,10 +1680,11 @@ class _StorePageState extends State<StorePage> {
           ),
         ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      section('Unique - new', kBubbleSkins.where((b) => b.fx.isNotEmpty).toList()),
       section('Free', kBubbleSkins.where((b) => b.price == 0 && b.vip == 0 && b.svip == 0).toList()),
-      section('Gold', kBubbleSkins.where((b) => b.price > 0).toList()),
+      section('Gold', kBubbleSkins.where((b) => b.price > 0 && b.fx.isEmpty).toList()),
       section('VIP', kBubbleSkins.where((b) => b.vip > 0).toList()),
-      section('SVIP', kBubbleSkins.where((b) => b.svip > 0).toList()),
+      section('SVIP', kBubbleSkins.where((b) => b.svip > 0 && b.fx.isEmpty).toList()),
       Padding(
         padding: const EdgeInsets.all(14),
         child: OutlinedButton(
