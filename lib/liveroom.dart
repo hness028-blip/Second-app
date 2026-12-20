@@ -657,6 +657,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         return;
       }
     }));
+    // tell everyone when my music starts / stops (my mic blinks for them while it plays)
+    void musicMark() {
+      final m = mySeat;
+      if (m == null) return;
+      seatsCol.doc('$m').update({'music': RoomMusic.playing && !RoomMusic.paused}).catchError((_) {});
+      if (mounted) setState(() {});
+    }
+    RoomMusic.tick.addListener(musicMark);
+    _musicMarkOff = () => RoomMusic.tick.removeListener(musicMark);
     subs.add(seatsCol.snapshots().listen((q) {
       if (!mounted) return;
       setState(() {
@@ -1914,6 +1923,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   String _lastRain = '';
+  VoidCallback? _musicMarkOff;
 
   /// my share of an opened rocket box: gold (bigger box = more) and, from box 3, a 1-day ride
   void _rocketShare(int box, String by) {
@@ -3087,6 +3097,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   @override
   void dispose() {
+    _musicMarkOff?.call();
     if (WorldGifts.toStrip != null) WorldGifts.toStrip = null;
     cardMentionHook = null;
     if (Updater.inRoom == widget.roomId && MiniRoom.roomId != widget.roomId) Updater.inRoom = '';
@@ -3123,9 +3134,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // he sees himself sitting (it used to look empty to him too, as if he could not sit at all)
     final taken = d != null && d['uid'] != null && (d['ghost'] != true || d['uid'] == myUid);
     final mine = taken && d['uid'] == myUid;
+    final playingMusic = taken && (mine ? (RoomMusic.playing && !RoomMusic.paused) : d['music'] == true);
+    // the mic also blinks while that person plays music, so everyone sees who put the song on (owner 20 Dec)
     final speaking = taken &&
-        d['muted'] != true &&
-        (mine ? talking.contains(0) : talking.contains(ii(d['aid'], -1)));
+        (playingMusic ||
+            (d['muted'] != true && (mine ? talking.contains(0) : talking.contains(ii(d['aid'], -1)))));
     final emoFresh = taken &&
         d['emo'] != null &&
         DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < (d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:') ? 4500 : 3500);
