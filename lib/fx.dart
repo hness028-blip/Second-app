@@ -918,9 +918,26 @@ class EntryStrip extends StatefulWidget {
   State<EntryStrip> createState() => _EntryStripState();
 }
 
-class _EntryStripState extends State<EntryStrip> with SingleTickerProviderStateMixin {
+class _EntryStripState extends State<EntryStrip> with TickerProviderStateMixin {
+  // higher level = stays a little longer
+  late final int _tier = entryTierFor(widget.level).clamp(1, 9);
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..forward().whenComplete(widget.onDone);
+      AnimationController(vsync: this, duration: Duration(milliseconds: 4200 + _tier * 150));
+  // "someone is coming" teaser first: 0.5 s at Lv18 up to 2.5 s at Lv100
+  late final AnimationController pre = AnimationController(vsync: this, duration: Duration(milliseconds: 300 + _tier * 250));
+  bool teasing = true;
+
+  @override
+  void initState() {
+    super.initState();
+    pre.repeat();
+    Future.delayed(pre.duration!, () {
+      if (!mounted) return;
+      setState(() => teasing = false);
+      pre.stop();
+      a.forward().whenComplete(widget.onDone);
+    });
+  }
 
   // tier 1 calm -> tier 9 dark and dangerous: [start, middle, end, edge, glow]
   static const _cols = [
@@ -938,13 +955,44 @@ class _EntryStripState extends State<EntryStrip> with SingleTickerProviderStateM
   @override
   void dispose() {
     a.dispose();
+    pre.dispose();
     super.dispose();
   }
 
+  /// the small glowing "Someone is coming..." line before the strip
+  Widget _teaser(List<Color> c, int t) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: pre,
+          builder: (_, __) {
+            final p = pre.value;
+            final dots = '.' * (1 + (p * 6).floor() % 3);
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: Opacity(
+                opacity: (0.55 + 0.45 * sin(p * pi * 2)).abs().clamp(0.4, 1.0),
+                child: Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: LinearGradient(colors: [c[1].withValues(alpha: 0.9), c[2]]),
+                    border: Border.all(color: c[3].withValues(alpha: 0.8)),
+                    boxShadow: [BoxShadow(color: c[4].withValues(alpha: 0.5), blurRadius: 6.0 + t * 1.5)],
+                  ),
+                  child: Text('\u2726 Lv${widget.level} - someone is coming$dots',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c[3], letterSpacing: 0.4)),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final t = entryTierFor(widget.level).clamp(1, 9);
+    final t = _tier;
     final c = _cols[t - 1];
+    if (teasing) return _teaser(c, t);
     final h = 44.0 + t * 1.2; // a little taller higher up
     final w = MediaQuery.of(context).size.width * 0.96; // long strip, almost the full width
     return IgnorePointer(
