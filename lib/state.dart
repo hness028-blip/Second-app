@@ -210,6 +210,7 @@ class Me {
           'vip': vip,
           'vipUntil': vipUntil,
           'prettyId': prettyId,
+          'owner': isOwner, // so every phone shows the owner as SHUT UP / 143 (room owner card, lists)
           'car': car,
           'frame': frame,
           'seat': seat,

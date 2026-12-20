@@ -172,6 +172,8 @@ class _RoomProfileState extends State<_RoomProfile> {
     final info = widget.info;
     final oid = (info['ownerId'] ?? '').toString();
     var card = <String, dynamic>{'name': info['ownerName'] ?? info['name'] ?? '', 'pic': info['ownerPic'] ?? info['pic'] ?? '', 'sid': info['ownerSid'] ?? ''};
+    // my own room: show me exactly as I am now (owner = SHUT UP, 143, my DP and badges)
+    if (oid.isNotEmpty && oid == Cloud.user?.uid) return myPublic();
     try {
       if (oid.isNotEmpty) {
         final u = (await Cloud.db.collection('users').doc(oid).get().timeout(const Duration(seconds: 4))).data();
