@@ -1494,9 +1494,11 @@ class _YumiProfileState extends State<YumiProfile> {
                   Avatar(name, size: 64, pic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString()),
                   const Icon(Icons.favorite_rounded, color: Colors.white, size: 44, shadows: [Shadow(color: Colors.pinkAccent, blurRadius: 16)]),
                   cp.contains('|')
-                      ? FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                          future: Cloud.db.collection('pub').doc(cp.split('|').last).get(),
-                          builder: (_, s) => Avatar(cp.split('|').first, size: 64, pic: (s.data?.data()?['pic'] ?? '').toString()),
+                      // the CP partner's real picture: found by their name ('name|type' is what a CP carries)
+                      ? FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          future: Cloud.db.collection('pub').where('name', isEqualTo: cp.split('|').first).limit(1).get(),
+                          builder: (_, s) => Avatar(cp.split('|').first, size: 64,
+                              pic: ((s.data?.docs.isNotEmpty ?? false) ? (s.data!.docs.first.data()['pic'] ?? '') : '').toString()),
                         )
                       : const CircleAvatar(radius: 32, backgroundColor: Colors.white24, child: Text('?', style: TextStyle(fontSize: 28, color: Colors.white))),
                 ]),
