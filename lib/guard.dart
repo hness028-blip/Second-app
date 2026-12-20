@@ -49,15 +49,18 @@ class Guard {
     }
   }
 
-  /// Call once after login; keeps checking every 2 minutes.
+  /// Call once after login; keeps checking every minute (sent gold arrives within ~1 min, or at once when the Wallet opens).
   static void start() {
     loadBlocked();
     check();
     _t?.cancel();
-    _t = Timer.periodic(const Duration(minutes: 2), (_) => check());
+    _t = Timer.periodic(const Duration(minutes: 1), (_) => check());
   }
 
+  static bool _checking = false; // never two checks at once (sent gold must be counted only once)
   static Future<void> check() async {
+    if (_checking) return;
+    _checking = true;
     try {
       if (dev.isEmpty) {
         final m = await _ch.invokeMethod('device');
@@ -122,6 +125,8 @@ class Guard {
       }
     } catch (_) {
       // no internet: try again next time
+    } finally {
+      _checking = false;
     }
   }
 }

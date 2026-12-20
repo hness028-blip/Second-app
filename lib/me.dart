@@ -956,6 +956,15 @@ class WalletPage extends StatefulWidget {
 class _WalletPageState extends State<WalletPage> {
   late int tab = widget.diamond ? 1 : 0;
 
+  // opening the Wallet asks the server at once for gold that was just sent, then shows the new balance
+  @override
+  void initState() {
+    super.initState();
+    Guard.check().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   void buy(int gold) {
     // no free gold: only the owner can add gold here. Real users recharge through the owner / an official agent.
     if (!Me.isOwner) {
