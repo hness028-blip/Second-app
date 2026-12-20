@@ -1263,22 +1263,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// the room announcement as the first chat line
   Widget _noticeLine(String note) => Align(
+        // the room announcement like his reference: one teal pill with a small icon, no title
         alignment: Alignment.centerLeft,
         child: Container(
           margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+          padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            color: const Color(0x66505A66),
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(colors: [Color(0xFF2F8FD0), Color(0xFF2BB5A8)]),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.campaign_rounded, size: 20, color: kGold),
-              SizedBox(width: 4),
-              Text('Announcement', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 15)),
-            ]),
-            const SizedBox(height: 3),
-            Text(note, style: const TextStyle(color: Color(0xFF8FE3FF), fontSize: 16.5, height: 1.3)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.campaign_rounded, size: 22, color: Color(0xFFB8FF6A)),
+            const SizedBox(width: 8),
+            Flexible(child: Text(note, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, height: 1.25))),
           ]),
         ),
       );
@@ -2523,7 +2520,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         d['emo'] != null &&
         DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < 3500;
     // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
-    final colW = ((w - 8) / perRow).floorToDouble();
+    // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
+    final colW = (w / perRow).floorToDouble();
     return GestureDetector(
       onTap: () => _tapSeat(i),
       child: SizedBox(width: colW, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2982,13 +2980,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ValueListenableBuilder<Set<int>>(
               valueListenable: Rtc.talking,
               builder: (_, talking, __) => Padding(
-                padding: const EdgeInsets.only(top: 0, bottom: 6),
+                padding: const EdgeInsets.only(top: 16, bottom: 6), // mics a little lower
                 child: Stack(key: _seatArea, children: [
                   Wrap(
                     // a bit more room between mics (side to side and row to row)
                     alignment: WrapAlignment.center,
                     spacing: 0,
-                    runSpacing: 4,
+                    runSpacing: 0,
                     children: [for (var i = 0; i < nSeats; i++) KeyedSubtree(key: _seatKeys[i], child: _seat(i, talking))],
                   ),
                   Positioned.fill(child: CpSeatLinks(pairs: _cpPairs(), area: _seatArea)),
@@ -3020,8 +3018,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 ? msgs.where((m) => m['type'] == 'gift').toList()
                                 : msgs;
                         // the room announcement is the first line of the chat (right under the mics) when you come in
-                        final n0 = (info['notice'] ?? '').toString().trim();
-                        final note = n0.isEmpty ? 'Welcome everyone!' : n0;
+                        // only a real announcement (no default welcome text - it took too much space)
+                        final note = (info['notice'] ?? '').toString().trim();
                         final hasNote = note.isNotEmpty && _chatTab == 'All';
                         final cnt = shown.length > 40 ? 40 : shown.length;
                         return ListView.builder(
