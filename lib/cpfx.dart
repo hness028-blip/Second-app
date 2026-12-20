@@ -240,29 +240,28 @@ class _CpSeatLinksState extends State<CpSeatLinks> with SingleTickerProviderStat
               // his moving winged ruby heart between the two mics, bigger as the CP level grows, level under it
               final mid = (x + y) / 2;
               final lv = p.$4;
-              final w = 64.0 + 4.0 * lv.clamp(0, 10) + 6 * sin(a.value * 2 * pi).abs();
+              // like his reference: a small moving emblem that sits in the gap between the two mics -
+              // love = beating heart with an arrow + heartbeat line, friends / family = a glowing winged crest
+              final w = 46.0 + 1.6 * lv.clamp(0, 10);
               hearts.add(Positioned(
-                left: mid.dx - w / 2,
-                top: mid.dy - w * 0.32,
-                width: w,
+                left: mid.dx - w * 0.65,
+                top: mid.dy - w * 0.45,
+                width: w * 1.3,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  // the heart with little stars and hearts circling and twinkling around it (owner 20 Dec)
                   SizedBox(
                     width: w * 1.3,
                     height: w * 0.9,
                     child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                      kCpArt[p.$3] == null
-                          ? Image.asset('assets/cp_love_beat.webp', width: w * 1.15, gaplessPlayback: true) // heartbeat + crystal red hearts
-                          : Image.asset('assets/${kCpArt[p.$3]}.webp', width: w * 0.78, height: w * 0.78, gaplessPlayback: true),
-                      for (var k = 0; k < 6; k++)
+                      CustomPaint(size: Size(w * 1.3, w * 0.9), painter: _CpEmblem(p.$3, a.value, look[0] as Color, look[1] as Color)),
+                      for (var k = 0; k < 4; k++)
                         Transform.translate(
-                          offset: Offset(cos(a.value * 2 * pi + k * pi / 3) * w * 0.55, sin(a.value * 2 * pi + k * pi / 3) * w * 0.32),
+                          offset: Offset(cos(a.value * 2 * pi + k * pi / 2) * w * 0.62, sin(a.value * 2 * pi + k * pi / 2) * w * 0.4),
                           child: Opacity(
-                            opacity: 0.5 + 0.5 * sin(a.value * 4 * pi + k).abs(),
+                            opacity: 0.4 + 0.6 * sin(a.value * 4 * pi + k).abs(),
                             child: Icon(k.isEven ? Icons.auto_awesome : Icons.favorite_rounded,
-                                size: 8 + 2.0 * (k % 3) + lv * 0.4,
+                                size: 7 + 2.0 * (k % 2),
                                 color: k.isEven ? const Color(0xFFFFE9A8) : (look[1] as Color),
-                                shadows: [Shadow(color: look[0] as Color, blurRadius: 6)]),
+                                shadows: [Shadow(color: look[0] as Color, blurRadius: 5)]),
                           ),
                         ),
                     ]),
@@ -377,4 +376,108 @@ int cpLevel(int points0) {
     if (points >= kCpLevelAt[i]) lv = i + 1;
   }
   return lv.clamp(1, 10);
+}
+
+
+/// Code-drawn CP emblem between two mics (owner 20 Dec, from his reference video):
+/// Couple = beating heart with an arrow through it, a heartbeat line and little hearts rising;
+/// every other CP = a glowing shield with two flapping wings and the CP's own sign, in the CP colour.
+class _CpEmblem extends CustomPainter {
+  final String type;
+  final double t;
+  final Color c1, c2;
+  _CpEmblem(this.type, this.t, this.c1, this.c2);
+
+  Path _heart(Offset o, double r) => Path()
+    ..moveTo(o.dx, o.dy + r * 0.9)
+    ..cubicTo(o.dx - r * 1.5, o.dy - r * 0.1, o.dx - r * 0.7, o.dy - r * 1.25, o.dx, o.dy - r * 0.45)
+    ..cubicTo(o.dx + r * 0.7, o.dy - r * 1.25, o.dx + r * 1.5, o.dy - r * 0.1, o.dx, o.dy + r * 0.9)
+    ..close();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final o = Offset(s.width / 2, s.height * 0.48);
+    final r = s.height * 0.36;
+    final beat = 1 + 0.12 * pow(sin(t * 2 * pi * 2).abs(), 3);
+    // no round glow circle behind it (owner: no circles)
+    if (type == 'Couple' || !kCpIcon.containsKey(type)) {
+      // heartbeat line across
+      final line = Path();
+      for (var i = 0; i <= 40; i++) {
+        final x = s.width * i / 40;
+        final ph = ((i / 40) - t * 2) % 1;
+        final spike = (ph > 0.45 && ph < 0.55) ? sin((ph - 0.45) / 0.1 * pi * 2) * r * 0.7 : 0.0;
+        final y = o.dy + r * 0.55 - spike;
+        i == 0 ? line.moveTo(x, y) : line.lineTo(x, y);
+      }
+      c.drawPath(line, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = c2.withValues(alpha: 0.9)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2));
+      c.save();
+      c.translate(o.dx, o.dy);
+      c.scale(beat);
+      c.translate(-o.dx, -o.dy);
+      final h = _heart(o, r);
+      c.drawPath(h, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [c2, c1, const Color(0xFFB0145A)]).createShader(Rect.fromCircle(center: o, radius: r * 1.3)));
+      c.drawPath(h, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = const Color(0xFFFFE9A8));
+      // shine
+      c.drawCircle(o + Offset(-r * 0.45, -r * 0.35), r * 0.16, Paint()..color = Colors.white.withValues(alpha: 0.75));
+      c.restore();
+      // arrow through the heart
+      final a1 = o + Offset(-r * 1.6, r * 0.7), a2 = o + Offset(r * 1.6, -r * 0.7);
+      final ap = Paint()..color = const Color(0xFFFFE9A8)..strokeWidth = 2..strokeCap = StrokeCap.round;
+      c.drawLine(a1, a2, ap);
+      final dir = (a2 - a1) / (a2 - a1).distance;
+      final n = Offset(-dir.dy, dir.dx);
+      c.drawPath(Path()..moveTo(a2.dx, a2.dy)..lineTo((a2 - dir * 7 + n * 4).dx, (a2 - dir * 7 + n * 4).dy)
+        ..lineTo((a2 - dir * 7 - n * 4).dx, (a2 - dir * 7 - n * 4).dy)..close(), Paint()..color = const Color(0xFFFFE9A8));
+      c.drawLine(a1, a1 + dir * 6 + n * 4, ap);
+      c.drawLine(a1, a1 + dir * 6 - n * 4, ap);
+      // little hearts rising
+      for (var k = 0; k < 2; k++) {
+        final ph = (t * 1.5 + k * 0.5) % 1;
+        final hp = o + Offset((k == 0 ? -1 : 1) * r * 1.1, -ph * r * 1.6);
+        c.drawPath(_heart(hp, r * 0.22), Paint()..color = c2.withValues(alpha: 1 - ph));
+      }
+    } else {
+      // winged crest
+      final flap = sin(t * 2 * pi * 1.5) * 0.12;
+      for (final side in [-1.0, 1.0]) {
+        for (var f = 0; f < 3; f++) {
+          c.save();
+          c.translate(o.dx + side * r * 0.55, o.dy - r * 0.1);
+          c.rotate(side * (-0.35 - f * 0.32 - flap));
+          final len = r * (1.25 - f * 0.22);
+          final rect = Rect.fromLTWH(side > 0 ? 0 : -len, -r * 0.16, len, r * 0.32);
+          c.drawOval(rect, Paint()..shader = LinearGradient(colors: side > 0 ? [c1, c2] : [c2, c1]).createShader(rect));
+          c.restore();
+        }
+      }
+      final sh = Path()
+        ..moveTo(o.dx - r * 0.6, o.dy - r * 0.75)
+        ..lineTo(o.dx + r * 0.6, o.dy - r * 0.75)
+        ..lineTo(o.dx + r * 0.6, o.dy + r * 0.1)
+        ..quadraticBezierTo(o.dx + r * 0.55, o.dy + r * 0.7, o.dx, o.dy + r * 0.95)
+        ..quadraticBezierTo(o.dx - r * 0.55, o.dy + r * 0.7, o.dx - r * 0.6, o.dy + r * 0.1)
+        ..close();
+      c.save();
+      c.translate(o.dx, o.dy);
+      c.scale(beat * 0.96);
+      c.translate(-o.dx, -o.dy);
+      c.drawPath(sh, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [c2, c1, c1.withValues(alpha: 0.8)]).createShader(Rect.fromCircle(center: o, radius: r)));
+      c.drawPath(sh, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = const Color(0xFFFFE9A8));
+      final ic = kCpIcon[type]!;
+      final tp = TextPainter(
+        text: TextSpan(text: String.fromCharCode(ic.codePoint),
+            style: TextStyle(fontFamily: ic.fontFamily, package: ic.fontPackage, fontSize: r * 0.9, color: Colors.white)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(c, o - Offset(tp.width / 2, tp.height / 2 + r * 0.05));
+      c.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CpEmblem o) => true;
 }
