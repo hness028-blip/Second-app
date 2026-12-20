@@ -141,89 +141,6 @@ async function saveCfg(){await api({action:"cfg",defaultPlan:document.getElement
 
 async function panelApi(req, env) {
   const b = await req.json().catch(() => ({}));
-  // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
-  if (url.pathname === "/ban/config") return Response.json({ ok: true, config: (await get("config")) || {} });
-  // a reseller can be saved under the app's real ID or the ID people see (b.sid); use whichever exists
-  if (["/ban/rsend", "/ban/rvsend", "/ban/rme", "/ban/rgive"].includes(url.pathname) && b.sid && !(await get("rs:" + String(b.rid || "")))) {
-    if (await get("rs:" + String(b.sid))) b.rid = String(b.sid);
-  }
-  // a SUPER reseller passes gold from their own stock to a reseller under them (makes that reseller if new)
-  if (url.pathname === "/ban/rgive") {
-    const rid = String(b.rid || ""), sub = String(b.sub || "").slice(0, 20), n = Math.floor(+b.gold || 0);
-    const r = await get("rs:" + rid);
-    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
-    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
-    if (!r.super) return Response.json({ ok: false, error: "Only a super reseller can do this" });
-    if (!sub || sub === rid) return Response.json({ ok: false, error: "Reseller ID needed" });
-    if (n < 0) return Response.json({ ok: false, error: "Gold can't be minus" });
-    if (r.stock < n) return Response.json({ ok: false, error: "Not enough stock (" + r.stock + ")" });
-    let s = await get("rs:" + sub);
-    if (s && s.super) return Response.json({ ok: false, error: "That ID is a super reseller" });
-    if (s && s.parent && s.parent !== rid) return Response.json({ ok: false, error: "That reseller belongs to another super reseller" });
-    if (s && !s.parent && (s.given || 0) > 0) return Response.json({ ok: false, error: "That reseller belongs to the owner" });
-    const isNew = !s;
-    s = s || { stock: 0, sent: 0, pin: "", frozen: false, given: 0 };
-    if (isNew && !b.subPin) return Response.json({ ok: false, error: "New reseller: set a PIN for them" });
-    if (b.subPin) s.pin = String(b.subPin).slice(0, 12);
-    if (typeof b.frozen === "boolean") s.frozen = b.frozen;
-    s.parent = rid; s.stock += n; s.got = (s.got || 0) + n;
-    r.stock -= n; r.passed = (r.passed || 0) + n;
-    r.subs = [...new Set([sub, ...(r.subs || [])])];
-    await put("rs:" + sub, s); await put("rs:" + rid, r);
-    const all = (await get("rlist")) || [];
-    if (!all.includes(sub)) await put("rlist", [sub, ...all]);
-    if (!(await env.KV.get(K("role:" + sub)))) {      // so the Coin Seller page opens on their phone
-      await env.KV.put(K("role:" + sub), "Reseller");
-      const st = (await get("staff")) || {}; st[sub] = "Reseller"; await put("staff", st);
-    }
-    const log = (await get("rlog")) || [];
-    if (n > 0) await put("rlog", [{ rid, to: sub, n, at: Date.now(), sub: true, note: "stock to reseller" }, ...log].slice(0, 1000));
-    return Response.json({ ok: true, stock: r.stock });
-  }
-  // a reseller sends gold from the stock the owner gave them; every send is logged for the owner
-  if (url.pathname === "/ban/rsend") {
-    const rid = String(b.rid || ""), to = String(b.to || ""), n = Math.floor(+b.gold || 0);
-    const r = await get("rs:" + rid);
-    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
-    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
-    if (!to || n <= 0) return Response.json({ ok: false, error: "ID and gold needed" });
-    if (r.stock < n) return Response.json({ ok: false, error: "Not enough stock (" + r.stock + ")" });
-    r.stock -= n; r.sent = (r.sent || 0) + n;
-    await put("rs:" + rid, r);
-    const cur = +((await env.KV.get(K("gold:" + to))) || 0);
-    await env.KV.put(K("gold:" + to), String(cur + n));
-    const log = (await get("rlog")) || [];
-    await put("rlog", [{ rid, to, n, at: Date.now(), note: String(b.note || "").slice(0, 80) }, ...log].slice(0, 1000));
-    return Response.json({ ok: true, stock: r.stock });
-  }
-  // VIP reseller: gives a VIP / SVIP (30 days) from the VIP stock the owner gave them
-  if (url.pathname === "/ban/rvsend") {
-    const rid = String(b.rid || ""), to = String(b.to || "");
-    const kind = b.kind === "svip" ? "svip" : "vip", lv = Math.max(1, Math.min(8, +b.lv || 0));
-    const r = await get("rs:" + rid);
-    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
-    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
-    if (!to) return Response.json({ ok: false, error: "User ID needed" });
-    const key = kind + lv; r.vst = r.vst || {};
-    if ((r.vst[key] || 0) < 1) return Response.json({ ok: false, error: "No " + key.toUpperCase() + " left in your stock" });
-    r.vst[key] -= 1;
-    await put("rs:" + rid, r);
-    const old = (await get("vip:" + to)) || { vip: 0, svip: 0, until: 0 };
-    const now = Math.floor(Date.now() / 1000);
-    const until = Math.max(old.until || 0, now) + 30 * 86400;
-    await put("vip:" + to, { vip: kind === "vip" ? Math.max(lv, old.vip || 0) : (old.vip || 0), svip: kind === "svip" ? Math.max(lv, old.svip || 0) : (old.svip || 0), until, at: Date.now() });
-    const log = (await get("rlog")) || [];
-    await put("rlog", [{ rid, to, n: 0, vip: key, at: Date.now() }, ...log].slice(0, 1000));
-    return Response.json({ ok: true, vst: r.vst });
-  }
-  if (url.pathname === "/ban/rme") {      // reseller checks own stock + own last sends
-    const rid = String(b.rid || ""); const r = await get("rs:" + rid);
-    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
-    const log = ((await get("rlog")) || []).filter(x => x.rid === rid).slice(0, 50);
-    const subs = [];
-    if (r.super) for (const sid of r.subs || []) { const x = await get("rs:" + sid); if (x) subs.push({ rid: sid, stock: x.stock, sent: x.sent || 0, got: x.got || 0, frozen: !!x.frozen }); }
-    return Response.json({ ok: true, rid, stock: r.stock, sent: r.sent || 0, frozen: !!r.frozen, vst: r.vst || {}, log, super: !!r.super, parent: r.parent || "", subs });
-  }
   if (!env.ADMIN_PASS || b.pass !== env.ADMIN_PASS) return new Response("no", { status: 403 });
   if (!env.KV) return Response.json({ cfg: {}, users: [], error: "KV binding missing" });
   if (b.action === "list") {
@@ -571,6 +488,90 @@ async function banRoutes(req, env, url) {
       if (g !== 0) { gold += g; await env.KV.delete(K("gold:" + k)).catch(() => {}); }
     }
     return Response.json({ blocked: false, grant: grant || null, role, gold });
+  }
+  // ---- public routes the apps call (config, reseller sends) - these must live here, in banRoutes
+  // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
+  if (url.pathname === "/ban/config") return Response.json({ ok: true, config: (await get("config")) || {} });
+  // a reseller can be saved under the app's real ID or the ID people see (b.sid); use whichever exists
+  if (["/ban/rsend", "/ban/rvsend", "/ban/rme", "/ban/rgive"].includes(url.pathname) && b.sid && !(await get("rs:" + String(b.rid || "")))) {
+    if (await get("rs:" + String(b.sid))) b.rid = String(b.sid);
+  }
+  // a SUPER reseller passes gold from their own stock to a reseller under them (makes that reseller if new)
+  if (url.pathname === "/ban/rgive") {
+    const rid = String(b.rid || ""), sub = String(b.sub || "").slice(0, 20), n = Math.floor(+b.gold || 0);
+    const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
+    if (!r.super) return Response.json({ ok: false, error: "Only a super reseller can do this" });
+    if (!sub || sub === rid) return Response.json({ ok: false, error: "Reseller ID needed" });
+    if (n < 0) return Response.json({ ok: false, error: "Gold can't be minus" });
+    if (r.stock < n) return Response.json({ ok: false, error: "Not enough stock (" + r.stock + ")" });
+    let s = await get("rs:" + sub);
+    if (s && s.super) return Response.json({ ok: false, error: "That ID is a super reseller" });
+    if (s && s.parent && s.parent !== rid) return Response.json({ ok: false, error: "That reseller belongs to another super reseller" });
+    if (s && !s.parent && (s.given || 0) > 0) return Response.json({ ok: false, error: "That reseller belongs to the owner" });
+    const isNew = !s;
+    s = s || { stock: 0, sent: 0, pin: "", frozen: false, given: 0 };
+    if (isNew && !b.subPin) return Response.json({ ok: false, error: "New reseller: set a PIN for them" });
+    if (b.subPin) s.pin = String(b.subPin).slice(0, 12);
+    if (typeof b.frozen === "boolean") s.frozen = b.frozen;
+    s.parent = rid; s.stock += n; s.got = (s.got || 0) + n;
+    r.stock -= n; r.passed = (r.passed || 0) + n;
+    r.subs = [...new Set([sub, ...(r.subs || [])])];
+    await put("rs:" + sub, s); await put("rs:" + rid, r);
+    const all = (await get("rlist")) || [];
+    if (!all.includes(sub)) await put("rlist", [sub, ...all]);
+    if (!(await env.KV.get(K("role:" + sub)))) {      // so the Coin Seller page opens on their phone
+      await env.KV.put(K("role:" + sub), "Reseller");
+      const st = (await get("staff")) || {}; st[sub] = "Reseller"; await put("staff", st);
+    }
+    const log = (await get("rlog")) || [];
+    if (n > 0) await put("rlog", [{ rid, to: sub, n, at: Date.now(), sub: true, note: "stock to reseller" }, ...log].slice(0, 1000));
+    return Response.json({ ok: true, stock: r.stock });
+  }
+  // a reseller sends gold from the stock the owner gave them; every send is logged for the owner
+  if (url.pathname === "/ban/rsend") {
+    const rid = String(b.rid || ""), to = String(b.to || ""), n = Math.floor(+b.gold || 0);
+    const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
+    if (!to || n <= 0) return Response.json({ ok: false, error: "ID and gold needed" });
+    if (r.stock < n) return Response.json({ ok: false, error: "Not enough stock (" + r.stock + ")" });
+    r.stock -= n; r.sent = (r.sent || 0) + n;
+    await put("rs:" + rid, r);
+    const cur = +((await env.KV.get(K("gold:" + to))) || 0);
+    await env.KV.put(K("gold:" + to), String(cur + n));
+    const log = (await get("rlog")) || [];
+    await put("rlog", [{ rid, to, n, at: Date.now(), note: String(b.note || "").slice(0, 80) }, ...log].slice(0, 1000));
+    return Response.json({ ok: true, stock: r.stock });
+  }
+  // VIP reseller: gives a VIP / SVIP (30 days) from the VIP stock the owner gave them
+  if (url.pathname === "/ban/rvsend") {
+    const rid = String(b.rid || ""), to = String(b.to || "");
+    const kind = b.kind === "svip" ? "svip" : "vip", lv = Math.max(1, Math.min(8, +b.lv || 0));
+    const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
+    if (!to) return Response.json({ ok: false, error: "User ID needed" });
+    const key = kind + lv; r.vst = r.vst || {};
+    if ((r.vst[key] || 0) < 1) return Response.json({ ok: false, error: "No " + key.toUpperCase() + " left in your stock" });
+    r.vst[key] -= 1;
+    await put("rs:" + rid, r);
+    const old = (await get("vip:" + to)) || { vip: 0, svip: 0, until: 0 };
+    const now = Math.floor(Date.now() / 1000);
+    const until = Math.max(old.until || 0, now) + 30 * 86400;
+    await put("vip:" + to, { vip: kind === "vip" ? Math.max(lv, old.vip || 0) : (old.vip || 0), svip: kind === "svip" ? Math.max(lv, old.svip || 0) : (old.svip || 0), until, at: Date.now() });
+    const log = (await get("rlog")) || [];
+    await put("rlog", [{ rid, to, n: 0, vip: key, at: Date.now() }, ...log].slice(0, 1000));
+    return Response.json({ ok: true, vst: r.vst });
+  }
+  if (url.pathname === "/ban/rme") {      // reseller checks own stock + own last sends
+    const rid = String(b.rid || ""); const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    const log = ((await get("rlog")) || []).filter(x => x.rid === rid).slice(0, 50);
+    const subs = [];
+    if (r.super) for (const sid of r.subs || []) { const x = await get("rs:" + sid); if (x) subs.push({ rid: sid, stock: x.stock, sent: x.sent || 0, got: x.got || 0, frozen: !!x.frozen }); }
+    return Response.json({ ok: true, rid, stock: r.stock, sent: r.sent || 0, frozen: !!r.frozen, vst: r.vst || {}, log, super: !!r.super, parent: r.parent || "", subs });
   }
   // a host saves where the weekly salary goes (JazzCash / Easypaisa / bank / USDT); the owner sees it in Control
   if (url.pathname === "/ban/payout") {
