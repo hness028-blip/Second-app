@@ -81,6 +81,11 @@ class _OwnerPageState extends State<OwnerPage> {
   void initState() {
     super.initState();
     Owner.load().then((_) {
+      // the owner who already unlocked before: open straight away (no waiting on "Checking...")
+      if (Owner.pass.isNotEmpty && Me.isOwner) {
+        if (mounted) setState(() => open = true);
+        return;
+      }
       if (Owner.pass.isNotEmpty) _check(Owner.pass);
     });
   }
@@ -91,7 +96,7 @@ class _OwnerPageState extends State<OwnerPage> {
       note = 'Checking...';
     });
     try {
-      var r = await Owner.post('/owner', {'pass': p});
+      var r = await Owner.post('/owner', {'pass': p}).timeout(const Duration(seconds: 12), onTimeout: () => <String, dynamic>{});
       if (r['ok'] != true) {
         // the second-ai server may not have /owner yet (HTTP 404): check the same
         // password on the ShutUp server instead (one owner password for all apps)
@@ -99,8 +104,8 @@ class _OwnerPageState extends State<OwnerPage> {
           final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
           final req = await c.getUrl(Uri.parse('https://shutup.hness028.workers.dev/owner?pass=${Uri.encodeQueryComponent(p)}'));
           req.headers.set('User-Agent', 'Second-App');
-          final res = await req.close();
-          final txt = (await res.transform(utf8.decoder).join()).trim();
+          final res = await req.close().timeout(const Duration(seconds: 12));
+          final txt = (await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 8))).trim();
           c.close();
           if (txt == 'ok') r = {'ok': true};
         } catch (_) {}

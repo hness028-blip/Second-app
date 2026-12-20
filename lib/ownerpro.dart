@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart' show Guard;
+import 'owner.dart' show Owner;
 import 'ownertools.dart' show ownerStopSheet, ownerWarn;
 import 'state.dart';
 import 'flavor.dart';
@@ -410,4 +411,164 @@ class _RoomPowersPageState extends State<RoomPowersPage> {
           ),
         ),
       );
+}
+
+
+/// Owner: type one ID -> see EVERY place this person is blocked (each room's blacklist, kicks, mic off,
+/// whole-app stops, ID / phone ban) and undo any of them right there. Every block has its unblock.
+class BlockFinderPage extends StatefulWidget {
+  const BlockFinderPage({super.key});
+  @override
+  State<BlockFinderPage> createState() => _BlockFinderPageState();
+}
+
+class _BlockFinderPageState extends State<BlockFinderPage> {
+  final idCtl = TextEditingController();
+  bool busy = false;
+  String note = '', uid = '', name = '';
+  List<(String, String, String, String, String)> rooms = []; // (roomDocId, room title, room ID, kind, detail)
+  Map<String, dynamic> app = {};
+  bool idBanned = false;
+  List devs = [];
+
+  String _d(dynamic v) => v is num && v > 0 ? DateTime.fromMillisecondsSinceEpoch(v.toInt()).toString().substring(0, 16) : '';
+
+  Future<void> _find() async {
+    final sid = idCtl.text.trim();
+    if (sid.isEmpty) return;
+    setState(() {
+      busy = true;
+      note = '';
+      rooms = [];
+      app = {};
+      devs = [];
+    });
+    try {
+      uid = ((await Cloud.db.collection('ids').doc(sid).get()).data()?['uid'] ?? '').toString();
+      name = ((await Cloud.db.collection('pub').doc(sid).get()).data()?['name'] ?? '').toString();
+      if (uid.isEmpty) {
+        setState(() {
+          busy = false;
+          note = 'No user with ID $sid';
+        });
+        return;
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final q = await Cloud.db.collection(kVibe ? 'v_rooms' : 'rooms').limit(1000).get();
+      final out = <(String, String, String, String, String)>[];
+      for (final r in q.docs) {
+        final m = r.data();
+        final t = (m['title'] ?? r.id).toString(), rid = (m['sid'] ?? r.id).toString();
+        if (((m['black'] as List?) ?? const []).contains(uid)) out.add((r.id, t, rid, 'black', 'Blacklisted ${_d(((m['blackAt'] as Map?) ?? const {})[uid])}'));
+        final k = ((m['kicks'] as Map?) ?? const {})[uid];
+        if (k is num && (k == 0 || k > now)) out.add((r.id, t, rid, 'kick', k == 0 ? 'Kicked forever' : 'Kicked until ${_d(k)}'));
+        final mu = ((m['mutes'] as Map?) ?? const {})[uid];
+        final un = mu is Map ? (mu['until'] as num?) ?? 0 : -1;
+        if (mu is Map && (un == 0 || un > now)) out.add((r.id, t, rid, 'mute', un == 0 ? 'Mic off forever' : 'Mic off until ${_d(un)}'));
+      }
+      rooms = out;
+      app = (await Cloud.db.collection('restrict').doc(uid).get()).data() ?? {};
+      final b = await Guard.post('/ban/list', {'pass': Owner.pass, 'id': sid});
+      idBanned = b['idBlocked'] == true;
+      devs = (b['devices'] as List?) ?? const [];
+    } catch (e) {
+      note = 'Error: $e';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _undoRoom((String, String, String, String, String) x) async {
+    final ref = Cloud.db.collection(kVibe ? 'v_rooms' : 'rooms').doc(x.$1);
+    try {
+      if (x.$4 == 'black') await ref.update({'black': FieldValue.arrayRemove([uid]), 'blackAt.$uid': FieldValue.delete()});
+      if (x.$4 == 'kick') await ref.update({'kicks.$uid': FieldValue.delete(), 'kickNames.$uid': FieldValue.delete()});
+      if (x.$4 == 'mute') await ref.update({'mutes.$uid': FieldValue.delete()});
+      logMod('owner removed ${x.$4} in room ${x.$3}', {'name': name, 'sid': idCtl.text.trim()}, room: x.$3);
+    } catch (_) {}
+    await _find();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    const keys = {'ban': 'ID closed', 'gifts': 'Gifts stopped', 'emoji': 'Emojis stopped', 'voice': 'Voice stopped', 'pics': 'Pictures stopped', 'pm': 'PM stopped', 'chat': 'Room chat stopped', 'dp': 'DP banned'};
+    final appOn = [for (final e in keys.entries) if (app[e.key] is num && ((app[e.key] as num) < 0 || (app[e.key] as num) > now)) (e.key, e.value, app[e.key] as num)];
+    final blockedDevs = devs.where((d) => d is Map && d['blocked'] == true).toList();
+    final total = rooms.length + appOn.length + (idBanned ? 1 : 0) + blockedDevs.length;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Find blocks by ID')),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        Row(children: [
+          Expanded(child: TextField(controller: idCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'User ID'), onSubmitted: (_) => _find())),
+          IconButton(onPressed: busy ? null : _find, icon: const Icon(Icons.search_rounded)),
+        ]),
+        if (busy) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+        if (note.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(note, style: const TextStyle(color: Color(0xFFFF8A65)))),
+        if (!busy && uid.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('${name.isEmpty ? 'ID ${idCtl.text.trim()}' : name}: blocked in $total place(s)', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, fontSize: 16)),
+          ),
+          const Text('ROOMS', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
+          if (rooms.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Not blocked in any room', style: TextStyle(color: kSub))),
+          for (final x in rooms)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.meeting_room_rounded, color: Color(0xFFFF6B6B)),
+              title: Text('${x.$2} (Room ID ${x.$3})'),
+              subtitle: Text(x.$5, style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(onPressed: () => _undoRoom(x), child: const Text('Unblock')),
+            ),
+          const SizedBox(height: 8),
+          const Text('WHOLE APP', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
+          if (appOn.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Nothing stopped in the app', style: TextStyle(color: kSub))),
+          for (final a in appOn)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.do_not_disturb_on_rounded, color: Color(0xFFFF6B6B)),
+              title: Text(a.$2),
+              subtitle: Text(a.$3 < 0 ? 'permanent' : 'until ${_d(a.$3)}', style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(
+                onPressed: () async {
+                  await Cloud.db.collection('restrict').doc(uid).set({a.$1: FieldValue.delete()}, SetOptions(merge: true)).catchError((_) {});
+                  logMod('allowed again: ${a.$2}', {'name': name, 'sid': idCtl.text.trim()});
+                  await _find();
+                },
+                child: const Text('Unblock'),
+              ),
+            ),
+          const SizedBox(height: 8),
+          const Text('ID / PHONE BAN', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
+          if (!idBanned && blockedDevs.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('ID and phones not banned', style: TextStyle(color: kSub))),
+          if (idBanned)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.no_accounts_rounded, color: Color(0xFFFF6B6B)),
+              title: const Text('This ID is banned'),
+              trailing: TextButton(
+                onPressed: () async {
+                  await Guard.post('/ban/set', {'pass': Owner.pass, 'id': idCtl.text.trim(), 'on': false});
+                  await _find();
+                },
+                child: const Text('Unban'),
+              ),
+            ),
+          for (final d in blockedDevs)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.phone_android_rounded, color: Color(0xFFFF6B6B)),
+              title: Text('Phone blocked: ${(d as Map)['model']}'),
+              subtitle: Text('IDs: ${(d['ids'] as List?)?.join(', ') ?? ''}', style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(
+                onPressed: () async {
+                  await Guard.post('/ban/set', {'pass': Owner.pass, 'dev': d['dev'], 'on': false});
+                  await _find();
+                },
+                child: const Text('Unblock'),
+              ),
+            ),
+        ],
+      ]),
+    );
+  }
 }
