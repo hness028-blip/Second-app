@@ -1,0 +1,30 @@
+name: Deploy shutup worker
+
+# (Moved here from the Affi repo, which is billing-locked.) Sends server/download-worker.js straight to Cloudflare, so nothing has to be pasted by hand.
+# Needs repo secrets CF_API_TOKEN (template "Edit Cloudflare Workers") and CF_ACCOUNT_ID.
+# Keeps the existing KV binding (KV) and secrets (ADMIN_PASS, GEMINI_KEY, GH_TOKEN).
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'server/download-worker.js' ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload worker
+        env:
+          TOK: ${{ secrets.CF_API_TOKEN || vars.CF_API_TOKEN }}
+          ACC: ${{ secrets.CF_ACCOUNT_ID || vars.CF_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOK" ] && [ -z "$ACC" ]; then ACC=$(curl -sS "https://api.cloudflare.com/client/v4/accounts" -H "Authorization: Bearer $TOK" | python3 -c "import sys,json; r=json.load(sys.stdin)['result']; print(r[0]['id'] if r else '')"); fi
+          if [ -z "$TOK" ] || [ -z "$ACC" ]; then echo "missing: token=${#TOK} account=${#ACC} chars"; exit 1; fi
+          cp server/download-worker.js /tmp/w.mjs && node --check /tmp/w.mjs
+          META='{"main_module":"download-worker.js","compatibility_date":"2024-09-01","keep_bindings":["kv_namespace","secret_text","plain_text"]}'
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/shutup" \
+            -H "Authorization: Bearer $TOK" \
+            -F "metadata=$META;type=application/json" \
+            -F "download-worker.js=@server/download-worker.js;type=application/javascript+module" | tee out.json
+          grep -q '"success": *true' out.json

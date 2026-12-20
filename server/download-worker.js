@@ -1,0 +1,780 @@
+// ShutUp download + update server (a separate, small Cloudflare Worker).
+// Your code repo stays PRIVATE. This worker reads the newest GitHub release
+// with your token (secret GH_TOKEN) and gives people:
+//   /            -> a nice download page with one "Download ShutUp" button
+//   /apk         -> the newest APK file (always the latest build)
+//   /version     -> the newest build number (the app checks this for updates)
+//   /key         -> your Gemini key for the app's live voice call, so users don't need
+//                   their own key (secret GEMINI_KEY). Turn it off: set secret KEY_OFF = 1
+//   /owner?pass= -> checks the owner password (secret ADMIN_PASS, same as your admin password)
+//   /perm?id=    -> what this phone may use (plan, features, apps) - the app asks on start
+//   /s/<name>    -> websites made inside ShutUp ("website banao"), /site/save, /site/img, /img/<id>.jpg
+//   /sitemap.xml, /robots.txt -> so Google can find those websites (all stored in KV)
+//   /panel       -> YOUR plans page: every user, their plan, features, apps, daily limit
+//                   (needs a KV namespace bound as  KV  - Settings > Bindings > KV namespace)
+// Optional: block updates for some phones -> secret HOLD = "id1,id2"
+// Optional: block the voice key for some phones -> secret BLOCK = "id1,id2"
+const REPO = "hness028-blip/affi";
+const APK_NAME = "AFFI.apk";
+
+async function gh(env, path, accept, token) {
+  return fetch("https://api.github.com" + path, {
+    headers: {
+      "Authorization": "Bearer " + (token || env.GH_TOKEN),
+      "Accept": accept || "application/vnd.github+json",
+      "User-Agent": "shutup-download",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    redirect: "manual",
+  });
+}
+
+async function latest(env, repo, token) {
+  const r = await gh(env, "/repos/" + (repo || REPO) + "/releases/latest", null, token);
+  if (!r.ok) throw new Error("GitHub " + r.status);
+  return r.json();
+}
+
+async function asset(env, rel, name, repo, token) {
+  const a = (rel.assets || []).find(x => x.name === name);
+  if (!a) throw new Error(name + " not found");
+  const r = await gh(env, "/repos/" + (repo || REPO) + "/releases/assets/" + a.id, "application/octet-stream", token);
+  const loc = r.headers.get("location");
+  return loc ? fetch(loc) : r;          // GitHub sends us to the file; fetch it without the token
+}
+
+function page(build, date) {
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShutUp - AI Assistant</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(circle at 50% 30%,#3a0f2e,#0b0610 70%);font-family:system-ui,sans-serif;color:#fff}
+.c{text-align:center;padding:32px 24px;max-width:420px}
+.ring{width:170px;height:170px;margin:0 auto 22px;border-radius:50%;display:flex;align-items:center;
+ justify-content:center;border:3px solid #ff4fa3;box-shadow:0 0 40px #ff4fa388,inset 0 0 30px #ff4fa344}
+.ring b{font:800 30px monospace;letter-spacing:2px;background:linear-gradient(90deg,#ff5fae,#9b7bff,#5fd0ff);
+ -webkit-background-clip:text;color:transparent}
+h1{margin:0 0 6px;font-size:26px}p{color:#c9b8c9;margin:4px 0 22px}
+a.btn{display:inline-block;padding:16px 34px;border-radius:30px;background:linear-gradient(90deg,#ff3d8e,#a14dff);
+ color:#fff;font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 8px 24px #ff3d8e66}
+small{display:block;margin-top:22px;color:#8f7f90;line-height:1.6}
+</style></head><body><div class="c">
+<div class="ring"><b>SHUTUP</b></div>
+<h1>ShutUp AI Assistant</h1>
+<p>Build ${build}${date ? " &middot; " + date : ""}</p>
+<a class="btn" href="/apk">Download ShutUp</a>
+<small>Download finishes &rarr; open the file &rarr; Install.<br>
+If Android asks, allow "Install unknown apps" for your browser.<br>
+Already installed? It updates on top, your settings stay.</small>
+</div></body></html>`;
+}
+
+// ---------------------------------------------------------------- plans
+const FEATURES = ["chat", "live", "tools", "pdf", "termux", "code", "github", "agent"];
+const FEATURE_NAMES = { chat: "Chat", live: "Live voice call", tools: "Tools", pdf: "PDF",
+  termux: "Termux", code: "Code runner", github: "GitHub", agent: "Agent (phone ke kaam)" };
+const PLANS = {
+  Basic: { features: ["chat"], apps: "", chat: 30, live: 0, img: 5 },
+  Pro:   { features: ["chat", "live", "tools", "pdf"], apps: "whatsapp,youtube,chrome,camera,gallery,contacts,phone,messages", chat: 200, live: 30, img: 5 },
+  Full:  { features: FEATURES, apps: "*", chat: 300, live: 120, img: 10 },      // daily limits (owner has none)
+};
+
+async function getUser(env, id) {
+  if (!env.KV || !id) return null;
+  return JSON.parse((await env.KV.get("u:" + id)) || "null");
+}
+
+async function permFor(env, id, info) {
+  const cfg = env.KV ? JSON.parse((await env.KV.get("cfg")) || "{}") : {};
+  let u = await getUser(env, id);
+  if (!u) u = { plan: cfg.defaultPlan || "Full", first: new Date().toISOString() };
+  // Free KV allows only 1000 writes+lists a day: write only when something changed or 30 min passed
+  const changed = !u.last || Object.keys(info).some(k => (info[k] || "") !== (u[k] || ""))
+                  || Date.now() - Date.parse(u.last) > 1800000;
+  Object.assign(u, info);
+  if (changed) { u.last = new Date().toISOString();
+    if (env.KV && id) await env.KV.put("u:" + id, JSON.stringify(u)).catch(() => {}); }
+  const p = PLANS[u.plan] || PLANS.Full;
+  const features = u.features || p.features;
+  return {
+    plan: u.plan, features, apps: u.apps != null ? u.apps : p.apps,
+    chat_limit: u.chat != null ? u.chat : p.chat, live_limit: u.live != null ? u.live : p.live,
+    image_limit: u.img != null ? u.img : p.img,
+    blocked: !!u.blocked, note: u.note || "",
+    push: Math.max(Number(u.push || 0), Number(cfg.pushAll || 0)),
+  };
+}
+
+const PANEL = `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ShutUp plans</title>
+<style>body{margin:0;background:#0b0f19;color:#e8ecf5;font-family:system-ui,sans-serif;padding:14px}
+input,select,button{font-size:16px;border-radius:10px;border:1px solid #2b3550;background:#141b2b;color:#fff;padding:10px}
+button{background:#2563eb;border:0;font-weight:700}.u{background:#121a2a;border:1px solid #24304a;border-radius:14px;padding:12px;margin:10px 0}
+.f{display:inline-block;margin:4px 10px 4px 0}.m{color:#93a3c0;font-size:13px}h2{margin:6px 0}</style></head><body>
+<h2>ShutUp - users &amp; plans</h2>
+<div><input id="p" type="password" placeholder="Admin password"> <button onclick="load()">Kholo</button></div>
+<div id="cfg"></div><div id="list" class="m">Password daal kar Kholo dabayein.</div>
+<script>
+const F=${JSON.stringify(FEATURES)}, N=${JSON.stringify(FEATURE_NAMES)}, PL=${JSON.stringify(Object.keys(PLANS))};
+let P=""; try{P=localStorage.getItem("su_p")||""}catch(e){} document.getElementById("p").value=P;
+async function api(b){P=document.getElementById("p").value;const r=await fetch("/panel/api",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({pass:P},b))});if(r.status==403){alert("Ghalat password");throw 0}try{localStorage.setItem("su_p",P)}catch(e){}return r.json()}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+async function load(){const d=await api({action:"list"});
+ document.getElementById("cfg").innerHTML='<div class="u"><b>Naye users ka plan:</b> <select id="dp">'+PL.map(x=>'<option'+(x==d.cfg.defaultPlan?' selected':'')+'>'+x+'</option>').join("")+'</select> <button onclick="saveCfg()">Save</button> <button onclick="pushAll()" style="background:#16a34a">Sab ko update bhejo</button><div class="m">Basic = sirf chat. Pro = chat, Live, tools, PDF, kuch apps. Full = sab kuch. Roz ki had: Basic 30 sawal, Pro 200 sawal + 30 min Live, Full 300 sawal + 120 min Live (har user ke liye alag bhi badal sakte hain).</div></div>';
+ document.getElementById("list").innerHTML=d.users.length?"":"Abhi koi user nahi.";
+ for(const u of d.users){const pf=u.features||null;const el=document.createElement("div");el.className="u";
+  el.innerHTML='<div style="color:#ffd54a;font-weight:bold">'+(u.note?'Note: '+esc(u.note):'')+'</div><b>'+esc(u.name||"?")+'</b> <span class="m">'+esc(u.phone||"")+' | v'+esc(u.version||"")+' | '+esc((u.last||"").slice(0,16).replace("T"," "))+'</span><div class="m">ID: '+esc(u.id)+'</div>'+
+  '<div>Note: <input class="nt" style="width:70%" value="'+esc(u.note||"")+'" placeholder="jaise: Ali, Lahore"></div><div>Plan: <select class="pl">'+PL.map(x=>'<option'+(x==u.plan?' selected':'')+'>'+x+'</option>').join("")+'</select> <label class="f"><input type="checkbox" class="bl"'+(u.blocked?' checked':'')+'> Block</label></div>'+
+  '<div class="m">Features (khaali chhorein to plan wale):</div><div>'+F.map(f=>'<label class="f"><input type="checkbox" class="ft" value="'+f+'"'+(pf&&pf.includes(f)?' checked':'')+'> '+N[f]+'</label>').join("")+'</div>'+
+  '<div>Apps (comma se, * = sab): <input class="ap" style="width:95%" value="'+esc(u.apps==null?"":u.apps)+'" placeholder="plan wali"></div>'+
+  '<div>Roz ke sawal: <input class="ch" style="width:80px" value="'+esc(u.chat==null?"":u.chat)+'" placeholder="plan"> Live minute: <input class="lv" style="width:80px" value="'+esc(u.live==null?"":u.live)+'" placeholder="plan"></div>'+
+  '<div style="margin-top:8px"><button class="sv">Save</button> <button class="up" style="background:#16a34a">Update bhejo</button> <button class="dl" style="background:#b91c1c">Delete</button></div>';
+  el.querySelector(".sv").onclick=async()=>{const ft=[...el.querySelectorAll(".ft:checked")].map(x=>x.value);const num=v=>v.trim()===""?null:Number(v);
+   await api({action:"set",id:u.id,data:{note:el.querySelector(".nt").value.trim(),plan:el.querySelector(".pl").value,blocked:el.querySelector(".bl").checked,features:ft.length?ft:null,apps:el.querySelector(".ap").value.trim()===""?null:el.querySelector(".ap").value.trim(),chat:num(el.querySelector(".ch").value),live:num(el.querySelector(".lv").value)}});alert("Saved")};
+  el.querySelector(".up").onclick=async()=>{await api({action:"set",id:u.id,data:{push:Date.now()}});alert("Is user ko update bhej diya")};
+  el.querySelector(".dl").onclick=async()=>{if(confirm("Delete "+u.id+"?")){await api({action:"del",id:u.id});load()}};
+  document.getElementById("list").appendChild(el)}}
+async function pushAll(){if(confirm("Sab users ko update bhejein?")){await api({action:"pushall"});alert("Sab ko update bhej diya")}}
+async function saveCfg(){await api({action:"cfg",defaultPlan:document.getElementById("dp").value});alert("Saved")}
+</script></body></html>`;
+
+async function panelApi(req, env) {
+  const b = await req.json().catch(() => ({}));
+  // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
+  if (url.pathname === "/ban/config") return Response.json({ ok: true, config: (await get("config")) || {} });
+  // a reseller sends gold from the stock the owner gave them; every send is logged for the owner
+  if (url.pathname === "/ban/rsend") {
+    const rid = String(b.rid || ""), to = String(b.to || ""), n = Math.floor(+b.gold || 0);
+    const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
+    if (!to || n <= 0) return Response.json({ ok: false, error: "ID and gold needed" });
+    if (r.stock < n) return Response.json({ ok: false, error: "Not enough stock (" + r.stock + ")" });
+    r.stock -= n; r.sent = (r.sent || 0) + n;
+    await put("rs:" + rid, r);
+    const cur = +((await env.KV.get(K("gold:" + to))) || 0);
+    await env.KV.put(K("gold:" + to), String(cur + n));
+    const log = (await get("rlog")) || [];
+    await put("rlog", [{ rid, to, n, at: Date.now(), note: String(b.note || "").slice(0, 80) }, ...log].slice(0, 1000));
+    return Response.json({ ok: true, stock: r.stock });
+  }
+  // VIP reseller: gives a VIP / SVIP (30 days) from the VIP stock the owner gave them
+  if (url.pathname === "/ban/rvsend") {
+    const rid = String(b.rid || ""), to = String(b.to || "");
+    const kind = b.kind === "svip" ? "svip" : "vip", lv = Math.max(1, Math.min(8, +b.lv || 0));
+    const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    if (r.frozen) return Response.json({ ok: false, error: "This reseller is frozen by the owner" });
+    if (!to) return Response.json({ ok: false, error: "User ID needed" });
+    const key = kind + lv; r.vst = r.vst || {};
+    if ((r.vst[key] || 0) < 1) return Response.json({ ok: false, error: "No " + key.toUpperCase() + " left in your stock" });
+    r.vst[key] -= 1;
+    await put("rs:" + rid, r);
+    const old = (await get("vip:" + to)) || { vip: 0, svip: 0, until: 0 };
+    const now = Math.floor(Date.now() / 1000);
+    const until = Math.max(old.until || 0, now) + 30 * 86400;
+    await put("vip:" + to, { vip: kind === "vip" ? Math.max(lv, old.vip || 0) : (old.vip || 0), svip: kind === "svip" ? Math.max(lv, old.svip || 0) : (old.svip || 0), until, at: Date.now() });
+    const log = (await get("rlog")) || [];
+    await put("rlog", [{ rid, to, n: 0, vip: key, at: Date.now() }, ...log].slice(0, 1000));
+    return Response.json({ ok: true, vst: r.vst });
+  }
+  if (url.pathname === "/ban/rme") {      // reseller checks own stock + own last sends
+    const rid = String(b.rid || ""); const r = await get("rs:" + rid);
+    if (!r || r.pin !== String(b.pin || "")) return Response.json({ ok: false, error: "Wrong reseller ID or PIN" });
+    const log = ((await get("rlog")) || []).filter(x => x.rid === rid).slice(0, 50);
+    return Response.json({ ok: true, stock: r.stock, sent: r.sent || 0, frozen: !!r.frozen, vst: r.vst || {}, log });
+  }
+  if (!env.ADMIN_PASS || b.pass !== env.ADMIN_PASS) return new Response("no", { status: 403 });
+  if (!env.KV) return Response.json({ cfg: {}, users: [], error: "KV binding missing" });
+  if (b.action === "list") {
+    const cfg = JSON.parse((await env.KV.get("cfg")) || "{}");
+    const users = [];
+    let cur;
+    do {
+      const l = await env.KV.list({ prefix: "u:", cursor: cur });
+      for (const k of l.keys) {
+        const u = JSON.parse((await env.KV.get(k.name)) || "{}");
+        u.id = k.name.slice(2);
+        users.push(u);
+      }
+      cur = l.list_complete ? null : l.cursor;
+    } while (cur);
+    users.sort((a, c) => (c.last || "").localeCompare(a.last || ""));
+    return Response.json({ cfg, users });
+  }
+  if (b.action === "set" && b.id) {
+    const u = (await getUser(env, b.id)) || {};
+    Object.assign(u, b.data || {});
+    await env.KV.put("u:" + b.id, JSON.stringify(u));
+    return Response.json({ ok: true });
+  }
+  if (b.action === "del" && b.id) { await env.KV.delete("u:" + b.id); return Response.json({ ok: true }); }
+  if (b.action === "pushall") {          // send the newest update to every phone
+    const cfg = JSON.parse((await env.KV.get("cfg")) || "{}");
+    cfg.pushAll = Date.now();
+    await env.KV.put("cfg", JSON.stringify(cfg));
+    return Response.json({ ok: true });
+  }
+  if (b.action === "cfg") {
+    const old = JSON.parse((await env.KV.get("cfg")) || "{}");
+    await env.KV.put("cfg", JSON.stringify(Object.assign(old, { defaultPlan: b.defaultPlan || "Full" })));
+    return Response.json({ ok: true });
+  }
+  return Response.json({ ok: false });
+}
+
+
+// ---------------------------------------------------------------- websites made in ShutUp
+const SITE_MAX = 900000;
+function slugOk(s) { return /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(s || ""); }
+async function siteSave(req, env, origin) {
+  const b = await req.json().catch(() => ({}));
+  const id = String(b.id || ""), html = String(b.html || "");
+  let slug = String(b.slug || "").toLowerCase();
+  if (!id || !html) return Response.json({ ok: false, error: "khali website" });
+  if (html.length > SITE_MAX) return Response.json({ ok: false, error: "website bohat bari hai" });
+  if (!slugOk(slug)) slug = "site-" + Date.now().toString(36);
+  const blocked = await env.KV.get("siteblock:" + id);
+  if (blocked) return Response.json({ ok: false, error: "blocked" });
+  let meta = JSON.parse((await env.KV.get("sitemeta:" + slug)) || "null");
+  if (meta && meta.id !== id) {                 // name taken by another phone -> new name
+    slug = (slug.slice(0, 32) + "-" + Math.random().toString(36).slice(2, 6));
+    meta = null;
+  }
+  const mine = JSON.parse((await env.KV.get("sites:" + id)) || "[]");
+  if (!mine.includes(slug)) {
+    if (mine.length >= 20) return Response.json({ ok: false, error: "20 websites ki had poori" });
+    mine.push(slug);
+    await env.KV.put("sites:" + id, JSON.stringify(mine));
+  }
+  await env.KV.put("site:" + slug, html);
+  await env.KV.put("sitemeta:" + slug, JSON.stringify({ id, title: String(b.title || slug).slice(0, 80),
+                                                       t: Date.now() }));
+  return Response.json({ ok: true, slug, url: origin + "/s/" + slug });
+}
+async function imgSave(req, env, origin) {
+  const b = await req.json().catch(() => ({}));
+  const id = String(b.id || ""), data = String(b.data || "");
+  if (!id || !data) return Response.json({ ok: false, error: "khali picture" });
+  if (data.length > 2000000) return Response.json({ ok: false, error: "picture bohat bari" });
+  const name = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  await env.KV.put("img:" + name, bin.buffer, { metadata: { id } });
+  return Response.json({ ok: true, url: origin + "/img/" + name + ".jpg" });
+}
+async function siteRoutes(req, env, url) {
+  const p = url.pathname, origin = url.origin;
+  if (p === "/site/save" && req.method === "POST") return siteSave(req, env, origin);
+  if (p === "/site/img" && req.method === "POST") return imgSave(req, env, origin);
+  if (p.startsWith("/s/")) {
+    const slug = p.slice(3).replace(/\/+$/, "").toLowerCase();
+    const html = slugOk(slug) ? await env.KV.get("site:" + slug) : null;
+    if (!html) return new Response("Website nahi mili", { status: 404 });
+    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8",
+                                           "cache-control": "public, max-age=60" } });
+  }
+  if (p.startsWith("/img/")) {
+    const name = p.slice(5).replace(/\.jpg$/, "");
+    const v = await env.KV.get("img:" + name, "arrayBuffer");
+    if (!v) return new Response("", { status: 404 });
+    return new Response(v, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=604800" } });
+  }
+  if (p === "/robots.txt")
+    return new Response("User-agent: *\nAllow: /s/\nAllow: /img/\nDisallow: /panel\nSitemap: " + origin + "/sitemap.xml\n");
+  if (p === "/sitemap.xml") {
+    const l = await env.KV.list({ prefix: "sitemeta:" });
+    const urls = l.keys.map(k => "<url><loc>" + origin + "/s/" + k.name.slice(9) + "</loc></url>").join("");
+    return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                        + urls + "</urlset>", { headers: { "content-type": "application/xml" } });
+  }
+  return null;
+}
+
+// ---- VIBE WORLD login (Google or phone number) through the same Firebase project as Second ----
+//   /vibe/login?c=CODE   page: Google button + phone OTP (Firebase web)
+//   POST /vibe/login/done {c, idToken, vuid}  server checks the token with Firebase, links the account
+//   /vibe/login/get?c=CODE   the app picks up {uid, name} once (then it is deleted)
+// Needs: shutup.hness028.workers.dev in Firebase > Authentication > Settings > Authorized domains.
+const FB = { apiKey: "AIzaSyCeH-8ieLWai0EPxoS_K6TAjg3WWSUZ3Tc", authDomain: "second-641ea.firebaseapp.com",
+             projectId: "second-641ea" };
+const VLOGIN_HTML = (code) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIBE WORLD login</title><style>
+body{margin:0;font-family:system-ui;background:linear-gradient(160deg,#ff9a3c,#ff5e3a 45%,#7a1f0e);color:#fff;min-height:100vh;
+display:flex;align-items:center;justify-content:center}.c{width:88%;max-width:380px;text-align:center}
+h1{font-size:34px;margin:0 0 4px}p{opacity:.85;margin:0 0 22px}
+button,input{width:100%;box-sizing:border-box;border:0;border-radius:28px;padding:15px;font-size:17px;margin:7px 0}
+button{font-weight:800;cursor:pointer}.g{background:#fff;color:#333}.p{background:#2b1408;color:#ffd27a}
+input{background:#fff3e6;color:#222;text-align:center}#msg{min-height:22px;margin-top:10px;font-weight:700}
+.hid{display:none}</style></head><body><div class="c">
+<h1>VIBE WORLD</h1><p>Login to keep your ID on every phone</p>
+<button class="g" id="gbtn">Continue with Google</button>
+<div style="margin:14px 0;opacity:.8">or with your phone number</div>
+<input id="ph" type="tel" placeholder="+92 300 1234567"><div id="rc"></div>
+<button class="p" id="sbtn">Send code</button>
+<div id="otp" class="hid"><input id="code" type="number" placeholder="6-digit code"><button class="p" id="vbtn">Verify</button></div>
+<div id="msg"></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+const C=${JSON.stringify(code)};const VU=new URLSearchParams(location.search).get("u")||"";
+firebase.initializeApp(${JSON.stringify(FB)});const auth=firebase.auth();
+const msg=t=>document.getElementById("msg").textContent=t;
+async function done(user){msg("Linking your ID...");const t=await user.getIdToken();
+ const r=await fetch("/vibe/login/done",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({c:C,idToken:t,vuid:VU})});
+ const j=await r.json();msg(j.ok?"Done! Go back to VIBE WORLD.":"Error: "+(j.error||"try again"));}
+document.getElementById("gbtn").onclick=async()=>{try{const r=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());await done(r.user);}
+ catch(e){msg(e.message)}};
+let conf=null;window.rv=new firebase.auth.RecaptchaVerifier("rc",{size:"invisible"});
+document.getElementById("sbtn").onclick=async()=>{try{conf=await auth.signInWithPhoneNumber(document.getElementById("ph").value.trim(),window.rv);
+ document.getElementById("otp").classList.remove("hid");msg("Code sent");}catch(e){msg(e.message)}};
+document.getElementById("vbtn").onclick=async()=>{try{const r=await conf.confirm(document.getElementById("code").value.trim());await done(r.user);}
+ catch(e){msg(e.message)}};
+</script></body></html>`;
+
+async function vibeLogin(req, env, url) {
+  const p = url.pathname;
+  const okCode = c => /^[A-Za-z0-9]{8,40}$/.test(c || "");
+  if (p === "/vibe/login") {
+    const c = url.searchParams.get("c") || "";
+    if (!okCode(c)) return new Response("bad code", { status: 400 });
+    return new Response(VLOGIN_HTML(c), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  }
+  if (p === "/vibe/login/done" && req.method === "POST") {
+    if (!env.KV) return Response.json({ ok: false, error: "KV missing" });
+    const b = await req.json().catch(() => ({}));
+    if (!okCode(b.c) || !b.idToken) return Response.json({ ok: false, error: "bad request" });
+    const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + FB.apiKey, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: b.idToken }) });
+    const j = await r.json().catch(() => ({}));
+    const u = (j.users || [])[0];
+    if (!u || !u.localId) return Response.json({ ok: false, error: "login not valid" });
+    const key = "vacct:" + u.localId;
+    let vuid = await env.KV.get(key);
+    if (!vuid) { vuid = String(b.vuid || "").replace(/\D/g, "").slice(0, 12); if (vuid) await env.KV.put(key, vuid).catch(() => {}); }
+    const name = (u.displayName || "").slice(0, 30);
+    const val = JSON.stringify({ uid: vuid || "", name, acct: u.localId, how: u.phoneNumber ? "phone" : "google" });
+    try { await env.KV.put("vlog:" + b.c, val, { expirationTtl: 900 }); }
+    catch (e) { return Response.json({ ok: false, error: "server storage full for today (KV limit) - try again later" }); }
+    return Response.json({ ok: true });
+  }
+  if (p === "/vibe/login/get") {
+    const c = url.searchParams.get("c") || "";
+    if (!okCode(c) || !env.KV) return Response.json({ ok: false });
+    const v = await env.KV.get("vlog:" + c).catch(() => null);
+    if (!v) return Response.json({ ok: false, wait: true }, { headers: { "cache-control": "no-store" } });
+    await env.KV.delete("vlog:" + c).catch(() => {});
+    return Response.json(Object.assign({ ok: true }, JSON.parse(v)), { headers: { "cache-control": "no-store" } });
+  }
+  return null;
+}
+
+// owner settings saved from SHUT UP Control (/ban/setconfig, app "second")
+async function ownerCfg(env) {
+  try { return JSON.parse(await env.KV.get("ban:second:config") || "null") || {}; } catch (e) { return {}; }
+}
+
+// ---- Second (voice + live app): its repo is private too, same idea ----
+//   /second          -> download page,  /second/apk -> newest APK (most phones),
+//   /second/old      -> APK for old 32-bit phones,  /second/version -> newest build number
+// Token: secret SECOND_TOKEN (fine-grained, repo Second-, Contents: Read). Falls back to GH_TOKEN.
+const SECOND_REPO = "hness028-blip/Second-app";   // public repo: Second + Control builds
+const MEHFIL_REPO = "hness028-blip/Second-";       // old private repo: Mehfil (paused) builds stay here
+async function secondRoutes(env, url) {
+  const tok = env.SECOND_TOKEN || env.GH_TOKEN;
+  if (!tok) return new Response("SECOND_TOKEN secret missing", { status: 500 });
+  const rl = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=40", null, tok);
+  if (!rl.ok) return new Response("GitHub " + rl.status, { status: 502 });
+  const rel = (await rl.json()).find(x => (x.tag_name || "").startsWith("build-"));
+  if (!rel) return new Response("Second is still building - try again in a few minutes", { headers: { "content-type": "text/plain" } });
+  const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
+  if (url.pathname === "/second/version") return new Response(build, { headers: { "cache-control": "no-store" } });
+  // newest build + how many minutes ago it was published (apps wait a little so a burst of builds is one update)
+  if (url.pathname === "/second/version2") {
+    const age = Math.floor((Date.now() - Date.parse(rel.published_at || rel.created_at || 0)) / 60000);
+    // older app builds show the update box when age >= 8: only let them when the owner SENT this build
+    // from SHUT UP Control (config.updateSecond), so phones are not asked again and again
+    const cfg = await ownerCfg(env);
+    const sent = +(cfg.updateSecond || 0) >= (+build || 0);
+    return Response.json({ build: +build || 0, age: sent ? age : 0, sent }, { headers: { "cache-control": "no-store" } });
+  }
+  if (url.pathname === "/second/apk" || url.pathname === "/second/old") {
+    const old = url.pathname === "/second/old";
+    const names = (rel.assets || []).map(a => a.name);
+    const name = old && names.includes("Second-old-phones.apk") ? "Second-old-phones.apk" : "Second.apk";
+    const r = await asset(env, rel, name, SECOND_REPO, tok);
+    return new Response(r.body, { headers: {
+      "content-type": "application/vnd.android.package-archive",
+      "content-disposition": 'attachment; filename="Second-build-' + build + (old ? "-old" : "") + '.apk"',
+      "cache-control": "no-store" } });
+  }
+  const sizeOf = n => { const a = (rel.assets || []).find(x => x.name === n); return a ? Math.round(a.size / 1048576) + " MB" : ""; };
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Second - Voice & Live</title><style>body{margin:0;font-family:system-ui;background:radial-gradient(circle at top,#5b2a86,#0b0a12);color:#fff;
+min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}.c{padding:28px;max-width:360px}
+h1{font-size:34px;margin:0 0 6px;background:linear-gradient(90deg,#ffd45e,#ff4fa3);-webkit-background-clip:text;color:transparent}
+a.b{display:block;margin:18px 0 8px;padding:16px;border-radius:30px;background:linear-gradient(90deg,#ff4fa3,#7b3cff);color:#fff;
+font-weight:800;font-size:18px;text-decoration:none}a.s{color:#bbb;font-size:13px}p{color:#ccc;font-size:14px}</style></head>
+<body><div class="c"><h1>Second</h1><p>Voice rooms, live video, gifts and games</p>
+<a class="b" href="/second/apk?b=${build}">Download Second</a><p>Build ${build} &middot; ${sizeOf("Second.apk")}</p>
+<a class="s" href="/second/old?b=${build}">Old phone? Download this one</a>
+<p style="margin-top:22px">After download: open the file and tap Install. If asked, allow "Install unknown apps" for your browser.
+Then sign in with Google.</p></div></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
+// ---- Mehfil (the new VIBE app, built from the same Second- repo, releases tagged mehfil-N) ----
+//   /mehfil -> download page, /mehfil/apk -> newest APK, /mehfil/old -> old 32-bit phones
+async function mehfilRoutes(env, url) {
+  const tok = env.SECOND_TOKEN || env.GH_TOKEN;
+  if (!tok) return new Response("SECOND_TOKEN secret missing", { status: 500 });
+  const r0 = await gh(env, "/repos/" + MEHFIL_REPO + "/releases?per_page=40", null, tok);
+  if (!r0.ok) return new Response("GitHub " + r0.status, { status: 502 });
+  const rel = (await r0.json()).find(x => (x.tag_name || "").startsWith("mehfil-"));
+  if (!rel) return new Response("Mehfil is still building - try again in a few minutes", { headers: { "content-type": "text/plain" } });
+  const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
+  if (url.pathname === "/mehfil/version") return new Response(build, { headers: { "cache-control": "no-store" } });
+  if (url.pathname === "/mehfil/apk" || url.pathname === "/mehfil/old") {
+    const old = url.pathname === "/mehfil/old";
+    const names = (rel.assets || []).map(a => a.name);
+    const name = old && names.includes("Mehfil-old-phones.apk") ? "Mehfil-old-phones.apk" : "Mehfil.apk";
+    const r = await asset(env, rel, name, MEHFIL_REPO, tok);
+    return new Response(r.body, { headers: {
+      "content-type": "application/vnd.android.package-archive",
+      "content-disposition": 'attachment; filename="Mehfil-build-' + build + (old ? "-old" : "") + '.apk"',
+      "cache-control": "no-store" } });
+  }
+  const sizeOf = n => { const a = (rel.assets || []).find(x => x.name === n); return a ? Math.round(a.size / 1048576) + " MB" : ""; };
+  const mehfilSent = Math.min(+build || 0, +((await ownerCfg(env)).updateMehfil || 0));
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mehfil - Voice rooms</title><style>body{margin:0;font-family:system-ui;background:radial-gradient(circle at top,#16564f,#071f1d);color:#fff;
+min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}.c{padding:28px;max-width:360px}
+h1{font-size:38px;margin:0 0 6px;background:linear-gradient(90deg,#ffd45e,#3fe0c8);-webkit-background-clip:text;color:transparent}
+a.b{display:block;margin:18px 0 8px;padding:16px;border-radius:30px;background:linear-gradient(90deg,#14a99a,#f5c04a);color:#fff;
+font-weight:800;font-size:18px;text-decoration:none}a.s{color:#bbb;font-size:13px}p{color:#cde;font-size:14px}</style></head>
+<body><!-- Build ${mehfilSent} --><div class="c"><h1>Mehfil</h1><p>Voice rooms, gifts and games</p>
+<a class="b" href="/mehfil/apk?b=${build}">Download Mehfil</a><p>Build ${build} &middot; ${sizeOf("Mehfil.apk")}</p>
+<a class="s" href="/mehfil/old?b=${build}">Old phone? Download this one</a>
+<p style="margin-top:22px">After download: open the file and tap Install. If asked, allow "Install unknown apps" for your browser.</p></div></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
+// ---- SHUT UP Control (owner's own app, releases tagged control-N): /control/apk -> newest APK ----
+async function controlRoutes(env, url) {
+  const tok = env.SECOND_TOKEN || env.GH_TOKEN;
+  if (!tok) return new Response("SECOND_TOKEN secret missing", { status: 500 });
+  const r0 = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=60", null, tok);
+  if (!r0.ok) return new Response("GitHub " + r0.status, { status: 502 });
+  const rel = (await r0.json()).find(x => (x.tag_name || "").startsWith("control-"));
+  if (!rel) return new Response("Control is still building - try again in a few minutes", { headers: { "content-type": "text/plain" } });
+  const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
+  if (url.pathname === "/control/version") return new Response(build, { headers: { "cache-control": "no-store" } });
+  const r = await asset(env, rel, "Control.apk", SECOND_REPO, tok);
+  return new Response(r.body, { headers: {
+    "content-type": "application/vnd.android.package-archive",
+    "content-disposition": 'attachment; filename="SHUTUP-Control-build-' + build + '.apk"',
+    "cache-control": "no-store" } });
+}
+
+// ---- Device / ID bans for the voice apps (Second, VIBE WORLD) - needs KV ----
+//   POST /ban/seen {app,dev,id,name,model}  -> app reports itself; answer {blocked, why}
+//   POST /ban/set  {pass,app,dev|id,on,devices}  -> owner bans/unbans a phone or an ID
+//   POST /ban/list {pass,app,id?}  -> devices of an ID, or the newest phones
+async function banRoutes(req, env, url) {
+  const j = async () => { try { return await req.json(); } catch (e) { return {}; } };
+  const b = await j();
+  const app = String(b.app || "second").replace(/[^a-z0-9]/gi, "").slice(0, 20);
+  const K = (k) => "ban:" + app + ":" + k;
+  const get = async (k) => { try { return JSON.parse(await env.KV.get(K(k)) || "null"); } catch (e) { return null; } };
+  const put = (k, v) => env.KV.put(K(k), JSON.stringify(v));
+  if (url.pathname === "/ban/seen") {
+    const dev = String(b.dev || "").slice(0, 80), id = String(b.id || "").slice(0, 20);
+    if (!dev) return Response.json({ blocked: false });
+    // free KV allows only ~1000 writes a day: write only when something changed or every 6 hours
+    const d = (await get("dev:" + dev)) || { ids: [] };
+    const before = JSON.stringify([d.ids, d.name, d.model, d.lastId]);
+    if (id && !d.ids.includes(id)) d.ids = [id, ...d.ids].slice(0, 20);
+    d.name = String(b.name || d.name || "").slice(0, 40); d.model = String(b.model || d.model || "").slice(0, 60);
+    d.lastId = id;
+    const changed = before !== JSON.stringify([d.ids, d.name, d.model, d.lastId]);
+    if (changed || Date.now() - (d.last || 0) > 6 * 3600 * 1000) {
+      d.last = Date.now();
+      await put("dev:" + dev, d).catch(() => {});
+      const recent = (await get("recent")) || [];
+      if (recent[0] !== dev) await put("recent", [dev, ...recent.filter(v => v !== dev)].slice(0, 200)).catch(() => {});
+    }
+    if (id && changed) {
+      const x = (await get("id:" + id)) || [];
+      if (!x.includes(dev)) await put("id:" + id, [dev, ...x].slice(0, 20)).catch(() => {});
+    }
+    if (await env.KV.get(K("bandev:" + dev))) return Response.json({ blocked: true, why: "This phone is blocked" });
+    if (id && await env.KV.get(K("banid:" + id))) return Response.json({ blocked: true, why: "This ID is blocked" });
+    const grant = id ? await get("vip:" + id) : null;     // VIP / SVIP the owner gave this ID
+    const role = id ? ((await env.KV.get(K("role:" + id))) || "") : "";   // staff power the owner gave
+    let gold = 0;                                          // gold the owner / a reseller sent; handed over once
+    if (id) {
+      gold = +((await env.KV.get(K("gold:" + id))) || 0);
+      if (gold !== 0) await env.KV.delete(K("gold:" + id)).catch(() => {});
+    }
+    return Response.json({ blocked: false, grant: grant || null, role, gold });
+  }
+  // a user asks to become a host; the owner sees the list in the Owner Panel
+  if (url.pathname === "/ban/hostapply") {
+    const id = String(b.id || "").slice(0, 20);
+    if (!id) return Response.json({ ok: false });
+    const all = (await get("hostreq")) || [];
+    const row = { id, name: String(b.name || "").slice(0, 40), note: String(b.note || "").slice(0, 200), at: Date.now() };
+    await put("hostreq", [row, ...all.filter(r => r.id !== id)].slice(0, 300));
+    return Response.json({ ok: true });
+  }
+  // room kicks with a time (1 day ... permanent); set by whoever may kick in the app, checked on joining
+  if (url.pathname === "/ban/rkick") {
+    const room = String(b.room || "").slice(0, 60), uid = String(b.uid || "").slice(0, 80);
+    if (!room || !uid) return Response.json({ ok: false });
+    if (b.remove) { await env.KV.delete(K("rk:" + room + ":" + uid)); return Response.json({ ok: true }); }
+    const until = +b.until || 0;                       // 0 = permanent
+    await put("rk:" + room + ":" + uid, { until, by: String(b.by || "").slice(0, 40), at: Date.now() });
+    return Response.json({ ok: true });
+  }
+  if (url.pathname === "/ban/rcheck") {
+    const k = await get("rk:" + String(b.room || "") + ":" + String(b.uid || ""));
+    const now = Date.now();
+    const out = !!k && (k.until === 0 || k.until > now);
+    return Response.json({ kicked: out, until: k ? k.until : null, by: k ? k.by : "" });
+  }
+  if (!env.ADMIN_PASS || b.pass !== env.ADMIN_PASS) return Response.json({ ok: false, error: "Wrong owner password" }, { status: 403 });
+  if (url.pathname === "/ban/set") {
+    const on = b.on !== false;
+    const devs = [];
+    if (b.dev) devs.push(String(b.dev));
+    if (b.id) {
+      if (on) await env.KV.put(K("banid:" + b.id), "1"); else await env.KV.delete(K("banid:" + b.id));
+      if (b.devices) devs.push(...((await get("id:" + b.id)) || []));
+    }
+    for (const d of devs) { if (on) await env.KV.put(K("bandev:" + d), "1"); else await env.KV.delete(K("bandev:" + d)); }
+    return Response.json({ ok: true, devices: devs.length });
+  }
+  if (url.pathname === "/ban/role") {       // owner gives a staff power to an ID ("" = remove)
+    const id = String(b.id || ""), role = String(b.role || "").slice(0, 20);
+    if (!id) return Response.json({ ok: false, error: "No ID" });
+    if (role) await env.KV.put(K("role:" + id), role); else await env.KV.delete(K("role:" + id));
+    const all = (await get("staff")) || {};
+    if (role) all[id] = role; else delete all[id];
+    await put("staff", all);
+    return Response.json({ ok: true });
+  }
+  if (url.pathname === "/ban/hostlist") {
+    if (b.done) { const all = (await get("hostreq")) || []; await put("hostreq", all.filter(r => r.id !== String(b.done))); }
+    return Response.json({ ok: true, list: (await get("hostreq")) || [] });
+  }
+  if (url.pathname === "/ban/gold") {       // owner sends gold to an ID; the app picks it up on its next check
+    const id = String(b.id || ""), n = Math.max(-1e9, Math.min(1e9, Math.floor(+b.gold || 0)));
+    if (!id || !n) return Response.json({ ok: false, error: "ID and gold needed" });
+    const cur = +((await env.KV.get(K("gold:" + id))) || 0);
+    await env.KV.put(K("gold:" + id), String(cur + n));
+    const log = (await get("goldlog")) || [];
+    await put("goldlog", [{ id, n, at: Date.now() }, ...log].slice(0, 300));
+    return Response.json({ ok: true, pending: cur + n });
+  }
+  if (url.pathname === "/ban/setconfig") {   // owner changes app settings (merged)
+    const cur = (await get("config")) || {};
+    const next = Object.assign(cur, b.config || {});
+    await put("config", next);
+    return Response.json({ ok: true, config: next });
+  }
+  // resellers: owner gives stock (or takes it back with a minus), sets PIN, freezes
+  if (url.pathname === "/ban/rstock") {
+    const rid = String(b.rid || ""); if (!rid) return Response.json({ ok: false, error: "No reseller ID" });
+    const r = (await get("rs:" + rid)) || { stock: 0, sent: 0, pin: "", frozen: false, given: 0 };
+    if (b.pin) r.pin = String(b.pin).slice(0, 12);
+    if (typeof b.frozen === "boolean") r.frozen = b.frozen;
+    const add = Math.floor(+b.add || 0);
+    if (add) { r.stock = Math.max(0, r.stock + add); r.given = (r.given || 0) + add; }
+    await put("rs:" + rid, r);
+    const all = (await get("rlist")) || [];
+    if (!all.includes(rid)) await put("rlist", [rid, ...all]);
+    const olog = (await get("olog")) || [];
+    if (add || typeof b.frozen === "boolean") await put("olog", [{ rid, add, frozen: b.frozen, at: Date.now() }, ...olog].slice(0, 500));
+    return Response.json({ ok: true, reseller: r });
+  }
+  // owner gives a reseller VIP / SVIP stock (how many of each level they can hand out; minus = take back)
+  if (url.pathname === "/ban/rvstock") {
+    const rid = String(b.rid || ""); if (!rid) return Response.json({ ok: false, error: "No reseller ID" });
+    const kind = b.kind === "svip" ? "svip" : "vip", lv = Math.max(1, Math.min(8, +b.lv || 0)), add = Math.floor(+b.add || 0);
+    const r = (await get("rs:" + rid)) || { stock: 0, sent: 0, pin: "", frozen: false, given: 0 };
+    if (b.pin) r.pin = String(b.pin).slice(0, 12);
+    r.vst = r.vst || {};
+    r.vst[kind + lv] = Math.max(0, (r.vst[kind + lv] || 0) + add);
+    await put("rs:" + rid, r);
+    const all = (await get("rlist")) || [];
+    if (!all.includes(rid)) await put("rlist", [rid, ...all]);
+    return Response.json({ ok: true, vst: r.vst, hasPin: !!r.pin });
+  }
+  if (url.pathname === "/ban/rall") {      // all resellers + full send log + gold log
+    const out = [];
+    for (const rid of (await get("rlist")) || []) { const r = await get("rs:" + rid); if (r) out.push({ rid, stock: r.stock, sent: r.sent || 0, given: r.given || 0, frozen: !!r.frozen, hasPin: !!r.pin }); }
+    return Response.json({ ok: true, resellers: out, log: ((await get("rlog")) || []).slice(0, 300), goldlog: ((await get("goldlog")) || []).slice(0, 200) });
+  }
+  // salaries: owner writes what each staff member / host should get and marks it paid
+  if (url.pathname === "/ban/salary") {
+    const all = (await get("salary")) || [];
+    if (b.del) { await put("salary", all.filter(x => x.k !== b.del)); return Response.json({ ok: true }); }
+    if (b.paid) { for (const x of all) if (x.k === b.paid) { x.paid = true; x.paidAt = Date.now(); } await put("salary", all); return Response.json({ ok: true }); }
+    if (b.id) {
+      all.unshift({ k: String(Date.now()), id: String(b.id), usd: +b.usd || 0, gold: Math.floor(+b.gold || 0), note: String(b.note || "").slice(0, 120), at: Date.now(), paid: false });
+      await put("salary", all.slice(0, 1000));
+    }
+    return Response.json({ ok: true, list: all });
+  }
+  if (url.pathname === "/ban/staff") return Response.json({ ok: true, staff: (await get("staff")) || {} });
+  if (url.pathname === "/ban/vip") {        // owner gives VIP / SVIP to an ID for some days (0 = remove)
+    const id = String(b.id || "");
+    if (!id) return Response.json({ ok: false, error: "No ID" });
+    const vip = Math.max(0, Math.min(8, +b.vip || 0)), svip = Math.max(0, Math.min(8, +b.svip || 0));
+    const days = Math.max(1, Math.min(3650, +b.days || 30));
+    if (!vip && !svip) { await env.KV.delete(K("vip:" + id)); return Response.json({ ok: true, removed: true }); }
+    const until = Math.floor(Date.now() / 1000) + days * 86400;
+    await put("vip:" + id, { vip, svip, until, at: Date.now() });
+    return Response.json({ ok: true, until });
+  }
+  if (url.pathname === "/ban/list") {
+    const list = b.id ? ((await get("id:" + b.id)) || []) : ((await get("recent")) || []).slice(0, 60);
+    const out = [];
+    for (const dev of list) {
+      const d = (await get("dev:" + dev)) || {};
+      out.push({ dev, ids: d.ids || [], name: d.name || "", model: d.model || "", last: d.last || 0,
+                 blocked: !!(await env.KV.get(K("bandev:" + dev))) });
+    }
+    const idBlocked = b.id ? !!(await env.KV.get(K("banid:" + b.id))) : false;
+    return Response.json({ ok: true, devices: out, idBlocked });
+  }
+  return new Response("not found", { status: 404 });
+}
+
+
+async function healthRoute(env) {
+  const out = [];
+  const ago = (t) => { const m = Math.floor((Date.now() - Date.parse(t || 0)) / 60000); return m < 60 ? m + " min pehle" : m < 1440 ? Math.floor(m / 60) + " ghante pehle" : Math.floor(m / 1440) + " din pehle"; };
+  const tok = env.SECOND_TOKEN || env.GH_TOKEN;
+  try {
+    const r = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=40", null, tok);
+    const rels = r.ok ? await r.json() : [];
+    const pick = (f) => rels.find(f);
+    const sec = pick(x => /^\d|^build|^v?\d/.test(x.tag_name || "") && !(x.tag_name || "").startsWith("mehfil-") && !(x.tag_name || "").startsWith("control-"));
+    const meh = pick(x => (x.tag_name || "").startsWith("mehfil-"));
+    const ctl = pick(x => (x.tag_name || "").startsWith("control-"));
+    out.push("Second ka naya build: " + (sec ? sec.tag_name + " (" + ago(sec.published_at) + ")" : "nahi mila"));
+    out.push("Mehfil ka naya build: " + (meh ? meh.tag_name + " (" + ago(meh.published_at) + ")" : "nahi mila"));
+    out.push("Control ka naya build: " + (ctl ? ctl.tag_name + " (" + ago(ctl.published_at) + ")" : "nahi mila"));
+  } catch (e) { out.push("GitHub se builds ka pata nahi chala: " + e.message); }
+  try {
+    const r = await gh(env, "/repos/" + SECOND_REPO + "/actions/runs?per_page=3", null, tok);
+    if (r.ok) {
+      const j = await r.json();
+      const runs = (j.workflow_runs || []).map(x => (x.name || "build") + ": " + (x.conclusion || x.status));
+      out.push("Aakhri builds ka haal: " + runs.join(", "));
+      if ((j.workflow_runs || []).some(x => x.conclusion === "startup_failure"))
+        out.push("MASLA: GitHub builds shuru hi nahi ho rahe - GitHub Billing mein payment ya Actions budget check karo.");
+    }
+  } catch (e) {}
+  if (env.KV) {
+    try { await env.KV.put("health:ping", String(Date.now())); out.push("Coins/ban server (KV): theek, likh pa raha hai."); }
+    catch (e) { out.push("MASLA: Coins/ban server likh nahi pa raha (" + e.message + ") - Cloudflare free plan ki roz ki had shayad poori, raat 7 baje (Toronto) reset."); }
+    try {
+      const cfg = JSON.parse((await env.KV.get("ban:second:config")) || "{}");
+      out.push("Update jo aapne sab ko bheja: Second " + (cfg.updateSecond || 0) + ", Mehfil " + (cfg.updateMehfil || 0) + (cfg.maintenance ? " | MAINTENANCE ON" : ""));
+    } catch (e) {}
+  }
+  for (const [n, u] of [["Awaaz server", "https://voicechat.hness028.workers.dev/"], ["AI server", "https://second-ai.hness028.workers.dev/"]]) {
+    try { const t0 = Date.now(); const r = await fetch(u); out.push(n + ": " + (r.status < 500 ? "chal raha" : "MASLA HTTP " + r.status) + " (" + (Date.now() - t0) + "ms)"); }
+    catch (e) { out.push(n + ": MASLA - " + e.message); }
+  }
+  return new Response(out.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    try {
+      if (env.KV) { const sr = await siteRoutes(req, env, url); if (sr) return sr; }
+      if (url.pathname === "/panel") return new Response(PANEL, { headers: { "content-type": "text/html; charset=utf-8" } });
+      if (url.pathname === "/panel/api" && req.method === "POST") { try { return await panelApi(req, env); }
+        catch (e) { return Response.json({ cfg: {}, users: [], error: "server: " + e.message }); } }
+      if (url.pathname === "/perm") {
+        const q = url.searchParams;
+        const p = await permFor(env, q.get("id") || "", { name: q.get("name") || "", phone: q.get("phone") || "",
+                                                          version: q.get("v") || "" });
+        return Response.json(p, { headers: { "cache-control": "no-store" } });
+      }
+      if (url.pathname === "/owner") {          // owner check for the app's hidden owner mode
+        const p = url.searchParams.get("pass") || "";
+        const ok = !!env.ADMIN_PASS && p === env.ADMIN_PASS;
+        return new Response(ok ? "ok" : "no", { status: ok ? 200 : 403 });
+      }
+      if (url.pathname === "/key") {
+        const id = url.searchParams.get("id") || "";
+        const block = (env.BLOCK || "").split(",").map(s => s.trim()).filter(Boolean);
+        if (env.KEY_OFF || !env.GEMINI_KEY || (id && block.includes(id)))
+          return new Response("", { status: 403 });
+        return new Response(env.GEMINI_KEY, { headers: { "cache-control": "no-store" } });
+      }
+      if (url.pathname.startsWith("/ban/") && req.method === "POST") {
+        if (!env.KV) return Response.json({ blocked: false, error: "KV missing" });
+        // a failed write (e.g. Cloudflare's free daily KV write limit) comes back as a readable message
+        try { return await banRoutes(req, env, url); }
+        catch (e) {
+          const m = String(e && e.message || e);
+          const lim = /limit|quota|exceeded/i.test(m);
+          return Response.json({ ok: false, blocked: false, error: lim
+            ? "Server daily write limit reached (Cloudflare free plan) - resets at 00:00 UTC, or upgrade Workers Paid ($5/month)"
+            : "Server error: " + m });
+        }
+      }
+      if (url.pathname.startsWith("/vibe/login")) {
+        try { const vl = await vibeLogin(req, env, url); if (vl) return vl; }
+        catch (e) { return Response.json({ ok: false, error: "login server: " + e.message }); }
+      }
+      if (url.pathname === "/vibe" || url.pathname === "/vibe/") {        // VIBE WORLD: short download page
+        return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIBE WORLD</title><style>body{margin:0;font-family:system-ui;background:radial-gradient(circle at top,#7b3cff,#120824);color:#fff;
+min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}.c{padding:28px;max-width:360px}
+h1{font-size:34px;margin:0 0 6px;background:linear-gradient(90deg,#ff4fa3,#ffd45e);-webkit-background-clip:text;color:transparent}
+a.b{display:block;margin:18px 0 8px;padding:16px;border-radius:30px;background:linear-gradient(90deg,#ff4fa3,#7b3cff);color:#fff;
+font-weight:800;font-size:18px;text-decoration:none}p{color:#ccc;font-size:14px}</style></head>
+<body><div class="c"><h1>VIBE WORLD</h1><p>Voice rooms, gifts and games</p><a class="b" href="/vibe/apk">Download VIBE WORLD</a>
+<p>After download: open the file and tap Install. If asked, allow "Install unknown apps" for your browser.</p></div></body></html>`,
+          { headers: { "content-type": "text/html; charset=utf-8" } });
+      }
+      if (url.pathname === "/vibe/apk")       // always the newest VIBE WORLD build (public repo)
+        return Response.redirect("https://github.com/hness028-blip/Voice-chat-app/releases/latest/download/VoiceChat.apk", 302);
+      // plain-words status of Second / Mehfil / Control for the ShutUp assistant (and anyone checking)
+      if (url.pathname === "/health") return await healthRoute(env);
+      if (url.pathname === "/second" || url.pathname.startsWith("/second/")) return await secondRoutes(env, url);
+      if (url.pathname === "/mehfil" || url.pathname.startsWith("/mehfil/")) return await mehfilRoutes(env, url);
+      if (url.pathname === "/control" || url.pathname.startsWith("/control/")) return await controlRoutes(env, url);
+      if (!env.GH_TOKEN) return new Response("GH_TOKEN secret missing", { status: 500 });
+      const rel = await latest(env);
+      const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
+      if (url.pathname === "/version") {
+        const uid = url.searchParams.get("uid") || "";
+        const hold = (env.HOLD || "").split(",").map(s => s.trim()).filter(Boolean);
+        if (uid && hold.includes(uid)) return new Response("0");
+        return new Response(build, { headers: { "cache-control": "no-store" } });
+      }
+      if (url.pathname === "/apk" || url.pathname === "/" + APK_NAME) {
+        const r = await asset(env, rel, APK_NAME);
+        return new Response(r.body, {
+          headers: {
+            "content-type": "application/vnd.android.package-archive",
+            "content-disposition": 'attachment; filename="ShutUp-build-' + build + '.apk"',
+            "cache-control": "no-store",
+          },
+        });
+      }
+      const date = (rel.published_at || "").slice(0, 10);
+      return new Response(page(build, date), { headers: { "content-type": "text/html; charset=utf-8" } });
+    } catch (e) {
+      return new Response("Download server error: " + e.message, { status: 502 });
+    }
+  },
+};
