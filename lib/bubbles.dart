@@ -128,7 +128,8 @@ class _VipBubbleState extends State<VipBubble> with SingleTickerProviderStateMix
       padding: EdgeInsets.fromLTRB(11, 6, l.crown ? 24 : 11, 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(tier > 0 ? 16 : 14),
-        gradient: LinearGradient(colors: l.colors),
+        // a little see-through so the room background shows through every bubble (owner asked)
+        gradient: LinearGradient(colors: [for (final c in l.colors) c.withValues(alpha: c.a * 0.72)]),
         border: tier > 0 ? Border.all(color: l.border, width: tier > 10 ? 1.6 : 1) : null,
         boxShadow: l.glow > 0 ? [BoxShadow(color: l.border.withValues(alpha: 0.45), blurRadius: l.glow)] : null,
       ),
