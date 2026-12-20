@@ -81,6 +81,7 @@ class Me {
   static int get svipNow => isOwner ? 8 : ((svip > 0 && svipUntil > nowSec()) ? svip : 0);
 
   static bool owned(String key) {
+    if (isOwner) return true; // the app owner: every store item is his, free, forever
     final w = vipWave.indexOf(key);
     if (w >= 0 && vipNow >= w + 1) return true; // VIP mic wave, yours while you have that VIP
     return (bag[key] ?? 0) > nowSec();

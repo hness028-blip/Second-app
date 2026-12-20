@@ -1509,7 +1509,15 @@ class _StorePageState extends State<StorePage> {
           // Mehfil's store shows its items in its own order and colours (never the same shelf as Second)
           for (final it in (kVibe ? items.reversed : items))
             InkWell(
-              onTap: () => rent(it, slot),
+              // already mine: one tap = Use / take off (no buying again); not mine: rent sheet
+              onTap: () {
+                if (!Me.owned(it.key)) return rent(it, slot);
+                final on = wearing(it.key, slot);
+                equip(on ? '' : it.key, slot);
+                Me.save();
+                setState(() {});
+                toast(context, on ? '${it.name} taken off' : 'Now using ${it.name}');
+              },
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 padding: const EdgeInsets.all(6),
@@ -1542,11 +1550,22 @@ class _StorePageState extends State<StorePage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  Text(Me.owned(it.key) ? (Me.isOwner || Me.daysLeft(it.key) <= 0 ? 'Yours - Forever' : '${Me.daysLeft(it.key)} days left') : '${fmt(it.perDay)}/day',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: Me.owned(it.key) ? kTeal : const Color(0xFFFFA62B),
-                          fontWeight: FontWeight.w800)),
+                  if (Me.owned(it.key))
+                    // mine: a Use / In use button instead of days
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        color: wearing(it.key, slot) ? kTeal : Colors.transparent,
+                        border: Border.all(color: kTeal, width: 1.4),
+                      ),
+                      child: Text(wearing(it.key, slot) ? 'In use' : 'Use',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: wearing(it.key, slot) ? Colors.black : kTeal)),
+                    )
+                  else
+                    Text('${fmt(it.perDay)}/day',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFFFFA62B), fontWeight: FontWeight.w800)),
                   ]),
                   // play button: see the item's animation before buying
                   Positioned(
@@ -1609,7 +1628,7 @@ class _StorePageState extends State<StorePage> {
 
   Widget _bubbleCard(BubbleSkin b) {
     final own = b.price == 0 || Me.owned('bub_${b.id}');
-    final locked = (b.vip > 0 && Me.vipNow < b.vip && Me.svipNow == 0) || (b.svip > 0 && Me.svipNow < b.svip);
+    final locked = !Me.isOwner && ((b.vip > 0 && Me.vipNow < b.vip && Me.svipNow == 0) || (b.svip > 0 && Me.svipNow < b.svip));
     final inUse = Me.bubble == b.id;
     final price = b.price * kCoinX;
     return GestureDetector(
@@ -1918,6 +1937,15 @@ class _StorePageState extends State<StorePage> {
         ]);
   }
 }
+
+/// is this item the one I wear now in that slot
+bool wearing(String key, String slot) =>
+    (slot == 'car' && Me.car == key) ||
+    (slot == 'frame' && Me.frame == key) ||
+    (slot == 'seat' && Me.seat == key) ||
+    (slot == 'wave' && Me.wave == key) ||
+    (slot == 'badge' && Me.badge == key) ||
+    (slot == 'plate' && Me.plate == key);
 
 void equip(String key, String slot) {
   // taking off the car / frame = 'none': the free VIP/SVIP car or frame never comes back by itself
