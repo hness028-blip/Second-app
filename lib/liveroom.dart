@@ -652,7 +652,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           }
         }
         // room owner / admin locked my mic: force it off, my own button can't open it
-        final lk = seats.any((x) => x != null && x['uid'] == myUid && x['lockMute'] == true);
+        // my mic is locked by a boss: on my seat, or a timed / permanent room mute that follows me to any seat
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final rm = ((info['mutes'] as Map?) ?? const {})[myUid];
+        final roomMuted = rm is Map && (((rm['until'] as num?) ?? 0) == 0 || ((rm['until'] as num?) ?? 0) > nowMs);
+        final lk = !Me.isOwner && (roomMuted || seats.any((x) => x != null && x['uid'] == myUid && x['lockMute'] == true &&
+            (((x['muteUntil'] as num?) ?? 0) == 0 || ((x['muteUntil'] as num?) ?? 0) > nowMs)));
         if (lk && !_lockMuted) {
           _lockMuted = true;
           muted = true;
@@ -2128,11 +2133,39 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 toast(context, 'Only ${_rankName(by)} (or higher) can open this mic');
                 return;
               }
-              seatsCol.doc('$i').update({'lockMute': on, if (on) 'muted': true, 'lockBy': on ? _myRank : 0, if (!on) 'micOff': false}).catchError((_) {});
-              _say('text', on ? 'turned ${d['name']}\'s mic permanently off' : 'allowed ${d['name']} to talk again');
+              final u = (d['uid'] ?? '').toString();
+              if (!on) {
+                seatsCol.doc('$i').update({'lockMute': false, 'lockBy': 0, 'micOff': false}).catchError((_) {});
+                room.update({'mutes.$u': FieldValue.delete()}).catchError((_) {});
+                _say('text', 'allowed ${d['name']} to talk again');
+                return;
+              }
+              // how long: 10 min, 1 hour, 1 day, 1 week, 1 month or for ever (follows them to any seat in this room)
+              showModalBottomSheet(
+                context: context,
+                backgroundColor: kCard,
+                builder: (c) => SafeArea(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(padding: const EdgeInsets.all(12), child: Text('Mic off for ${d['name']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                    for (final o in const [['10 minutes', 10], ['1 hour', 60], ['1 day', 1440], ['1 week', 10080], ['1 month', 43200], ['Permanent', 0]])
+                      ListTile(
+                        leading: const Icon(Icons.mic_off_rounded, color: Color(0xFFFF6B6B)),
+                        title: Text(o[0] as String),
+                        onTap: () {
+                          Navigator.pop(c);
+                          final mins = o[1] as int;
+                          final until = mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000;
+                          seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _myRank, 'muteUntil': until}).catchError((_) {});
+                          room.update({'mutes.$u': {'until': until, 'by': _myRank}}).catchError((_) {});
+                          _say('text', 'turned ${d['name']}\'s mic off ${mins == 0 ? 'permanently' : 'for ${o[0]}'}');
+                        },
+                      ),
+                  ]),
+                ),
+              );
             },
             icon: Icon(d['lockMute'] == true ? Icons.mic_rounded : Icons.mic_off_rounded, color: const Color(0xFFFF6B6B)),
-            label: Text(d['lockMute'] == true ? 'Turn mic back on' : 'Mic permanently off'),
+            label: Text(d['lockMute'] == true ? 'Turn mic back on' : 'Mic off (pick how long)'),
           ),
         ),
       // move this person to another mic (or swap): app owner anyone, others only people below them
