@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'ownerplus.dart' show logMod;
 import 'roomplus.dart' show kRoleOrder;
 import 'state.dart';
 import 'ui.dart';
@@ -31,6 +32,25 @@ class Restrict {
       final s = await Cloud.db.collection('restrict').doc(u).get();
       r = s.data() ?? {};
     } catch (_) {}
+    // the app owner reset my name / picture (once per reset)
+    final p0 = await SharedPreferences.getInstance();
+    for (final k in const ['resetName', 'resetDp']) {
+      final at = r[k];
+      if (at is num && at.toInt() > (p0.getInt('seen_$k') ?? 0)) {
+        p0.setInt('seen_$k', at.toInt());
+        if (k == 'resetName') {
+          Me.name = 'User${Me.shownId}';
+          Cloud.saveProfile();
+        }
+        if (k == 'resetDp') {
+          Me.thumb = '';
+          Me.photo = '';
+        }
+        try {
+          await Me.save();
+        } catch (_) {}
+      }
+    }
     // DP banned: my picture is taken off (everyone sees the plain letter) until the ban ends
     if (on('dp') && (Me.thumb.isNotEmpty || Me.photo.isNotEmpty)) {
       Me.thumb = '';
@@ -92,6 +112,7 @@ Future<void> ownerWarn(BuildContext context, String uid, String name) async {
   if (ok != true || ctl.text.trim().isEmpty) return;
   try {
     await Cloud.db.collection('restrict').doc(uid).set({'warn': ctl.text.trim(), 'warnAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+    logMod('warned (${ctl.text.trim()})', {'name': name});
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Warning sent to $name')));
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e')));
@@ -129,6 +150,17 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
     builder: (c) => SafeArea(
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(padding: const EdgeInsets.all(12), child: Text('Owner tools - $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+        for (final rs in const [['resetName', 'Reset their name now', Icons.text_fields_rounded], ['resetDp', 'Remove their picture now', Icons.hide_image_rounded]])
+          ListTile(
+            leading: Icon(rs[2] as IconData, color: const Color(0xFFFF6B6B)),
+            title: Text(rs[1] as String),
+            onTap: () {
+              Navigator.pop(c);
+              Cloud.db.collection('restrict').doc(uid).set({rs[0] as String: DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true)).catchError((_) {});
+              logMod(rs[1] as String, {'name': name});
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${rs[1]} - done for $name (within a minute)')));
+            },
+          ),
         ListTile(
           leading: const Icon(Icons.report_rounded, color: Color(0xFFFFC93C)),
           title: const Text('Send official warning (pops up on their phone)'),
@@ -164,6 +196,7 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
                 await Cloud.db.collection('restrict').doc(uid).set({
                   k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 60000),
                 }, SetOptions(merge: true));
+                logMod(pick == 0 ? 'allowed again: ${it[1]}' : '${it[1]} (${pick < 0 ? 'permanent' : '$pick min'})', {'name': name});
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       content: Text(pick == 0 ? '${it[1]}: removed for $name' : '${it[1]}: done for $name (${pick < 0 ? 'permanent' : (pick < 60 ? '$pick min' : pick < 1440 ? '${pick ~/ 60} hour(s)' : '${pick ~/ 1440} day(s)')})')));

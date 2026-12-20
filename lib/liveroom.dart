@@ -46,6 +46,7 @@ import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
 import 'social.dart';
 import 'broadcast.dart' show ownerAnnounce;
+import 'ownerplus.dart' show logMod, goldRain;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
 import 'state.dart';
@@ -1098,6 +1099,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           room.update({'pinned': on}).catchError((_) {});
           toast(context, on ? 'This room now stays on top of Home for everyone' : 'Room unpinned');
         }, state: info['pinned'] == true ? 'ON' : 'OFF'),
+      if (Me.isOwner)
+        MenuItem('Gold rain (gold to everyone here)', Icons.savings_rounded, const [Color(0xFFFFC93C), Color(0xFFB8860B)], () => goldRain(context, room)),
       if (Me.isOwner)
         MenuItem('Kick everyone out', Icons.exit_to_app_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
           room.update({'kickAll': FieldValue.serverTimestamp()}).catchError((_) {});
@@ -2423,6 +2426,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _myRank, 'muteUntil': until}).catchError((_) {});
                           room.update({'mutes.$u': {'until': until, 'by': _myRank}}).catchError((_) {});
                           _say('text', 'turned ${d['name']}\'s mic off ${mins == 0 ? 'permanently' : 'for ${o[0]}'}');
+                          logMod('mic off (${o[0]})', d, room: widget.roomId);
                         },
                       ),
                   ]),
@@ -2455,6 +2459,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               Navigator.pop(context);
               seatsCol.doc('$i').delete();
               _say('text', 'removed ${d['name']} from the mic');
+              logMod('took off mic', d, room: widget.roomId);
             },
             icon: const Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFFF6B6B)),
             label: const Text('Remove from mic'),
@@ -2508,6 +2513,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (list.contains(u)) {
         await room.update({key: FieldValue.arrayRemove([u])});
         _say('text', '${d['name']} is no longer $what');
+        logMod('removed $what', d, room: widget.roomId);
       } else {
         if (list.length >= max) {
           toast(context, 'Most $max ${what.toLowerCase()}s in a room');
@@ -2515,6 +2521,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
         await room.update({key: FieldValue.arrayUnion([u]), '$names.$u': d['name'] ?? ''});
         _say('text', '${d['name']} is now $what');
+        logMod('made $what', d, room: widget.roomId);
       }
     } catch (e) {
       if (mounted) toast(context, 'Not saved: $e');
@@ -2549,6 +2556,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 room.update({'kicks.${d['uid']}': until}).catchError((_) {});
                 Guard.post('/ban/rkick', {'room': widget.roomId, 'uid': d['uid'], 'until': until, 'by': Me.name})
                     .catchError((_) => <String, dynamic>{});
+                logMod('kicked out (${o[0]})', d, room: widget.roomId);
                 _say('kick', 'kicked ${d['name']} out of the room (${o[0]})',
                     {'target': d['uid'], 'tname': d['name'] ?? '', 'until': until});
               },

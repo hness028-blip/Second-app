@@ -22,6 +22,7 @@ import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
+import 'ownerplus.dart' show reportUser, logMod;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'ownertools.dart' show ownerStopSheet;
@@ -680,6 +681,11 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 Navigator.pop(c);
                 Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: d)));
               }),
+              if (id.isNotEmpty && id != Me.shownId && id != '143')
+                _btn(c, Icons.flag_rounded, 'Report', () {
+                  Navigator.pop(c);
+                  reportUser(context, d);
+                }),
               if (id.isNotEmpty)
                 _btn(c, Icons.share_rounded, 'Share ID', () {
                   Navigator.pop(c);
@@ -747,6 +753,30 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     icon: const Icon(Icons.workspace_premium_rounded, color: Colors.white),
                     label: Text('Give VIP / SVIP to $name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                     onPressed: () => _giveVipFromCard(context, id, name),
+                  ),
+                ),
+              ),
+            // owner: close this ID AND every phone it used (a new ID on that phone won't work either)
+            if (id.isNotEmpty && id != Me.shownId && Me.isOwner)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3A0000)),
+                    icon: const Icon(Icons.phonelink_lock_rounded, color: Colors.white),
+                    label: Text('Ban ID + phone of $name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () async {
+                      final p = await SharedPreferences.getInstance();
+                      final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
+                      if (pass.isEmpty) {
+                        if (context.mounted) toast(context, 'Open Owner Panel once and put your password');
+                        return;
+                      }
+                      final r = await Guard.post('/ban/set', {'pass': pass, 'id': id, 'devices': true, 'on': true});
+                      logMod('banned ID + phone', d);
+                      if (context.mounted) toast(context, r['ok'] == true ? '$name and all their phones are banned' : 'Not done: ${r['error'] ?? 'error'}');
+                    },
                   ),
                 ),
               ),
