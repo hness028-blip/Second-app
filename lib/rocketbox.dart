@@ -416,7 +416,14 @@ class _ChestOpenDialogState extends State<ChestOpenDialog> with SingleTickerProv
                         child: Column(children: [
                           pic('assets/${widget.picture}.png', 120),
                           const SizedBox(height: 6),
-                          GoldText(widget.title, size: 18),
+                          // long prize lists (Dragon King Ride + Royal Rocket Ride + SVIP8 frame) wrap on lines, never cut
+                          SizedBox(
+                            width: 290,
+                            child: Text(widget.title.replaceAll(' + ', '\n+ '),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFFFFD45E), height: 1.25,
+                                    shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
+                          ),
                           Text('${widget.days} day${widget.days > 1 ? 's' : ''} - in your Bag', style: const TextStyle(color: Colors.white70)),
                         ]),
                       ),
@@ -447,7 +454,11 @@ class _Rays extends CustomPainter {
         ..lineTo(o.dx + cos(a - 0.09) * s.width * 0.6, o.dy + sin(a - 0.09) * s.width * 0.6)
         ..lineTo(o.dx + cos(a + 0.09) * s.width * 0.6, o.dy + sin(a + 0.09) * s.width * 0.6)
         ..close();
-      canvas.drawPath(p, Paint()..color = Color.lerp(kGold, c, (i % 2) * 0.5)!.withOpacity(0.28 * k));
+      // soft rays fading out (they looked like flat boxes)
+      final col = Color.lerp(kGold, c, (i % 2) * 0.5)!;
+      canvas.drawPath(p, Paint()
+        ..shader = RadialGradient(colors: [col.withOpacity(0.55 * k), col.withOpacity(0)])
+            .createShader(Rect.fromCircle(center: o, radius: s.width * 0.5)));
     }
   }
 
