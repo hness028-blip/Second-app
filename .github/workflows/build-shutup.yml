@@ -68,19 +68,23 @@ jobs:
       - name: Build APK
         run: yes | buildozer -v android debug
 
-      - name: Sign APK with the AFFI key (same key every build)
+      - name: Sign APK with the fixed key (same key every build, so updates install on top)
         env:
           KS: ${{ secrets.AFFI_DEBUG_KEYSTORE }}
+          KS_PASS: ${{ secrets.KS_PASS }}
         run: |
           AS=$(ls ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
           if [ -n "$KS" ]; then
             echo "$KS" | base64 -d > /tmp/affi.keystore
-            for f in bin/*.apk; do
-              "$AS" sign --ks /tmp/affi.keystore --ks-pass pass:android \
-                --ks-key-alias androiddebugkey --key-pass pass:android "$f"
-            done
-            rm -f /tmp/affi.keystore
+          else
+            # no old ShutUp key here: use the repo's own fixed key (keys/sign.enc, same one every build)
+            openssl enc -d -aes-256-cbc -pbkdf2 -in ../keys/sign.enc -out /tmp/affi.keystore -pass env:KS_PASS
           fi
+          for f in bin/*.apk; do
+            "$AS" sign --ks /tmp/affi.keystore --ks-pass pass:android \
+              --ks-key-alias androiddebugkey --key-pass pass:android "$f"
+          done
+          rm -f /tmp/affi.keystore
 
       - name: Show APK signing key (to check updates install on top)
         run: |
