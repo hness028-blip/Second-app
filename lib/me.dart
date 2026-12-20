@@ -22,7 +22,8 @@ import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
-import 'ownerplus.dart' show LiveDashboardPage, ReportsPage, ModLogPage;
+import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage;
+import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -762,6 +763,8 @@ class _MeTabState extends State<MeTab> {
       [Icons.home_outlined, 'Family', const FamilyPage()],
       [Icons.favorite_border_rounded, 'CP', const CpPage()],
       [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
+      [Icons.timer_rounded, 'My mic time (today, days, target)', const MicTimePage()],
+      [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()],
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
       [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
@@ -2352,6 +2355,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Name, picture, backgrounds, font'),
             row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
+            row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
+                sub: 'Who sent how many diamonds to whom - mark paid'),
             row('Live dashboard', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveDashboardPage())),
                 sub: 'How many people are online and which rooms are full right now'),
             row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),

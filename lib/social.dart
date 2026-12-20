@@ -22,7 +22,8 @@ import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
-import 'ownerplus.dart' show reportUser, logMod;
+import 'ownerpro.dart' show reportUser, logMod;
+import 'salary.dart' show MicTimePage;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'ownertools.dart' show ownerStopSheet;
@@ -777,6 +778,19 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                       logMod('banned ID + phone', d);
                       if (context.mounted) toast(context, r['ok'] == true ? '$name and all their phones are banned' : 'Not done: ${r['error'] ?? 'error'}');
                     },
+                  ),
+                ),
+              ),
+            // owner: anyone's mic time
+            if (id.isNotEmpty && Me.isOwner && (d['uid'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.timer_rounded),
+                    label: Text('Mic time of $name'),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MicTimePage(uid: (d['uid'] ?? '').toString(), title: 'Mic time - $name'))),
                   ),
                 ),
               ),

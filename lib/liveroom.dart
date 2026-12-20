@@ -46,7 +46,8 @@ import 'svga.dart' show ZipAnim;
 import 'rtc.dart';
 import 'social.dart';
 import 'broadcast.dart' show ownerAnnounce;
-import 'ownerplus.dart' show logMod, goldRain;
+import 'ownerpro.dart' show logMod, goldRain;
+import 'salary.dart' show addMicMinute;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
 import 'state.dart';
@@ -800,6 +801,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     var hbN = 0;
     _hb = Timer.periodic(const Duration(seconds: 15), (_) {
       if (++hbN % 4 == 0) here();
+      if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
       if (hbN % 2 == 0) _inRoomMark();
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
       final m = mySeat;

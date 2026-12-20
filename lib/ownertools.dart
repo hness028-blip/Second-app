@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
-import 'ownerplus.dart' show logMod;
+import 'ownerpro.dart' show logMod;
 import 'roomplus.dart' show kRoleOrder;
 import 'state.dart';
 import 'ui.dart';
