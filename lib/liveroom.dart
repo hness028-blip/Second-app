@@ -428,10 +428,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               Clipboard.setData(ClipboardData(text: (m['text'] ?? '').toString()));
               toast(context, 'Message copied');
             }),
-          if (m['type'] == 'text' && (m['sid'] ?? '').toString() != Me.shownId)
+          if ((m['sid'] ?? '').toString().isNotEmpty && (m['sid'] ?? '').toString() != Me.shownId)
             ListTile(leading: const Icon(Icons.reply_rounded, color: kGold), title: const Text('Reply'), onTap: () {
               Navigator.pop(c);
-              _reply(m);
+              setState(() => _reply(m));
             }),
           ListTile(leading: const Icon(Icons.alternate_email_rounded, color: kGold), title: const Text('Mention'), onTap: () {
             Navigator.pop(c);

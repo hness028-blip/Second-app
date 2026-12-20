@@ -360,11 +360,38 @@ class _DmPageState extends State<DmPage> {
   Map<String, String>? _replyTo;
   Widget _bubble(Map<String, dynamic> m) => GestureDetector(
         // long-press = copy the message
+        // long-press = Copy or Reply
         onLongPress: () {
           final t = (m['text'] ?? '').toString();
-          if (t.isEmpty || m['type'] == 'image') return;
-          Clipboard.setData(ClipboardData(text: t));
-          toast(context, 'Message copied');
+          showModalBottomSheet(
+            context: context,
+            backgroundColor: kCard,
+            builder: (c) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (t.isNotEmpty && m['type'] != 'image')
+                  ListTile(
+                    leading: const Icon(Icons.copy_rounded, color: kGold),
+                    title: const Text('Copy'),
+                    onTap: () {
+                      Navigator.pop(c);
+                      Clipboard.setData(ClipboardData(text: t));
+                      toast(context, 'Message copied');
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.reply_rounded, color: kGold),
+                  title: const Text('Reply'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    setState(() => _replyTo = {
+                          'name': m['from'] == Me.shownId ? Me.name : widget.name,
+                          'text': m['type'] == 'image' ? '[picture]' : (t.length > 80 ? '${t.substring(0, 80)}...' : t),
+                        });
+                  },
+                ),
+              ]),
+            ),
+          );
         },
         // swipe left / right = reply (raw finger moves, any message)
         child: SwipeReply(

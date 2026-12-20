@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
+import 'liveroom.dart' show LiveRoomPage;
+import 'main.dart' show LiveViewPage;
 import 'ownertools.dart' show ownerStopSheet, ownerWarn;
 import 'state.dart';
 import 'flavor.dart';
@@ -188,8 +190,34 @@ class _LiveDashboardPageState extends State<LiveDashboardPage> {
                   ListTile(
                     leading: CircleAvatar(backgroundColor: kGold, child: Text('${r.$3}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
                     title: Text(r.$2),
-                    subtitle: Text('Room ${r.$1}', style: const TextStyle(color: kSub)),
+                    subtitle: const Text('Tap to go in', style: TextStyle(color: kSub)),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: r.$1))),
                   ),
+                // live video broadcasts going on right now
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 18, 16, 6),
+                  child: Text('LIVE BROADCASTS NOW', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                ),
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: Cloud.db.collection('lives').orderBy('startedAt', descending: true).limit(40).snapshots(),
+                  builder: (_, s) {
+                    final l = s.data?.docs ?? const [];
+                    if (l.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('No live broadcast right now', style: TextStyle(color: kSub)));
+                    return Column(children: [
+                      for (final d in l)
+                        ListTile(
+                          leading: const Icon(Icons.videocam_rounded, color: Color(0xFFFF5A5A)),
+                          title: Text('${d.data()['name'] ?? ''}  (ID ${d.data()['shortId'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text('${d.data()['viewers'] ?? 0} watching', style: const TextStyle(color: kSub)),
+                          onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => LiveViewPage(
+                                      host: (d.data()['name'] ?? '').toString(), channel: (d.data()['channel'] ?? '').toString(), liveId: d.id))),
+                        ),
+                    ]);
+                  },
+                ),
               ]),
       );
 }
