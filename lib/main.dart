@@ -539,10 +539,11 @@ class _HomePageState extends State<HomePage> {
       bottomNavigationBar: !kVibe
           // Second: his orange palace bar art with his gold 3D icons
           ? SizedBox(
-              height: 78 + MediaQuery.of(context).padding.bottom,
+              // a little smaller than before (he liked the curve, wanted it slimmer)
+              height: 64 + MediaQuery.of(context).padding.bottom,
               child: Stack(children: [
                 Positioned.fill(child: Image.asset('assets/home_bar.png', fit: BoxFit.fill, gaplessPlayback: true)),
-                Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom, height: 66, child: _navRow()),
+                Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom, height: 56, child: _navRow()),
               ]),
             )
           : _lightBar
@@ -640,7 +641,7 @@ class _HomePageState extends State<HomePage> {
             Opacity(
               opacity: on ? 1 : 0.75,
               child: Image.asset('assets/${const {0: 'nav_home', 1: 'nav_live', 3: 'nav_msg', 4: 'nav_me'}[i] ?? 'nav_games'}.png',
-                  width: on ? 34 : 28, height: on ? 34 : 28, gaplessPlayback: true),
+                  width: on ? 30 : 25, height: on ? 30 : 25, gaplessPlayback: true),
             )
           else
           on
