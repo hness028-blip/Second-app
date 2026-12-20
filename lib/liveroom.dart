@@ -477,10 +477,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final done = <int>{};
     for (final e in byName.entries) {
       final d = seats[e.value]!;
-      final cp = (d['cp'] ?? '').toString();
-      if (!cp.contains('|')) continue;
-      final j = byName[cp.split('|').first];
-      if (j == null || j == e.value || done.contains(j) || done.contains(e.value)) continue;
+      // every CP this person has (not only the first one): the first partner sitting here is linked
+      final all = [...((d['cps'] as List?) ?? const []).map((x) => x.toString()), (d['cp'] ?? '').toString()];
+      var cp = '';
+      int? j;
+      for (final c in all) {
+        if (!c.contains('|')) continue;
+        final k = byName[c.split('|').first];
+        if (k != null && k != e.value) {
+          cp = c;
+          j = k;
+          break;
+        }
+      }
+      if (j == null || done.contains(j) || done.contains(e.value)) continue;
       done..add(j)..add(e.value);
       final u1 = (d['uid'] ?? '').toString(), u2 = (seats[j]?['uid'] ?? '').toString();
       final key = u1.compareTo(u2) < 0 ? '${u1}_$u2' : '${u2}_$u1';

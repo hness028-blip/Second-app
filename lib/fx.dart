@@ -367,6 +367,7 @@ Map<String, dynamic> myTags() => {
       'bb': Me.bubble, // my chat bubble skin
       'flv': myFamLevel(),
       'cp': Me.cps.isEmpty ? '' : '${Me.cps.keys.first}|${Me.cps.values.first}',
+      'cps': [for (final e in Me.cps.entries) '${e.key}|${e.value}'], // every CP (brother, sister ... too)
     };
 
 String _mySeatSkin() {
