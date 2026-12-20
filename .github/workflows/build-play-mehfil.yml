@@ -83,7 +83,7 @@ jobs:
 
       - name: Build app bundle
         run: |
-          flutter build appbundle --release --build-number=${{ env.BN }} --build-name=1.0.${{ env.BN }} --dart-define=BUILD=${{ env.BN }} --dart-define=APP=vibe --dart-define=PLAY=1
+          flutter build appbundle --release --target-platform android-arm,android-arm64 --build-number=${{ env.BN }} --build-name=1.0.${{ env.BN }} --dart-define=BUILD=${{ env.BN }} --dart-define=APP=vibe --dart-define=PLAY=1
           cp build/app/outputs/bundle/release/app-release.aab Mehfil.aab
           ls -la Mehfil.aab
 
