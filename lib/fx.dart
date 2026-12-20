@@ -1080,7 +1080,7 @@ class _StripPainter extends CustomPainter {
     final r = Offset.zero & s;
     // glow behind (stronger higher up)
     canvas.drawPath(p, Paint()
-      ..color = c[4].withValues(alpha: ((0.2 + t * 0.06) * (0.75 + 0.25 * sin(v * pi * 2 * (1 + t * 0.6)))).clamp(0.0, 1.0))
+      ..color = c[4].withValues(alpha: t <= 2 ? 0.12 : ((0.2 + t * 0.06) * (0.75 + 0.25 * sin(v * pi * 2 * (1 + t * 0.6)))).clamp(0.0, 1.0))
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.0 + t * 1.8));
     canvas.drawPath(p, Paint()..shader = LinearGradient(colors: [c[0], c[1], c[2]], stops: const [0, 0.55, 1]).createShader(r));
     canvas.save();
@@ -1106,9 +1106,9 @@ class _StripPainter extends CustomPainter {
       canvas.drawPath(fire, Paint()..shader = LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [c[4], c[4].withValues(alpha: 0)]).createShader(r));
     }
     // light sweeping across: higher level = more sweeps, faster and brighter
-    final sweeps = 1.5 + t * 0.9;
+    final sweeps = t <= 2 ? 1.0 : 1.5 + t * 0.9; // first strips: basic, one slow light
     final sx = (v * sweeps % 1.0 * 1.4 - 0.2) * s.width;
-    final bright = (0.22 + t * 0.05).clamp(0.0, 0.7);
+    final bright = t <= 2 ? 0.14 : (0.22 + t * 0.05).clamp(0.0, 0.7);
     canvas.drawRect(r, Paint()
       ..shader = LinearGradient(colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: bright), Colors.white.withValues(alpha: 0)])
           .createShader(Rect.fromLTWH(sx - 30 - t * 4, 0, 60 + t * 8, s.height)));
