@@ -22,14 +22,14 @@ _Look _look(int tier) {
   if (tier <= 0) return const _Look([Color(0x55000000), Color(0x55000000)], Colors.transparent, 0, false, false, false);
   final svip = tier > 10;
   final lv = (svip ? tier - 10 : tier).clamp(1, 8);
-  // same colours as the cards on the Me page: VIP = purple (like the VIP card), SVIP = royal blue
-  // (like the SVIP card); every level a little richer and brighter, gold edge like the cards
+  // VIP and SVIP bubbles are purple (like the VIP card / SVIP badge); SVIP deeper + gold crown; every level a little richer and brighter, gold edge like the cards
   final t = (lv - 1) / 7; // 0 at level 1 .. 1 at level 8
   final cols = svip
       ? [
-          Color.lerp(const Color(0xFF1B3463), const Color(0xFF2D5BB8), t)!,
-          Color.lerp(const Color(0xFF23407A), const Color(0xFF3A6FE0), t)!,
-          Color.lerp(const Color(0xFF111F3D), const Color(0xFF162E66), t)!,
+          // SVIP: the purple of the SVIP badge, deeper and richer than VIP, with gold edge + crown
+          Color.lerp(const Color(0xFF3A1270), const Color(0xFF6A1FC0), t)!,
+          Color.lerp(const Color(0xFF5B1F9E), const Color(0xFF9A3BE0), t)!,
+          Color.lerp(const Color(0xFF1E0838), const Color(0xFF3A0E6E), t)!,
         ].map((c) => c.withValues(alpha: 0.93)).toList()
       : [
           Color.lerp(const Color(0xFF2A1450), const Color(0xFF5B23B0), t)!,

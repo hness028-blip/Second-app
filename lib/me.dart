@@ -1542,7 +1542,7 @@ class _StorePageState extends State<StorePage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  Text(Me.owned(it.key) ? '${Me.daysLeft(it.key)} days left' : '${fmt(it.perDay)}/day',
+                  Text(Me.owned(it.key) ? (Me.isOwner || Me.daysLeft(it.key) <= 0 ? 'Yours - Forever' : '${Me.daysLeft(it.key)} days left') : '${fmt(it.perDay)}/day',
                       style: TextStyle(
                           fontSize: 12,
                           color: Me.owned(it.key) ? kTeal : const Color(0xFFFFA62B),
