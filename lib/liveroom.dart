@@ -901,6 +901,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// who can undo a "mic permanently off": room owner / app owner 3, supervisor 2, admin 1
   int get _myRank => iOwn ? 3 : (((info['sups'] as List?) ?? const []).contains(myUid) ? 2 : (((info['admins'] as List?) ?? const []).contains(myUid) ? 1 : 0));
+  /// room rank of anyone: room owner 3, supervisor 2, admin 1, normal 0 (the app owner is above all)
+  int _rankOfUid(String u) => u == (info['ownerId'] ?? '').toString()
+      ? 3
+      : (((info['sups'] as List?) ?? const []).contains(u) ? 2 : (((info['admins'] as List?) ?? const []).contains(u) ? 1 : 0));
   static String _rankName(int r) => r >= 3 ? 'the room owner' : (r == 2 ? 'a supervisor' : 'an admin');
 
   // room supervisor (Sup) / super admin: gets the owner's room settings too
@@ -1935,7 +1939,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             label: Text(d['lockMute'] == true ? 'Turn mic back on' : 'Mic permanently off'),
           ),
         ),
-      if (!mine && (iOwn || ((info['admins'] as List?) ?? const []).contains(myUid)) && !_protectedSeat(d))
+      // only people BELOW me: supervisor removes admins + users, admin only users, room owner everyone
+      if (!mine && _canRemoveFromMic(d) && !_protectedSeat(d))
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: OutlinedButton.icon(
@@ -2086,7 +2091,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final myStaff = staffRank(myPublic()), theirStaff = staffRank(d);
     if (myStaff > 0 && myStaff > theirStaff) return true;
     if (theirStaff > 0 && theirStaff >= myStaff) return false;
-    if (_boss && !((info['admins'] as List?) ?? const []).contains(u)) return true;
+    // room powers only go DOWN: room owner > supervisor > admin > normal user
+    if (_boss) return _rankOfUid(u) < _myRank;
     return rankOf(myPublic()) > rankOf(d);
   }
 
