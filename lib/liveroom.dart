@@ -277,6 +277,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final DateTime _cameIn = DateTime.now(); // chat starts fresh each time I enter
   final _oldIds = <String>{};
   static Timer? _miniHb; // heartbeat while the room is minimized
+  String _chatTab = 'All'; // room chat shows All / Chat / Gifts
   final _hbSeen = <String, (int, DateTime)>{}; // seat heartbeat last seen changing (local clock) // messages that were already there when I came in
   final fx = <Widget>[];
   final banners = <Widget>[];
@@ -2560,7 +2561,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         : Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: sz))
                 : ((info['seatSkin'] ?? '').toString().isNotEmpty
                     ? SizedBox(width: sz, height: sz, child: d?['locked'] == true ? const Icon(Icons.lock_rounded, color: Colors.white70) : null)
-                    : ShineSeat(size: sz, locked: d?['locked'] == true, accent: _acc)),
+                    : kVibe
+                        ? ShineSeat(size: sz, locked: d?['locked'] == true, accent: _acc)
+                        // Second: a gold armchair in a gold ring (like his reference room), lock on top when locked
+                        : SizedBox(
+                            width: sz,
+                            height: sz,
+                            child: Stack(alignment: Alignment.center, children: [
+                              Opacity(
+                                opacity: d?['locked'] == true ? 0.55 : 1,
+                                child: Image.asset('assets/seatskin_armchair.png', width: sz * 1.08, height: sz * 1.08, fit: BoxFit.contain, gaplessPlayback: true),
+                              ),
+                              if (d?['locked'] == true) Icon(Icons.lock_rounded, color: Colors.white, size: sz * 0.34),
+                            ]),
+                          )),
           ),
           // empty seat with its mic permanently off: a small red mic-off mark
           if (!taken && d?['micOff'] == true)
@@ -2989,15 +3003,45 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         stops: [0, 0.12, 1],
                       ).createShader(r),
                       blendMode: BlendMode.dstIn,
-                      child: ListView.builder(
-                        reverse: true,
-                        padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-                        itemCount: msgs.length > 40 ? 40 : msgs.length,
-                        itemBuilder: (_, i) => Transform.scale(
-                            scale: 0.94, alignment: Alignment.centerLeft, child: _msg(msgs[msgs.length - 1 - i])),
-                      ),
+                      child: Builder(builder: (_) {
+                        final shown = _chatTab == 'Chat'
+                            ? msgs.where((m) => m['type'] == 'text' || m['type'] == 'image').toList()
+                            : _chatTab == 'Gifts'
+                                ? msgs.where((m) => m['type'] == 'gift').toList()
+                                : msgs;
+                        return ListView.builder(
+                          reverse: true,
+                          padding: const EdgeInsets.fromLTRB(8, 30, 4, 4),
+                          itemCount: shown.length > 40 ? 40 : shown.length,
+                          itemBuilder: (_, i) => Transform.scale(
+                              scale: 0.94, alignment: Alignment.centerLeft, child: _msg(shown[shown.length - 1 - i])),
+                        );
+                      }),
                     ),
                   ),
+                ),
+                // All / Chat / Gifts (like his reference): pick what the chat shows
+                Positioned(
+                  left: 12,
+                  top: 0,
+                  child: Row(children: [
+                    for (final t in const ['All', 'Chat', 'Gifts'])
+                      GestureDetector(
+                        onTap: () => setState(() => _chatTab = t),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text(t,
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: _chatTab == t ? FontWeight.w900 : FontWeight.w600,
+                                    color: _chatTab == t ? Colors.white : Colors.white60)),
+                            const SizedBox(height: 2),
+                            Container(width: 14, height: 2.5, color: _chatTab == t ? kGold : Colors.transparent),
+                          ]),
+                        ),
+                      ),
+                  ]),
                 ),
                 Positioned(
                   left: 8,
@@ -3222,7 +3266,7 @@ class SeatFrame extends StatelessWidget {
     // the picture stays as big as an empty mic seat; the frame is drawn bigger around it (its full design shows)
     // frame big enough that its hole fits the picture; the picture then sits INSIDE the hole
     // (never over the frame's design), so frame and picture are each clearly seen
-    final fs = (size * 0.98 / h[2]).clamp(size, size * 2.2);
+    final fs = (size * 0.98 / h[2]).clamp(size, size * 1.5); // frames stay in their own seat space (never over the next mic)
     final ps = math.min(size * 0.98, fs * h[2] * 0.96);
     return SizedBox(
       width: size,
