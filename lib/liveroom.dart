@@ -2099,7 +2099,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       show: lucky
           ? Offset(size.width / 2, size.height * 0.78)
           : Offset(size.width / 2, giftByName(gname).price >= kWorldGiftPrice ? size.height * 0.5 : size.height * 0.72), // worldwide: middle of the whole screen; the rest just under the mics, touching them
-      targets: animated ? const <Offset>[] : (lucky ? targets : const <Offset>[]),
+      targets: const <Offset>[], // the flight to the mics is drawn by LuckyBurst (stars from one big gift)
       onDone: () {
         if (mounted) setState(() => flyFx.remove(w));
       },
@@ -2118,6 +2118,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         count: total,
         won: won,
         times: ii(m['wx'], 0),
+        targets: targets,
         onDone: () {
           if (mounted) setState(() => luckyFx.remove(lb));
         },

@@ -13,7 +13,7 @@ import 'ui.dart' show Gift;
 const _kOrder = <List<String>>[
   ['lollipop', 'Lollipop'], ['candy', 'Candy'], ['rose', 'Red Rose'], ['balloon', 'Balloon'], ['cookie', 'Cookie'],
   ['ice_cream', 'Ice Cream'], ['doughnut', 'Doughnut'], ['cherries', 'Cherries'], ['strawberry', 'Strawberry'], ['tulip', 'Tulip'],
-  ['cherry_blossom', 'Cherry Blossom'], ['hibiscus', 'Hibiscus'], ['sunflower', 'Sunflower'], ['four_leaf_clover', 'Lucky Clover'],
+  ['cherry_blossom', 'Cherry Blossom'], ['hibiscus', 'Hibiscus'], ['sunflower', 'Sunflower'], ['four_leaf_clover', 'Clover'],
   ['mushroom', 'Magic Mushroom'], ['hot_beverage', 'Hot Coffee'], ['watermelon', 'Watermelon'], ['pizza', 'Pizza'],
   ['chocolate_bar', 'Chocolate'], ['cupcake', 'Cupcake'], ['shortcake', 'Strawberry Cake'], ['thumbs_up', 'Thumbs Up'],
   ['clapping_hands', 'Applause'], ['waving_hand', 'Hello'], ['folded_hands', 'Thank You'], ['flexed_biceps', 'Strong'],
@@ -90,14 +90,7 @@ final List<Gift> kMoreGifts = () {
   ]) {
     out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Lucky'));
   }
-  // more lucky ones from the 3D set (shining gold)
-  for (final l in const [
-    ['star', 'Lucky Star', 20], ['cat_face', 'Lucky Cat', 50], ['coin', 'Lucky Gold', 499],
-    ['money_bag', 'Lucky Bag', 1999], ['crown', 'Lucky Crown', 4999],
-  ]) {
-    if (have.isNotEmpty && !have.contains(l[0])) continue;
-    out.add(Gift(l[1] as String, 'f3d/${l[0]}', l[2] as int, 'Lucky'));
-  }
+  // (the recoloured 3D lucky gifts looked fake - removed; only his own golden lucky gifts stay)
   return out;
 }();
 

@@ -17,7 +17,8 @@ class LuckyBurst extends StatefulWidget {
   final int won; // coins won back (0 = nothing)
   final int times; // the win multiplier (x2 ... x500)
   final VoidCallback onDone;
-  const LuckyBurst({super.key, required this.gift, required this.name, required this.count, required this.won, this.times = 0, required this.onDone});
+  final List<Offset> targets; // mic centres of the people it was played to (same box as this widget)
+  const LuckyBurst({super.key, required this.gift, required this.name, required this.count, required this.won, this.times = 0, this.targets = const [], required this.onDone});
   @override
   State<LuckyBurst> createState() => _LuckyBurstState();
 }
@@ -83,43 +84,47 @@ class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateM
               final kids = <Widget>[];
               // gift wall: rows of the gift fill the upper screen one after another
               if (pile) {
-                // like his reference video: a thick WALL of the same gift over the middle of the room -
-                // 6 a row, rows tightly overlapping, building up from the bottom, plus one tall stacked
-                // column in the centre that rises with the count (up to 48 shown in the wall)
-                const perRow = 6;
-                final shown = min(widget.count, 48);
-                final rows = (shown / perRow).ceil();
-                final cell = w / 4.6;
-                final stepX = (w - cell) / (perRow - 1);
-                final stepY = cell * 0.42;
-                final baseY = h * 0.08 + (rows - 1) * stepY;
-                for (var r = 0; r < rows; r++) {
-                  final rt = ((t - r * 0.05) / 0.2).clamp(0.0, 1.0);
-                  if (rt <= 0) continue;
-                  final drop = Curves.easeOutBack.transform(rt);
-                  for (var c = 0; c < perRow; c++) {
-                    if (r * perRow + c >= shown) break;
-                    kids.add(Positioned(
-                      left: c * stepX + (r.isOdd ? stepX * 0.5 : 0) - (r.isOdd ? stepX * 0.25 : 0),
-                      top: baseY - r * stepY - (1 - drop) * cell,
-                      width: cell,
-                      height: cell,
-                      child: Opacity(opacity: (rt * out).clamp(0.0, 1.0), child: giftPic(widget.gift, cell)),
-                    ));
-                  }
-                }
-                // tall centre column (gifts stacked on each other), like the reference
-                final col = min(1 + widget.count ~/ 4, 8);
-                final cw = w * 0.34;
-                for (var k = 0; k < col; k++) {
-                  final kt = ((t - 0.1 - k * 0.04) / 0.18).clamp(0.0, 1.0);
-                  if (kt <= 0) continue;
+                // his reference video: ONE big gift in the middle that gets smaller and smaller while copies of it
+                // stream out of it, like shooting stars, and land on the mic of every person it was played to
+                final ox = w / 2, oy = h * 0.6;
+                final bigT = (t / 0.9).clamp(0.0, 1.0);
+                final bigSize = w * (0.42 - 0.26 * bigT);
+                kids.add(Positioned(
+                  left: ox - bigSize / 2,
+                  top: oy - bigSize / 2,
+                  width: bigSize,
+                  height: bigSize,
+                  child: Opacity(opacity: out.clamp(0.0, 1.0), child: giftPic(widget.gift, bigSize)),
+                ));
+                final tg = widget.targets.isNotEmpty
+                    ? widget.targets
+                    : [for (var i = 0; i < 10; i++) Offset(w * (0.12 + 0.19 * (i % 5)), h * (0.18 + 0.14 * (i ~/ 5)))];
+                final shots = min(widget.count, 48);
+                for (var i = 0; i < shots; i++) {
+                  // each copy leaves a little after the one before
+                  final st = (t - 0.05 - i * (0.7 / max(shots, 1))) / 0.32;
+                  if (st <= 0 || st >= 1.15) continue;
+                  final p2 = Curves.easeInOutCubic.transform(st.clamp(0.0, 1.0));
+                  final to = tg[i % tg.length];
+                  final arc = sin(p2 * pi) * w * 0.08 * (i.isEven ? 1 : -1);
+                  final x = ox + (to.dx - ox) * p2 + arc;
+                  final y = oy + (to.dy - oy) * p2;
+                  final sz = w * (0.16 - 0.08 * p2);
+                  // a short glowing tail like a shooting star
                   kids.add(Positioned(
-                    left: (w - cw) / 2 + sin((t * 6 + k) * pi) * 3,
-                    top: h * 0.62 - k * cw * 0.3 - (1 - Curves.easeOut.transform(kt)) * cw * 0.6,
-                    width: cw,
-                    height: cw,
-                    child: Opacity(opacity: (kt * out).clamp(0.0, 1.0), child: giftPic(widget.gift, cw)),
+                    left: x - sz / 2,
+                    top: y - sz / 2,
+                    width: sz,
+                    height: sz,
+                    child: Opacity(
+                      opacity: (st > 1 ? (1.15 - st) / 0.15 : 1.0).clamp(0.0, 1.0) * out.clamp(0.0, 1.0),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+                          BoxShadow(color: const Color(0xFFFFD54F).withValues(alpha: 0.55), blurRadius: sz * 0.5, spreadRadius: 1),
+                        ]),
+                        child: giftPic(widget.gift, sz),
+                      ),
+                    ),
                   ));
                 }
               }
