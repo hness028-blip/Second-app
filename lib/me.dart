@@ -698,10 +698,13 @@ class _MeTabState extends State<MeTab> {
             final avatar = GestureDetector(
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: myPublic()))),
               child: Stack(clipBehavior: Clip.none, children: [
-                Padding(padding: const EdgeInsets.all(22), child: MyAvatar(size: 110)),
+                // the big frame can be ~2.2x the picture: enough room around it so it never runs into the name / ID
+                Padding(
+                    padding: kVibe ? const EdgeInsets.all(22) : const EdgeInsets.symmetric(horizontal: 34, vertical: 26),
+                    child: MyAvatar(size: kVibe ? 110 : 94)),
                 Positioned(
-                  right: 22,
-                  bottom: 22,
+                  right: kVibe ? 22 : 34,
+                  bottom: kVibe ? 22 : 26,
                   child: GestureDetector(
                     onTap: () => picOptions(context, cover: false, done: () {
                       if (mounted) setState(() {});
@@ -749,7 +752,7 @@ class _MeTabState extends State<MeTab> {
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               avatar,
               // a clear gap: the big frame, the name and the ID never touch each other
-              const SizedBox(width: 22),
+              const SizedBox(width: 30),
               Expanded(child: info),
             ]);
           }),
