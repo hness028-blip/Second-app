@@ -485,7 +485,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final u1 = (d['uid'] ?? '').toString(), u2 = (seats[j]?['uid'] ?? '').toString();
       final key = u1.compareTo(u2) < 0 ? '${u1}_$u2' : '${u2}_$u1';
       final lv = cpLevel(cpPoints[key] ?? 0);
-      if (lv < 2) continue; // the CP shows between the mics once they've sent each other some gifts (Lv.2)
+      // shows between the mics as soon as they are CP (Lv.1), bigger as the level grows
       out.add((_seatKeys[e.value], _seatKeys[j], cp.split('|').last, lv));
     }
     return out;
