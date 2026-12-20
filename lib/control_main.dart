@@ -225,7 +225,9 @@ class ControlHome extends StatelessWidget {
                   onTap: go,
                 ),
               );
+          FocusManager.instance.primaryFocus?.unfocus(); // a keyboard left open must not eat half the screen
           return Scaffold(
+            resizeToAvoidBottomInset: false, // home has no typing: always use the full screen
             appBar: AppBar(title: const Text('> SHUT_UP://control_', style: TextStyle(fontWeight: FontWeight.w900, color: hkGreen))),
             body: ListView(padding: const EdgeInsets.all(14), children: [
               // app switch
