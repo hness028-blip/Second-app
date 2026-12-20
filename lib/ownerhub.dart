@@ -37,8 +37,16 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
       setState(() => passOk = false);
       return;
     }
-    final r = await Guard.post('/ban/staff', {'pass': pass.text});
-    final ok = r['ok'] == true;
+    setState(() => passOk = null);
+    var ok = false;
+    try {
+      final r = await Guard.post('/ban/staff', {'pass': pass.text}).timeout(const Duration(seconds: 15));
+      ok = r['ok'] == true;
+    } catch (_) {
+      // no answer from the server (slow net): the owner's own saved password still opens the sections
+      ok = Me.isOwner && pass.text == Owner.pass && Owner.pass.isNotEmpty;
+      if (!ok && mounted) toastMsg(context, 'Server not answering - check internet and tap Check again');
+    }
     if (ok) {
       (await SharedPreferences.getInstance()).setString('banPass', pass.text);
       await Owner.setPass(pass.text);

@@ -12,8 +12,9 @@ import 'me.dart' show kTeal;
 // ------------------------------------------------------------------ power ladder
 /// Higher number = more power. A role gets every feature whose level is at or below it.
 const kRolePower = {
-  'OWNER': 100, 'CEO': 100, 'Super Admin': 90, 'Manager': 80, 'Admin': 70, 'Official': 60, 'CS': 50,
-  'Reseller': 40, 'Super BD': 35, 'BD': 30, 'Agency': 25, 'Agent': 20, 'Host': 10,
+  'OWNER': 100, 'CEO': 100, 'Co-Owner': 95, 'Super Admin': 90, 'Super Manager': 85, 'Manager': 80, 'Admin': 70, 'Moderator': 65,
+  'Official': 60, 'CS': 50, 'Super Reseller': 45, 'Reseller': 40, 'VIP Reseller': 40, 'Sub Reseller': 38, 'Super BD': 35, 'BD': 30,
+  'Super Agency': 28, 'Agency': 25, 'Agent': 20, 'Super Host': 15, 'Host': 10,
 };
 
 /// feature -> lowest role level that has it
