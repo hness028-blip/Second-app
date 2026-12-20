@@ -2671,7 +2671,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // bigger rooms get smaller seats so 25-30 still fit
     final w = MediaQuery.of(context).size.width;
     final perRow = nSeats <= 20 ? 5 : 6;
-    final double sz = (w / perRow) * (nSeats <= 15 ? 0.78 : (nSeats <= 20 ? 0.68 : 0.62)); // bigger mics so the pictures read clearly
+    final double sz = (w / perRow) * (nSeats <= 15 ? 0.84 : (nSeats <= 20 ? 0.72 : 0.64)); // big mics so the pictures (moving ones too) read clearly
     final d = seats[i];
     // hidden owner (invisible mode): his seat looks like an empty mic for everyone, even on his own phone
     final taken = d != null && d['uid'] != null && d['ghost'] != true;
@@ -3620,7 +3620,7 @@ int seatRand(int n) => Random().nextInt(n);
 /// Seat with a VIP/SVIP frame: the picture is a perfect circle as big as an empty mic seat,
 /// and the moving frame is drawn around it (larger than the seat) so its hole fits the picture.
 /// picture size on a mic, as a part of the seat: matches the gold ring of an empty mic
-const double kSeatPic = 0.8;
+const double kSeatPic = 0.84;
 
 class SeatFrame extends StatelessWidget {
   final String frame;
