@@ -22,6 +22,7 @@ import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
+import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can;
 import 'cpfx.dart' show cpTag;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
@@ -691,6 +692,24 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     label: Text(Me.isOwner ? 'Send coins to $name' : 'Send coins (reseller)',
                         style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
                     onPressed: () => _sendCoinsFromCard(context, id, name),
+                  ),
+                ),
+              ),
+            // owner: stop ID / gifts / emojis / voice / pictures / PM - on EVERY card (seat, chat line, members, search, profile)
+            if (id.isNotEmpty && id != Me.shownId && Me.isOwner && (d['uid'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB71C1C)),
+                    icon: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white),
+                    label: const Text('Owner tools (stop ID / gifts / emojis / voice / pictures / PM)',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                    onPressed: () {
+                      Navigator.pop(c);
+                      ownerStopSheet(context, (d['uid'] ?? '').toString(), name);
+                    },
                   ),
                 ),
               ),

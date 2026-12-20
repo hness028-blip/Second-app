@@ -32,7 +32,7 @@ import 'roommusic.dart';
 import 'dm.dart' show PmBell, PmPopup;
 import 'updater.dart' show Updater;
 import 'gamesbox.dart' show GamesTile, openGamesBox;
-import 'ownertools.dart' show Restrict, ownerStopSheet;
+import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
 import 'rocketbox.dart' show rocketLaunch;
@@ -2234,19 +2234,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             ),
           ]),
-        ),
-      // app owner: stop this person's ID / gifts / emojis / voice / pictures / PM for a time or for ever
-      if (!mine && Me.isOwner)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: OutlinedButton.icon(
-            onPressed: () {
-              Navigator.pop(context);
-              ownerStopSheet(context, (d['uid'] ?? '').toString(), (d['name'] ?? '').toString());
-            },
-            icon: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFFFF6B6B)),
-            label: const Text('Owner tools (stop ID / gifts / emojis / voice / pictures / PM)'),
-          ),
         ),
       if (!mine && _canKick(d))
         Padding(
