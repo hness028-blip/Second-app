@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'flavor.dart';
 import 'svga.dart' show ZipAnim;
 import 'ui.dart';
+import 'noto_list.dart';
 
 /// Picture emojis (assets/emo_<name>.png); "zip:" ones are moving stickers.
 // removed (looked fake / wrong picture): think, clap, ok, thumb, rose
@@ -21,6 +22,11 @@ const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', '
 const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kEmoGlow};
 
 Widget emoPic(String e, double size) {
+  // real smooth animated emojis (Google Noto, downloaded by the build): 'n:<code>'
+  if (e.startsWith('n:')) {
+    return Image.asset('assets/noto/${e.substring(2)}.webp', width: size * 1.15, height: size * 1.15, gaplessPlayback: true,
+        filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+  }
   if (kEmoAnim.contains(e)) {
     return Image.asset('assets/emo_$e.webp', width: size * 1.1, height: size * 1.1, gaplessPlayback: true,
         errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
@@ -52,6 +58,8 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: a,
         builder: (_, __) {
+          // the animated emojis move by themselves: just a soft pop, no bouncing
+          if (widget.id.startsWith('n:')) return Transform.scale(scale: 1.0 + 0.04 * sin(a.value * pi * 2), child: emoPic(widget.id, widget.size));
           final b = sin(a.value * pi * 2).abs();
           return Transform.translate(
             offset: Offset(0, -b * widget.size * 0.22),
@@ -66,7 +74,7 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
   final tabs = kVibe
       ? {'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
-      : {'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
+      : {if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'], 'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
   var tab = tabs.keys.first;
   showModalBottomSheet(
     context: context,

@@ -2681,7 +2681,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         (mine ? talking.contains(0) : talking.contains(ii(d['aid'], -1)));
     final emoFresh = taken &&
         d['emo'] != null &&
-        DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < 3500;
+        DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < (d['emo'].toString().startsWith('n:') ? 4500 : 3500);
     // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
     // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
     final colW = (w / perRow).floorToDouble();
@@ -2786,7 +2786,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             ),
           if (emoFresh)
-            (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:'))
+            (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:') || d['emo'].toString().startsWith('n:'))
                 ? EmoImgPop(d['emo'].toString().startsWith('img:') ? d['emo'].toString().substring(4) : d['emo'].toString(),
                     size: sz * 0.85)
                 : EmoPop((d['emo']).toString(), size: 40),
@@ -3268,6 +3268,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           ]),
                         ),
                       ),
+                    // owner only: search this room's chat by day + time (and words / name)
+                    if (Me.isOwner)
+                      GestureDetector(
+                        onTap: _searchChat,
+                        child: const Icon(Icons.manage_search_rounded, size: 22, color: kGold),
+                      ),
                   ]),
                 ),
                 Positioned(
@@ -3462,6 +3468,119 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   // room bar buttons blend with the app's theme: dark glass in the theme colour, icon in the theme's gold
   // (Second: night blue + gold, Mehfil: royal wine + champagne); the gift button keeps a soft highlight
+  /// Owner: pick a day (and optionally an hour range + words/name) and see that room's chat from then
+  Future<void> _searchChat() async {
+    final day = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now(),
+      helpText: 'Search room chat - pick a day',
+    );
+    if (day == null || !mounted) return;
+    var from = const TimeOfDay(hour: 0, minute: 0), to = const TimeOfDay(hour: 23, minute: 59);
+    final words = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text('Chat on ${_dayLabel(day)}'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final t = await showTimePicker(context: c, initialTime: from);
+                    if (t != null) set(() => from = t);
+                  },
+                  child: Text('From ${from.format(c)}'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final t = await showTimePicker(context: c, initialTime: to);
+                    if (t != null) set(() => to = t);
+                  },
+                  child: Text('To ${to.format(c)}'),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            TextField(controller: words, decoration: const InputDecoration(hintText: 'Words or name (optional)')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Search')),
+          ],
+        ),
+      ),
+    );
+    if (go != true || !mounted) return;
+    final a = DateTime(day.year, day.month, day.day, from.hour, from.minute);
+    final b = DateTime(day.year, day.month, day.day, to.hour, to.minute, 59);
+    List<Map<String, dynamic>> found = [];
+    try {
+      final q = await msgCol
+          .where('at', isGreaterThanOrEqualTo: Timestamp.fromDate(a))
+          .where('at', isLessThanOrEqualTo: Timestamp.fromDate(b))
+          .orderBy('at')
+          .limit(1000)
+          .get();
+      final w = words.text.trim().toLowerCase();
+      found = [
+        for (final d in q.docs)
+          if (w.isEmpty ||
+              (d.data()['text'] ?? '').toString().toLowerCase().contains(w) ||
+              (d.data()['name'] ?? '').toString().toLowerCase().contains(w) ||
+              (d.data()['sid'] ?? '').toString() == w)
+            d.data()
+      ];
+    } catch (e) {
+      if (mounted) toast(context, 'Search failed: $e');
+      return;
+    }
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kCard,
+      builder: (c) => SizedBox(
+        height: MediaQuery.of(c).size.height * 0.8,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text('${found.length} lines - ${_dayLabel(day)}  ${from.format(c)} to ${to.format(c)}',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: kGold)),
+          ),
+          Expanded(
+            child: found.isEmpty
+                ? const Center(child: Text('Nothing found', style: TextStyle(color: kSub)))
+                : ListView.builder(
+                    itemCount: found.length,
+                    itemBuilder: (_, i) {
+                      final m = found[i];
+                      final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
+                      final what = m['type'] == 'join'
+                          ? 'joined the room'
+                          : m['type'] == 'gift'
+                              ? 'sent ${m['gift'] ?? 'a gift'} x${m['count'] ?? 1}${(m['to'] ?? '').toString().isNotEmpty ? ' to ${m['to']}' : ''}'
+                              : (m['text'] ?? '').toString();
+                      return ListTile(
+                        dense: true,
+                        title: Text('${m['name'] ?? ''}  (ID ${m['sid'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text(what),
+                        trailing: Text(at == null ? '' : _timeLabel(at), style: const TextStyle(fontSize: 11, color: kSub)),
+                      );
+                    },
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   static String _dayLabel(DateTime t) => '${t.day} ${_months[t.month - 1]} ${t.year}';
   static String _timeLabel(DateTime t) {

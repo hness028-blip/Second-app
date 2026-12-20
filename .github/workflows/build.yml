@@ -63,6 +63,21 @@ jobs:
             || cp fonts/Anton-Regular.ttf fonts/CinzelDecorative-Black.ttf
           ls -la fonts
 
+      - name: Animated emojis (Google Noto, CC BY 4.0)
+        run: |
+          mkdir -p assets/noto
+          ok=""
+          while read c; do
+            [ -z "$c" ] && continue
+            if curl -fsSL --max-time 20 -o "assets/noto/$c.webp" "https://fonts.gstatic.com/s/e/notoemoji/latest/$c/512.webp"; then
+              ok="$ok'$c', "
+            else
+              rm -f "assets/noto/$c.webp"
+            fi
+          done < ci/noto_codes.txt
+          printf "// Google Noto animated emojis (CC BY 4.0), downloaded by the build.\nconst kNoto = <String>[%s];\n" "$ok" > lib/noto_list.dart
+          cat lib/noto_list.dart; du -sh assets/noto
+
       - name: Get packages
         run: flutter pub get
 
