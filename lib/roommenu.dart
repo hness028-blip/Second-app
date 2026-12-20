@@ -286,14 +286,39 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
                     decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: m.colors)),
                     child: Icon(m.icon, color: Colors.white, size: 18),
                   ),
-                  title: Text(m.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  title: Text(m.state.isEmpty ? m.title : m.title.replaceAll(RegExp(r':\s*(ON|OFF)$'), ''),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  // on / off things: two separate buttons, ON and OFF (the lit one is how it is now)
                   trailing: m.state.isEmpty
                       ? const Icon(Icons.chevron_right_rounded, color: Colors.white54)
-                      : Text(m.state, style: TextStyle(color: m.state == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848), fontWeight: FontWeight.w900)),
-                  onTap: () {
-                    Navigator.pop(c);
-                    m.onTap();
-                  },
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          for (final st in const ['ON', 'OFF'])
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  Navigator.pop(c);
+                                  if (m.state != st) m.onTap();
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    color: m.state == st ? (st == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848)) : Colors.white10,
+                                    border: Border.all(color: st == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848)),
+                                  ),
+                                  child: Text(st, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                                ),
+                              ),
+                            ),
+                        ]),
+                  onTap: m.state.isNotEmpty
+                      ? null
+                      : () {
+                          Navigator.pop(c);
+                          m.onTap();
+                        },
                 ),
             ],
           ]),
