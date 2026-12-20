@@ -1185,12 +1185,72 @@ class _WalletPageState extends State<WalletPage> {
                   ),
               ],
             ),
-            ListTile(
-              leading: const Icon(Icons.storefront_rounded, color: kTeal),
-              title: const Text('Agency / coin seller top-up'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => toast(context, 'Buy from an official coin seller - the owner adds gold to your ID'),
-            ),
+            // official coin sellers the owner adds in SHUT UP Control (name, ID, WhatsApp / JazzCash number)
+            Builder(builder: (_) {
+              final list = ((AppCfg.c['sellers'] as List?) ?? const []).whereType<Map>().toList();
+              if (list.isEmpty) {
+                return ListTile(
+                  leading: const Icon(Icons.storefront_rounded, color: kTeal),
+                  title: const Text('Agency / coin seller top-up'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => toast(context, 'Buy from an official coin seller - the owner adds gold to your ID'),
+                );
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                  child: Text('Official coin sellers', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: kGold)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Text('Pay one of them (JazzCash / Easypaisa / bank) and send your ID - they add the gold.',
+                      style: TextStyle(color: kSub, fontSize: 12)),
+                ),
+                for (final x in list)
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                    decoration: BoxDecoration(
+                      color: kCard,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: kGold.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(children: [
+                      const Icon(Icons.verified_rounded, color: kGold),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text((x['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                          Text('ID ${x['id'] ?? ''}${(x['note'] ?? '').toString().isEmpty ? '' : '  ·  ${x['note']}'}',
+                              style: const TextStyle(color: kSub, fontSize: 12)),
+                          if ((x['phone'] ?? '').toString().isNotEmpty)
+                            Text((x['phone'] ?? '').toString(), style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                        ]),
+                      ),
+                      if ((x['phone'] ?? '').toString().isNotEmpty) ...[
+                        IconButton(
+                          tooltip: 'Copy number',
+                          icon: const Icon(Icons.copy_rounded, color: kSub),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: (x['phone'] ?? '').toString()));
+                            toast(context, 'Number copied');
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'WhatsApp',
+                          icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
+                          onPressed: () {
+                            var d = (x['phone'] ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '');
+                            if (d.startsWith('0')) d = '92${d.substring(1)}'; // Pakistan number written as 03xx
+                            launchUrl(Uri.parse('https://wa.me/$d?text=${Uri.encodeComponent('Coins chahiye - meri ID ${Me.shownId}')}'),
+                                mode: LaunchMode.externalApplication);
+                          },
+                        ),
+                      ],
+                    ]),
+                  ),
+              ]);
+            }),
           ] else ...[
             head('Diamond balance', fmt(Me.diamonds), 'assets/dia_big.png',
                 const [Color(0xFF6FA8FF), Color(0xFF2F5FD0)]),

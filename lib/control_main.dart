@@ -348,6 +348,104 @@ class _RatesPageState extends State<_RatesPage> {
       ]);
 }
 
+// ------------------------------------------------------------------ coin sellers shown in the apps' Wallet
+class _SellersPage extends StatefulWidget {
+  final String pass;
+  const _SellersPage({required this.pass});
+  @override
+  State<_SellersPage> createState() => _SellersPageState();
+}
+
+class _SellersPageState extends State<_SellersPage> {
+  List<Map<String, dynamic>> list = [];
+  String note = 'Loading...';
+  final name = TextEditingController(), id = TextEditingController(), phone = TextEditingController(), extra = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final r = await Guard.post('/ban/config', {});
+    if (!mounted) return;
+    setState(() {
+      final c = (r['config'] is Map) ? r['config'] as Map : {};
+      list = ((c['sellers'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      note = '';
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() => note = 'Saving...');
+    final r = await Guard.post('/ban/setconfig', {'pass': widget.pass, 'config': {'sellers': list}});
+    if (!mounted) return;
+    setState(() => note = r['ok'] == true ? 'Saved - apps mein 1-2 minute mein dikhega' : 'Error: ${r['error'] ?? r}');
+  }
+
+  InputDecoration d(String h) => InputDecoration(hintText: h, isDense: true, filled: true, fillColor: hkPanel);
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+        const Text('Yahan jo resellers daaloge, Second aur Mehfil dono ke Wallet mein "Official coin sellers" mein dikhenge - WhatsApp button ke saath.',
+            style: TextStyle(color: hkDim, fontSize: 12)),
+        const SizedBox(height: 10),
+        TextField(controller: name, style: const TextStyle(color: hkText), decoration: d('Naam (jaise Ali Coins)')),
+        const SizedBox(height: 6),
+        TextField(controller: id, style: const TextStyle(color: hkText), keyboardType: TextInputType.number, decoration: d('App ID')),
+        const SizedBox(height: 6),
+        TextField(controller: phone, style: const TextStyle(color: hkText), keyboardType: TextInputType.phone, decoration: d('Number (WhatsApp / JazzCash) jaise 03001234567')),
+        const SizedBox(height: 6),
+        TextField(controller: extra, style: const TextStyle(color: hkText), decoration: d('Note (jaise Super reseller · JazzCash · Easypaisa)')),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Add karo aur save'),
+          onPressed: () {
+            if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
+              setState(() => note = 'Naam aur number zaroori');
+              return;
+            }
+            list.add({'name': name.text.trim(), 'id': id.text.trim(), 'phone': phone.text.trim(), 'note': extra.text.trim()});
+            name.clear();
+            id.clear();
+            phone.clear();
+            extra.clear();
+            _save();
+          },
+        ),
+        if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, style: const TextStyle(color: hkGreen))),
+        const SizedBox(height: 12),
+        Text('Abhi dikh rahe hain (${list.length})', style: TextStyle(color: hkTitle, fontWeight: FontWeight.w900)),
+        for (var i = 0; i < list.length; i++)
+          ListTile(
+            dense: true,
+            title: Text('${list[i]['name']}  ·  ${list[i]['phone']}', style: const TextStyle(color: hkText, fontWeight: FontWeight.w700)),
+            subtitle: Text('ID ${list[i]['id'] ?? ''}  ${list[i]['note'] ?? ''}', style: const TextStyle(color: hkDim)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                  tooltip: 'Upar',
+                  icon: const Icon(Icons.arrow_upward_rounded, color: hkDim),
+                  onPressed: i == 0
+                      ? null
+                      : () {
+                          final x = list.removeAt(i);
+                          list.insert(i - 1, x);
+                          _save();
+                        }),
+              IconButton(
+                  tooltip: 'Hatao',
+                  icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                  onPressed: () {
+                    list.removeAt(i);
+                    _save();
+                  }),
+            ]),
+          ),
+      ]);
+}
+
 // ------------------------------------------------------------------ home
 class ControlHome extends StatelessWidget {
   final String pass;
@@ -412,6 +510,8 @@ class ControlHome extends StatelessWidget {
                   () => open('Users', const _UsersPage())),
               tile(Icons.meeting_room_rounded, const Color(0xFF8B5CF6), 'Rooms', 'Sab rooms, owner, level, lock',
                   () => open('Rooms', const _RoomsPage())),
+              tile(Icons.campaign_rounded, const Color(0xFF25D366), 'Coin sellers (app mein ad)', 'Reseller ka naam, ID, JazzCash / WhatsApp number - Wallet mein sab ko dikhta hai',
+                  () => open('Coin sellers', _SellersPage(pass: pass))),
               tile(Icons.request_quote_rounded, const Color(0xFFE0A100), 'Salary & coin rates', 'Host targets, salary, coin prices, reseller bonus - US\$ aur Rupay, aapka munafa',
                   () => open('Salary & coin rates', const _RatesPage())),
               tile(Icons.receipt_long_rounded, const Color(0xFF2E9E6B), 'Hisaab / History', 'Kis ne kitne coins diye / liye, resellers ka poora log, totals',
