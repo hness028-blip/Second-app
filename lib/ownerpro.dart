@@ -8,6 +8,7 @@ import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'ownertools.dart' show ownerStopSheet, ownerWarn;
 import 'state.dart';
+import 'flavor.dart';
 import 'ui.dart';
 
 String _when(Object? at) {
