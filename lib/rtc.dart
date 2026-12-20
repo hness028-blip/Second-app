@@ -163,7 +163,7 @@ class Rtc {
     // the phone mic, earbuds and hands-free alike - balanced, so the voice itself is not cut
     try {
       await e.setAudioProfile(
-          profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioChatroom);
+          profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioGameStreaming);
     } catch (_) {}
     try {
       await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // AI filter off: it cut soft voices; only the light normal filter + auto level stay
@@ -198,6 +198,7 @@ class Rtc {
       // WhatsApp voice notes / calls / other apps keep their mic while I sit muted in a room
       await e.enableLocalAudio(onSeat && !micMuted);
       await e.muteLocalAudioStream(micMuted);
+      await _scenario(onSeat && !micMuted);
       await e.setDefaultAudioRouteToSpeakerphone(true);
       video = false;
       channel = ch;
@@ -251,12 +252,26 @@ class Rtc {
     micMuted = muted;
     micOpen = onSeat && !muted;
     if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
+    await _scenario(onSeat && (!muted || mixing));
     await e.setClientRole(
         role: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
     await e.updateChannelMediaOptions(ChannelMediaOptions(
       clientRoleType: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
       publishMicrophoneTrack: onSeat,
     ));
+  }
+
+  /// Only listening (not on a mic, or muted): play the room like music, so the phone is NOT put in
+  /// call mode - a WhatsApp / phone / Claude voice call keeps its mic and sound. Talking: call mode
+  /// (echo cancel etc.).
+  static bool? _talkMode;
+  static Future<void> _scenario(bool talk) async {
+    final e = _e;
+    if (e == null || _talkMode == talk) return;
+    _talkMode = talk;
+    try {
+      await e.setAudioScenario(talk ? AudioScenarioType.audioScenarioChatroom : AudioScenarioType.audioScenarioGameStreaming);
+    } catch (_) {}
   }
 
   /// true while my mic is open (on a seat and unmuted)
@@ -484,6 +499,7 @@ class Rtc {
     // a newer room may already have made a new engine while this one was closing: never wipe that one
     if (identical(_e, e)) {
       _e = null;
+      _talkMode = null;
       channel = null;
       video = false;
       remotes.value = [];
