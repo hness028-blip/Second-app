@@ -172,8 +172,29 @@ class _DmPageState extends State<DmPage> {
     } catch (_) {}
   }
 
+  /// rule: anyone can send ONE message to anyone; more only after the other person replies or follows
+  /// back (the app owner has no limit)
+  Future<bool> _mayWrite() async {
+    if (Me.isOwner) return true;
+    try {
+      final msgs = chat.collection('msgs');
+      final theirs = await msgs.where('from', isEqualTo: widget.id).limit(1).get();
+      if (theirs.docs.isNotEmpty) return true; // they wrote to me
+      final f = await Cloud.db.collection('follows').doc('${widget.id}_${Me.shownId}').get();
+      if (f.exists) return true; // they follow me
+      final mine = await msgs.where('from', isEqualTo: Me.shownId).limit(1).get();
+      return mine.docs.isEmpty; // my first message is always allowed
+    } catch (_) {
+      return true; // never block because of a network hiccup
+    }
+  }
+
   Future<void> _send(String type, String body, [Map<String, dynamic> extra = const {}]) async {
     if (Cloud.user == null) return;
+    if (!await _mayWrite()) {
+      if (mounted) toast(context, 'You can send one message - wait until ${widget.name} replies or follows you back');
+      return;
+    }
     final myName = Me.isOwner ? 'SHUT UP' : Me.name;
     try {
       await chat.collection('msgs').add({
