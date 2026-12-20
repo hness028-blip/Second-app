@@ -3805,8 +3805,11 @@ class SeatFrame extends StatelessWidget {
     // picture as big as an empty mic seat (never smaller inside a frame); the frame grows a little so its hole fits it
     final want = size * kSeatPic;
     // the picture is ALWAYS the same size, frame or no frame; only the frame grows around it
-    final fs = (want / h[2]).clamp(size, size * 2.4);
-    final ps = want;
+    // the frame must fit the mic (never spill over the mics beside it): at most 1.5x the seat;
+    // the picture then fits the frame's round hole
+    final fs = (want / h[2]).clamp(size, size * 1.5);
+    final hole = fs * h[2] * 1.04;
+    final ps = hole < want ? hole : want;
     return SizedBox(
       width: size,
       height: size,
