@@ -2,6 +2,7 @@ import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dm.dart' show InboxPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
@@ -12,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'roomplus.dart' show shinyRoleBadge, playBig;
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image/image.dart' as img;
+import 'package:flutter/foundation.dart' show compute;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
@@ -491,13 +494,15 @@ Future<void> pickMyGif(BuildContext context) async {
     if (context.mounted) toast(context, 'GIF too big (max 6 MB)');
     return;
   }
-  // everyone else sees the small copy: the GIF itself if it is small enough, else its first picture
-  Me.thumb = data.length <= 150 * 1024 ? base64Encode(data) : await makeThumb(data);
+  if (context.mounted) toast(context, 'Making your moving picture...');
+  // everyone else sees a small square moving copy (made smaller until it fits), never a still picture
+  Uint8List? small = data.length <= 150 * 1024 ? data : await compute(_shrinkGif, data);
+  Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}.gif');
   Me.photo = path;
   await Me.save();
   if (context.mounted) {
-    toast(context, data.length <= 150 * 1024 ? 'Moving picture set - everyone sees it move' : 'Moving picture set (others see it still - use a GIF under 150 KB to move for everyone)');
+    toast(context, small != null ? 'Moving picture set - everyone sees it move' : 'Moving picture set (this GIF is too long to move for others - try a shorter one)');
   }
 }
 
@@ -3089,4 +3094,18 @@ class _PayoutPageState extends State<_PayoutPage> {
           if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(note, style: const TextStyle(color: kGold))),
         ]),
       );
+}
+
+/// a GIF made small (square, 96 down to 48 px, every frame kept) so it fits in a profile picture everyone sees move
+Uint8List? _shrinkGif(Uint8List data) {
+  try {
+    final g = img.decodeGif(data);
+    if (g == null) return null;
+    for (final size in const [96, 80, 64, 48]) {
+      final r = img.copyResizeCropSquare(g, size: size, interpolation: img.Interpolation.average);
+      final out = img.encodeGif(r, samplingFactor: 20);
+      if (out.length <= 150 * 1024) return out;
+    }
+  } catch (_) {}
+  return null;
 }
