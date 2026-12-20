@@ -274,7 +274,7 @@ class _RatesPageState extends State<_RatesPage> {
       rows.add(['LV ${i + 1}', n(l[i][0]), 'Rs ${n(salRs)}', usd(salRs / 185), 'Rs ${n(keepRs)}']);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      head('$app - host target (roz 4 ghante mic)'),
+      head('$app - WEEKLY host target (roz 4 ghante mic, salary har hafte)'),
       table(['Level', 'Target coins', 'Salary', 'Salary \$', 'Aapko bachta'], rows),
     ]);
   }
