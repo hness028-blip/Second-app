@@ -16,7 +16,7 @@ import 'cloud.dart';
 import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
-import 'social.dart' show picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
+import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
 import 'guard.dart' show Guard;
 import 'owner.dart';
 import 'main.dart' show LoginPage;
@@ -687,11 +687,52 @@ class _MeTabState extends State<MeTab> {
       ),
       child: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 90), children: [
+          // AYOME style: big background picture(s) on top (as many as he likes, they slide), the profile lower down
+          Stack(children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 190,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(kVibe ? 26 : 20),
+              child: Stack(fit: StackFit.expand, children: [
+                Container(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            colors: kVibe ? const [Color(0xFF6E1238), Color(0xFF240B18)] : const [Color(0xFF2A4C8F), Color(0xFF0D1B33)],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter))),
+                if (myCovers().isNotEmpty) CoverSlider(myCovers()),
+                // soft fade into the page so the name stays easy to read
+                const DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x22000000), Color(0x00000000), Color(0xAA000000)]))),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: IconButton(
+                    tooltip: 'Background pictures',
+                    onPressed: () => picOptions(context, cover: true, done: () {
+                      if (mounted) setState(() {});
+                    }),
+                    icon: const Icon(Icons.add_photo_alternate_rounded, color: Colors.white),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          Column(children: [
           Row(children: [
-            const Text('Me', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
+            const SizedBox(width: 10),
+            const Text('Me', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white, shadows: [Shadow(color: Colors.black54, blurRadius: 6)])),
             const Spacer(),
             IconButton(onPressed: () => go(const SettingsPage()), icon: const Icon(Icons.settings_outlined, color: Colors.white)),
           ]),
+          SizedBox(height: kVibe ? 60 : 86), // the profile sits lower, over the bottom of the background
           // header: framed picture, shiny name, special ID, counts
           // Second: picture left, name on the right.  Mehfil: picture in the middle, name and ID under it
           Builder(builder: (_) {
@@ -756,6 +797,8 @@ class _MeTabState extends State<MeTab> {
               Expanded(child: info),
             ]);
           }),
+          ]),
+          ]),
           const SizedBox(height: 8),
           Wrap(spacing: 5, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final r in myRoles()) roleTag(r),

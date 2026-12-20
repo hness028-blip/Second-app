@@ -1083,7 +1083,7 @@ class _YumiProfileState extends State<YumiProfile> {
                     ]),
                   ),
                   child: mine && Me.cover.isNotEmpty
-                      ? Image.file(File(Me.cover), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true)
+                      ? CoverSlider(myCovers())
                       : Opacity(opacity: 0.25, child: Center(child: Avatar(name, size: w * 0.7, ring: false))),
                 ),
               ),
@@ -1524,6 +1524,46 @@ Widget vipCardBg(Map<String, dynamic> d, Widget card) {
 }
 
 
+/// my background pictures (many allowed)
+List<String> myCovers() => Me.cover.split('|').where((e) => e.trim().isNotEmpty).toList();
+
+/// background pictures sliding one after another (every 4 s, soft fade)
+class CoverSlider extends StatefulWidget {
+  final List<String> paths;
+  const CoverSlider(this.paths, {super.key});
+  @override
+  State<CoverSlider> createState() => _CoverSliderState();
+}
+
+class _CoverSliderState extends State<CoverSlider> {
+  int i = 0;
+  Timer? t;
+  @override
+  void initState() {
+    super.initState();
+    t = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (mounted && widget.paths.length > 1) setState(() => i = (i + 1) % widget.paths.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.paths.isEmpty) return const SizedBox.shrink();
+    final p = widget.paths[i % widget.paths.length];
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 700),
+      child: Image.file(File(p), key: ValueKey(p), fit: BoxFit.cover, width: double.infinity, height: double.infinity, gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+    );
+  }
+}
+
 /// Edit pencil: a small menu first (upload, camera, remove) - not straight into the gallery.
 void picOptions(BuildContext context, {required bool cover, required VoidCallback done}) {
   Future<void> setCover(ImageSource src) async {
@@ -1533,7 +1573,9 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
     final c = await cropPicture(context, await x.readAsBytes(), aspect: 16 / 10, outWidth: 1080);
     if (c == null) return;
     final path = await savePic(c, 'my_cover_${DateTime.now().millisecondsSinceEpoch}.png');
-    Me.cover = path.isNotEmpty ? path : x.path;
+    // many background pictures allowed: they slide one after another (kept as 'path|path|...')
+    final all = myCovers()..add(path.isNotEmpty ? path : x.path);
+    Me.cover = all.skip(all.length > 8 ? all.length - 8 : 0).join('|');
     await Me.save();
   }
 
@@ -1545,12 +1587,12 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.all(14),
-          child: Text(cover ? 'Profile background' : 'Profile picture',
+          child: Text(cover ? 'Profile background (${myCovers().length} pictures - add as many as you like)' : 'Profile picture',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
         ),
         ListTile(
           leading: const Icon(Icons.upload_rounded, color: kGold),
-          title: Text(cover ? 'Upload background' : 'Upload picture'),
+          title: Text(cover ? 'Add a background picture' : 'Upload picture'),
           subtitle: cover ? null : const Text('GIF (moving picture) for VIP6, VIP7, VIP8'),
           onTap: () async {
             Navigator.pop(c);
@@ -1580,11 +1622,13 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
         if (cover ? Me.cover.isNotEmpty : Me.photo.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-            title: const Text('Remove'),
+            title: Text(cover ? 'Remove the last background' : 'Remove'),
             onTap: () async {
               Navigator.pop(c);
               if (cover) {
-                Me.cover = '';
+                final all = myCovers();
+                if (all.isNotEmpty) all.removeLast(); // remove the newest one; tap again to remove more
+                Me.cover = all.join('|');
               } else {
                 Me.photo = '';
                 Me.thumb = '';
