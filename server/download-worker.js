@@ -380,12 +380,23 @@ async function ownerCfg(env) {
 // Token: secret SECOND_TOKEN (fine-grained, repo Second-, Contents: Read). Falls back to GH_TOKEN.
 const SECOND_REPO = "hness028-blip/Second-app";   // public repo: Second + Control builds
 const MEHFIL_REPO = "hness028-blip/Second-";       // old private repo: Mehfil (paused) builds stay here
+// newest release of one kind = the highest build number (not list order: old low-number releases stay in the repo)
+function newestRel(list, prefix) {
+  let best = null, bn = -1;
+  for (const x of list || []) {
+    const t = x.tag_name || "";
+    if (!t.startsWith(prefix) || x.draft) continue;
+    const n = +(t.slice(prefix.length).replace(/\D/g, "")) || 0;
+    if (n > bn) { bn = n; best = x; }
+  }
+  return best;
+}
 async function secondRoutes(env, url) {
   const tok = env.SECOND_TOKEN || env.GH_TOKEN;
   if (!tok) return new Response("SECOND_TOKEN secret missing", { status: 500 });
-  const rl = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=40", null, tok);
+  const rl = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=100", null, tok);
   if (!rl.ok) return new Response("GitHub " + rl.status, { status: 502 });
-  const rel = (await rl.json()).find(x => (x.tag_name || "").startsWith("build-"));
+  const rel = newestRel(await rl.json(), "build-");
   if (!rel) return new Response("Second is still building - try again in a few minutes", { headers: { "content-type": "text/plain" } });
   const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
   if (url.pathname === "/second/version") return new Response(build, { headers: { "cache-control": "no-store" } });
@@ -430,7 +441,7 @@ async function mehfilRoutes(env, url) {
   if (!tok) return new Response("SECOND_TOKEN secret missing", { status: 500 });
   const r0 = await gh(env, "/repos/" + MEHFIL_REPO + "/releases?per_page=40", null, tok);
   if (!r0.ok) return new Response("GitHub " + r0.status, { status: 502 });
-  const rel = (await r0.json()).find(x => (x.tag_name || "").startsWith("mehfil-"));
+  const rel = newestRel(await r0.json(), "mehfil-");
   if (!rel) return new Response("Mehfil is still building - try again in a few minutes", { headers: { "content-type": "text/plain" } });
   const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
   if (url.pathname === "/mehfil/version") return new Response(build, { headers: { "cache-control": "no-store" } });
@@ -465,7 +476,7 @@ async function controlRoutes(env, url) {
   if (!tok) return new Response("SECOND_TOKEN secret missing", { status: 500 });
   const r0 = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=60", null, tok);
   if (!r0.ok) return new Response("GitHub " + r0.status, { status: 502 });
-  const rel = (await r0.json()).find(x => (x.tag_name || "").startsWith("control-"));
+  const rel = newestRel(await r0.json(), "control-");
   if (!rel) return new Response("Control is still building - try again in a few minutes", { headers: { "content-type": "text/plain" } });
   const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
   if (url.pathname === "/control/version") return new Response(build, { headers: { "cache-control": "no-store" } });
@@ -660,9 +671,9 @@ async function healthRoute(env) {
     const r = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=40", null, tok);
     const rels = r.ok ? await r.json() : [];
     const pick = (f) => rels.find(f);
-    const sec = pick(x => /^\d|^build|^v?\d/.test(x.tag_name || "") && !(x.tag_name || "").startsWith("mehfil-") && !(x.tag_name || "").startsWith("control-"));
+    const sec = newestRel(rels, "build-");
     const meh = pick(x => (x.tag_name || "").startsWith("mehfil-"));
-    const ctl = pick(x => (x.tag_name || "").startsWith("control-"));
+    const ctl = newestRel(rels, "control-");
     out.push("Second ka naya build: " + (sec ? sec.tag_name + " (" + ago(sec.published_at) + ")" : "nahi mila"));
     out.push("Mehfil ka naya build: " + (meh ? meh.tag_name + " (" + ago(meh.published_at) + ")" : "nahi mila"));
     out.push("Control ka naya build: " + (ctl ? ctl.tag_name + " (" + ago(ctl.published_at) + ")" : "nahi mila"));
