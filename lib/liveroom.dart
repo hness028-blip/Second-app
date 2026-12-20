@@ -3463,10 +3463,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(
-                      width: 22.0 + 14.0 * ((members.length.clamp(1, 3)) - 1),
+                      width: 22.0 + 14.0 * ((members.length.clamp(1, 2)) - 1), // only 1-2 pictures + the count; tap = full list
                       height: 24,
                       child: Stack(children: [
-                        for (var k = 0; k < members.length && k < 3; k++)
+                        for (var k = 0; k < members.length && k < 2; k++)
                           Positioned(
                             left: 14.0 * k,
                             child: Container(
@@ -3520,15 +3520,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
             // lower area: chat with effects on top of it
             Expanded(
-              child: Stack(children: [
+              child: Stack(clipBehavior: Clip.none, children: [
                 // chat stays in the lower part only (max ~30% of the screen, 78% wide),
-                // newest at the bottom and older lines fading out at the top
-                Align(
-                  alignment: Alignment.bottomLeft,
+                // newest at the bottom and older lines fading out at the top.
+                // Chat tab (owner 20 Dec): the messages rise a little over the mics and turn see-through,
+                // so more of every message can be read (taps on the mics above still reach the mics)
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  top: _chatTab == 'Chat' ? -MediaQuery.of(context).size.height * 0.17 : 0,
                   child: SizedBox(
-                    height: double.infinity,
-                    width: MediaQuery.of(context).size.width * 0.80,
-                    child: ShaderMask(
+                    width: MediaQuery.of(context).size.width * (_chatTab == 'Chat' ? 0.86 : 0.80),
+                    child: Opacity(opacity: _chatTab == 'Chat' ? 0.8 : 1, child: ShaderMask(
                       shaderCallback: (r) => const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -3581,7 +3584,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           },
                         );
                       }),
-                    ),
+                    )),
                   ),
                 ),
                 // All / Chat / Gifts (like his reference): pick what the chat shows

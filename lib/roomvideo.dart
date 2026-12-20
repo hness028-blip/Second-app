@@ -69,9 +69,10 @@ allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscree
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width - 16;
+    // a little smaller than full width (owner 20 Dec)
+    final w = MediaQuery.of(context).size.width * 0.86;
     return Container(
-      margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+      margin: EdgeInsets.fromLTRB((MediaQuery.of(context).size.width - w) / 2, 2, (MediaQuery.of(context).size.width - w) / 2, 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
