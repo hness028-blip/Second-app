@@ -125,7 +125,7 @@ const kFrameHole = {
   'frame_pulse_svip5': [-0.002, 0.064, 0.426],
   'frame_pulse_svip6': [-0.002, 0.004, 0.422],
   'frame_pulse_svip7': [0.002, 0.002, 0.473],
-  'frame_pulse_svip8': [0.002, -0.012, 0.41],
+  'frame_pulse_svip8': [0.002, -0.012, 0.40],
 };
 const kSeats = [
   // his 20 room-theme seat designs + his gold ring sofa (2026-12-20)

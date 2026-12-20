@@ -2525,7 +2525,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     var count = 1;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xF01A1424),
+      backgroundColor: const Color(0xB31A1424), // a little see-through (owner asked)
+      barrierColor: Colors.black12,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (c) => StatefulBuilder(builder: (c, set) {
