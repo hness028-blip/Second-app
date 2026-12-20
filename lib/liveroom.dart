@@ -2984,9 +2984,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 padding: const EdgeInsets.only(top: 0, bottom: 6),
                 child: Stack(key: _seatArea, children: [
                   Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 4,
-                    runSpacing: 4,
+                    // a bit more room between mics (side to side and row to row)
+                    alignment: WrapAlignment.spaceEvenly,
+                    spacing: 6,
+                    runSpacing: 14,
                     children: [for (var i = 0; i < nSeats; i++) KeyedSubtree(key: _seatKeys[i], child: _seat(i, talking))],
                   ),
                   Positioned.fill(child: CpSeatLinks(pairs: _cpPairs(), area: _seatArea)),

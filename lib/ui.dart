@@ -84,7 +84,9 @@ class Avatar extends StatelessWidget {
     final c = Colors.primaries[(name.hashCode + seed).abs() % Colors.primaries.length];
     final bytes = picBytes(pic);
     final inner = bytes != null
-        ? ClipOval(child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true))
+        ? ClipOval(child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true,
+            // sharp picture (GIF DPs keep moving)
+            filterQuality: FilterQuality.high, isAntiAlias: true))
         : Container(
       width: size,
       height: size,
