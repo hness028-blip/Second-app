@@ -3002,7 +3002,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (taken && _said[d['uid'].toString()] != null &&
               DateTime.now().difference(_said[d['uid'].toString()]!.$2).inSeconds < 8)
             Positioned(
-              bottom: sz * 0.78,
+              // ABOVE the picture, never over the DP (it used to cover the person's picture)
+              bottom: sz * 1.04,
               child: IgnorePointer(
                 child: Container(
                   constraints: BoxConstraints(maxWidth: colW * 1.6),
