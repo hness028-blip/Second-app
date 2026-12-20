@@ -8,8 +8,8 @@ import 'cloud.dart';
 import 'social.dart' show myPublic;
 import 'ui.dart';
 
-const _cols = [Color(0xFFE53935), Color(0xFF43A047), Color(0xFFFDD835), Color(0xFF1E88E5)];
-const _names = ['Red', 'Green', 'Yellow', 'Blue'];
+const _cols = [Color(0xFFE53935), Color(0xFF43A047), Color(0xFF1E88E5), Color(0xFFFDD835)];
+const _names = ['Red', 'Green', 'Blue', 'Yellow'];
 
 // 52 track cells (col, row) on a 15x15 board, starting at Red's start cell, clockwise
 const _track = <List<int>>[
@@ -58,6 +58,22 @@ Offset ludoCell(int color, int token, int p) {
   }
   final c = _track[(_startIdx[color] + p) % 52];
   return Offset(c[0] + 0.5, c[1] + 0.5);
+}
+
+// ---- the 3D jewel board picture (assets/ludo_board.webp, 720x720) ----
+// The art is not an even 15x15 grid, so logical cells are mapped to where the squares really are.
+double _px(double v) => v < 6 ? 40 + 37 * v : (v <= 9 ? 303 + 37 * (v - 6) : 458 + 37 * (v - 9));
+const _gem = <List<Offset>>[
+  [Offset(142, 138), Offset(215, 138), Offset(142, 212), Offset(215, 212)],
+  [Offset(505, 138), Offset(582, 138), Offset(505, 212), Offset(582, 212)],
+  [Offset(505, 497), Offset(582, 497), Offset(505, 570), Offset(582, 570)],
+  [Offset(143, 497), Offset(215, 497), Offset(143, 570), Offset(215, 570)],
+];
+/// Token centre on the picture, as a fraction 0..1 of the board side.
+Offset ludoSpot(int color, int token, int p) {
+  if (p < 0) return _gem[color][token] / 720;
+  final o = ludoCell(color, token, p);
+  return Offset(_px(o.dx), _px(o.dy)) / 720;
 }
 
 int? _trackIdx(int color, int p) => (p >= 0 && p <= 50) ? (_startIdx[color] + p) % 52 : null;
@@ -355,31 +371,32 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: LayoutBuilder(builder: (_, box) {
-                final cell = box.maxWidth / 15;
+                final side = box.maxWidth;
+                final cell = side * 37 / 720;
                 final dice = g['dice'] as int? ?? 1;
                 final canPick = myTurn && g['rolled'] == true;
                 return Stack(children: [
-                  Positioned.fill(child: CustomPaint(painter: _BoardPainter())),
+                  Positioned.fill(child: Image.asset('assets/ludo_board.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium)),
                   for (final p in ps)
                     for (var k = 0; k < 4; k++)
                       () {
                         final color = p['color'] as int;
                         final pos = tokensOf(color)[k];
-                        final o = ludoCell(color, k, pos);
+                        final o = ludoSpot(color, k, pos);
                         // tokens sharing a cell are nudged so all stay visible
                         final same = ps.expand((q) => List.generate(4, (j) => [q['color'] as int, j]))
-                            .where((e) => ludoCell(e[0], e[1], tokensOf(e[0])[e[1]]) == o)
+                            .where((e) => ludoSpot(e[0], e[1], tokensOf(e[0])[e[1]]) == o)
                             .toList();
                         final n = same.indexWhere((e) => e[0] == color && e[1] == k);
                         final shift = same.length > 1 ? (n - (same.length - 1) / 2) * cell * 0.22 : 0.0;
                         final movable = canPick && color == ps[myIdx]['color'] && ludoTarget(pos, dice) != null;
-                        final sz = cell * (same.length > 1 ? 0.7 : 0.86);
+                        final sz = cell * (same.length > 1 ? 0.8 : 1.05);
                         return AnimatedPositioned(
                           key: ValueKey('t$color$k'),
                           duration: const Duration(milliseconds: 380),
                           curve: Curves.easeOutBack,
-                          left: o.dx * cell - sz / 2 + shift,
-                          top: o.dy * cell - sz / 2,
+                          left: o.dx * side - sz / 2 + shift,
+                          top: o.dy * side - sz / 2,
                           width: sz,
                           height: sz,
                           child: GestureDetector(

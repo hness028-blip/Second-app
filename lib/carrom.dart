@@ -15,8 +15,8 @@ const _coinR = 0.031;
 const _strikerR = 0.042;
 const _pocketR = 0.055;
 const _pockets = [Offset(0.045, 0.045), Offset(0.955, 0.045), Offset(0.045, 0.955), Offset(0.955, 0.955)];
-const _baseY = [0.84, 0.16]; // player 0 shoots from the bottom line, player 1 from the top line
-const _baseMin = 0.2, _baseMax = 0.8;
+const _baseY = [0.883, 0.107]; // player 0 shoots from the bottom line, player 1 from the top line
+const _baseMin = 0.175, _baseMax = 0.825;
 const _maxSpeed = 3.2; // board widths per second
 
 class Piece {
@@ -365,9 +365,9 @@ class _CarromViewState extends LiveGameState<CarromView> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: LayoutBuilder(builder: (_, box) {
                 final w = box.maxWidth;
-                const frameW = 0.06; // wooden frame around the surface
-                final inner = w / (1 + frameW * 2);
-                final off = inner * frameW;
+                // his 3D board picture (720 px): playing surface runs from 100 px to 615 px
+                final inner = w * 515 / 720;
+                final off = w * 100 / 720;
                 Offset toBoard(Offset local) => (local - Offset(off, off)) / inner;
                 final sy = playing && turn < 2 ? _baseY[turn] : _baseY[0];
                 final sPos = Offset(strikerX, sy);
@@ -385,7 +385,9 @@ class _CarromViewState extends LiveGameState<CarromView> {
                           _shoot(pull, (len / 0.35).clamp(0.08, 1.0));
                         }
                       : null,
-                  child: CustomPaint(
+                  child: Stack(children: [
+                    Positioned.fill(child: Image.asset('assets/carrom_board.webp', fit: BoxFit.fill, filterQuality: FilterQuality.medium)),
+                    CustomPaint(
                     size: Size(w, w),
                     painter: _BoardPainter(
                       inner: inner,
@@ -398,6 +400,7 @@ class _CarromViewState extends LiveGameState<CarromView> {
                       strikerAt: sPos,
                     ),
                   ),
+                  ]),
                 );
               }),
             ),
@@ -458,55 +461,7 @@ class _BoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final all = Offset.zero & size;
-    // wooden frame
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(all, Radius.circular(size.width * 0.04)),
-        Paint()
-          ..shader = const LinearGradient(colors: [Color(0xFF6B3A1E), Color(0xFF3E1F0E), Color(0xFF7A4423)],
-                  begin: Alignment.topLeft, end: Alignment.bottomRight)
-              .createShader(all));
-    final surf = Rect.fromLTWH(off, off, inner, inner);
-    canvas.drawRect(
-        surf,
-        Paint()
-          ..shader = const RadialGradient(colors: [Color(0xFFF6DFAE), Color(0xFFE2BC7C)], radius: 0.9).createShader(surf));
-    final ink = Paint()
-      ..color = const Color(0xFF6B3A1E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    // base lines (both sides) and side lines
-    for (final y in _baseY) {
-      canvas.drawLine(p(Offset(_baseMin, y - 0.025)), p(Offset(_baseMax, y - 0.025)), ink);
-      canvas.drawLine(p(Offset(_baseMin, y + 0.025)), p(Offset(_baseMax, y + 0.025)), ink);
-      for (final x in [_baseMin, _baseMax]) {
-        canvas.drawCircle(p(Offset(x, y)), 0.025 * inner, Paint()..color = const Color(0xFFC0392B));
-      }
-    }
-    for (final x in _baseY) {
-      canvas.drawLine(p(Offset(x - 0.025, _baseMin)), p(Offset(x - 0.025, _baseMax)), ink);
-      canvas.drawLine(p(Offset(x + 0.025, _baseMin)), p(Offset(x + 0.025, _baseMax)), ink);
-    }
-    // centre circles
-    canvas.drawCircle(p(const Offset(0.5, 0.5)), 0.16 * inner, ink);
-    canvas.drawCircle(p(const Offset(0.5, 0.5)), 0.03 * inner, Paint()..color = const Color(0xFFC0392B).withOpacity(0.7));
-    // corner arrows
-    for (final k in _pockets) {
-      final dir = (const Offset(0.5, 0.5) - k);
-      final a = p(k + dir * 0.18), b = p(k + dir * 0.42);
-      canvas.drawLine(a, b, ink);
-    }
-    // pockets
-    for (final k in _pockets) {
-      canvas.drawCircle(p(k), _pocketR * inner, Paint()..color = const Color(0xFF151010));
-      canvas.drawCircle(
-          p(k),
-          _pocketR * inner,
-          Paint()
-            ..color = const Color(0xFF3E1F0E)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2);
-    }
+    // the board itself is his 3D picture underneath (assets/carrom_board.webp)
     // aim line
     if (aim != null) {
       final pull = strikerAt - aim!;
