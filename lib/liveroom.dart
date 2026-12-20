@@ -650,7 +650,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 stale = now.difference(prev.$2).inSeconds > 150; // phones in the room (also minimized / in the background) beat every 15 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
-            if (stale) {
+            // a leftover copy of MY ID on a mic I am not sitting on now (an old session, or one made while
+            // Hidden mode was on): it made my own room look full of empty mics I could not sit on
+            final hbMs = hb is Timestamp ? hb.millisecondsSinceEpoch : DateTime.now().millisecondsSinceEpoch;
+            final leftover = v['uid'] == myUid && _mySeatIdx != i &&
+                ((v['ghost'] == true && !Me.hidden) || (_mySeatIdx == null && DateTime.now().millisecondsSinceEpoch - hbMs > 180000));
+            if (stale || leftover) {
               d.reference.delete().catchError((_) {}); // that phone left without leaving the mic
             } else if (v['ghost'] == true && v['uid'] != myUid) {
               // the owner in hidden mode: his seat looks empty to everyone else
@@ -1783,7 +1788,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   Future<void> _takeSeat(int i) async {
     missionStep('mic');
     final cur = seats[i];
-    if (cur != null && cur['uid'] != null) return;
+    // a seat holding an old copy of me (not the seat I sit on now) can be taken again
+    if (cur != null && cur['uid'] != null && !(cur['uid'] == myUid && _mySeatIdx != i)) return;
     if (cur != null && cur['ownerLock'] == true && !Me.isOwner) {
       toast(context, 'This mic is locked by the app owner');
       return;
@@ -2037,7 +2043,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   void _tapSeat(int i) {
     final d = seats[i];
-    if (d == null || d['uid'] == null) {
+    if (d == null || d['uid'] == null || (d['uid'] == myUid && _mySeatIdx != i)) {
       final canLock = _boss; // room owner, admins and supervisors lock / unlock mics
       if (d?['locked'] == true && !canLock) {
         toast(context, 'This seat is locked');
