@@ -347,6 +347,21 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                 Center(child: nm(myName, 32)),
                 // my level line, like the Room Level bar: VIP = gold bought towards the next VIP, SVIP = days left
                 _LevelLine(vip: vip),
+                if (!vip) ...[
+                  const SizedBox(height: 10),
+                  const SvipLadder(),
+                  // hide my SVIP badge in rooms (the level stays, only the badge is not shown)
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                    title: const Text('Hide SVIP badge in room', style: TextStyle(fontWeight: FontWeight.w800)),
+                    value: Me.opts['hideSvip'] == true,
+                    onChanged: (x) {
+                      setState(() => Me.opts['hideSvip'] = x);
+                      Me.save();
+                    },
+                  ),
+                ],
                 if (vip)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -411,7 +426,28 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                 const SizedBox(height: 20),
               ]),
             ),
-            // price + join
+            // price + join (VIP only - SVIP opens by playing gifts, it can't be bought)
+            if (!vip)
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2B2622),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  border: Border(top: BorderSide(color: t.edge.withValues(alpha: 0.4))),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.card_giftcard_rounded, color: kGold, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                        Me.svipFromPlayed(Me.sent) >= lv || Me.isOwner
+                            ? 'SVIP$lv is open for you'
+                            : 'Play ${_short(Me.svipSteps[lv - 1])} gold in gifts in total to open SVIP$lv',
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: kGold)),
+                  ),
+                ]),
+              )
+            else
             Container(
               padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
               decoration: BoxDecoration(
@@ -724,6 +760,43 @@ class _StripLoopState extends State<_StripLoop> {
   }
 }
 
+String _short(int n) => n >= 1000000
+    ? '${(n / 1000000).toStringAsFixed(n >= 100000000 ? 0 : 1)}M'
+    : (n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}K' : '$n');
+
+/// SVIP1..8 ladder: how much playing opens each level; reached ones glow
+class SvipLadder extends StatelessWidget {
+  const SvipLadder({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final cur = Me.isOwner ? 8 : Me.svipFromPlayed(Me.sent);
+    return SizedBox(
+      height: 78,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 14), children: [
+        for (var i = 0; i < 8; i++)
+          Container(
+            width: 74,
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(colors: cur > i
+                  ? const [Color(0xFF7B1FA2), Color(0xFFE0A93B)]
+                  : const [Color(0xFF2A2236), Color(0xFF16131D)]),
+              border: Border.all(color: cur == i + 1 ? const Color(0xFFFFE08A) : Colors.white12, width: cur == i + 1 ? 2 : 1),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('SVIP${i + 1}', style: TextStyle(fontWeight: FontWeight.w900, color: cur > i ? Colors.white : Colors.white54)),
+              const SizedBox(height: 2),
+              Text(_short(Me.svipSteps[i]), style: TextStyle(fontSize: 12, color: cur > i ? const Color(0xFFFFE08A) : Colors.white38)),
+              Icon(cur > i ? Icons.lock_open_rounded : Icons.lock_rounded, size: 14, color: cur > i ? const Color(0xFFFFE08A) : Colors.white30),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
 /// "Lv.3 ━━━━━━━━──── Lv.4" with what is left, like the Room Level bar
 class _LevelLine extends StatelessWidget {
   final bool vip;
@@ -747,13 +820,20 @@ class _LevelLine extends StatelessWidget {
         left = '${need >= 1000 ? '${(need / 1000).toStringAsFixed(1)}K' : need} gold left to VIP${cur + 1}';
       }
     } else {
-      cur = Me.svipNow;
-      final days = ((Me.svipUntil - nowSec()) / 86400).ceil().clamp(0, 30);
-      v = Me.isOwner ? 1 : days / 30;
-      left = Me.isOwner ? 'Forever' : (cur == 0 ? 'No SVIP yet' : '$days days left');
+      // SVIP opens by playing: gold spent on gifts towards the next SVIP
+      cur = Me.svipFromPlayed(Me.sent);
+      final steps = Me.svipSteps;
+      if (Me.isOwner || cur >= 8) {
+        v = 1;
+        left = Me.isOwner ? 'Forever' : 'Top level reached';
+      } else {
+        final from = cur == 0 ? 0 : steps[cur - 1], to = steps[cur];
+        v = ((Me.sent - from) / (to - from)).clamp(0.0, 1.0);
+        left = 'Play ${_short(to - Me.sent)} more gold in gifts to open SVIP${cur + 1}';
+      }
     }
     final tag = vip ? 'VIP' : 'SVIP';
-    final next = vip ? (cur >= 8 ? 8 : cur + 1) : cur;
+    final next = cur >= 8 ? 8 : cur + 1;
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
       child: Column(children: [
@@ -776,7 +856,7 @@ class _LevelLine extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text(vip ? '$tag$next' : '30d', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFFFD45E))),
+          Text('$tag$next', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFFFD45E))),
         ]),
         const SizedBox(height: 3),
         Text(left, style: const TextStyle(color: Color(0xFFFF8A65), fontSize: 12.5, fontWeight: FontWeight.w700)),

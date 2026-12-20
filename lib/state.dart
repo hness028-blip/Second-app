@@ -84,7 +84,24 @@ class Me {
 
   /// mic wave that comes free with each VIP level
   static const vipWave = ['wave_peach', 'wave_gold', 'wave_purple', 'wave_bars_neon', 'wave_hearts', 'wave_flame', 'wave_rainbow', 'wave_galaxy'];
-  static int get svipNow => isOwner ? 8 : ((svip > 0 && svipUntil > nowSec()) ? svip : 0);
+  /// SVIP opens by PLAYING (gold spent on gifts in total), not by buying (owner 20 Dec):
+  /// SVIP1 3.2M, SVIP2 11.2M, SVIP3 31.2M, SVIP4 91.2M, SVIP5 251.2M, SVIP6 480M, SVIP7 490M, SVIP8 500M
+  static const svipSteps = [3200000 * kCoinX, 11200000 * kCoinX, 31200000 * kCoinX, 91200000 * kCoinX,
+    251200000 * kCoinX, 480000000 * kCoinX, 490000000 * kCoinX, 500000000 * kCoinX];
+  static int svipFromPlayed(int g) {
+    var v = 0;
+    for (var i = 0; i < svipSteps.length; i++) {
+      if (g >= svipSteps[i]) v = i + 1;
+    }
+    return v;
+  }
+
+  static int get svipNow {
+    if (isOwner) return 8;
+    final given = (svip > 0 && svipUntil > nowSec()) ? svip : 0; // given by the owner (Control / card)
+    final played = svipFromPlayed(sent);
+    return given > played ? given : played;
+  }
 
   static bool owned(String key) {
     if (isOwner) return true; // the app owner: every store item is his, free, forever

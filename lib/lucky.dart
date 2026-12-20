@@ -1,0 +1,176 @@
+// Lucky gift show (owner 20 Dec, from his reference videos):
+//  - a BIG shiny 3D number of how many were played (x30, 66 ...) bouncing in the middle,
+//  - "N Times" multiplier tag + a win bar "+coins" when the lucky gift paid out,
+//  - when many are played at once (10+), the gift piles up over the screen row by row (gift wall).
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import 'ui.dart' show Gift;
+import 'me.dart' show fmt;
+import 'giftfly.dart' show giftPic;
+
+class LuckyBurst extends StatefulWidget {
+  final Gift gift;
+  final String name;
+  final int count; // how many played this time (count x combo)
+  final int won; // coins won back (0 = nothing)
+  final int times; // the win multiplier (x2 ... x500)
+  final VoidCallback onDone;
+  const LuckyBurst({super.key, required this.gift, required this.name, required this.count, required this.won, this.times = 0, required this.onDone});
+  @override
+  State<LuckyBurst> createState() => _LuckyBurstState();
+}
+
+class _LuckyBurstState extends State<LuckyBurst> with SingleTickerProviderStateMixin {
+  late final bool pile = widget.count >= 10;
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: pile ? 4200 : 2600))
+    ..forward().whenComplete(() {
+      if (mounted) widget.onDone();
+    });
+
+  int get times => widget.times;
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  // number colours change with how big the play is
+  List<Color> get _cols => widget.count >= 99
+      ? const [Color(0xFFFFF3C4), Color(0xFFFF4FA3), Color(0xFF7C4DFF)]
+      : widget.count >= 30
+          ? const [Color(0xFFB3F5FF), Color(0xFF29B6F6), Color(0xFF1565C0)]
+          : const [Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFE65100)];
+
+  Widget _number(String s, double size) {
+    final cols = _cols;
+    return Stack(children: [
+      // thick dark edge = the 3D side
+      Transform.translate(
+        offset: Offset(size * 0.04, size * 0.06),
+        child: Text(s, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: cols.last.withValues(alpha: 0.9), height: 1)),
+      ),
+      Text(s,
+          style: TextStyle(
+              fontSize: size,
+              fontWeight: FontWeight.w900,
+              height: 1,
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = size * 0.08
+                ..color = Colors.white)),
+      ShaderMask(
+        shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cols).createShader(r),
+        child: Text(s, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: Colors.white, height: 1,
+            shadows: [Shadow(color: cols[1], blurRadius: 18)])),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: LayoutBuilder(builder: (_, box) {
+          final w = box.maxWidth.isFinite ? box.maxWidth : 360.0;
+          final h = box.maxHeight.isFinite ? box.maxHeight : 640.0;
+          return AnimatedBuilder(
+            animation: a,
+            builder: (_, __) {
+              final t = a.value;
+              final out = t > 0.85 ? (1 - t) / 0.15 : 1.0;
+              final pop = Curves.elasticOut.transform((t / 0.35).clamp(0.0, 1.0));
+              final kids = <Widget>[];
+              // gift wall: rows of the gift fill the upper screen one after another
+              if (pile) {
+                final rows = min(6, 2 + widget.count ~/ 15);
+                const perRow = 6;
+                final cell = w / perRow;
+                for (var r = 0; r < rows; r++) {
+                  final rt = ((t - r * 0.08) / 0.25).clamp(0.0, 1.0);
+                  if (rt <= 0) continue;
+                  for (var c = 0; c < perRow; c++) {
+                    final drop = Curves.bounceOut.transform(rt);
+                    kids.add(Positioned(
+                      left: c * cell + (r.isOdd ? cell / 2 : 0) - cell * 0.1,
+                      top: h * 0.08 + r * cell * 0.72 - (1 - drop) * h * 0.4,
+                      width: cell * 1.1,
+                      height: cell * 1.1,
+                      child: Opacity(opacity: (0.6 + 0.4 * rt) * out, child: giftPic(widget.gift, cell * 1.1)),
+                    ));
+                  }
+                }
+              }
+              // the big number + times tag
+              kids.add(Positioned(
+                left: 0,
+                right: 0,
+                top: h * (pile ? 0.32 : 0.26),
+                child: Opacity(
+                  opacity: out.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: 0.3 + 0.7 * pop,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        SizedBox(width: w * 0.16, height: w * 0.16, child: giftPic(widget.gift, w * 0.16)),
+                        const SizedBox(width: 6),
+                        _number('x', w * 0.1),
+                        _number('${widget.count}', w * 0.24),
+                      ]),
+                      if (times > 1)
+                        Container(
+                          margin: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            gradient: const LinearGradient(colors: [Color(0xFFFF6F00), Color(0xFFFFD54F)]),
+                            boxShadow: const [BoxShadow(color: Color(0xAAFF6F00), blurRadius: 14)],
+                          ),
+                          child: Text('$times Times', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Colors.white,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 4)])),
+                        ),
+                    ]),
+                  ),
+                ),
+              ));
+              // win bar: name, gift, +coins
+              if (widget.won > 0) {
+                final slide = Curves.easeOutBack.transform(((t - 0.15) / 0.25).clamp(0.0, 1.0));
+                kids.add(Positioned(
+                  left: 10 - (1 - slide) * w,
+                  right: 10 + (1 - slide) * w,
+                  top: h * 0.58,
+                  child: Opacity(
+                    opacity: out.clamp(0.0, 1.0),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        gradient: const LinearGradient(colors: [Color(0xEE00BCD4), Color(0xEE7C4DFF)]),
+                        border: Border.all(color: const Color(0xFFFFE08A), width: 1.4),
+                      ),
+                      child: Row(children: [
+                        Expanded(
+                          child: Text('${widget.name}  ${widget.gift.name} x${widget.count}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            gradient: const LinearGradient(colors: [Color(0xFFD50000), Color(0xFFFF6D00)]),
+                          ),
+                          child: Text('+${fmt(widget.won)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFFFFF59D))),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ));
+              }
+              return SizedBox(width: w, height: h, child: Stack(clipBehavior: Clip.none, children: kids));
+            },
+          );
+        }),
+      );
+}

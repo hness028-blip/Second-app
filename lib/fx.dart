@@ -352,7 +352,7 @@ Widget tagsOf(Map<String, dynamic> d) {
 Map<String, dynamic> myTags() => {
       // the owner can hide any of these from others (-1 level = hidden)
       'vip': Me.isOwner && Me.ownerHide.contains('vip') ? 0 : Me.vipNow,
-      'sv': Me.isOwner && Me.ownerHide.contains('sv') ? 0 : Me.svipNow,
+      'sv': (Me.isOwner && Me.ownerHide.contains('sv')) || Me.opts['hideSvip'] == true ? 0 : Me.svipNow, // 'Hide SVIP badge in room'
       'wl': Me.isOwner && Me.ownerHide.contains('wl') ? -1 : levelOf(Me.sent),
       'cl': Me.isOwner && Me.ownerHide.contains('cl') ? -1 : levelOf(Me.received),
       'nf': Me.nameFont, // my name font

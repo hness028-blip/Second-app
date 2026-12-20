@@ -442,11 +442,12 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
       for (final e in <(double, Widget)>[
         for (final r in sortRoles(rolesOf(d))) (_roleH(r), shinyRoleBadge(r, h: 18)),
         // his order everywhere: roles, sending level, receiving level, SVIP, VIP, then family
-        (22.0, levelPill(wl)),
-        (22.0, levelPill(cl, charm: true)),
+        // sending level always BIGGER than the receiving one (owner 20 Dec: in chat they looked the other way round)
+        (27.0, levelPill(wl)),
+        (19.0, levelPill(cl, charm: true)),
         if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
         if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
-        if (fam.isNotEmpty) (20.0, familyBadge(fam, height: 20, lv: ii(d['flv'], 1))),
+        if (fam.isNotEmpty) (26.0, familyBadge(fam, height: 26, lv: ii(d['flv'], 1))), // bigger: it was too small to see
         if ((d['cp'] ?? '').toString().contains('|'))
           (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
       ])

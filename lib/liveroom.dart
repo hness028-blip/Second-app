@@ -31,6 +31,8 @@ import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell, PmPopup;
 import 'updater.dart' show Updater;
+import 'lucky.dart' show LuckyBurst;
+import 'gifts100.dart' show luckyRoll;
 import 'gamesbox.dart' show GamesTile, openGamesBox, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
@@ -446,6 +448,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final overlayKey = GlobalKey();
   final seatKeys = List.generate(kSeats, (_) => GlobalKey());
   final flyFx = <Widget>[];
+  final luckyFx = <Widget>[]; // big count number / gift wall / win bar (lucky + normal gifts)
   bool showFx = true; // Menu > Sound and Animation
   bool minimizing = false; // minimized: stay on the mic, room keeps running
   bool roomSound = true; // Menu > Sound (hear the room)
@@ -1821,6 +1824,29 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         if (mounted) setState(() => flyFx.remove(w));
       },
     );
+    // owner 20 Dec (his reference videos): every gift except the worldwide ones shows how many were played
+    // as a big shiny 3D number (many = the gift piles up over the screen); lucky gifts also show the times
+    // multiplier and the coins won
+    final total = ii(m['count'], 1) * combo;
+    final won = ii(m['won'], 0);
+    if (gg.price < kWorldGiftPrice && (lucky || total > 1 || won > 0)) {
+      late Widget lb;
+      lb = LuckyBurst(
+        key: ValueKey('lb$k'),
+        gift: gg,
+        name: (m['name'] ?? '').toString(),
+        count: total,
+        won: won,
+        times: ii(m['wx'], 0),
+        onDone: () {
+          if (mounted) setState(() => luckyFx.remove(lb));
+        },
+      );
+      setState(() {
+        luckyFx.clear(); // the newest count replaces the old one
+        luckyFx.add(lb);
+      });
+    }
     // quick plays leave one after another (gift behind gift), so they make a line instead of one pile
     _lineN = quick ? (_lineN + 1) % 3 : 0;
     final wait = Duration(milliseconds: 260 * _lineN);
@@ -2714,6 +2740,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           from: Me.name, gift: g.name, pic: g.path, count: count, to: label,
           roomId: widget.roomId, roomTitle: (info['title'] ?? '').toString());
     }
+    // lucky gift: maybe wins gold back (x2 ... x500 of one play), straight into the wallet
+    final luckyWon = g.tab == 'Lucky' ? luckyRoll(g.price * count) : 0;
+    if (luckyWon > 0) {
+      Me.gold += luckyWon;
+      Me.save();
+    }
     // every receiver gets the gift's gold in their exchange (diamonds), right away, even if they left the room
     Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
     _say('gift', 'sent ${g.name} x$count', {
@@ -2723,6 +2755,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       'to': label,
       'toUids': [for (final e in to) (e['uid'] ?? '').toString()],
       'combo': comboN,
+      if (luckyWon > 0) 'won': luckyWon,
+      if (luckyWon > 0) 'wx': luckyWon ~/ (g.price * count),
     });
   }
 
@@ -3840,6 +3874,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           // gifts: big SVGA show, then flight to every chosen mic
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: flyFx))),
+          Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: luckyFx))),
           if (comboGift != null)
             Positioned(
               right: 10,

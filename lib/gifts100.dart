@@ -81,10 +81,42 @@ final List<Gift> kMoreGifts = () {
     if (have.isNotEmpty && !have.contains(slug)) continue;
     out.add(Gift(_title(price, _kOrder[i][1]), 'f3d/$slug', price, _tabFor(price)));
   }
+  // lucky 3D gifts (like his reference video: stars, gold, hearts): may win back 2x ... 500x
+  for (final l in const [
+    ['star', 'Lucky Star', 10], ['glowing_star', 'Lucky Shine', 20], ['coin', 'Lucky Gold', 30], ['rose', 'Lucky Rose', 50],
+    ['red_heart', 'Lucky Heart', 66], ['four_leaf_clover', 'Lucky Clover', 99], ['money_bag', 'Lucky Bag', 199],
+    ['gem_stone', 'Lucky Gem', 299], ['crown', 'Lucky Crown', 499],
+  ]) {
+    if (have.isNotEmpty && !have.contains(l[0])) continue;
+    out.add(Gift(l[1] as String, 'f3d/${l[0]}', l[2] as int, 'Lucky'));
+  }
   return out;
 }();
 
-bool isGift3d(Gift g) => g.pic.startsWith('f3d/');
+bool isGift3d(Gift g) => g.pic.startsWith('f3d/') && g.tab != 'Lucky'; // lucky ones fly as a line + big count
+
+/// lucky win: one roll per play. Pays back the play x2 ... x500 now and then; on average about 82%
+/// comes back to players (the rest stays with the app).
+int luckyRoll(int playCost) {
+  final r = Random().nextDouble() * 100000;
+  int x;
+  if (r < 5) {
+    x = 500;
+  } else if (r < 55) {
+    x = 100;
+  } else if (r < 255) {
+    x = 50;
+  } else if (r < 1755) {
+    x = 10;
+  } else if (r < 5755) {
+    x = 5;
+  } else if (r < 20755) {
+    x = 2;
+  } else {
+    x = 0;
+  }
+  return playCost * x;
+}
 
 const _kPalettes = <List<Color>>[
   [Color(0xFFFFD45E), Color(0xFFFF8A00), Color(0xFFFFF3C4)], // gold
