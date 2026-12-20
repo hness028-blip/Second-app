@@ -882,8 +882,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (!_inRooms.contains(widget.roomId)) _clearMyOldSeats(); // coming back from Minimize keeps my seat
     // tell my followers which room I'm in (Home > My > Follow > Users); every minute
     void here() {
-      if (Me.hidden || Me.shownId.isEmpty) return;
-      Cloud.db.collection('pub').doc(Me.shownId).set({'room': widget.roomId, 'roomAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
+      if (Me.shownId.isEmpty) return;
+      // hide mode: my ID shows nowhere (not in anyone's Follow > Users, not in a room)
+      Cloud.db.collection('pub').doc(Me.shownId).set(
+          Me.hidden ? {'room': '', 'hid': true} : {'room': widget.roomId, 'roomAt': FieldValue.serverTimestamp(), 'hid': false},
+          SetOptions(merge: true)).catchError((_) {});
     }
     here();
     _inRoomMark();

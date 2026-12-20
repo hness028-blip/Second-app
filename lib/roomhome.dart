@@ -11,6 +11,7 @@ import 'search.dart' show SearchPage;
 import 'liveroom.dart';
 import 'me.dart' show toast;
 import 'follow.dart' show Follow;
+import 'social.dart' show showUserCard;
 import 'state.dart';
 import 'roomhub.dart';
 import 'ui.dart';
@@ -614,71 +615,97 @@ class _InRoom extends StatelessWidget {
 }
 
 
-/// Follow > Users: the people I follow who are sitting in a room right now, with that room
-class _FriendsInRooms extends StatelessWidget {
+/// Follow > Users: EVERY person I follow (added with me); if one is sitting in a room right now, that room shows too
+class _FriendsInRooms extends StatefulWidget {
   final Future<void> Function(String, Map<String, dynamic>) onOpen;
   final Widget Function(String, Map<String, dynamic>) row;
   const _FriendsInRooms({required this.onOpen, required this.row});
+  @override
+  State<_FriendsInRooms> createState() => _FriendsInRoomsState();
+}
 
-  Future<List<(Map<String, dynamic>, String, Map<String, dynamic>)>> _load() async {
-    final people = await Follow.list(Me.shownId, 'following');
-    final out = <(Map<String, dynamic>, String, Map<String, dynamic>)>[];
-    final rooms = <String, Map<String, dynamic>?>{};
-    for (final p in people.take(60)) {
+class _FriendsInRoomsState extends State<_FriendsInRooms> {
+  static List<(Map<String, dynamic>, String, Map<String, dynamic>?)>? _cache; // shows at once next time
+  late Future<List<(Map<String, dynamic>, String, Map<String, dynamic>?)>> _f = _load();
+
+  Future<List<(Map<String, dynamic>, String, Map<String, dynamic>?)>> _load() async {
+    final people = await Follow.list(Me.shownId, 'following').timeout(const Duration(seconds: 12), onTimeout: () => []);
+    final rooms = <String, Future<Map<String, dynamic>?>>{};
+    // all at the same time (not one by one) = fast
+    final all = await Future.wait(people.take(150).map<Future<(Map<String, dynamic>, String, Map<String, dynamic>?)?>>((p) async {
       try {
-        final d = (await Cloud.db.collection('pub').doc(p['sid'].toString()).get()).data() ?? {};
+        final d = (await Cloud.db.collection('pub').doc(p['sid'].toString()).get().timeout(const Duration(seconds: 8))).data() ?? {};
+        if (d['hid'] == true) return null; // hidden ID: shows nowhere
+        final pp = {...p, if ((d['pic'] ?? '').toString().isNotEmpty) 'pic': d['pic'], if ((d['name'] ?? '').toString().isNotEmpty) 'name': d['name'], 'pub': d};
         final rid = (d['room'] ?? '').toString();
         final at = d['roomAt'];
-        if (rid.isEmpty || at is! Timestamp || DateTime.now().difference(at.toDate()).inMinutes > 3) continue;
-        rooms[rid] ??= (await roomsCol.doc(rid).get()).data();
-        final r = rooms[rid];
-        if (r == null || r['closed'] == true) continue;
-        out.add(({...p, if ((d['pic'] ?? '').toString().isNotEmpty) 'pic': d['pic']}, rid, r));
-      } catch (_) {}
-    }
+        if (rid.isEmpty || at is! Timestamp || DateTime.now().difference(at.toDate()).inMinutes > 3) return (pp, '', null);
+        final r = await (rooms[rid] ??= roomsCol.doc(rid).get().then((x) => x.data()));
+        if (r == null || r['closed'] == true) return (pp, '', null);
+        return (pp, rid, r);
+      } catch (_) {
+        return (p, '', null);
+      }
+    }));
+    final out = [for (final x in all) if (x != null) x];
+    // people in a room first
+    out.sort((x, y) => (y.$3 != null ? 1 : 0).compareTo(x.$3 != null ? 1 : 0));
+    _cache = out;
     return out;
+  }
+
+  Widget _user((Map<String, dynamic>, String, Map<String, dynamic>?) e) {
+    final p = e.$1;
+    final inRoom = e.$3 != null;
+    return InkWell(
+      onTap: () => inRoom ? widget.onOpen(e.$2, e.$3!) : showUserCard(context, {...(p['pub'] as Map<String, dynamic>? ?? {}), 'id': p['sid'], 'name': p['name'], 'pic': p['pic']}),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          Avatar((p['name'] ?? '?').toString(), pic: (p['pic'] ?? '').toString(), size: 50),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((p['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF2B1A10))),
+              Text('ID: ${p['sid']}', style: const TextStyle(color: _soft, fontSize: 12)),
+            ]),
+          ),
+          if (inRoom)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(color: _teal.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.graphic_eq_rounded, size: 14, color: _teal),
+                const SizedBox(width: 4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 100),
+                  child: Text((e.$3!['name'] ?? 'In room').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<(Map<String, dynamic>, String, Map<String, dynamic>)>>(
-      future: _load(),
+    return FutureBuilder<List<(Map<String, dynamic>, String, Map<String, dynamic>?)>>(
+      future: _f,
+      initialData: _cache,
       builder: (_, snap) {
-        if (snap.connectionState != ConnectionState.done) {
+        final l = snap.data;
+        if (l == null) {
           return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
         }
-        final l = snap.data ?? const [];
         if (l.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(30),
-            child: Text('People you follow who are in a room right now show here', textAlign: TextAlign.center, style: TextStyle(color: _soft)),
+            child: Text('People you follow show here', textAlign: TextAlign.center, style: TextStyle(color: _soft)),
           );
         }
-        return Column(children: [
-          for (final e in l)
-            Stack(children: [
-              row(e.$2, e.$3),
-              // who of my friends is in this room
-              Positioned(
-                right: 14,
-                top: 10,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(2, 2, 10, 2),
-                  decoration: BoxDecoration(color: _teal.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Avatar((e.$1['name'] ?? '?').toString(), pic: (e.$1['pic'] ?? '').toString(), size: 22, ring: false),
-                    const SizedBox(width: 5),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text((e.$1['name'] ?? '').toString(),
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Color(0xFFE0782B), fontSize: 12, fontWeight: FontWeight.w800)),
-                    ),
-                  ]),
-                ),
-              ),
-            ]),
-        ]);
+        return Column(children: [for (final e in l) _user(e)]);
       },
     );
   }
