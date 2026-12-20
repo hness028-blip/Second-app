@@ -318,7 +318,20 @@ class _FamilyPageState extends State<FamilyPage> {
         const SizedBox(width: 10),
         Expanded(child: GoldButton('Edit', onTap: _edit, height: 44)),
       ]),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
+      // the owner's choice: show this family under the name of my room (off = not shown)
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: Me.opts['famOnRoom'] == true,
+        onChanged: (v) async {
+          Me.opts['famOnRoom'] = v;
+          await Me.save();
+          if (mounted) setState(() {});
+        },
+        title: const Text('Show family on my room', style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: const Text('Family name + badge under your room name (shows next time you open your room)', style: TextStyle(color: kSub, fontSize: 12)),
+      ),
+      const SizedBox(height: 6),
       const Text('Family Stars', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       vCard(

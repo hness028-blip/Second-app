@@ -499,7 +499,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           // the room ID is the owner's own ID (143 for the owner) - unless a special room ID was bought
           if (d.data()?['prettySid'] != true && (d.data()?['sid'] ?? '').toString() != Me.shownId) 'sid': Me.shownId,
           'name': Me.name, 'pic': Me.thumb, // owner's newest name + DP on the room
-          'ownerFam': Me.family, 'ownerFlv': myFamLevel(), // owner's family shows next to the room name (AYOME)
+          // owner's family under the room name - only if he switched it on (Family page)
+          'ownerFam': Me.opts['famOnRoom'] == true ? Me.family : '', 'ownerFlv': myFamLevel(),
         }).catchError((_) {});
       }
     }).catchError((_) {});
