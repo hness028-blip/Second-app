@@ -679,8 +679,73 @@ class _Top3BannersState extends State<Top3Banners> {
     super.dispose();
   }
 
+  // Second: his new Game / CP / Family tiles (photo holes punched out). [board, asset, w/h, holes (x, y, d as parts of the tile width)]
+  static const tiles = [
+    ['game', 'tile_game', 555 / 442, [[0.493, 0.421, 0.29], [0.269, 0.587, 0.16], [0.729, 0.578, 0.16]]],
+    ['cp', 'tile_cp', 561 / 440, [[0.316, 0.475, 0.235], [0.672, 0.476, 0.235]]],
+    ['family', 'tile_family', 511 / 469, [[0.494, 0.416, 0.29], [0.365, 0.751, 0.15], [0.631, 0.749, 0.15]]],
+  ];
+
+  Widget _tile(List<Object> b, double w) {
+    final board = b[0] as String;
+    final ar = b[2] as double;
+    final h = w / ar;
+    final holes = (b[3] as List).cast<List<double>>();
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: Cloud.user == null ? null : Cloud.db.collection('tops').doc(board == 'cp' ? 'cp2' : board).snapshots(),
+      builder: (_, snap) {
+        final u = Map<String, dynamic>.from((snap.data?.data()?['u'] as Map?) ?? {});
+        final list = u.values.map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          ..sort((a, c) => ((c['v'] as num?) ?? 0).compareTo((a['v'] as num?) ?? 0));
+        final kids = <Widget>[];
+        for (var i = 0; i < holes.length; i++) {
+          final o = holes[i];
+          final d = w * o[2];
+          String pic = '', name = '';
+          if (board == 'cp') {
+            if (list.isNotEmpty) {
+              pic = ((i == 0 ? list[0]['pic'] : list[0]['pic2']) ?? '').toString();
+              final names = (list[0]['name'] ?? '').toString().split(' & ');
+              name = names.length > i ? names[i] : '';
+            }
+          } else if (list.length > i) {
+            pic = (list[i]['pic'] ?? '').toString();
+            name = (list[i]['name'] ?? '').toString();
+          }
+          kids.add(Positioned(
+            left: w * o[0] - d / 2,
+            top: h * o[1] - d / 2,
+            child: ClipOval(
+              child: SizedBox(
+                width: d,
+                height: d,
+                child: name.isEmpty && pic.isEmpty
+                    ? Container(color: const Color(0xFF1A1024))
+                    : Avatar(name.isEmpty ? '?' : name, pic: pic, size: d, ring: false),
+              ),
+            ),
+          ));
+        }
+        kids.add(Positioned.fill(child: IgnorePointer(child: Image.asset('assets/${b[1]}.png', fit: BoxFit.fill, gaplessPlayback: true))));
+        return SizedBox(width: w, height: h, child: Stack(clipBehavior: Clip.none, children: kids));
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!kVibe) {
+      final w = (MediaQuery.of(context).size.width - 20 - 2 * 6) / 3;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          for (var k = 0; k < tiles.length; k++) ...[
+            if (k > 0) const SizedBox(width: 6),
+            _tile(tiles[k], w),
+          ],
+        ]),
+      );
+    }
     // three small cards in one row (CP, Rank, Family) like his reference; the rooms start right under them
     // the whole picture shows (its own 480x300 shape, nothing cut, titles readable) with a clear gap between cards
     final w = (MediaQuery.of(context).size.width - 20 - 2 * 10) / 3;

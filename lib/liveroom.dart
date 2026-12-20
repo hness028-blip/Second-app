@@ -724,6 +724,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final wasDone = (gSeen[d.id] ?? '').isNotEmpty;
         gSeen[d.id] = key;
         if (gFirst || wasDone) continue;
+        // my own game win counts for the Game TOP tile on Home
+        if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.thumb);
         final ps = ((g['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map));
         final p = ps.firstWhere((e) => e['name'] == w, orElse: () => <String, dynamic>{});
         final name = {'ludo': 'Ludo', 'carrom': 'Carrom', 'domino': 'Domino', 'cards': 'Colour Cards', 'chess': 'Chess'}[d.id] ?? d.id;

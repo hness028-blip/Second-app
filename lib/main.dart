@@ -532,7 +532,16 @@ class _HomePageState extends State<HomePage> {
       body: IndexedStack(index: tab, children: pages),
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
-      bottomNavigationBar: _lightBar
+      bottomNavigationBar: !kVibe
+          // Second: his orange palace bar art with his gold 3D icons
+          ? SizedBox(
+              height: 78 + MediaQuery.of(context).padding.bottom,
+              child: Stack(children: [
+                Positioned.fill(child: Image.asset('assets/home_bar.png', fit: BoxFit.fill, gaplessPlayback: true)),
+                Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom, height: 66, child: _navRow()),
+              ]),
+            )
+          : _lightBar
           ? Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
@@ -616,6 +625,14 @@ class _HomePageState extends State<HomePage> {
               )
             : null,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!kVibe)
+            // his gold icons: the chosen one bigger and bright, the others a bit smaller and softer
+            Opacity(
+              opacity: on ? 1 : 0.75,
+              child: Image.asset('assets/${const {0: 'nav_home', 1: 'nav_live', 3: 'nav_msg', 4: 'nav_me'}[i] ?? 'nav_games'}.png',
+                  width: on ? 34 : 28, height: on ? 34 : 28, gaplessPlayback: true),
+            )
+          else
           on
               ? ShaderMask(
                   shaderCallback: (r) => LinearGradient(colors: pill).createShader(r),
@@ -623,7 +640,7 @@ class _HomePageState extends State<HomePage> {
                 )
               : Icon(ic, color: off.withValues(alpha: 0.85), size: 23),
           const SizedBox(height: 1),
-          Text(label, style: TextStyle(fontSize: 11, color: on ? pill[light ? 1 : 0] : off, fontWeight: on ? FontWeight.w900 : FontWeight.w600)),
+          Text(label, style: TextStyle(fontSize: 11, color: !kVibe ? (on ? Colors.white : Colors.white70) : (on ? pill[light ? 1 : 0] : off), fontWeight: on ? FontWeight.w900 : FontWeight.w600, shadows: kVibe ? null : const [Shadow(color: Colors.black54, blurRadius: 3)])),
         ]),
       ),
     );
