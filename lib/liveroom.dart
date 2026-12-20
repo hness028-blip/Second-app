@@ -2645,7 +2645,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ShinyRoomName((info['title'] ?? 'Room').toString(), size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString())), // shines more with level / owner VIP
+                    // long names shrink to fit - they never run over "10 seats" or the buttons
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: ShinyRoomName((info['title'] ?? 'Room').toString(), size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString())), // shines more with level / owner VIP
+                    ),
                     GestureDetector(
                       onTap: () => copyId(context, (info['sid'] ?? '').toString(), what: 'Room ID'),
                       child: Row(children: [
