@@ -131,11 +131,11 @@ class Cloud {
     // ask the SERVER (not the phone's cache): a slow / cached answer must never look like "no account"
     // and make a NEW ID for someone who already has one
     DocumentSnapshot<Map<String, dynamic>>? snap;
-    for (var i = 0; i < 4 && snap == null; i++) {
+    for (var i = 0; i < 3 && snap == null; i++) {
       try {
-        snap = await ref.get(i < 3 ? const GetOptions(source: Source.server) : const GetOptions()).timeout(const Duration(seconds: 15));
+        snap = await ref.get(i < 2 ? const GetOptions(source: Source.server) : const GetOptions()).timeout(const Duration(seconds: 8));
       } catch (_) {
-        await Future.delayed(Duration(seconds: 2 + i * 2));
+        await Future.delayed(const Duration(seconds: 1));
       }
     }
     if (snap == null) throw Exception('No internet - could not load your ID. Please try again.');

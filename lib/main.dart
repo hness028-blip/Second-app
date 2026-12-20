@@ -214,11 +214,12 @@ class _LoginPageState extends State<LoginPage> {
         if (mounted) setState(() => busy = false);
         return; // they closed the picker
       }
-      final ga = await acc.authentication;
-      await Cloud.signInWith(
-          GoogleAuthProvider.credential(idToken: ga.idToken, accessToken: ga.accessToken));
+      // every step has a time limit: the button must never spin for ever
+      final ga = await acc.authentication.timeout(const Duration(seconds: 20));
+      await Cloud.signInWith(GoogleAuthProvider.credential(idToken: ga.idToken, accessToken: ga.accessToken))
+          .timeout(const Duration(seconds: 25));
       final g = Cloud.auth.currentUser;
-      final has = await Cloud.loadOrCreate(name: '');
+      final has = await Cloud.loadOrCreate(name: '').timeout(const Duration(seconds: 35));
       if (!has) {
         // the owner's own Google account may use the name ShutUp; everyone else gets
         // their typed name, else their Google name, else the start of their email
@@ -227,14 +228,16 @@ class _LoginPageState extends State<LoginPage> {
         final cands = [ctl.text.trim(), (g?.displayName ?? '').trim(), (g?.email ?? '').split('@').first, 'User'];
         var nm = cands.firstWhere((x) => x.length >= 2 && (owner || !reserved(x)), orElse: () => 'User');
         if (nm.length > 20) nm = nm.substring(0, 20);
-        await Cloud.loadOrCreate(name: nm);
+        await Cloud.loadOrCreate(name: nm).timeout(const Duration(seconds: 35));
       }
       if (mounted) _goHome();
     } catch (e) {
       final t = '$e';
       _say(t.contains('operation-not-allowed') || t.contains('OPERATION_NOT_ALLOWED')
           ? 'Google sign-in is not switched on yet. Please use phone number.'
-          : 'Google sign-in failed: $t');
+          : t.contains('TimeoutException')
+              ? 'Internet is slow - Google login took too long. Please tap Google again.'
+              : 'Google sign-in failed: $t');
     }
     if (mounted) setState(() => busy = false);
   }
