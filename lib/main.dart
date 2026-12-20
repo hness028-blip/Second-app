@@ -531,7 +531,18 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
       body: IndexedStack(index: tab, children: pages),
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
-      bottomNavigationBar: Container(
+      // on Second's warm light Home the bar turns warm cream + orange so it matches the page
+      bottomNavigationBar: _lightBar
+          ? Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF6EA), Color(0xFFFFE6CC)]),
+                border: const Border(top: BorderSide(color: Color(0x33E07A2E), width: 0.8)),
+                boxShadow: const [BoxShadow(color: Color(0x22E07A2E), blurRadius: 12, offset: Offset(0, -2))],
+              ),
+              child: SafeArea(top: false, child: SizedBox(height: 62, child: _navRow())),
+            )
+          : Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -551,9 +562,15 @@ class _HomePageState extends State<HomePage> {
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 62,
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          child: SizedBox(height: 62, child: _navRow()),
+        ),
+      ),
+    ));
+  }
+
+  bool get _lightBar => !kVibe && tab == 0;
+
+  Widget _navRow() => Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               _nav(0, Icons.home_rounded, 'Home'),
               // Mehfil is a voice-chat app only (live video is Second's): no Live tab, no go-live button
               if (kVibe) _nav(2, Icons.sports_esports_rounded, 'Games') else _nav(1, Icons.live_tv_rounded, 'Live'),
@@ -574,17 +591,16 @@ class _HomePageState extends State<HomePage> {
                 ),
               _nav(3, Icons.chat_bubble_rounded, 'Chat'),
               _nav(4, Icons.person_rounded, 'Me'),
-            ]),
-          ),
-        ),
-      ),
-    ));
-  }
+            ]);
 
   Widget _nav(int i, IconData ic, String label) {
     final on = tab == i;
     // the chosen tab sits in a glowing pill in the app's own colours
-    final pill = kVibe ? const [Color(0xFFF3D3A4), Color(0xFFD98AA3)] : const [Color(0xFFFFE08A), Color(0xFFE0A93A)];
+    final light = _lightBar;
+    final pill = kVibe
+        ? const [Color(0xFFF3D3A4), Color(0xFFD98AA3)]
+        : (light ? const [Color(0xFFFF8A3D), Color(0xFFE0602A)] : const [Color(0xFFFFE08A), Color(0xFFE0A93A)]);
+    final off = light ? const Color(0xFF9C7A5E) : kSub;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () => setState(() => tab = i),
@@ -605,9 +621,9 @@ class _HomePageState extends State<HomePage> {
                   shaderCallback: (r) => LinearGradient(colors: pill).createShader(r),
                   child: Icon(ic, color: Colors.white, size: 25),
                 )
-              : Icon(ic, color: kSub.withValues(alpha: 0.8), size: 23),
+              : Icon(ic, color: off.withValues(alpha: 0.85), size: 23),
           const SizedBox(height: 1),
-          Text(label, style: TextStyle(fontSize: 11, color: on ? pill[0] : kSub, fontWeight: on ? FontWeight.w900 : FontWeight.w600)),
+          Text(label, style: TextStyle(fontSize: 11, color: on ? pill[light ? 1 : 0] : off, fontWeight: on ? FontWeight.w900 : FontWeight.w600)),
         ]),
       ),
     );
