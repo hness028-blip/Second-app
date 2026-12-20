@@ -31,7 +31,7 @@ import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell, PmPopup;
 import 'updater.dart' show Updater;
-import 'gamesbox.dart' show GamesTile, openGamesBox;
+import 'gamesbox.dart' show GamesTile, openGamesBox, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
@@ -3728,12 +3728,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           // someone sent me a private message: a small box pops up above the bar (tap = open that chat)
           Positioned(left: kVibe ? null : 10, right: kVibe ? 10 : null, bottom: 70, child: const PmPopup()),
           // Games box right under the rocket, same size: Ludo, Carrom, Chess, Snake, Domino, Colour Cards
-          Positioned(
-            right: kVibe ? null : 8,
-            left: kVibe ? 8 : null, // Mehfil: rocket + games on the left side
-            bottom: 68, // low, just above the chat bar
-            child: GamesTile(onTap: () => openGamesBox(context, room, roomOwner: iOwn)),
-          ),
+          // Second (owner 20 Dec): games are already in the bottom bar + menu, so this spot is the Music
+          // button now - and it floats: anyone can drag it anywhere on the screen
+          if (kVibe)
+            Positioned(
+              left: 8, // Mehfil: rocket + games on the left side
+              bottom: 68, // low, just above the chat bar
+              child: GamesTile(onTap: () => openGamesBox(context, room, roomOwner: iOwn)),
+            )
+          else
+            DragFloat(
+              child: MusicTile(onTap: () => openRoomMusic(context, onMic: mySeat != null, onYouTube: _boss ? _shareVideo : null)),
+            ),
           Positioned(
             right: kVibe ? null : 8,
             left: kVibe ? 8 : null,

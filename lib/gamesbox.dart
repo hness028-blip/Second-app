@@ -121,3 +121,91 @@ void openGamesBox(BuildContext context, GameDocRef room, {required bool roomOwne
     ),
   );
 }
+
+/// Room music tile (owner 20 Dec): sits where the Games tile was (games stay in the bottom bar + menu).
+/// A spinning gold record with a music note; tap = room music (phone songs, link, YouTube).
+class MusicTile extends StatefulWidget {
+  final VoidCallback onTap;
+  const MusicTile({super.key, required this.onTap});
+  @override
+  State<MusicTile> createState() => _MusicTileState();
+}
+
+class _MusicTileState extends State<MusicTile> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 4000))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: widget.onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 43,
+            height: 70,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
+              gradient: const LinearGradient(
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8F1E5A), Color(0xFF2A0A1E)]),
+              boxShadow: const [BoxShadow(color: Color(0x66FF3C9B), blurRadius: 10)],
+            ),
+            child: Center(
+              child: RotationTransition(
+                turns: a,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(colors: [Color(0xFF111111), Color(0xFF444444), Color(0xFF111111), Color(0xFF555555), Color(0xFF111111)]),
+                    border: Border.fromBorderSide(BorderSide(color: Color(0xFFFFD36A), width: 1.2)),
+                  ),
+                  child: const Icon(Icons.music_note_rounded, size: 18, color: Color(0xFFFFD36A),
+                      shadows: [Shadow(color: Color(0xFFFF4FA3), blurRadius: 8)]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text('Music', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+        ]),
+      );
+}
+
+/// A floating button anyone can drag anywhere on the room screen (owner 20 Dec: the Music button floats).
+/// Must be a direct child of the room Stack (it builds a Positioned). Remembers where it was left.
+class DragFloat extends StatefulWidget {
+  final Widget child;
+  final double startRight, startBottom, w, h;
+  const DragFloat({super.key, required this.child, this.startRight = 8, this.startBottom = 68, this.w = 46, this.h = 90});
+  static Offset? _saved;
+  @override
+  State<DragFloat> createState() => _DragFloatState();
+}
+
+class _DragFloatState extends State<DragFloat> {
+  Offset? pos;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final sw = mq.size.width;
+    final sh = mq.size.height - mq.padding.top - mq.padding.bottom;
+    pos ??= DragFloat._saved ?? Offset(sw - widget.startRight - widget.w, sh - widget.startBottom - widget.h);
+    return Positioned(
+      left: pos!.dx,
+      top: pos!.dy,
+      child: GestureDetector(
+        onPanUpdate: (d) => setState(() {
+          pos = Offset((pos!.dx + d.delta.dx).clamp(0.0, sw - widget.w), (pos!.dy + d.delta.dy).clamp(0.0, sh - widget.h));
+          DragFloat._saved = pos;
+        }),
+        child: widget.child,
+      ),
+    );
+  }
+}
