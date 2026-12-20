@@ -276,6 +276,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   bool firstMsgs = true;
   final DateTime _cameIn = DateTime.now(); // chat starts fresh each time I enter
   final _oldIds = <String>{};
+  static Timer? _miniHb; // heartbeat while the room is minimized
   final _hbSeen = <String, (int, DateTime)>{}; // seat heartbeat last seen changing (local clock) // messages that were already there when I came in
   final fx = <Widget>[];
   final banners = <Widget>[];
@@ -674,6 +675,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _hereDocs = {for (final d in q.docs) d.id: d.data()};
       _rebuildMembers();
     }, onError: (_) {}));
+    _miniHb?.cancel(); // back in the room: the page's own heartbeat takes over
+    _miniHb = null;
     var hbN = 0;
     _hb = Timer.periodic(const Duration(seconds: 15), (_) {
       if (++hbN % 4 == 0) here();
@@ -710,7 +713,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final seatRef = seat == null ? null : seatsCol.doc('$seat');
     final hereRef = room.collection('here').doc(myUid);
     MiniRoom.roomId = id;
+    // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
+    _miniHb?.cancel();
+    _miniHb = Timer.periodic(const Duration(seconds: 15), (_) {
+      seatRef?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
+      hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
+    });
     MiniRoom.onClose = () {
+      _miniHb?.cancel();
+      _miniHb = null;
       _inRooms.remove(id);
       seatRef?.delete().catchError((_) {});
       hereRef.delete().catchError((_) {});
