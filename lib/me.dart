@@ -911,7 +911,7 @@ class _MeTabState extends State<MeTab> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: myPublic()))),
                   // owner: the same crisp HUNTER-style rainbow name as everywhere else (sharp edges, no blur)
                   child: Me.isOwner
-                      ? const ShinyName('SHUT UP', tier: 0, size: 22)
+                      ? ShinyName(Me.name, tier: 0, size: 22)
                       : ShaderMask(
                           shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFF7D9A8), Color(0xFFE9A6B6), Color(0xFFFFE9C4)] : const [Color(0xFF7FE3FF), Color(0xFFB79CFF), Color(0xFFFFE08A)]).createShader(r),
                           child: Text(Me.name, maxLines: 1, overflow: TextOverflow.ellipsis,

@@ -26,7 +26,7 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  late final name = TextEditingController(text: Me.isOwner ? 'SHUT UP' : Me.name);
+  late final name = TextEditingController(text: Me.name);
   late final bio = TextEditingController(text: Me.bio);
   late String gender = Me.gender;
   late String country = Me.country;
@@ -51,7 +51,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
       saving = true;
       err = '';
     });
-    if (!Me.isOwner) Me.name = n.length > 20 ? n.substring(0, 20) : n;
+    if (Me.isOwner) {
+      Me.ownerName = n.length > 20 ? n.substring(0, 20) : n; // the owner can change his name too
+    } else {
+      Me.name = n.length > 20 ? n.substring(0, 20) : n;
+    }
     final b = bio.text.trim();
     Me.bio = b.length > 80 ? b.substring(0, 80) : b;
     Me.gender = gender;

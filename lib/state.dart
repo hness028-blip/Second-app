@@ -11,7 +11,9 @@ int nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 class Me {
   static String _name = '';
   // the app owner (ID 143) is always shown as SHUT UP everywhere: seats, chat, cards, rankings
-  static String get name => isOwner ? 'SHUT UP' : _name;
+  // the owner shows SHUT UP until he sets his own name in Edit profile (then that name everywhere)
+  static String ownerName = '';
+  static String get name => isOwner ? (ownerName.isNotEmpty ? ownerName : 'SHUT UP') : _name;
   static set name(String v) => _name = v;
   static String get realName => _name;
   static String uid = '';
@@ -120,6 +122,7 @@ class Me {
     try {
       final d = jsonDecode(raw) as Map<String, dynamic>;
       bio = d['bio'] ?? '';
+      ownerName = (d['oname'] ?? '').toString();
       gender = (d['gender'] ?? '').toString();
       country = (d['country'] ?? '').toString();
       birthday = (d['birthday'] ?? '').toString();
@@ -206,6 +209,7 @@ class Me {
         'state',
         jsonEncode({
           'bio': bio,
+          'oname': ownerName,
           'gender': gender,
           'country': country,
           'birthday': birthday,

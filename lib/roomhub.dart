@@ -180,7 +180,7 @@ class _RoomProfileState extends State<_RoomProfile> {
         if (u != null) {
           final isOwner = u['owner'] == true;
           final sid = isOwner ? '143' : ((u['prettyId'] ?? '').toString().isNotEmpty ? u['prettyId'] : (u['shortId'] ?? '')).toString();
-          card = {...card, 'name': isOwner ? 'SHUT UP' : (u['name'] ?? card['name']), 'sid': sid, 'uid': oid};
+          card = {...card, 'name': (u['name'] ?? card['name']), 'sid': sid, 'uid': oid};
         }
       }
     } catch (_) {}

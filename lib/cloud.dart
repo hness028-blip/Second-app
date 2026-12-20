@@ -78,6 +78,7 @@ class Cloud {
       Me.name = (d['name'] ?? Me.name).toString();
       Me.uid = (d['shortId'] ?? Me.uid).toString();
       Me.bio = (d['bio'] ?? Me.bio).toString();
+      if ((d['oname'] ?? '').toString().isNotEmpty) Me.ownerName = d['oname'].toString();
       Me.gender = (d['gender'] ?? Me.gender).toString();
       Me.country = (d['country'] ?? Me.country).toString();
       Me.birthday = (d['birthday'] ?? Me.birthday).toString();
@@ -119,7 +120,7 @@ class Cloud {
     final u = user;
     if (u == null) return;
     try {
-      await db.collection('users').doc(u.uid).update({'name': Me.name, 'bio': Me.bio, 'gender': Me.gender, 'country': Me.country, 'birthday': Me.birthday});
+      await db.collection('users').doc(u.uid).update({'name': Me.name, if (Me.isOwner) 'oname': Me.ownerName, 'bio': Me.bio, 'gender': Me.gender, 'country': Me.country, 'birthday': Me.birthday});
     } catch (_) {}
   }
 

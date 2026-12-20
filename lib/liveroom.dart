@@ -325,7 +325,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (u != null) {
         final isOwner = u['owner'] == true;
         card['sid'] = isOwner ? '143' : ((u['prettyId'] ?? '').toString().isNotEmpty ? u['prettyId'] : (u['shortId'] ?? card['sid'])).toString();
-        card['name'] = isOwner ? 'SHUT UP' : (u['name'] ?? card['name']);
+        card['name'] = (u['name'] ?? card['name']);
       }
       card = await freshPublic(card);
     } catch (_) {}
@@ -2360,7 +2360,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // room supporters: total of all gifts played here + each sender's own total (for the ranking)
       'giftsAll': FieldValue.increment(spent),
       'sup.${Me.shownId}.v': FieldValue.increment(spent),
-      'sup.${Me.shownId}.name': Me.isOwner ? 'SHUT UP' : Me.name,
+      'sup.${Me.shownId}.name': Me.name,
       'sup.${Me.shownId}.pic': Me.thumb,
     }).catchError((_) {});
     addTop('wealth', myUid, Me.name, Me.shownId, spent, pic: Me.thumb);
@@ -3170,6 +3170,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               builder: (_, talking, __) => Padding(
                 padding: const EdgeInsets.only(top: 2, bottom: 6), // mics close under the top strip (no big empty gap)
                 child: Stack(key: _seatArea, children: [
+                  // CP link lines go BEHIND the mics (they were drawn over people's pictures)
+                  Positioned.fill(child: IgnorePointer(child: CpSeatLinks(pairs: _cpPairs(), area: _seatArea))),
                   Wrap(
                     // a bit more room between mics (side to side and row to row)
                     alignment: WrapAlignment.center,
@@ -3177,7 +3179,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     runSpacing: 0,
                     children: [for (var i = 0; i < nSeats; i++) KeyedSubtree(key: _seatKeys[i], child: _seat(i, talking))],
                   ),
-                  Positioned.fill(child: CpSeatLinks(pairs: _cpPairs(), area: _seatArea)),
                 ]),
               ),
             ),

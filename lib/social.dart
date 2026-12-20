@@ -588,7 +588,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     Positioned(
                       left: 150 - 39,
                       top: 166 * 0.618 - 39,
-                      child: Avatar(id == '143' ? 'SHUT UP' : name, size: 78, ring: false, pic: (d['pic'] ?? '').toString()),
+                      child: Avatar(name.isEmpty ? 'SHUT UP' : name, size: 78, ring: false, pic: (d['pic'] ?? '').toString()),
                     ),
                     Positioned.fill(
                         child: IgnorePointer(
@@ -618,7 +618,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   GestureDetector(
                     onTap: () => openFull(c),
-                    child: ShinyName(id == '143' ? 'SHUT UP' : name,
+                    child: ShinyName(name.isEmpty ? 'SHUT UP' : name,
                         tier: id == '143' ? 18 : tierOf(d), size: 20, special: isSpecialId(d)),
                   ),
                   GestureDetector(
@@ -659,7 +659,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               _btn(c, Icons.card_giftcard_rounded, 'Gift', onGift ?? () => toast(c, 'Open a room or live to send gifts')),
               _btn(c, Icons.chat_bubble_rounded, 'Message', () {
                 Navigator.pop(c);
-                openDm(context, id: id, name: id == '143' ? 'SHUT UP' : name, pic: (d['pic'] ?? '').toString());
+                openDm(context, id: id, name: name.isEmpty ? 'SHUT UP' : name, pic: (d['pic'] ?? '').toString());
               }),
               _btn(c, Icons.badge_rounded, 'Full profile', () {
                 Navigator.pop(c);
@@ -668,7 +668,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               if (cardMentionHook != null && id.isNotEmpty && id != Me.shownId)
                 _btn(c, Icons.alternate_email_rounded, 'Mention', () {
                   Navigator.pop(c);
-                  cardMentionHook?.call({'name': id == '143' ? 'SHUT UP' : name, 'sid': id});
+                  cardMentionHook?.call({'name': name.isEmpty ? 'SHUT UP' : name, 'sid': id});
                 }),
               if (id.isNotEmpty && id != Me.shownId)
                 _btn(c, Icons.block_rounded, isBlocked(id) ? 'Unblock' : 'Block', () async {
@@ -864,7 +864,7 @@ class FullProfilePage extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             // nameplate only once someone has VIP / SVIP5+ (or is the owner), always with the name inside
             if (vip > 0 || sv >= 5 || owner)
-              tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, owner ? 'SHUT UP' : name))),
+              tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, (owner && name.isEmpty ? 'SHUT UP' : name)))),
             if (owner) tapBig(context, 'bd_owner', crest('bd_owner', size: 42), title: 'Owner'),
           ]),
         ),
@@ -1243,7 +1243,7 @@ class _YumiProfileState extends State<YumiProfile> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Flexible(child: ShinyName(owner ? 'SHUT UP' : name, tier: sv > 0 ? 10 + sv : vip, size: 24)),
+              Flexible(child: ShinyName((owner && name.isEmpty ? 'SHUT UP' : name), tier: sv > 0 ? 10 + sv : vip, size: 24)),
             ]),
             const SizedBox(height: 4),
             GestureDetector(
@@ -1276,11 +1276,10 @@ class _YumiProfileState extends State<YumiProfile> {
             border: Border.all(color: _ykEdge.withValues(alpha: 0.6)),
           ),
           child: Row(children: [
+            // Following / Followers are in the row just below (real counts) - this card shows gold sent / received
             for (final p in [
-              ['Following', fmt(ii(d['fol']))],
-              ['Follower', fmt(ii(d['fans']))],
-              ['Send', fmt(ii(d['sent']))],
-              ['Receive', fmt(ii(d['recv']))],
+              ['Send', fmt(ii(d['sent']) > 0 ? ii(d['sent']) : (id == Me.shownId ? Me.sent : 0))],
+              ['Receive', fmt(ii(d['recv']) > 0 ? ii(d['recv']) : (id == Me.shownId ? Me.received : 0))],
             ])
               Expanded(
                 child: Column(children: [
@@ -1299,9 +1298,9 @@ class _YumiProfileState extends State<YumiProfile> {
               Wrap(spacing: 10, runSpacing: 8, children: [
                 // only ONE nameplate (the one worn): bought plate > VIP/SVIP plate > wealth level > charm level
                 if (myPlate.isNotEmpty)
-                  namePlate(myPlate, owner ? 'SHUT UP' : name, height: 46)
+                  namePlate(myPlate, (owner && name.isEmpty ? 'SHUT UP' : name), height: 46)
                 else if (vip > 0 || sv >= 5 || owner)
-                  tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, owner ? 'SHUT UP' : name)))
+                  tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, (owner && name.isEmpty ? 'SHUT UP' : name))))
                 else if (wl >= 10)
                   levelPlate(wl, name, height: 50)
                 else if (cl >= 10)
@@ -1363,10 +1362,14 @@ class _YumiProfileState extends State<YumiProfile> {
                   border: Border.all(color: _ykGold, width: 2),
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  Avatar(name, size: 64),
+                  // real pictures in the CP circles (the DP each one wears), not a letter
+                  Avatar(name, size: 64, pic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString()),
                   const Icon(Icons.favorite_rounded, color: Colors.white, size: 44, shadows: [Shadow(color: Colors.pinkAccent, blurRadius: 16)]),
                   cp.contains('|')
-                      ? Avatar(cp.split('|').first, size: 64)
+                      ? FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          future: Cloud.db.collection('pub').doc(cp.split('|').last).get(),
+                          builder: (_, s) => Avatar(cp.split('|').first, size: 64, pic: (s.data?.data()?['pic'] ?? '').toString()),
+                        )
                       : const CircleAvatar(radius: 32, backgroundColor: Colors.white24, child: Text('?', style: TextStyle(fontSize: 28, color: Colors.white))),
                 ]),
               ),

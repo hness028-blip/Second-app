@@ -26,7 +26,7 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
     await chat.collection('msgs').add({'from': Me.shownId, 'type': type, 'text': body, ...extra, 'at': FieldValue.serverTimestamp()});
     await chat.set({
       'ids': [Me.shownId, id],
-      'names': {Me.shownId: Me.isOwner ? 'SHUT UP' : Me.name, id: name},
+      'names': {Me.shownId: Me.name, id: name},
       'pics': {Me.shownId: Me.thumb, if (pic.isNotEmpty) id: pic},
       'last': body,
       'lastFrom': Me.shownId,
@@ -48,7 +48,7 @@ Future<void> addChatFor(String id, String name, String pic) async {
     if (s.exists) return;
     await chat.set({
       'ids': [Me.shownId, id],
-      'names': {Me.shownId: Me.isOwner ? 'SHUT UP' : Me.name, id: name},
+      'names': {Me.shownId: Me.name, id: name},
       'pics': {Me.shownId: Me.thumb, if (pic.isNotEmpty) id: pic},
       'last': 'You followed $name - say hi!',
       'lastFrom': Me.shownId,
@@ -195,7 +195,7 @@ class _DmPageState extends State<DmPage> {
       if (mounted) toast(context, 'You can send one message - wait until ${widget.name} replies or follows you back');
       return;
     }
-    final myName = Me.isOwner ? 'SHUT UP' : Me.name;
+    final myName = Me.name;
     try {
       await chat.collection('msgs').add({
         'from': Me.shownId,
