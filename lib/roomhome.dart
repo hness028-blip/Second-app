@@ -731,9 +731,12 @@ class RoomLvBadge extends StatelessWidget {
 /// how much a room name shines: 0 plain (level 0, no VIP), then more colours as the room level
 /// or the owner's VIP / SVIP goes up
 int roomShine(Map<String, dynamic> d) {
+  // low room level and a low-level owner = plain name; it gets shinier as they grow
   final lv = roomLevel(d);
+  final wl = (d['ownerWl'] as num?)?.toInt() ?? 0;
   final vip = (d['ownerVip'] as num?)?.toInt() ?? 0, sv = (d['ownerSvip'] as num?)?.toInt() ?? 0;
-  var t = lv >= 50 ? 3 : (lv >= 20 ? 2 : (lv >= 1 ? 1 : 0));
+  final big = lv > wl ? lv : wl;
+  var t = big >= 60 ? 3 : (big >= 30 ? 2 : (big >= 10 ? 1 : 0));
   final o = sv >= 5 ? 3 : (sv >= 1 || vip >= 5 ? 2 : (vip >= 1 ? 1 : 0));
   return t > o ? t : o;
 }
@@ -750,7 +753,9 @@ class ShinyRoomName extends StatefulWidget {
 }
 
 class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 5))..repeat();
+  // the higher the shine, the faster the light moves
+  late final AnimationController a =
+      AnimationController(vsync: this, duration: Duration(milliseconds: const [5000, 5000, 3800, 2600][widget.shine.clamp(0, 3)]))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -761,7 +766,7 @@ class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProvider
   Widget build(BuildContext context) {
     final style = TextStyle(fontSize: widget.size, fontWeight: FontWeight.w900, letterSpacing: 0.3,
         color: widget.dark ? const Color(0xFF2A1A10) : Colors.white);
-    if (widget.shine <= 0 && widget.theme == null) return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    if (widget.shine <= 0) return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style); // low level: plain
     final all = widget.dark
         ? const [Color(0xFF8A5A00), Color(0xFF0E7FA8), Color(0xFFB0127A), Color(0xFF6A22D8), Color(0xFF8A5A00)]
         : const [Color(0xFFFFE9A8), Color(0xFF7FE8FF), Color(0xFFFF8AD8), Color(0xFFFFFFFF), Color(0xFFFFE9A8)];
