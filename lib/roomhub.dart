@@ -685,12 +685,22 @@ class _Top3BannersState extends State<Top3Banners> {
   @override
   Widget build(BuildContext context) {
     // three small cards in one row (CP, Rank, Family) like his reference; the rooms start right under them
-    final w = (MediaQuery.of(context).size.width - 32) / 3;
-    final h = w / 1.3; // a bit taller, like the AYOME Charm / CP / Family cards
+    // the whole picture shows (its own 480x300 shape, nothing cut, titles readable) with a clear gap between cards
+    final w = (MediaQuery.of(context).size.width - 20 - 2 * 10) / 3;
+    final h = w * 300 / 480;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        for (final i in const [1, 0, 2]) _banner(banners[i], w, h),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Row(children: [
+        for (final i in const [1, 0, 2]) ...[
+          if (i != 1) const SizedBox(width: 10),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+            ),
+            child: _banner(banners[i], w, h),
+          ),
+        ],
       ]),
     );
   }
@@ -769,7 +779,7 @@ class _Top3BannersState extends State<Top3Banners> {
         }
         return Padding(
           padding: EdgeInsets.zero,
-          child: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: w, height: h, child: Stack(children: kids))),
+          child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: w, height: h, child: Stack(children: kids))),
         );
       },
     );
