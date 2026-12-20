@@ -2415,7 +2415,7 @@ class _SettingsPageState extends State<SettingsPage> {
               context: context,
               builder: (c) => AlertDialog(
                 title: const Text('Log out?'),
-                content: const Text('You leave this account on this phone. Log in again any time with Google or your number.'),
+                content: const Text('You leave this account on this phone. Log in again any time with your Gmail.'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
                   TextButton(

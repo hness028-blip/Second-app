@@ -234,7 +234,7 @@ class _LoginPageState extends State<LoginPage> {
     } catch (e) {
       final t = '$e';
       _say(t.contains('operation-not-allowed') || t.contains('OPERATION_NOT_ALLOWED')
-          ? 'Google sign-in is not switched on yet. Please use phone number.'
+          ? 'Google sign-in is not switched on yet.'
           : t.contains('TimeoutException')
               ? 'Internet is slow - Google login took too long. Please tap Google again.'
               : 'Google sign-in failed: $t');
@@ -280,7 +280,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
             const SizedBox(height: 16),
             if (busy) const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: kGold)),
-            const Text('Login with Google or phone number to get your ID',
+            const Text('Login with your Gmail to get your ID',
                 textAlign: TextAlign.center, style: TextStyle(color: kSub, fontSize: 13)),
             const SizedBox(height: 14),
             ElevatedButton.icon(
@@ -292,16 +292,7 @@ class _LoginPageState extends State<LoginPage> {
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: busy ? null : _phone,
-              icon: const Icon(Icons.phone_android, color: kText),
-              label: const Text('Continue with phone', style: TextStyle(color: kText)),
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  side: const BorderSide(color: kSub),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))),
-            ),
+            // phone (SMS) login is off: Firebase SMS needs the paid plan (owner 20 Dec). Gmail only.
             const Spacer(),
             const Text('18+ only. By entering you accept the Terms and Privacy Policy.',
                 textAlign: TextAlign.center, style: TextStyle(color: kSub, fontSize: 11)),
