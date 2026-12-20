@@ -318,7 +318,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (v.contains('@${e.key}')) ments.add(e.value);
     }
     _mentioned.clear();
-    _say('text', v, {if (ments.isNotEmpty) 'mentions': ments});
+    final rq = _replyTo;
+    _replyTo = null;
+    _say('text', v, {if (ments.isNotEmpty) 'mentions': ments, if (rq != null) 'rq': rq});
     ctl.clear();
   }
 
@@ -429,6 +431,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         ]),
       ),
     );
+  }
+
+  /// the message I'm answering (swipe a chat line left or right): shown above the box and sent with my text
+  Map<String, String>? _replyTo;
+  void _reply(Map<String, dynamic> m) {
+    if ((m['sid'] ?? '').toString() == Me.shownId) return;
+    final t = (m['text'] ?? '').toString();
+    _replyTo = {'name': (m['name'] ?? '').toString(), 'text': t.length > 80 ? '${t.substring(0, 80)}...' : t};
+    _mention(m);
   }
 
   void _mention(Map<String, dynamic> m) {
@@ -3467,6 +3478,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
       onLongPress: () => (Me.isOwner || _boss) ? _msgMenu(m) : _mention(m),
+      // swipe a message left or right = reply: that person is mentioned and their line is quoted
+      onHorizontalDragEnd: type == 'text' ? (d) {
+        if ((d.primaryVelocity ?? 0).abs() > 250) _reply(m);
+      } : null,
       child: Align(
         alignment: Alignment.centerLeft,
         child: Container(
@@ -3497,8 +3512,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                             const SizedBox(width: 4),
                             Flexible(child: Text((m['to'] ?? '') != '' ? '$txt to ${m['to']}' : txt, style: const TextStyle(fontSize: 14.5, color: kText))),
                           ])
-                        else
+                        else ...[
+                          if (m['rq'] is Map) _quote(m['rq'] as Map),
                           _mentionText(txt, kText),
+                        ],
                       ]),
                     ),
                   ])
@@ -3514,6 +3531,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       ),
     );
   }
+
+  /// the small quoted message a reply answers
+  Widget _quote(Map q) => Container(
+        margin: const EdgeInsets.only(bottom: 3),
+        padding: const EdgeInsets.fromLTRB(8, 3, 8, 3),
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(8),
+          border: const Border(left: BorderSide(color: kGold, width: 3)),
+        ),
+        child: Text('${q['name'] ?? ''}: ${q['text'] ?? ''}',
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      );
 
   /// chat text with @Names in gold
   Widget _mentionText(String txt, Color c) {
@@ -3997,6 +4027,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           scale: 0.9, alignment: Alignment.centerLeft, child: _msg(msgs[msgs.length - 1 - i])),
                     ),
                   ),
+                  // replying to: the quoted line, x to cancel
+                  if (_replyTo != null)
+                    Row(children: [
+                      const Icon(Icons.reply_rounded, size: 16, color: kGold),
+                      const SizedBox(width: 4),
+                      Expanded(child: _quote(_replyTo!)),
+                      GestureDetector(
+                        onTap: () => setState(() => _replyTo = null),
+                        child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close_rounded, size: 16, color: Colors.white54)),
+                      ),
+                    ]),
                   Row(children: [
                     _round(Icons.image_rounded, Skin.s.card, () {
                       typeFocus.unfocus();

@@ -165,10 +165,8 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
               children: [
                 for (final e in tabs[tab]!)
                   GestureDetector(
-                    onTap: () {
-                      Navigator.pop(c);
-                      pick(e.startsWith('zip:') ? e : 'img:$e');
-                    },
+                    // the panel stays open: send emoji after emoji; tap anywhere else on the screen to close it
+                    onTap: () => pick(e.startsWith('zip:') ? e : 'img:$e'),
                     child: Center(child: emoPic(e, kVibe ? 54 : 46)),
                   ),
               ],

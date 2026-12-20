@@ -188,21 +188,23 @@ class DragFloat extends StatefulWidget {
 }
 
 class _DragFloatState extends State<DragFloat> {
-  Offset? pos;
+  // kept as distance from the RIGHT and BOTTOM edge: its home is low on the right next to the Rocket,
+  // and after reopening the app it is always back there (it used to land on the mics and hide one)
+  Offset? rb;
 
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final sw = mq.size.width;
-    final sh = mq.size.height - mq.padding.top - mq.padding.bottom;
-    pos ??= DragFloat._saved ?? Offset(sw - widget.startRight - widget.w, sh - widget.startBottom - widget.h);
+    final sh = mq.size.height;
+    rb ??= DragFloat._saved ?? Offset(widget.startRight, widget.startBottom);
     return Positioned(
-      left: pos!.dx,
-      top: pos!.dy,
+      right: rb!.dx,
+      bottom: rb!.dy,
       child: GestureDetector(
         onPanUpdate: (d) => setState(() {
-          pos = Offset((pos!.dx + d.delta.dx).clamp(0.0, sw - widget.w), (pos!.dy + d.delta.dy).clamp(0.0, sh - widget.h));
-          DragFloat._saved = pos;
+          rb = Offset((rb!.dx - d.delta.dx).clamp(0.0, sw - widget.w), (rb!.dy - d.delta.dy).clamp(0.0, sh * 0.55));
+          DragFloat._saved = rb;
         }),
         child: widget.child,
       ),

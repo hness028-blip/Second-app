@@ -67,7 +67,7 @@ class RoomsHome extends StatefulWidget {
 class _RoomsHomeState extends State<RoomsHome> {
   int tab = 1; // 0 My, 1 Popular, 2 New, 3 Video
   int country = 0;
-  int myTab = 1; // My: 0 Follow, 1 Recently, 2 Admin
+  int myTab = 1; // My: 0 Follow, 1 Recently, 2 Admin, 3 Family
   int followSub = 0; // Follow: 0 Rooms, 1 Users (where the people I follow are sitting now)
   Set<String> follow = {};
   List<String> recent = [];
@@ -193,6 +193,11 @@ class _RoomsHomeState extends State<RoomsHome> {
                           docs = others.where((d) => recent.contains(d.id)).toList()
                             ..sort((a, b) => recent.indexOf(a.id).compareTo(recent.indexOf(b.id)));
                         }
+                        if (myTab == 3) {
+                          // rooms of my family: owners who show my family on their room
+                          final fam = Me.family;
+                          docs = fam.isEmpty ? [] : others.where((d) => (d.data()['ownerFam'] ?? '').toString() == fam).toList();
+                        }
                         if (myTab == 2) {
                           docs = others
                               .where((d) => ((d.data()['admins'] as List?) ?? const []).contains(me) ||
@@ -221,17 +226,17 @@ class _RoomsHomeState extends State<RoomsHome> {
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Row(children: [
-                              for (var i = 0; i < 3; i++)
+                              for (var i = 0; i < 4; i++)
                                 GestureDetector(
                                   onTap: () => setState(() => myTab = i),
                                   child: Container(
-                                    margin: const EdgeInsets.only(right: 8),
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                                    margin: const EdgeInsets.only(right: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                                     decoration: BoxDecoration(
                                       color: myTab == i ? _teal.withValues(alpha: 0.15) : (kVibe ? const Color(0xFF123E3A) : const Color(0xFFF1EEEA)),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
-                                    child: Text(const ['Follow', 'Recently', 'Admin'][i],
+                                    child: Text(const ['Follow', 'Recently', 'Admin', 'Family'][i],
                                         style: TextStyle(color: myTab == i ? _teal : _soft, fontSize: 15, fontWeight: FontWeight.w700)),
                                   ),
                                 ),
@@ -258,6 +263,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                         if (tab != 0) const SizedBox(height: 8),
                         if (tab != 0) const Top3Banners(),
                         const SizedBox(height: 10),
+                        if (tab != 0)
                         SizedBox(
                           height: 40,
                           child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -280,13 +286,19 @@ class _RoomsHomeState extends State<RoomsHome> {
                           ]),
                         ),
                         const SizedBox(height: 10),
-                        if (docs.isEmpty && !(tab == 0 && myTab == 0 && followSub == 1))
+                        if (docs.isEmpty && !(tab == 0 && myTab == 0 && followSub == 1) && !(tab == 0 && (myTab <= 1) && (myTab == 0 ? follow.isNotEmpty : recent.isNotEmpty)))
                           Padding(
                             padding: const EdgeInsets.all(30),
                             child: Text(
-                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here'][myTab] : 'No rooms here yet',
+                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here', 'Rooms of your family show here'][myTab] : 'No rooms here yet',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: _soft)),
+                          ),
+                        if (tab == 0 && (myTab == 0 && followSub == 0 || myTab == 1))
+                          _RoomsById(
+                            ids: myTab == 0 ? follow.toList() : recent,
+                            skip: {for (final d in docs) d.id, if (mine != null) mine.id},
+                            row: _row,
                           ),
                         if (!(tab == 0 && myTab == 0 && followSub == 1)) for (final d in docs) _row(d.id, d.data()),
                       ]);
@@ -861,4 +873,35 @@ List<(String, bool)> _splitEmoji(String t) {
   if (i < t.length) out.add((t.substring(i), false));
   if (out.isEmpty) out.add((t, false));
   return out;
+}
+
+
+/// Followed / recent rooms that are not among the newest 80 rooms: loaded by their IDs, so every
+/// room you follow or went into shows (owner 20 Dec), with its sitting people's pictures.
+class _RoomsById extends StatelessWidget {
+  final List<String> ids;
+  final Set<String> skip;
+  final Widget Function(String, Map<String, dynamic>) row;
+  const _RoomsById({required this.ids, required this.skip, required this.row});
+
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _load() async {
+    final want = ids.where((i) => !skip.contains(i)).take(60).toList();
+    final out = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    for (var i = 0; i < want.length; i += 30) {
+      final part = want.sublist(i, i + 30 > want.length ? want.length : i + 30);
+      try {
+        final q = await roomsCol.where(FieldPath.documentId, whereIn: part).get();
+        out.addAll(q.docs.where((d) => d.data()['closed'] != true));
+      } catch (_) {}
+    }
+    out.sort((a, b) => ids.indexOf(a.id).compareTo(ids.indexOf(b.id)));
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+        key: ValueKey(ids.join(',') + skip.length.toString()),
+        future: _load(),
+        builder: (_, s) => Column(children: [for (final d in s.data ?? const []) row(d.id, d.data())]),
+      );
 }

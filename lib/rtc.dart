@@ -56,6 +56,9 @@ class Rtc {
     }
     // the sound route is NOT touched when the app goes to the background: switching speaker off and on
     // again made earbuds / hands-free drop to the phone for a moment (Android sends calls to the right place itself)
+    // owner 20 Dec: a screenshot or a quick look at another app made the sound drop to "call" quality and
+    // come back (as if the mic was let go and taken again). Now only my voice is silenced at once; the
+    // phone's mic is let go (other apps can use it) only if the app stays away for 15 seconds.
     try {
       micOpen = false;
       micMuted = true;
@@ -63,12 +66,18 @@ class Rtc {
         await e?.muteRecordingSignal(true); // music keeps going to the room, my voice is off
       } else {
         await e?.muteLocalAudioStream(true);
-        // let go of the phone's mic so other apps (calls, WhatsApp, recorder) can use it
-        await e?.enableLocalAudio(false);
+        _bgTimer?.cancel();
+        _bgTimer = Timer(const Duration(seconds: 15), () {
+          _released = true;
+          _e?.enableLocalAudio(false).catchError((_) {});
+        });
       }
     } catch (_) {}
     wentAway.value++;
   }
+
+  static Timer? _bgTimer;
+  static bool _released = false;
 
   static const appId = 'c9f3ba0fb7904dbc95249f297f237b20';
   static const server = 'https://voicechat.hness028.workers.dev';
@@ -188,7 +197,8 @@ class Rtc {
       if (!(await Permission.microphone.request()).isGranted) return 'Mic permission is needed';
       Permission.notification.request().catchError((_) => PermissionStatus.denied);
       if (channel == ch && _e != null) {
-        await setSpeaker(onSeat);
+        // already in this room's voice (coming back from the bubble / minimize): change NOTHING -
+        // switching the mic / scenario here made the song drop to call quality and come back
         return null;
       }
       await _btOk();
@@ -284,6 +294,7 @@ class Rtc {
     final e = _e;
     if (e == null || _talkMode == talk) return;
     _talkMode = talk;
+    if (mixing) return; // music playing: stay in music mode
     try {
       // always the chat-room scenario: the 'music' mode for listeners stopped the room sound after the app was
       // minimized and opened again (the phone mic is kept off separately, so listening never uses it)
@@ -318,6 +329,11 @@ class Rtc {
   static Future<void> fixAudio() async {
     final e = _e;
     if (e == null || channel == null || video) return;
+    // back within 15 s (screenshot, quick look at another app): nothing was let go, so change nothing -
+    // no restart of the sound, no switch to call mode
+    _bgTimer?.cancel();
+    if (!_released) return;
+    _released = false;
     try {
       await e.enableAudio();
       // only the DEFAULT route (used when nothing is plugged in) - never force the speaker, so earbuds /
@@ -373,11 +389,17 @@ class Rtc {
     mixing = on;
     if (e == null) return;
     try {
+      // owner 20 Dec: while music plays -> MUSIC mode everywhere (full sound, bass, stereo);
+      // only talking, no music -> normal call mode (clear voice, echo cancel)
       if (on) {
+        await e.setAudioProfile(profile: AudioProfileType.audioProfileMusicHighQualityStereo);
+        await e.setAudioScenario(AudioScenarioType.audioScenarioGameStreaming);
         await e.enableLocalAudio(true);
         await e.muteLocalAudioStream(false);
         await e.muteRecordingSignal(micMuted);
       } else {
+        await e.setAudioProfile(profile: AudioProfileType.audioProfileDefault);
+        await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom);
         await e.muteRecordingSignal(false);
         if (micMuted) {
           await e.muteLocalAudioStream(true);

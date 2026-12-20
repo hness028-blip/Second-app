@@ -53,3 +53,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Chat badges: sending level bigger than receiving, family badge visible
 - CP card = request: love card on everyone's screen, other person Accept / Reject anywhere in the app, card back on Reject; only ONE love (Couple) CP, other CP types unlimited
 - Rocket box opened = rocket rain for everyone in the room; mic blinks while that person plays music; bubble corner medal per VIP/SVIP level
+- Swipe a message = reply (room chat + PM, quoted); emoji panel stays open; emoji tabs Faces/Love/3D/Live/More
+- Music: wave runs while playing (soft ring if none), music mode while music plays, call mode when only talking; no audio restart on screenshot / minimize / return
+- Room video volume slider; Music button home low on the right next to Rocket
+- Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows

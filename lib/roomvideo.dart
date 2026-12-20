@@ -51,15 +51,32 @@ class _RoomVideoScreenState extends State<RoomVideoScreen> {
     if (o.url != widget.url) _load();
   }
 
+  int vol = 70; // the video's own volume, 0-100
+  bool showVol = false;
+
+  void _setVol(int v) {
+    vol = v;
+    // YouTube: through its player; other sites: every <video>/<audio> on the page
+    c.runJavaScript('if(typeof setVol==="function"){setVol($v);}else{document.querySelectorAll("video,audio").forEach(function(m){m.volume=${v / 100};});}')
+        .catchError((_) {});
+  }
+
   void _load() {
     final id = youTubeId(widget.url);
     if (id != null) {
       final start = widget.startSec < 0 ? 0 : widget.startSec;
+      // YouTube player API so the app can set the video's own volume (owner 20 Dec: talk over a quiet video)
       final html = '''
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head>
-<body><iframe src="https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&start=$start&rel=0&modestbranding=1"
-allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>''';
+<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}#p{width:100%;height:100%}</style></head>
+<body><div id="p"></div>
+<script>
+var player;var vol=$vol;
+function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',
+playerVars:{autoplay:1,playsinline:1,start:$start,rel:0,modestbranding:1},
+events:{onReady:function(e){e.target.setVolume(vol);e.target.playVideo();}}});}
+function setVol(v){vol=v;try{player.setVolume(v);if(v==0){player.mute();}else{player.unMute();}}catch(e){}}
+</script><script src="https://www.youtube.com/iframe_api"></script></body></html>''';
       c.loadHtmlString(html, baseUrl: 'https://shutup.hness028.workers.dev/');
     } else {
       final u = Uri.tryParse(widget.url.trim());
@@ -82,6 +99,26 @@ allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscree
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         // keep the player alive when folded (height 1) so the sound goes on
         SizedBox(height: small ? 1 : w * 9 / 16, child: WebViewWidget(controller: c)),
+        if (showVol)
+          Container(
+            height: 34,
+            color: const Color(0xFF14101E),
+            child: Row(children: [
+              const SizedBox(width: 8),
+              const Text('Video volume', style: TextStyle(fontSize: 11, color: Colors.white70)),
+              Expanded(
+                child: Slider(
+                  value: vol.toDouble(),
+                  min: 0,
+                  max: 100,
+                  activeColor: const Color(0xFFFFD36A),
+                  onChanged: (x) => setState(() => _setVol(x.round())),
+                ),
+              ),
+              Text('$vol', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+              const SizedBox(width: 8),
+            ]),
+          ),
         Container(
           height: 28,
           color: const Color(0xFF14101E),
@@ -91,6 +128,14 @@ allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscree
             const SizedBox(width: 6),
             const Expanded(
                 child: Text('Room video', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
+            // the video's own volume (separate from the mics)
+            IconButton(
+              padding: EdgeInsets.zero,
+              iconSize: 18,
+              icon: Icon(vol == 0 ? Icons.volume_off_rounded : (vol < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
+                  color: showVol ? const Color(0xFFFFD36A) : Colors.white70),
+              onPressed: () => setState(() => showVol = !showVol),
+            ),
             IconButton(
               padding: EdgeInsets.zero,
               iconSize: 18,

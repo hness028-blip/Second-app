@@ -233,7 +233,9 @@ class _DmPageState extends State<DmPage> {
     final t = text.text.trim();
     if (t.isEmpty) return;
     text.clear();
-    _send('text', t.length > 1000 ? t.substring(0, 1000) : t);
+    final rq = _replyTo;
+    setState(() => _replyTo = null);
+    _send('text', t.length > 1000 ? t.substring(0, 1000) : t, {if (rq != null) 'rq': rq});
   }
 
   Future<void> _pickPicture(ImageSource src) async {
@@ -307,6 +309,16 @@ class _DmPageState extends State<DmPage> {
           ),
         ),
         if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(6), child: Text(err, style: const TextStyle(color: kPink, fontSize: 12))),
+        if (_replyTo != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 8, 0),
+            child: Row(children: [
+              const Icon(Icons.reply_rounded, size: 16, color: kGold),
+              const SizedBox(width: 4),
+              Expanded(child: _quote(_replyTo!)),
+              IconButton(iconSize: 16, onPressed: () => setState(() => _replyTo = null), icon: const Icon(Icons.close_rounded, color: Colors.white54)),
+            ]),
+          ),
         SafeArea(
           top: false,
           child: Padding(
@@ -341,7 +353,33 @@ class _DmPageState extends State<DmPage> {
     );
   }
 
-  Widget _bubble(Map<String, dynamic> m) {
+  /// swipe a message left or right = reply to it (it is quoted above my answer)
+  Map<String, String>? _replyTo;
+  Widget _bubble(Map<String, dynamic> m) => GestureDetector(
+        onHorizontalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0).abs() < 250 || m['type'] != 'text') return;
+          final t = (m['text'] ?? '').toString();
+          setState(() => _replyTo = {
+                'name': m['from'] == Me.shownId ? Me.name : widget.name,
+                'text': t.length > 80 ? '${t.substring(0, 80)}...' : t,
+              });
+        },
+        child: _bubble0(m),
+      );
+
+  Widget _quote(Map q, {bool dark = false}) => Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.fromLTRB(8, 3, 8, 3),
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(8),
+          border: const Border(left: BorderSide(color: kGold, width: 3)),
+        ),
+        child: Text('${q['name'] ?? ''}: ${q['text'] ?? ''}',
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: dark ? Colors.black87 : Colors.white70)),
+      );
+
+  Widget _bubble0(Map<String, dynamic> m) {
     final mine = m['from'] == Me.shownId;
     final at = m['at'];
     Widget body;
@@ -369,7 +407,12 @@ class _DmPageState extends State<DmPage> {
           ),
       ]);
     } else {
-      body = Text((m['text'] ?? '').toString(), style: TextStyle(color: mine ? Colors.black : kText, fontSize: 15));
+      body = m['rq'] is Map
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              _quote(m['rq'] as Map, dark: mine),
+              Text((m['text'] ?? '').toString(), style: TextStyle(color: mine ? Colors.black : kText, fontSize: 15)),
+            ])
+          : Text((m['text'] ?? '').toString(), style: TextStyle(color: mine ? Colors.black : kText, fontSize: 15));
       // VIP / SVIP (or a bubble from the Store): the better the VIP, the better the bubble - same as in rooms
       final tier = (m['tier'] is num) ? (m['tier'] as num).toInt() : 0;
       final bb = (m['bb'] ?? '').toString();
