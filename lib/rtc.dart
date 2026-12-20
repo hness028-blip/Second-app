@@ -167,7 +167,7 @@ class Rtc {
     // the phone mic, earbuds and hands-free alike - balanced, so the voice itself is not cut
     try {
       await e.setAudioProfile(
-          profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioGameStreaming);
+          profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioChatroom);
     } catch (_) {}
     try {
       await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // AI filter off: it cut soft voices; only the light normal filter + auto level stay
@@ -284,7 +284,9 @@ class Rtc {
     if (e == null || _talkMode == talk) return;
     _talkMode = talk;
     try {
-      await e.setAudioScenario(talk ? AudioScenarioType.audioScenarioChatroom : AudioScenarioType.audioScenarioGameStreaming);
+      // always the chat-room scenario: the 'music' mode for listeners stopped the room sound after the app was
+      // minimized and opened again (the phone mic is kept off separately, so listening never uses it)
+      await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom);
     } catch (_) {}
   }
 
