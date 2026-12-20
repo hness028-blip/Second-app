@@ -94,6 +94,11 @@ class Me {
   }
 
   static bool spend(int n) {
+    if (isOwner) { // the owner never runs out: everything is free for him
+      sent += n;
+      save();
+      return true;
+    }
     if (gold < n) return false;
     gold -= n;
     sent += n;

@@ -466,7 +466,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
                     setState(() {
                       if (supervisors.contains(u)) {
                         supervisors.remove(u);
-                      } else if (supervisors.length >= 6) {
+                      } else if (supervisors.length >= 6 && !Me.isOwner) {
                         toast(context, 'Only 6 supervisors allowed - remove one first');
                         return;
                       } else {
@@ -483,7 +483,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
                     setState(() {
                       if (admins.contains(u)) {
                         admins.remove(u);
-                      } else if (admins.length >= 200) {
+                      } else if (admins.length >= 200 && !Me.isOwner) {
                         toast(context, 'Only 200 admins allowed - remove one first');
                         return;
                       } else {

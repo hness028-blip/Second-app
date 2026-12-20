@@ -197,7 +197,7 @@ class _FamilyPageState extends State<FamilyPage> {
   }
 
   Future<void> _checkIn() async {
-    if (VStore.d['famCheck'] == VStore.today()) {
+    if (VStore.d['famCheck'] == VStore.today() && !Me.isOwner) {
       toast(context, 'Already checked in today');
       return;
     }
@@ -530,7 +530,7 @@ class _DailyPageState extends State<DailyPage> {
   bool get claimedToday => VStore.d['lastClaim'] == VStore.today();
 
   Future<void> _claim() async {
-    if (claimedToday) {
+    if (claimedToday && !Me.isOwner) {
       toast(context, 'Come back tomorrow');
       return;
     }
@@ -1009,7 +1009,7 @@ class _SpinPageState extends State<SpinPage> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
-  bool get used => VStore.d['spin'] == VStore.today();
+  bool get used => !Me.isOwner && VStore.d['spin'] == VStore.today();
 
   Future<void> _spin() async {
     if (used) {
@@ -1116,7 +1116,7 @@ class _LuckyBoxPageState extends State<LuckyBoxPage> {
     super.dispose();
   }
 
-  int get left => max(0, ((VStore.d['box'] ?? 0) as int) + 4 * 3600 - nowSec());
+  int get left => Me.isOwner ? 0 : max(0, ((VStore.d['box'] ?? 0) as int) + 4 * 3600 - nowSec());
 
   @override
   Widget build(BuildContext context) {
