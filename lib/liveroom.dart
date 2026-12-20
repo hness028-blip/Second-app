@@ -1080,7 +1080,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           leading: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: 36),
           title: Text((d['name'] ?? '').toString()),
           subtitle: Text('ID ${d['sid'] ?? ''}', style: const TextStyle(color: kSub)),
-          onTap: () => showUserCard(context, d),
+          onTap: () => showUserCard(context, d, extra: _roleButtons(d)),
         ),
     ]);
   }
@@ -1875,6 +1875,41 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _mySeatIdx = old; // the move failed: stay on the old seat
       if (mounted) toast(context, 'Seat not taken: $e');
     }
+  }
+
+  /// room owner (and the app owner in ANY room): make / remove admin and supervisor from any card
+  /// (chat lines, entries, members) - not only from a mic
+  List<Widget> _roleButtons(Map<String, dynamic> d) {
+    final u = (d['uid'] ?? '').toString();
+    if (!iOwn || u.isEmpty || u == myUid) return const [];
+    final isAdm = ((info['admins'] as List?) ?? const []).contains(u);
+    final isSup = ((info['sups'] as List?) ?? const []).contains(u);
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _toggleList('admins', 'adminNames', d, 200, 'Admin');
+              },
+              child: Text(isAdm ? 'Remove admin' : 'Make admin'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _toggleList('sups', 'supNames', d, 6, 'Supervisor');
+              },
+              child: Text(isSup ? 'Remove supervisor' : 'Make supervisor'),
+            ),
+          ),
+        ]),
+      ),
+    ];
   }
 
   /// owner: lock an empty mic - for a time, for ever, or with his own lock nobody else can open
@@ -3032,7 +3067,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               tier: tierOf(m),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 GestureDetector(
-                    onTap: () => showUserCard(context, m),
+                    onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
                     child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 30, ring: false)),
                 const SizedBox(width: 6),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -3075,7 +3110,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (type == 'join') bg = Colors.white10;
     final mentionsMe = ((m['mentions'] as List?) ?? const []).map((e) => e.toString()).contains(Me.shownId);
     return GestureDetector(
-      onTap: () => showUserCard(context, m),
+      onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
       onLongPress: () => (Me.isOwner || _boss) ? _msgMenu(m) : _mention(m),
       child: Align(
