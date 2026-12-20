@@ -647,12 +647,21 @@ class _MeTabState extends State<MeTab> {
               boxShadow: [BoxShadow(color: cols.first.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(children: [
-              ShaderMask(
-                blendMode: BlendMode.srcIn,
-                shaderCallback: (r) => LinearGradient(
-                        colors: [Colors.white, edge], begin: Alignment.topCenter, end: Alignment.bottomCenter)
-                    .createShader(r),
-                child: Icon(ic, size: 30, color: Colors.white),
+              // real 3D pictures (gold dragon coin, gem medal, treasure chest, crown), not flat icons
+              SizedBox(
+                height: 40,
+                child: t == 'Wallet'
+                    ? ZipAnim('assets/coin_anim.zip', size: 40, fps: 12)
+                    : Image.asset(
+                        switch (t) {
+                          'Badges' => kVibe ? 'assets/badge_crown.png' : 'assets/badge_diamond.png',
+                          'Store' => 'assets/rw_chest.png',
+                          _ => kVibe ? 'assets/svga_ruby_crown_gift_icon.png' : 'assets/gift_crown.png',
+                        },
+                        height: 40,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, __, ___) => Icon(ic, size: 30, color: edge)),
               ),
               const SizedBox(height: 6),
               Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: edge)),
