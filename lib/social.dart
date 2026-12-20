@@ -161,15 +161,8 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
           final sh = (ms % 8000) / 8000.0;
           Widget letters(TextStyle st) => Padding(
                 padding: EdgeInsets.symmetric(vertical: widget.size * 0.14),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (var i = 0; i < 'SHUT UP'.length; i++)
-                    Transform.translate(
-                      // a very small, gentle wave so the name feels alive (he asked: minor, not much)
-                      offset: Offset(sin((ms % 900) / 900.0 * 2 * pi + i * 1.3) * widget.size * 0.025,
-                          sin((ms % 2200) / 2200.0 * 2 * pi + i * 0.7) * widget.size * 0.07), // light, visible shake
-                      child: Text('SHUT UP'[i], style: st),
-                    ),
-                ]),
+                // one clean steady word (the letter-by-letter shake looked broken under the mic)
+                child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
               );
           final base = widget.royal
               ? TextStyle(fontFamily: 'Royal', fontSize: widget.size * 1.25, letterSpacing: 1.2, fontWeight: FontWeight.w900)

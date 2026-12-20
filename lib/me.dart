@@ -433,15 +433,12 @@ class MyAvatar extends StatelessWidget {
     if (Me.frame == 'none') {
       fr = null; // frame taken off
     } else if (Me.frame.startsWith('frame_pulse_')) {
-      fr = bestPulseFrame(Me.frame, Me.svipNow > 0 ? 10 + Me.svipNow : Me.vipNow); // VIP / SVIP frame (never below my level)
+      fr = Me.frame; // exactly the VIP / SVIP frame the person picked - nothing else
     } else if (Me.frame.isNotEmpty) {
       final it = kFrames.where((f) => f.key == Me.frame);
       if (it.isNotEmpty) fr = it.first.pic;
-    } else if (Me.svipNow > 0) {
-      fr = 'frame_pulse_svip${Me.svipNow}'; // SVIP's own moving crown frame (owner's design)
-    } else if (Me.vipNow > 0) {
-      fr = 'frame_pulse_vipx${Me.vipNow}'; // VIP's moving winged frame, its own colour per level
     }
+    // RULE: only what the person puts on shows - no automatic VIP / SVIP frame or ring on top
     final hole = fr == null ? null : kFrameHole[fr];
     // the picture stays big and clear (about 62% of the box); the frame is drawn larger around it
     // and may spill outside the box, like real apps
@@ -485,9 +482,7 @@ class MyAvatar extends StatelessWidget {
         ),
       ]),
     );
-    if (Me.svipNow == 0 || moving || Me.frame == 'none') return box;
-    // SVIP: the frame really moves (turning colour ring + sparkles)
-    return AnimFrame(size: size, colors: svipFrameColors(Me.svipNow), child: box);
+    return box;
   }
 }
 

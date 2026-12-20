@@ -2714,11 +2714,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ? _seatPic(d, sz) // frame taken off
                     : (d['fr'] ?? '').toString().startsWith('frame_pulse_')
                     // a VIP / SVIP frame the person picked to wear (Store > Wear)
-                    ? SeatFrame(frame: bestPulseFrame((d['fr'] ?? '').toString(), tierOf(d)), size: sz, d: d)
-                    : tierOf(d) > 10 && (d['fr'] ?? '').toString().isEmpty
-                    ? SeatFrame(frame: 'frame_pulse_svip${(tierOf(d) - 10).clamp(1, 8)}', size: sz, d: d)
-                    : (tierOf(d) >= 1 && tierOf(d) <= 8 && (d['fr'] ?? '').toString().isEmpty)
-                    ? SeatFrame(frame: 'frame_pulse_vipx${tierOf(d)}', size: sz, d: d)
+                    // only the frame the person put on (no automatic VIP / SVIP frame)
+                    ? SeatFrame(frame: (d['fr'] ?? '').toString(), size: sz, d: d)
                     : ((d['fr'] ?? '').toString().isNotEmpty && !(d['fr'] ?? '').toString().startsWith('frame_pulse_'))
                         ? SizedBox(
                             width: sz,
