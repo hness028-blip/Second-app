@@ -2752,6 +2752,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         alignment: Alignment.centerLeft,
         child: Container(
           margin: const EdgeInsets.only(bottom: 2),
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
           // a line that mentions me gets a gold edge
           decoration: mentionsMe
               ? BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: kGold, width: 1.6),
@@ -2764,17 +2765,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             // text, join and gift lines all look the same: DP, name with badges, then the line
             child: (type == 'text' || type == 'join' || type == 'gift')
                 ? Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 34, ring: false),
+                    Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 28, ring: false),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  badgeName(m, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
-                        const SizedBox(height: 4),
+                  // smaller chat bubbles: name + badges a size down
+                  badgeName(m, size: 14, scale: 0.72, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
+                        const SizedBox(height: 3),
                         if (type == 'gift')
                           Row(mainAxisSize: MainAxisSize.min, children: [
                             pic(giftByName((m['gift'] ?? '').toString()).path, 20),
                             const SizedBox(width: 4),
-                            Flexible(child: Text((m['to'] ?? '') != '' ? '$txt to ${m['to']}' : txt, style: const TextStyle(fontSize: 16, color: kText))),
+                            Flexible(child: Text((m['to'] ?? '') != '' ? '$txt to ${m['to']}' : txt, style: const TextStyle(fontSize: 14.5, color: kText))),
                           ])
                         else
                           _mentionText(txt, kText),
@@ -2796,7 +2798,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// chat text with @Names in gold
   Widget _mentionText(String txt, Color c) {
-    if (!txt.contains('@')) return Text(txt, style: TextStyle(fontSize: 16, color: c));
+    if (!txt.contains('@')) return Text(txt, style: TextStyle(fontSize: 14.5, color: c));
     final spans = <TextSpan>[];
     final re = RegExp(r'@[^\s@]+(?: [^\s@]+)?');
     var last = 0;

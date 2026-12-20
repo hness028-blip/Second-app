@@ -425,7 +425,7 @@ double _roleH(String r) {
   return 19;
 }
 
-Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
+Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, double scale = 1}) {
   final tier = tierOf(d);
   final c = tier > 10 ? const Color(0xFFFF8AC6) : (tier > 0 ? vipColors(tier).first : kGold);
   final fam = (d['fam'] ?? '').toString();
@@ -441,7 +441,7 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
           ]),
     const SizedBox(height: 3),
     // every badge the same height, in one even line that simply continues on the next line
-    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 4, children: [
+    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4 * scale, runSpacing: 3 * scale, children: [
       // same order as the user card: roles (Owner > CEO > Official...), SVIP, VIP,
       // then sending level, family, receiving level. Each kind has its own height:
       // Owner big, CEO a bit smaller, Official small; SVIP big, VIP a bit smaller;
@@ -456,7 +456,7 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
         if ((d['cp'] ?? '').toString().contains('|'))
           (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
       ])
-        SizedBox(height: e.$1, child: FittedBox(fit: BoxFit.contain, child: e.$2)),
+        SizedBox(height: e.$1 * scale, child: FittedBox(fit: BoxFit.contain, child: e.$2)),
     ]),
   ]);
 }
