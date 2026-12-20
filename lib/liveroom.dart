@@ -2733,7 +2733,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final picked = <String>{
       if (to != null) (to['uid'] ?? '').toString() else ...mic.map((e) => (e['uid'] ?? '').toString()),
     };
-    const tabs = ['Popular', 'Lucky', 'Couple', 'Relation', 'Luxury', 'Bag'];
+    const tabs = ['Popular', 'Lucky', 'Couple', 'Relation', 'Luxury', 'Mega', 'Bag'];
     var tab = 'Popular';
     Gift? sel;
     var count = 1;

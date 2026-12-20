@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'codeentry.dart' show codeEntryIcon;
+import 'gifts100.dart' show kMoreGifts;
 import 'package:flutter/material.dart';
 import 'flavor.dart';
 
@@ -140,7 +141,10 @@ class Gift {
   String get path => pic.endsWith('.gif') ? 'assets/$pic' : 'assets/$pic.png';
 }
 
-const kGifts = [
+// + 100 more 3D gifts with their own shows (lib/gifts100.dart), 4 coins up to 1,000,000
+final List<Gift> kGifts = [...kGiftsBase, ...kMoreGifts];
+
+const kGiftsBase = [
   // only gifts with a real moving animation are sold (flat / fake-looking ones were taken out)
   // Popular: every gift here has a real moving animation
   // Lucky

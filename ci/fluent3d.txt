@@ -147,3 +147,61 @@ Heart hands
 Love-you gesture
 Heart suit
 Cupid
+Teddy bear
+Ring
+Glowing star
+Comet
+Fireworks
+Sparkler
+Crystal ball
+Magic wand
+Castle
+Ferris wheel
+Carousel horse
+Racing car
+Helicopter
+Airplane
+Flying saucer
+Speedboat
+Lion
+Tiger face
+Dragon
+Peacock
+Swan
+Dolphin
+Spouting whale
+Sunflower
+Hibiscus
+Strawberry
+Doughnut
+Cookie
+Cupcake
+Shortcake
+Chocolate bar
+Candy
+Bottle with popping cork
+Clinking glasses
+Tropical drink
+Money with wings
+Coin
+Sports medal
+1st place medal
+Ribbon
+Star
+Sun
+Crescent moon
+Hot beverage
+Pizza
+Cherries
+Watermelon
+Diamond with a dot
+Fox
+Rabbit face
+Koala
+Penguin
+Owl
+Hatching chick
+Four leaf clover
+Mushroom
+Dizzy
+Bubbles
