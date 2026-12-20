@@ -379,7 +379,7 @@ async function ownerCfg(env) {
 //   /second/old      -> APK for old 32-bit phones,  /second/version -> newest build number
 // Token: secret SECOND_TOKEN (fine-grained, repo Second-, Contents: Read). Falls back to GH_TOKEN.
 const SECOND_REPO = "hness028-blip/Second-app";   // public repo: Second + Control builds
-const MEHFIL_REPO = "hness028-blip/Second-";       // old private repo: Mehfil (paused) builds stay here
+const MEHFIL_REPO = "hness028-blip/Second-app";   // Mehfil builds also come from the public repo now
 // newest release of one kind = the highest build number (not list order: old low-number releases stay in the repo)
 function newestRel(list, prefix) {
   let best = null, bn = -1;

@@ -29,6 +29,9 @@ const hkText = Color(0xFFB8FFB0);
 const hkDim = Color(0xFF4FA35A);
 const hkPanel = Color(0xFF07140A);
 const hkBg2 = Color(0xFF041008);
+// "SHUT UP" title glows in a new neon colour every time Control opens
+final hkTitle = const [Color(0xFF39FF14), Color(0xFF00E5FF), Color(0xFFFF2BD6), Color(0xFFFFD400), Color(0xFFFF5F1F),
+  Color(0xFFB026FF), Color(0xFF00FF9C), Color(0xFFFF3860), Color(0xFF4D7CFF)][DateTime.now().microsecond % 9];
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,10 +89,10 @@ class ControlApp extends StatelessWidget {
           scaffoldBackgroundColor: Colors.black,
           fontFamily: 'monospace',
           colorScheme: const ColorScheme.dark(primary: hkGreen, onPrimary: Colors.black, secondary: hkGreen, surface: hkBg2, onSurface: hkText),
-          appBarTheme: const AppBarTheme(
+          appBarTheme: AppBarTheme(
               backgroundColor: Colors.black,
               foregroundColor: hkGreen,
-              titleTextStyle: TextStyle(fontFamily: 'monospace', color: hkGreen, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              titleTextStyle: TextStyle(fontFamily: 'monospace', color: hkTitle, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
           inputDecorationTheme: const InputDecorationTheme(
               filled: true,
               fillColor: hkPanel,
@@ -176,7 +179,7 @@ class _GateState extends State<_Gate> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Icon(Icons.admin_panel_settings_rounded, size: 80, color: hkGreen),
               const SizedBox(height: 10),
-              const Text('SHUT UP Control', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: hkGreen)),
+              Text('SHUT UP Control', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: hkTitle, shadows: [Shadow(color: hkTitle, blurRadius: 14)])),
               const Text('Second + Mehfil - sab kuch ek jagah', style: TextStyle(color: hkDim)),
               const SizedBox(height: 28),
               TextField(
