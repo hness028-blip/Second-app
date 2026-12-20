@@ -306,6 +306,26 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final _mentioned = <String, String>{};
 
   /// long-press a person (chat line or seat) = put @Name into the chat box
+  /// the room owner's ID card (his newest name, DP, badges); my own room = my card
+  Future<void> _ownerCard() async {
+    final oid = (info['ownerId'] ?? '').toString();
+    if (oid.isNotEmpty && oid == myUid) {
+      showUserCard(context, myPublic());
+      return;
+    }
+    var card = <String, dynamic>{'uid': oid, 'name': info['name'] ?? '', 'pic': info['pic'] ?? '', 'sid': info['sid'] ?? ''};
+    try {
+      final u = (await Cloud.db.collection('users').doc(oid).get()).data();
+      if (u != null) {
+        final isOwner = u['owner'] == true;
+        card['sid'] = isOwner ? '143' : ((u['prettyId'] ?? '').toString().isNotEmpty ? u['prettyId'] : (u['shortId'] ?? card['sid'])).toString();
+        card['name'] = isOwner ? 'SHUT UP' : (u['name'] ?? card['name']);
+      }
+      card = await freshPublic(card);
+    } catch (_) {}
+    if (mounted) showUserCard(context, card);
+  }
+
   /// owner / room boss: mention or delete a chat line (deleted for everyone)
   void _msgMenu(Map<String, dynamic> m) {
     showModalBottomSheet(
@@ -2628,8 +2648,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               padding: const EdgeInsets.fromLTRB(10, 8, 4, 4),
               child: Row(children: [
                 GestureDetector(
-                  onTap: () => showRoomProfile(context, room, info,
-                      owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null).length + 1),
+                  // tap the room picture = the room owner's ID card, nothing else
+                  onTap: _ownerCard,
                   onLongPress: iOwn ? () => editRoom(context, room, info) : null,
                   child: Stack(clipBehavior: Clip.none, children: [
                     RoomPic(info, size: 68),
@@ -2648,8 +2668,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // long names go on 2 lines; a line still too long slides (never runs over "10 seats" or the buttons)
-                    for (final line in _titleLines((info['title'] ?? 'Room').toString()))
-                      SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString()))),
+                    // tap the room name = Room Info (level, members, announcement, rewards)
+                    GestureDetector(
+                      onTap: () => showRoomProfile(context, room, info,
+                          owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null).length + 1),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final line in _titleLines((info['title'] ?? 'Room').toString()))
+                          SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString()))),
+                      ]),
+                    ),
                     GestureDetector(
                       onTap: () => copyId(context, (info['sid'] ?? '').toString(), what: 'Room ID'),
                       child: Row(children: [
