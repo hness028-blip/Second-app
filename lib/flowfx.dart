@@ -27,8 +27,9 @@ class WaveRing extends StatefulWidget {
   final String wave; // key from kWaveStyles, '' = plain
   final Color color;
   final Widget child;
+  final bool music; // this person is playing music: no picked wave = a soft light glow, so people see who plays it
   const WaveRing(
-      {super.key, required this.on, required this.size, required this.child, this.wave = '', this.color = const Color(0xFFFFD54A)});
+      {super.key, required this.on, required this.size, required this.child, this.wave = '', this.color = const Color(0xFFFFD54A), this.music = false});
   @override
   State<WaveRing> createState() => _WaveRingState();
 }
@@ -64,6 +65,21 @@ class _WaveRingState extends State<WaveRing> with SingleTickerProviderStateMixin
       height: box,
       child: Stack(alignment: Alignment.center, children: [
         // RULE: nothing shows by itself - only a mic wave the person picked plays while they speak
+        // music playing and no wave picked: a soft light ring pulses (owner 20 Dec)
+        if (widget.on && st == null && widget.music)
+          AnimatedBuilder(
+            animation: a,
+            builder: (_, __) => CustomPaint(
+              size: Size(box, box),
+              painter: _WaveP(
+                t: a.value,
+                r: widget.size / 2,
+                style: 'ripple',
+                c1: Colors.white.withValues(alpha: 0.55),
+                c2: const Color(0xFFFFE9A8).withValues(alpha: 0.45),
+              ),
+            ),
+          ),
         if (widget.on && st != null)
           AnimatedBuilder(
             animation: a,

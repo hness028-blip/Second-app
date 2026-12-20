@@ -118,12 +118,13 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
       ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
       // Second (owner 20 Dec): the old Moving / Emoji / Love / Stickers tabs are gone - only real 3D emojis,
       // split into 3D (his 16), 3D Faces, 3D Love and 3D More, plus the Live (moving Noto) tab
+      // his order (20 Dec): Faces, Love, 3D, Live, More last
       : {
-          '3D': kEmoHis,
-          if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
           if (_f3dFaces.isNotEmpty) 'Faces': [for (final f in _f3dFaces) 'f:$f'],
-          if (_f3dMore.isNotEmpty) 'More': [for (final f in _f3dMore) 'f:$f'],
+          if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
+          '3D': kEmoHis,
           if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'],
+          if (_f3dMore.isNotEmpty) 'More': [for (final f in _f3dMore) 'f:$f'],
         };
   var tab = tabs.keys.first;
   showModalBottomSheet(

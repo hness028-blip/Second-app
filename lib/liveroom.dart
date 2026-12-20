@@ -3243,6 +3243,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           WaveRing(
             on: speaking,
+            music: playingMusic,
             size: sz,
             wave: taken ? (d['wave'] ?? '').toString() : '',
             color: _acc,
