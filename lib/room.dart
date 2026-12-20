@@ -118,7 +118,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
       wall = widget.title.length % kWalls.length;
       chat.add('Official: rooms are checked 24 hours. Illegal, vulgar or violent content gets the room closed.');
       _voice();
-      if (Me.car.isNotEmpty) chat.add('${Me.name} arrived in style');
+      if (Me.car.isNotEmpty && Me.car != 'none') chat.add('${Me.name} arrived in style');
       entryFx = entrySheet(Me.car, Me.svipNow);
       if (entryFx != null) entryLabel = '${Me.name} arrived';
       final myLv = Me.isOwner ? 99 : levelOf(Me.sent);

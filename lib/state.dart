@@ -164,14 +164,14 @@ class Me {
   }
 
   static void expireCheck() {
-    if (car.isNotEmpty && !owned(car)) car = '';
+    if (car.isNotEmpty && car != 'none' && !owned(car)) car = '';
     // 'none' = he took the frame off: keep it off (never put a frame back by itself)
     if (frame.isNotEmpty && frame != 'none' && !frame.startsWith('frame_pulse_') && !owned(frame)) frame = '';
-    if (seat.isNotEmpty && !owned(seat)) seat = '';
-    if (wave.isNotEmpty && !owned(wave)) wave = '';
+    if (seat.isNotEmpty && seat != 'none' && !owned(seat)) seat = '';
+    if (wave.isNotEmpty && wave != 'none' && !owned(wave)) wave = '';
     // badges free with VIP / SVIP stay while the VIP lasts
-    if (badge.isNotEmpty && !owned(badge) && !(badge.endsWith('_vip') || badge.endsWith('_svip'))) badge = '';
-    if (plate.isNotEmpty && !owned(plate)) plate = '';
+    if (badge.isNotEmpty && badge != 'none' && !owned(badge) && !(badge.endsWith('_vip') || badge.endsWith('_svip'))) badge = '';
+    if (plate.isNotEmpty && plate != 'none' && !owned(plate)) plate = '';
   }
 
   /// Week number: the room reward starts again every Monday.

@@ -1881,6 +1881,8 @@ class _StorePageState extends State<StorePage> {
 }
 
 void equip(String key, String slot) {
+  // taking off the car / frame = 'none': the free VIP/SVIP car or frame never comes back by itself
+  if (key.isEmpty && (slot == 'car' || slot == 'frame')) key = 'none';
   if (slot == 'car') Me.car = key;
   if (slot == 'frame') Me.frame = key;
   if (slot == 'seat') Me.seat = key;
@@ -1955,7 +1957,7 @@ class _BagPageState extends State<BagPage> {
     final days = Me.daysLeft(it.key);
     Widget preview;
     if (slot == 'badge') {
-      preview = SvgaView(it.pic);
+      preview = badgeArt(it.pic, size: 80);
     } else if (slot == 'wave') {
       preview = Center(child: WaveRing(on: true, size: 54, wave: it.key, color: kTeal, child: Avatar(Me.name, pic: Me.thumb, size: 54, ring: false)));
     } else if (slot == 'frame') {
