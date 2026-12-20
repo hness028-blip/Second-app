@@ -31,18 +31,9 @@ import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
 int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 
 /// My data that goes with every seat, chat line, comment and gift.
-Map<String, dynamic> myPublic() => Me.hidden
-    ? {
-        // invisible owner: nothing about him is shown anywhere
-        'uid': Cloud.user?.uid ?? '',
-        'name': '',
-        'pic': '',
-        'sid': '',
-        'roles': const <String>[],
-        'pretty': false,
-        'ghost': true,
-      }
-    : {
+/// Hidden mode only hides WHERE he is (seats, members, entries, counts - all skip 'ghost'); his
+/// profile, picture, name and badges stay exactly the same everywhere, so nobody can tell he is hidden.
+Map<String, dynamic> myPublic() => {
       'uid': Cloud.user?.uid ?? '',
       'name': Me.name,
       'pic': Me.thumb,
@@ -50,6 +41,7 @@ Map<String, dynamic> myPublic() => Me.hidden
       'roles': myRoles(),
       'pretty': Me.prettyId.isNotEmpty, // special (bought) ID: rainbow waving name + ID
       ...myTags(),
+      if (Me.hidden) 'ghost': true,
     };
 
 /// someone with a special (bought) ID, or the owner
@@ -471,8 +463,7 @@ void startPublishing() {
   _pubTimer?.cancel();
   Future<void> push() async {
     if (Cloud.user == null || Me.shownId.isEmpty) return;
-    final p = Map<String, dynamic>.from(myPublic());
-    if (p['ghost'] == true) return; // hidden owner publishes nothing new
+    final p = Map<String, dynamic>.from(myPublic())..remove('ghost'); // profile stays normal in Hidden mode
     final key = p.toString();
     if (key == _pubLast) return;
     try {
