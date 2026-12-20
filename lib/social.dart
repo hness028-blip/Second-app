@@ -14,7 +14,7 @@ import 'me.dart' show badgeArt, pickMyGif, myRoles, roleTag, toast, fmt, MyAvata
 import 'dart:io';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
-import 'vibe.dart' show myFamLevel;
+import 'vibe.dart' show myFamLevel, CpPage;
 import 'flavor.dart';
 import 'state.dart';
 import 'lvplates.dart';
@@ -28,7 +28,7 @@ import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
-import 'cpfx.dart' show cpTag;
+import 'cpfx.dart' show cpTag, CpHeart, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
 
@@ -1424,15 +1424,8 @@ class _YumiProfileState extends State<YumiProfile> {
           _section(
               'Nameplate',
               Wrap(spacing: 10, runSpacing: 8, children: [
-                // only ONE nameplate (the one worn): bought plate > VIP/SVIP plate > wealth level > charm level
-                if (myPlate.isNotEmpty)
-                  namePlate(myPlate, (owner && name.isEmpty ? 'SHUT UP' : name), height: 46)
-                else if (vip > 0 || sv >= 5 || owner)
-                  tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, (owner && name.isEmpty ? 'SHUT UP' : name))))
-                else if (wl >= 10)
-                  levelPlate(wl, name, height: 50)
-                else if (cl >= 10)
-                  levelPlate(cl, name, charm: true, height: 50),
+                // only ONE nameplate (the one worn)
+                if (wornNameplate(context, d) != null) wornNameplate(context, d, height: 46)!,
                 if (fam.isNotEmpty)
                   tapBig(context, 'nameplate_leader', familyBadge(fam, height: 40, lv: ii(d['flv'], 1)), title: 'Family'),
               ])),
@@ -1482,26 +1475,12 @@ class _YumiProfileState extends State<YumiProfile> {
         if (tab == 0) ...[
           _section(
               'CP',
-              Container(
-                height: 110,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  gradient: const LinearGradient(colors: [Color(0xFFFF7EB6), Color(0xFFB04CFF)]),
-                  border: Border.all(color: _ykGold, width: 2),
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  // real pictures in the CP circles (the DP each one wears), not a letter
-                  Avatar(name, size: 64, pic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString()),
-                  const Icon(Icons.favorite_rounded, color: Colors.white, size: 44, shadows: [Shadow(color: Colors.pinkAccent, blurRadius: 16)]),
-                  cp.contains('|')
-                      // the CP partner's real picture: found by their name ('name|type' is what a CP carries)
-                      ? FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                          future: Cloud.db.collection('pub').where('name', isEqualTo: cp.split('|').first).limit(1).get(),
-                          builder: (_, s) => Avatar(cp.split('|').first, size: 64,
-                              pic: ((s.data?.docs.isNotEmpty ?? false) ? (s.data!.docs.first.data()['pic'] ?? '') : '').toString()),
-                        )
-                      : const CircleAvatar(radius: 32, backgroundColor: Colors.white24, child: Text('?', style: TextStyle(fontSize: 28, color: Colors.white))),
-                ]),
+              // big CP card: big pictures, relation on the side
+              BigCpCard(
+                myName: name,
+                myPic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString(),
+                cp: cp,
+                onTap: id == Me.shownId ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())) : null,
               ),
               right: const Text('CP Space >', style: TextStyle(color: Color(0xFFFFE9A8)))),
           _section(
@@ -2017,4 +1996,115 @@ Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) as
   if (context.mounted) {
     toast(context, r['ok'] == true ? (n > 0 ? '${fmt(n)} coins sent to $name' : '${fmt(-n)} coins taken back') : 'Not sent: ${r['error'] ?? 'error'}');
   }
+}
+
+
+// ------------------------------------------------------------------ big CP card + worn nameplate
+// (owner 20 Dec: CP must be a BIG card - big pictures with the relation on the side, like before;
+// and the worn nameplate must show on the profile)
+
+/// Big CP card: my big picture, the beating CP heart, the partner's big picture, relation on the side.
+/// [cp] is 'partnerName|type' (empty = no CP yet).
+class BigCpCard extends StatelessWidget {
+  final String myName;
+  final String myPic;
+  final String cp;
+  final VoidCallback? onTap;
+  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final has = cp.contains('|');
+    final partner = has ? cp.split('|').first : '';
+    final type = has ? cp.split('|').last : 'Couple';
+    final c = cpLook(type)[0] as Color;
+    const ds = 92.0;
+    Widget ring(Widget child) => Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(colors: [Color(0xFFFFE9A8), Color(0xFFE0A93B)]),
+            boxShadow: [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 14)],
+          ),
+          child: child,
+        );
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 150,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(colors: [c.withValues(alpha: 0.85), const Color(0xFF3A1458), const Color(0xFF14092A)]),
+          border: Border.all(color: const Color(0xFFE0A93B), width: 2),
+        ),
+        child: Row(children: [
+          // two big pictures with the heart between them
+          Expanded(
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                ring(Avatar(myName, size: ds, pic: myPic, ring: false)),
+                const SizedBox(height: 4),
+                SizedBox(width: ds + 6, child: Text(myName, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
+              ]),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: CpHeart(type: type, size: 34)),
+              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                has
+                    ? FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                        future: Cloud.db.collection('pub').where('name', isEqualTo: partner).limit(1).get(),
+                        builder: (_, s) => ring(Avatar(partner, size: ds, ring: false,
+                            pic: ((s.data?.docs.isNotEmpty ?? false) ? (s.data!.docs.first.data()['pic'] ?? '') : '').toString())),
+                      )
+                    : ring(const CircleAvatar(radius: ds / 2, backgroundColor: Color(0xFF2A1840),
+                        child: Icon(Icons.add_rounded, size: 40, color: Colors.white70))),
+                const SizedBox(height: 4),
+                SizedBox(width: ds + 6, child: Text(has ? partner : 'Find CP', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
+              ]),
+            ]),
+          ),
+          // relation on the side
+          Container(
+            width: 74,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: Colors.black.withValues(alpha: 0.35),
+              border: Border.all(color: c.withValues(alpha: 0.9)),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(cpLook(type).length > 1 && cpLook(type)[1] is IconData ? cpLook(type)[1] as IconData : Icons.favorite_rounded, color: c, size: 26),
+              const SizedBox(height: 4),
+              FittedBox(child: Text(has ? type : 'No CP', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 14))),
+              const Text('CP', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8), fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The ONE nameplate a person wears: bought plate > VIP/SVIP plate > wealth level > charm level.
+/// Returns null when they have none.
+Widget? wornNameplate(BuildContext context, Map<String, dynamic> d, {double height = 48}) {
+  final id = (d['sid'] ?? '').toString();
+  final owner = id == '143';
+  final mine = id == Me.shownId;
+  final name0 = (d['name'] ?? '').toString();
+  final name = owner && name0.isEmpty ? 'SHUT UP' : name0;
+  final vip = owner ? 8 : ii(d['vip']);
+  final sv = owner ? 8 : ii(d['sv']);
+  final wl = ii(d['wl'], 1);
+  final cl = ii(d['cl'], 1);
+  final myPlate = mine ? platePic(Me.plate) : (d['np'] ?? '').toString();
+  if (myPlate.isNotEmpty) return namePlate(myPlate, name, height: height);
+  if (vip > 0 || sv >= 5 || owner) {
+    final plate = nameplateFor(vip, sv, owner: owner);
+    return tapBig(context, plate, SizedBox(width: height * 3.2, height: height * 1.06, child: plateWithName(plate, name)));
+  }
+  if (wl >= 10) return levelPlate(wl, name, height: height);
+  if (cl >= 10) return levelPlate(cl, name, charm: true, height: height);
+  return null;
 }

@@ -27,7 +27,7 @@ import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
-import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
+import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName, BigCpCard, wornNameplate;
 import 'guard.dart' show Guard;
 import 'owner.dart';
 import 'main.dart' show LoginPage;
@@ -969,7 +969,7 @@ class _MeTabState extends State<MeTab> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Row(children: [
-                  for (final t in const [['CP', Icons.favorite_rounded, Color(0xFFFF5A8A)], ['Gifts', Icons.card_giftcard_rounded, Color(0xFFFFC93C)], ['Honor', Icons.military_tech_rounded, Color(0xFF7FD3FF)]])
+                  for (final t in const [['Gifts', Icons.card_giftcard_rounded, Color(0xFFFFC93C)], ['Honor', Icons.military_tech_rounded, Color(0xFF7FD3FF)]])
                     Expanded(
                       child: GestureDetector(
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: myPublic()))),
@@ -1012,6 +1012,21 @@ class _MeTabState extends State<MeTab> {
                 child: familyBadge(Me.family, height: 26, lv: myFamLevel()),
               ),
             ),
+          // my worn nameplate (with my name inside)
+          Builder(builder: (_) {
+            final np = wornNameplate(context, myPublic(), height: 46);
+            return np == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 8), child: Center(child: np));
+          }),
+          // my CP: a BIG card - big pictures with the relation on the side (not a small button)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: BigCpCard(
+              myName: Me.name,
+              myPic: Me.thumb,
+              cp: Me.cps.isEmpty ? '' : '${Me.cps.keys.first}|${Me.cps.values.first}',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
+            ),
+          ),
           const SizedBox(height: 12),
           // SVIP + VIP cards: Second side by side, Mehfil one above the other (each app its own look)
           if (kVibe) ...[

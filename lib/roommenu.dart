@@ -106,12 +106,25 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
       );
 }
 
+bool _isLove(String f) => RegExp(r'heart|kiss|love|rose|cupid|bouquet|tulip|cherry|letter|ring').hasMatch(f);
+List<String> get _f3dLove => [for (final f in kF3d) if (_isLove(f)) f];
+List<String> get _f3dFaces => [for (final f in kF3d) if (!_isLove(f) && (f.contains('face') || f.contains('cat'))) f];
+List<String> get _f3dMore => [for (final f in kF3d) if (!_isLove(f) && !f.contains('face') && !f.contains('cat')) f];
+
 /// Half-screen emoji panel with tabs.
 void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
   final tabs = kVibe
       ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
-      : {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'], 'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
+      // Second (owner 20 Dec): the old Moving / Emoji / Love / Stickers tabs are gone - only real 3D emojis,
+      // split into 3D (his 16), 3D Faces, 3D Love and 3D More, plus the Live (moving Noto) tab
+      : {
+          '3D': kEmoHis,
+          if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
+          if (_f3dFaces.isNotEmpty) 'Faces': [for (final f in _f3dFaces) 'f:$f'],
+          if (_f3dMore.isNotEmpty) 'More': [for (final f in _f3dMore) 'f:$f'],
+          if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'],
+        };
   var tab = tabs.keys.first;
   showModalBottomSheet(
     context: context,

@@ -3365,8 +3365,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               padding: const EdgeInsets.fromLTRB(10, 8, 4, 4),
               child: Row(children: [
                 GestureDetector(
-                  // tap the room picture = the room owner's ID card, nothing else
-                  onTap: _ownerCard,
+                  // tap the room picture = Room Info (room settings, join fee, members) - owner 20 Dec;
+                  // the owner's ID card opens from inside Room Info (owner card)
+                  onTap: () => showRoomProfile(context, room, info,
+                      owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null && e['ghost'] != true).length + (Me.hidden ? 0 : 1)),
                   onLongPress: iOwn ? () => editRoom(context, room, info) : null,
                   child: Stack(clipBehavior: Clip.none, children: [
                     RoomPic(info, size: 68),
