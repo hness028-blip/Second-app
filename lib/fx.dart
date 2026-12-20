@@ -945,8 +945,8 @@ class _EntryStripState extends State<EntryStrip> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final t = entryTierFor(widget.level).clamp(1, 9);
     final c = _cols[t - 1];
-    final h = 42.0 + t * 1.2; // a small strip, a little taller higher up
-    final w = MediaQuery.of(context).size.width * 0.86;
+    final h = 44.0 + t * 1.2; // a little taller higher up
+    final w = MediaQuery.of(context).size.width * 0.96; // long strip, almost the full width
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: a,
@@ -1032,8 +1032,8 @@ class _StripPainter extends CustomPainter {
     final r = Offset.zero & s;
     // glow behind (stronger higher up)
     canvas.drawPath(p, Paint()
-      ..color = c[4].withValues(alpha: 0.2 + t * 0.05)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.0 + t * 1.4));
+      ..color = c[4].withValues(alpha: ((0.2 + t * 0.06) * (0.75 + 0.25 * sin(v * pi * 2 * (1 + t * 0.6)))).clamp(0.0, 1.0))
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.0 + t * 1.8));
     canvas.drawPath(p, Paint()..shader = LinearGradient(colors: [c[0], c[1], c[2]], stops: const [0, 0.55, 1]).createShader(r));
     canvas.save();
     canvas.clipPath(p);
@@ -1057,11 +1057,26 @@ class _StripPainter extends CustomPainter {
         ..close();
       canvas.drawPath(fire, Paint()..shader = LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [c[4], c[4].withValues(alpha: 0)]).createShader(r));
     }
-    // light sweeping across
-    final sx = (v * 2.2 % 1.4 - 0.2) * s.width;
+    // light sweeping across: higher level = more sweeps, faster and brighter
+    final sweeps = 1.5 + t * 0.9;
+    final sx = (v * sweeps % 1.0 * 1.4 - 0.2) * s.width;
+    final bright = (0.22 + t * 0.05).clamp(0.0, 0.7);
     canvas.drawRect(r, Paint()
-      ..shader = LinearGradient(colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.28), Colors.white.withValues(alpha: 0)])
-          .createShader(Rect.fromLTWH(sx - 40, 0, 80, s.height)));
+      ..shader = LinearGradient(colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: bright), Colors.white.withValues(alpha: 0)])
+          .createShader(Rect.fromLTWH(sx - 30 - t * 4, 0, 60 + t * 8, s.height)));
+    // twinkling stars on the strip from the 3rd strip up (more and faster higher up)
+    if (t >= 3) {
+      final rnd = Random(11);
+      for (var i = 0; i < t * 2; i++) {
+        final px = rnd.nextDouble() * s.width, py = 4 + rnd.nextDouble() * (s.height - 8);
+        final tw = (sin((v * (6 + t * 2) + rnd.nextDouble()) * pi * 2) + 1) / 2;
+        final sz = (1.5 + t * 0.35) * tw;
+        final paint = Paint()..color = Colors.white.withValues(alpha: 0.9 * tw);
+        canvas.drawLine(Offset(px - sz * 2, py), Offset(px + sz * 2, py), paint..strokeWidth = 1);
+        canvas.drawLine(Offset(px, py - sz * 2), Offset(px, py + sz * 2), paint);
+        canvas.drawCircle(Offset(px, py), sz * 0.6, paint);
+      }
+    }
     canvas.restore();
     // edge line (gold for the top tiers)
     canvas.drawPath(p, Paint()
