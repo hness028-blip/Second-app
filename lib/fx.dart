@@ -1136,3 +1136,106 @@ class _StripPainter extends CustomPainter {
   @override
   bool shouldRepaint(_StripPainter o) => o.v != v;
 }
+
+// ------------------------------------------------------------------ my level line (gift panel)
+/// "Lv.12 ━━━━━━──── Lv.13" with the gold left - plain for low levels, shinier and faster as the level grows
+class MyLevelLine extends StatefulWidget {
+  const MyLevelLine({super.key});
+  @override
+  State<MyLevelLine> createState() => _MyLevelLineState();
+}
+
+class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStateMixin {
+  late final int lv = levelOf(Me.sent);
+  // shine tier like the entry strip: 0 plain (under 18) .. 9
+  late final int t = entryTierFor(lv);
+  late final AnimationController a =
+      AnimationController(vsync: this, duration: Duration(milliseconds: (3200 - t * 250).clamp(900, 3200)))..repeat();
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lo = needFor(lv) * kCoinX, hi = needFor(lv >= 100 ? 100 : lv + 1) * kCoinX;
+    final v = lv >= 100 ? 1.0 : ((Me.sent - lo) / (hi - lo)).clamp(0.0, 1.0);
+    final left = hi - Me.sent;
+    // colours: calm at low levels, hotter higher up
+    const cols = [
+      [Color(0xFF9AA4B8), Color(0xFFCBD3E1)], // plain
+      [Color(0xFF4DB6E8), Color(0xFFBDE7FF)],
+      [Color(0xFF26A69A), Color(0xFFB2F5EA)],
+      [Color(0xFF7B5CFF), Color(0xFFD6C8FF)],
+      [Color(0xFF7C4DFF), Color(0xFFE1D5FF)],
+      [Color(0xFFFF3D7F), Color(0xFFFFB3D1)],
+      [Color(0xFFFF3D00), Color(0xFFFF8A65)],
+      [Color(0xFFFF6D00), Color(0xFFFFD180)],
+      [Color(0xFFFF1744), Color(0xFFFF9100)],
+      [Color(0xFFFFB300), Color(0xFFFFF59D)],
+    ];
+    final c = cols[t.clamp(0, 9)];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(children: [
+        Row(children: [
+          Text('Lv.$lv', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: c[1])),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AnimatedBuilder(
+              animation: a,
+              builder: (_, __) => ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  height: 8,
+                  child: Stack(children: [
+                    Container(color: Colors.white12),
+                    FractionallySizedBox(
+                      widthFactor: v,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [c[0], c[1]]),
+                          boxShadow: t == 0 ? null : [BoxShadow(color: c[0].withValues(alpha: 0.6), blurRadius: 4.0 + t)],
+                        ),
+                        // the light running along the bar (none for low levels)
+                        child: t == 0
+                            ? null
+                            : LayoutBuilder(builder: (_, bc) {
+                                final x = (a.value * 1.4 - 0.2) * bc.maxWidth;
+                                return Stack(children: [
+                                  Positioned(
+                                    left: x - 20,
+                                    top: 0,
+                                    bottom: 0,
+                                    width: 40,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(colors: [
+                                          Colors.white.withValues(alpha: 0),
+                                          Colors.white.withValues(alpha: (0.3 + t * 0.06).clamp(0.0, 0.85)),
+                                          Colors.white.withValues(alpha: 0),
+                                        ]),
+                                      ),
+                                    ),
+                                  ),
+                                ]);
+                              }),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(lv >= 100 ? 'MAX' : 'Lv.${lv + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: c[1])),
+        ]),
+        const SizedBox(height: 2),
+        Text(lv >= 100 ? 'Top level' : '${left >= 1000 ? '${(left / 1000).toStringAsFixed(1)}K' : left} gold to the next level',
+            style: const TextStyle(fontSize: 11, color: Color(0xFFFF8A65), fontWeight: FontWeight.w700)),
+      ]),
+    );
+  }
+}

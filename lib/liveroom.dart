@@ -2113,6 +2113,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // my level line on top (like the Room Level bar), shinier as my level grows
+              const MyLevelLine(),
               // who gets the gift
               SizedBox(
                 height: 64,
