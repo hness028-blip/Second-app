@@ -666,7 +666,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   Navigator.pop(c);
                   cardMentionHook?.call({'name': name.isEmpty ? 'SHUT UP' : name, 'sid': id});
                 }),
-              if (id.isNotEmpty && id != Me.shownId)
+              // nobody can block the app owner: no Block button on his card at all
+              if (id.isNotEmpty && id != Me.shownId && id != '143')
                 _btn(c, Icons.block_rounded, isBlocked(id) ? 'Unblock' : 'Block', () async {
                   Navigator.pop(c);
                   if (isBlocked(id)) {
