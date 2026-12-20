@@ -34,6 +34,14 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
                 return@setMethodCallHandler
             }
+            if (call.method == "callState") {
+                // a phone (SIM) call ringing / on, or another app (WhatsApp ...) recording a call?
+                val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                var rec = 0
+                try { if (Build.VERSION.SDK_INT >= 24) rec = am.activeRecordingConfigurations.size } catch (e: Exception) { }
+                result.success(mapOf("mode" to am.mode, "rec" to rec))
+                return@setMethodCallHandler
+            }
             if (call.method == "device") {
                 // a fixed ID for this phone (same for every account on it) + the phone model
                 val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""

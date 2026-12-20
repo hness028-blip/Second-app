@@ -79,6 +79,68 @@ class Rtc {
   static Timer? _bgTimer;
   static bool _released = false;
 
+  // ---- phone / WhatsApp call while in a room (owner 20 Dec): the room goes silent both ways so the
+  // call sounds right, then everything comes back by itself when the call ends
+  static Timer? _callTimer;
+  static bool inPhoneCall = false;
+  static final phoneCall = ValueNotifier<bool>(false);
+  static int _callHits = 0, _endHits = 0;
+
+  static void _watchCalls() {
+    _callTimer ??= Timer.periodic(const Duration(milliseconds: 1500), (_) async {
+      if (_e == null) {
+        _callTimer?.cancel();
+        _callTimer = null;
+        if (inPhoneCall) _callEnded();
+        return;
+      }
+      try {
+        final r = await _keep.invokeMethod('callState');
+        final mode = (r is Map ? r['mode'] as int? : null) ?? 0;
+        final rec = (r is Map ? r['rec'] as int? : null) ?? 0;
+        final mine = (micOpen || mixing) && !_released ? 1 : 0;
+        // 1 ringing, 2 SIM call; another app recording = a WhatsApp / internet call
+        final call = mode == 1 || mode == 2 || rec > mine;
+        if (call) {
+          _endHits = 0;
+          if (!inPhoneCall && ++_callHits >= 2) _callStarted();
+        } else {
+          _callHits = 0;
+          if (inPhoneCall && ++_endHits >= 2) _callEnded();
+        }
+      } catch (_) {}
+    });
+  }
+
+  static Future<void> _callStarted() async {
+    inPhoneCall = true;
+    phoneCall.value = true;
+    final e = _e;
+    try {
+      await e?.muteAllRemoteAudioStreams(true); // the room can't be heard over the call
+      await e?.muteLocalAudioStream(true); // my call is not heard in the room
+      if (mixing) await e?.pauseAudioMixing();
+      await e?.enableLocalAudio(false); // let go of the phone's mic for the call
+    } catch (_) {}
+  }
+
+  static Future<void> _callEnded() async {
+    inPhoneCall = false;
+    phoneCall.value = false;
+    final e = _e;
+    try {
+      await e?.muteAllRemoteAudioStreams(false);
+      if (mixing) {
+        await e?.enableLocalAudio(true);
+        await e?.resumeAudioMixing();
+        await e?.muteLocalAudioStream(false);
+      } else if (micOpen && !micMuted) {
+        await e?.enableLocalAudio(true);
+        await e?.muteLocalAudioStream(false);
+      }
+    } catch (_) {}
+  }
+
   static const appId = 'c9f3ba0fb7904dbc95249f297f237b20';
   static const server = 'https://voicechat.hness028.workers.dev';
 
@@ -95,7 +157,10 @@ class Rtc {
   /// Remote users in the channel (for live video: the host).
   static final remotes = ValueNotifier<List<int>>(<int>[]);
 
-  static RtcEngine? get engine => _e;
+  static RtcEngine? get engine {
+    if (_e != null) _watchCalls();
+    return _e;
+  }
 
   // One Agora number per phone for this app run. Built from my ID plus a random tail, so the
   // same ID on two phones (the owner, 143, often is) never knocks the other one off the voice.
@@ -188,6 +253,7 @@ class Rtc {
       await e.setParameters('{"che.audio.ns.enable":true}');
     } catch (_) {}
     _e = e;
+    _watchCalls(); // a phone / WhatsApp call silences the room until it ends
     return e;
   }
 
