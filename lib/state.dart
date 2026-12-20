@@ -165,10 +165,12 @@ class Me {
 
   static void expireCheck() {
     if (car.isNotEmpty && !owned(car)) car = '';
-    if (frame.isNotEmpty && !owned(frame)) frame = '';
+    // 'none' = he took the frame off: keep it off (never put a frame back by itself)
+    if (frame.isNotEmpty && frame != 'none' && !frame.startsWith('frame_pulse_') && !owned(frame)) frame = '';
     if (seat.isNotEmpty && !owned(seat)) seat = '';
     if (wave.isNotEmpty && !owned(wave)) wave = '';
-    if (badge.isNotEmpty && !owned(badge)) badge = '';
+    // badges free with VIP / SVIP stay while the VIP lasts
+    if (badge.isNotEmpty && !owned(badge) && !(badge.endsWith('_vip') || badge.endsWith('_svip'))) badge = '';
     if (plate.isNotEmpty && !owned(plate)) plate = '';
   }
 
