@@ -434,12 +434,14 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after}) {
     // every badge the same height, in one even line that simply continues on the next line
     Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 4, children: [
       for (final w in <Widget>[
-        levelPill(wl),
-        levelPill(cl, charm: true),
+        // same order as the user card: roles (Owner > CEO > Official...), SVIP, VIP,
+        // then sending level, family, receiving level
+        for (final r in sortRoles(rolesOf(d))) shinyRoleBadge(r, h: 18),
         if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
         if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
-        for (final r in sortRoles(rolesOf(d))) shinyRoleBadge(r, h: 18),
+        levelPill(wl),
         if (fam.isNotEmpty) familyBadge(fam, height: 20, lv: ii(d['flv'], 1)),
+        levelPill(cl, charm: true),
         if ((d['cp'] ?? '').toString().contains('|'))
           cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10),
       ])
