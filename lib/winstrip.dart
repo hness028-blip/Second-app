@@ -68,7 +68,7 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
     // narrower strip: from under the end of the room name to the power button (not side to side)
     // big gold WIN banner like his reference app: about 4/5 of the screen wide, over the top of the room
     final sw0 = w * 0.6; // smaller strip (it was too big over the room top)
-    final h = sw0 * 194 / 520;
+    final h = sw0 / 3;
     // no fixed banner: for every gift a strip comes with the sender's name and the gift; the strip
     // itself breathes from see-through to dark and back (like a dimmer); the space stays so mics never jump
     // only half its height is kept free; the strip grows up over the trophy row, never down onto the mics
@@ -87,7 +87,7 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
                 final k = Curves.easeInOut.transform(dim.value); // 0 = see-through, 1 = dark
                 final show = Curves.easeOut.transform(slide.value);
                 final sw = sw0;
-                final sh = sw * 194 / 520;
+                final sh = sw / 3; // his dragon slide art is 3:1
                 // always ends in the same place; only the way it comes in changes each time
                 var x = 0.0, y = 0.0, sc = 1.0, op = show;
                 switch (mode) {
@@ -115,83 +115,58 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
                         opacity: ((0.55 + 0.45 * k) * op).clamp(0.0, 1.0),
                         child: Transform.scale(
                           scale: sc,
-                          child: Stack(clipBehavior: Clip.none, children: [
-                          // gold WIN banner art (WIN crown on the left, DP ring, plaque, round icon on the right)
-                          Positioned.fill(child: Image.asset('assets/win_banner.png', fit: BoxFit.fill, gaplessPlayback: true)),
-                          // the art says WIN: for a gift it is covered with PLAY (WIN only for game wins)
-                          if (it.game.isEmpty)
-                            Positioned(
-                              left: sw * 0.035,
-                              width: sw * 0.215,
-                              top: sh * 0.33,
-                              height: sh * 0.34,
-                              child: Container(
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(sh * 0.12),
-                                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                                      colors: [Color(0xFFB0121E), Color(0xFF5A0610)]),
-                                  border: Border.all(color: const Color(0xFFFFD36A), width: 1.2),
-                                ),
-                                padding: EdgeInsets.symmetric(horizontal: sh * 0.04),
-                                // the whole word always fits (it was cut to "PLA")
-                                child: FittedBox(fit: BoxFit.scaleDown, child: ShaderMask(
-                                  shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                                      colors: [Color(0xFFFFF1A8), Color(0xFFFFA31E)]).createShader(r),
-                                  child: Text('PLAY',
-                                      style: TextStyle(fontSize: sh * 0.22, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic,
-                                          color: Colors.white, shadows: const [Shadow(color: Color(0xFF5A2A00), blurRadius: 3, offset: Offset(0, 1))])),
-                                )),
-                              ),
-                            ),
-                          // sender's DP in the round ring
+                          child: Builder(builder: (_) {
+                          // his dragon slide (same art as the entry slides), stronger as the room level grows
+                          final t = (widget.level / 11).ceil().clamp(1, 9);
+                          const holes = [
+                            [0.140, 0.342, 0.211, 0.820], [0.180, 0.358, 0.256, 0.782], [0.180, 0.358, 0.256, 0.789],
+                            [0.182, 0.358, 0.256, 0.782], [0.185, 0.358, 0.256, 0.782], [0.182, 0.358, 0.256, 0.782],
+                            [0.185, 0.358, 0.263, 0.789], [0.180, 0.352, 0.256, 0.789], [0.180, 0.358, 0.256, 0.782],
+                          ];
+                          final o = holes[t - 1];
+                          final d = (o[3] - o[2]) * sh * 1.02;
+                          final cx = (o[0] + o[1]) / 2 * sw, cy = (o[2] + o[3]) / 2 * sh;
+                          return Stack(clipBehavior: Clip.none, children: [
+                          Positioned(left: cx - d / 2, top: cy - d / 2, child: ClipOval(child: Avatar(it.name, pic: it.pic, size: d, ring: false))),
+                          Positioned.fill(child: Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+                          // name + what happened on the black panel
                           Positioned(
-                            left: sw * (165 / 520) - sw * 0.075,
-                            top: sh * (90 / 194) - sw * 0.075,
-                            child: ClipOval(child: Avatar(it.name, pic: it.pic, size: sw * 0.15, ring: false)),
-                          ),
-                          // name + what happened on the plaque
-                          Positioned(
-                            left: sw * (222 / 520),
-                            width: sw * (168 / 520),
-                            top: sh * 0.3,
-                            bottom: sh * 0.3,
+                            left: sw * 0.40,
+                            right: sw * 0.20,
+                            top: sh * 0.28,
+                            bottom: sh * 0.28,
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(it.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: sh * 0.13, color: Colors.white, fontWeight: FontWeight.w900,
-                                      fontStyle: FontStyle.italic, shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
-                              const SizedBox(height: 2),
+                                  style: TextStyle(fontSize: sh * 0.15, color: Colors.white, fontWeight: FontWeight.w900,
+                                      shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
                               it.won > 0 && it.game.isNotEmpty
-                                  ? Text('Got ${fmtWin(it.won)}',
+                                  ? Text('WIN ${fmtWin(it.won)}',
                                       maxLines: 1,
                                       style: TextStyle(fontSize: sh * 0.15, fontWeight: FontWeight.w900, color: const Color(0xFFFFE08A),
                                           shadows: const [Shadow(color: Color(0xFFFF8A00), blurRadius: 8)]))
                                   : Text(it.note.isNotEmpty ? it.note : 'played ${it.gift.name}${it.count > 1 ? ' x${it.count}' : ''}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: sh * 0.11, color: const Color(0xFFFFE08A), fontWeight: FontWeight.w800,
+                                      style: TextStyle(fontSize: sh * 0.12, color: const Color(0xFFFFE08A), fontWeight: FontWeight.w800,
                                           shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
                             ]),
                           ),
-                          // right round: the gift (or a trophy for a game win) over the ball
+                          // the gift (or a trophy for a game win) at the right end of the panel
                           Positioned(
-                            left: sw * (440 / 520) - sw * 0.07,
-                            top: sh * (88 / 194) - sw * 0.07,
-                            child: ClipOval(
-                              child: Container(
-                                width: sw * 0.14,
-                                height: sw * 0.14,
-                                color: const Color(0xFF2A1240),
-                                alignment: Alignment.center,
-                                child: it.game.isNotEmpty
-                                    ? Icon(Icons.emoji_events_rounded, size: sw * 0.09, color: const Color(0xFFFFD45E))
-                                    : giftPic(it.gift, sw * 0.11),
-                              ),
+                            right: sw * 0.10,
+                            top: sh * 0.5 - sh * 0.2,
+                            child: SizedBox(
+                              width: sh * 0.4,
+                              height: sh * 0.4,
+                              child: it.game.isNotEmpty
+                                  ? Icon(Icons.emoji_events_rounded, size: sh * 0.34, color: const Color(0xFFFFD45E))
+                                  : giftPic(it.gift, sh * 0.36),
                             ),
                           ),
-                        ]),
+                          ]);
+                          }),
                         ),
                       ),
                     ),

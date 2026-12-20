@@ -992,10 +992,79 @@ class _EntryStripState extends State<EntryStrip> with TickerProviderStateMixin {
       );
 
   @override
+  // his 9 dragon slide videos (assets/entry_slide_1..9.webp, Lv18 .. Lv100): DP in the round hole, name + level on the black panel
+  static const _holes = [
+    [0.140, 0.342, 0.211, 0.820],
+    [0.180, 0.358, 0.256, 0.782],
+    [0.180, 0.358, 0.256, 0.789],
+    [0.182, 0.358, 0.256, 0.782],
+    [0.185, 0.358, 0.256, 0.782],
+    [0.182, 0.358, 0.256, 0.782],
+    [0.185, 0.358, 0.263, 0.789],
+    [0.180, 0.352, 0.256, 0.789],
+    [0.180, 0.358, 0.256, 0.782],
+  ];
+  Widget _slide(BuildContext context, int t) {
+    final w = MediaQuery.of(context).size.width * 0.98;
+    final h = w / 3; // the art is 3:1
+    final o = _holes[t - 1];
+    final d = (o[3] - o[2]) * h * 1.02;
+    final cx = (o[0] + o[1]) / 2 * w, cy = (o[2] + o[3]) / 2 * h;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: a,
+        builder: (_, child) {
+          final v = a.value;
+          final x = v < 0.14 ? (1 - Curves.easeOutCubic.transform(v / 0.14)) : (v > 0.88 ? -(v - 0.88) / 0.12 : 0.0);
+          return FractionalTranslation(translation: Offset(x * 1.2, 0), child: child);
+        },
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: Stack(clipBehavior: Clip.none, children: [
+              // picture first, the slide art on top (the art's round hole shows the picture)
+              Positioned(
+                left: cx - d / 2,
+                top: cy - d / 2,
+                child: ClipOval(child: SizedBox(width: d, height: d, child: Avatar(widget.name, pic: widget.pic, size: d, ring: false))),
+              ),
+              Positioned.fill(child: Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+              Positioned(
+                left: w * 0.40,
+                right: w * 0.09,
+                top: h * 0.30,
+                bottom: h * 0.30,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(widget.name,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: const Color(0xCCB71C1C), border: Border.all(color: const Color(0xFFFFC93C))),
+                      child: Text('Lv.${widget.level}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8))),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('entered', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFFFFC93C))),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget build(BuildContext context) {
     final t = _tier;
     final c = _cols[t - 1];
     if (teasing) return _teaser(c, t);
+    if (!kVibe) return _slide(context, t);
     final h = 44.0 + t * 1.2; // a little taller higher up
     final w = MediaQuery.of(context).size.width * 0.96; // long strip, almost the full width
     return IgnorePointer(
