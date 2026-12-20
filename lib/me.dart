@@ -957,6 +957,32 @@ class _MeTabState extends State<MeTab> {
               ]),
               // Friends / Following / Followers / Visitors across the full width (they were squeezed together)
               FollowCounts(id: Me.shownId),
+              // my CP, gifts received and honor - right on my profile (they open my full profile)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  for (final t in const [['CP', Icons.favorite_rounded, Color(0xFFFF5A8A)], ['Gifts', Icons.card_giftcard_rounded, Color(0xFFFFC93C)], ['Honor', Icons.military_tech_rounded, Color(0xFF7FD3FF)]])
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: myPublic()))),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            color: Colors.white.withValues(alpha: 0.08),
+                            border: Border.all(color: (t[2] as Color).withValues(alpha: 0.6)),
+                          ),
+                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(t[1] as IconData, color: t[2] as Color, size: 18),
+                            const SizedBox(width: 6),
+                            Text(t[0] as String, style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
             ]);
           }),
           ]),
