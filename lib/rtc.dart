@@ -127,7 +127,10 @@ class Rtc {
       channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
     ));
     e.registerEventHandler(RtcEngineEventHandler(
-      onJoinChannelSuccess: (RtcConnection c, int elapsed) => status = 'connected',
+      onJoinChannelSuccess: (RtcConnection c, int elapsed) {
+        status = 'connected';
+        if (!micOpen && !mixing && !video) _e?.enableLocalAudio(false).catchError((_) {});
+      },
       onUserJoined: (RtcConnection c, int uid, int elapsed) {
         remotes.value = [...remotes.value.where((x) => x != uid), uid];
       },
@@ -216,6 +219,13 @@ class Rtc {
           autoSubscribeVideo: false,
         ),
       ));
+      // after joining, make sure a listener's phone mic really is off (the join can switch capture on)
+      if (!(onSeat && !micMuted)) {
+        try {
+          await e.enableLocalAudio(false);
+          await e.muteLocalAudioStream(true);
+        } catch (_) {}
+      }
       keepAlive(true); // the room keeps playing in the background (mic gets muted when the app is left)
       return null;
     } catch (e) {
@@ -314,6 +324,8 @@ class Rtc {
         await e.enableLocalAudio(false);
         await e.enableLocalAudio(true);
         await e.muteLocalAudioStream(false);
+      } else if (!mixing) {
+        await e.enableLocalAudio(false); // only listening: the phone's mic stays free (no green mic dot)
       }
     } catch (_) {}
   }
