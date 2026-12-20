@@ -886,10 +886,10 @@ Widget _getCard(String label, Widget preview, VoidCallback onTap) => GestureDete
 
 // ------------------------------------------------------------------ level entry strip
 /// The levels where the entry strip changes: starts at 18, a new strip every 10 levels up to 100
-/// (18, 28, 38 ... 98). The owner can change them with config 'entryLevels'.
+/// owner's levels: 18, 28, 38, 48, 58, 68, 75, 90, 100. The owner can change them with config 'entryLevels'.
 List<int> entryLevels() {
   final l = AppCfgLevels.levels;
-  return l.isNotEmpty ? l : const [18, 28, 38, 48, 58, 68, 78, 88, 98];
+  return l.isNotEmpty ? l : const [18, 28, 38, 48, 58, 68, 75, 90, 100]; // owner's levels
 }
 
 /// set from the owner's config on app start (kept here so fx.dart needs no ownerplus import)
@@ -930,9 +930,9 @@ class _EntryStripState extends State<EntryStrip> with SingleTickerProviderStateM
     [Color(0xFF5E35B1), Color(0xFF1A0F4D), Color(0x331A0F4D), Color(0xFFB39DDB), Color(0xFF7C4DFF)], // Lv48 deep violet
     [Color(0xFFC2185B), Color(0xFF5A0D36), Color(0x335A0D36), Color(0xFFFFB3D1), Color(0xFFFF3D7F)], // Lv58 crimson
     [Color(0xFFB71C1C), Color(0xFF3E0808), Color(0x333E0808), Color(0xFFFF8A65), Color(0xFFFF3D00)], // Lv68 blood red
-    [Color(0xFF5A0F0F), Color(0xFF160303), Color(0x55160303), Color(0xFFFF6D00), Color(0xFFFF3D00)], // Lv78 dark fire
-    [Color(0xFF1E0606), Color(0xFF080101), Color(0x66080101), Color(0xFFFF9100), Color(0xFFFF1744)], // Lv88 black fire
-    [Color(0xFF0A0A0A), Color(0xFF1A0505), Color(0x770A0A0A), Color(0xFFFFC400), Color(0xFFFF1744)], // Lv98 black gold, fiercest
+    [Color(0xFF5A0F0F), Color(0xFF160303), Color(0x55160303), Color(0xFFFF6D00), Color(0xFFFF3D00)], // Lv75 dark fire
+    [Color(0xFF1E0606), Color(0xFF080101), Color(0x66080101), Color(0xFFFF9100), Color(0xFFFF1744)], // Lv90 black fire
+    [Color(0xFF0A0A0A), Color(0xFF1A0505), Color(0x770A0A0A), Color(0xFFFFC400), Color(0xFFFF1744)], // Lv100 black gold, fiercest
   ];
 
   @override
