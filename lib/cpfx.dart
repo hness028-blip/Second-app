@@ -246,9 +246,27 @@ class _CpSeatLinksState extends State<CpSeatLinks> with SingleTickerProviderStat
                 top: mid.dy - w * 0.32,
                 width: w,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  kCpArt[p.$3] == null
-                      ? Image.asset('assets/cp_love_beat.webp', width: w * 1.15, gaplessPlayback: true) // heartbeat + crystal red hearts
-                      : Image.asset('assets/${kCpArt[p.$3]}.webp', width: w * 0.78, height: w * 0.78, gaplessPlayback: true),
+                  // the heart with little stars and hearts circling and twinkling around it (owner 20 Dec)
+                  SizedBox(
+                    width: w * 1.3,
+                    height: w * 0.9,
+                    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                      kCpArt[p.$3] == null
+                          ? Image.asset('assets/cp_love_beat.webp', width: w * 1.15, gaplessPlayback: true) // heartbeat + crystal red hearts
+                          : Image.asset('assets/${kCpArt[p.$3]}.webp', width: w * 0.78, height: w * 0.78, gaplessPlayback: true),
+                      for (var k = 0; k < 6; k++)
+                        Transform.translate(
+                          offset: Offset(cos(a.value * 2 * pi + k * pi / 3) * w * 0.55, sin(a.value * 2 * pi + k * pi / 3) * w * 0.32),
+                          child: Opacity(
+                            opacity: 0.5 + 0.5 * sin(a.value * 4 * pi + k).abs(),
+                            child: Icon(k.isEven ? Icons.auto_awesome : Icons.favorite_rounded,
+                                size: 8 + 2.0 * (k % 3) + lv * 0.4,
+                                color: k.isEven ? const Color(0xFFFFE9A8) : (look[1] as Color),
+                                shadows: [Shadow(color: look[0] as Color, blurRadius: 6)]),
+                          ),
+                        ),
+                    ]),
+                  ),
                   Container(
                     margin: const EdgeInsets.only(top: 1),
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
