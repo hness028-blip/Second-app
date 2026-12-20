@@ -882,6 +882,20 @@ class _MeTabState extends State<MeTab> {
                               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'serif')),
                         ),
                 ),
+                // change my name: a pencil right under the name (also in Settings > Edit profile)
+                if (!Me.isOwner)
+                  GestureDetector(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage()))
+                        .then((_) => setState(() {})),
+                    child: const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.edit_rounded, size: 14, color: kGold),
+                        SizedBox(width: 4),
+                        Text('Change name', style: TextStyle(fontSize: 12, color: kGold, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
