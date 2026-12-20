@@ -3162,7 +3162,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     // tap the room name = Room Info (level, members, announcement, rewards)
                     GestureDetector(
                       onTap: () => showRoomProfile(context, room, info,
-                          owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null).length + 1),
+                          owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null && e['ghost'] != true).length + (Me.hidden ? 0 : 1)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         for (final line in _titleLines((info['title'] ?? 'Room').toString()))
                           SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString()))),
@@ -3250,7 +3250,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       ]),
                     ),
                     const SizedBox(width: 6),
-                    Text('${members.isEmpty ? 1 : members.length}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                    Text('${members.isEmpty ? (Me.hidden ? 0 : 1) : members.length}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
                   ]),
                 ),
               ),
