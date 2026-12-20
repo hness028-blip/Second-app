@@ -502,7 +502,20 @@ Future<Map<String, dynamic>> freshPublic(Map<String, dynamic> d) async {
   } catch (_) {}
   final p = _pubCache[id];
   if (p == null) return d;
-  return {...d, ...p, if ((p['pic'] ?? '').toString().isEmpty && (d['pic'] ?? '').toString().isNotEmpty) 'pic': d['pic']};
+  // the saved copy fills gaps, but what came in live (from the seat / chat line, refreshed every 15 s) wins:
+  // never lose someone's picture, VIP / SVIP, levels, frame or badge because the saved copy is old
+  final out = <String, dynamic>{...p};
+  d.forEach((k, v) {
+    if (v == null) return;
+    if (v is String && v.isEmpty) return;
+    if (v is List && v.isEmpty) return;
+    out[k] = v;
+  });
+  for (final k in const ['vip', 'sv', 'wl', 'cl', 'flv']) {
+    final a = (d[k] as num?)?.toInt() ?? 0, b = (p[k] as num?)?.toInt() ?? 0;
+    out[k] = a > b ? a : b;
+  }
+  return out;
 }
 
 /// Opens the small card with the person's newest VIP / SVIP / badges.
