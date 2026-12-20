@@ -602,7 +602,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // chat cleared by the owner / an admin: empty it right away on this phone too
       final nc = info['chatClear'];
       if (nc is Timestamp && (oldClear is! Timestamp || nc != oldClear)) {
-        if (oldClear != null || nc.toDate().isAfter(_cameIn)) setState(() => msgs.clear());
+        if (!Me.isOwner && (oldClear != null || nc.toDate().isAfter(_cameIn))) setState(() => msgs.clear());
       }
       RoomRoles.admins = ((info['admins'] as List?) ?? const []).map((e) => e.toString()).toSet();
       RoomRoles.sups = ((info['sups'] as List?) ?? const []).map((e) => e.toString()).toSet();
@@ -706,7 +706,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
       });
     }));
-    subs.add(msgCol.orderBy('at', descending: true).limit(60).snapshots().listen(_onMsgs));
+    // the owner gets a long history (every message is kept on the server); others only need the newest
+    subs.add(msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 500 : 60).snapshots().listen(_onMsgs));
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
     var gFirst = true;
@@ -1513,6 +1514,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         seen.add(d.id);
         if (!firstMsgs) {
           fresh.add(d.data());
+          final sm = d.data();
+          // what someone on a mic writes shows in a small bubble over their mic for 8 seconds
+          if (sm['type'] == 'text' && sm['uid'] != null && (sm['text'] ?? '').toString().isNotEmpty) {
+            final u = sm['uid'].toString();
+            _said[u] = ((sm['text']).toString(), DateTime.now());
+            Future.delayed(const Duration(seconds: 8, milliseconds: 100), () {
+              if (mounted) setState(() {});
+            });
+          }
           final dm = d.data();
           final ms = ((dm['mentions'] as List?) ?? const []).map((e) => e.toString());
           if (ms.contains(Me.shownId) && dm['sid'] != Me.shownId) {
@@ -1536,7 +1546,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         // cleared by the room owner / an admin: nothing older shows, for anyone
         final cl = info['chatClear'];
         final clAt = cl is Timestamp ? cl.toDate() : _clearedAt;
-        if (at is Timestamp && !at.toDate().isAfter(clAt.isAfter(_clearedAt) ? clAt : _clearedAt)) continue;
+        // the app owner sees EVERYTHING (old chat from day one, even after Clear chat) - the rules are for others
+        if (!Me.isOwner && at is Timestamp && !at.toDate().isAfter(clAt.isAfter(_clearedAt) ? clAt : _clearedAt)) continue;
         // everyone else: chat starts fresh on every entry - nothing from before they came in (no old lines,
         // no old joins); while they stay in the room they see new messages AND who comes in / goes out.
         // Only the app owner sees the earlier chat too.
@@ -1544,7 +1555,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (_oldIds.contains(d.id)) continue;
           if (at is Timestamp && at.toDate().isBefore(_cameIn)) continue;
         }
-        if (m['type'] == 'join') {
+        // the owner sees every entry (A to Z); others see a person's repeated joins once
+        if (m['type'] == 'join' && !Me.isOwner) {
           final who = (m['uid'] ?? m['sid'] ?? m['name'] ?? '').toString();
           if (!joined.add(who)) continue;
         }
@@ -1798,6 +1810,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// the seat I sit on now (so an old copy of me on another seat is cleared)
   int? _mySeatIdx;
+  /// last chat line of each person + when (shown over their mic for 8 s)
+  final _said = <String, (String, DateTime)>{};
   /// newest 'someone moved me to another mic' mark already taken
   int _lastMv = DateTime.now().millisecondsSinceEpoch;
 
@@ -2748,6 +2762,29 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     radius: 9,
                     backgroundColor: Colors.black87,
                     child: Icon(Icons.mic_off_rounded, size: 12, color: Color(0xFFFF6B6B)))),
+          // chat bubble over the mic for 8 seconds (like before): shiny rounded, not a corner box
+          if (taken && _said[d['uid'].toString()] != null &&
+              DateTime.now().difference(_said[d['uid'].toString()]!.$2).inSeconds < 8)
+            Positioned(
+              bottom: sz * 0.78,
+              child: IgnorePointer(
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: colW * 1.6),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: const LinearGradient(colors: [Color(0xEE6A1FC0), Color(0xEE2D5BB8)]),
+                    border: Border.all(color: const Color(0xFFFFE08A), width: 1),
+                    boxShadow: const [BoxShadow(color: Color(0x88B79CFF), blurRadius: 8)],
+                  ),
+                  child: Text(_said[d['uid'].toString()]!.$1,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ),
+            ),
           if (emoFresh)
             (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:'))
                 ? EmoImgPop(d['emo'].toString().startsWith('img:') ? d['emo'].toString().substring(4) : d['emo'].toString(),
@@ -3172,14 +3209,39 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         // only a real announcement (no default welcome text - it took too much space)
                         final note = (info['notice'] ?? '').toString().trim();
                         final hasNote = note.isNotEmpty && _chatTab == 'All';
-                        final cnt = shown.length > 40 ? 40 : shown.length;
+                        final cap = Me.isOwner ? 500 : 40;
+                        final cnt = shown.length > cap ? cap : shown.length;
                         return ListView.builder(
                           reverse: true,
                           padding: const EdgeInsets.fromLTRB(8, 30, 4, 4),
                           itemCount: cnt + (hasNote ? 1 : 0),
-                          itemBuilder: (_, i) => i == cnt
-                              ? _noticeLine(note)
-                              : _msg(shown[shown.length - 1 - i]),
+                          itemBuilder: (_, i) {
+                            if (i == cnt) return _noticeLine(note);
+                            final m = shown[shown.length - 1 - i];
+                            if (!Me.isOwner) return _msg(m);
+                            // owner: every line with its date + time, and a date heading when the day changes
+                            final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
+                            final older = shown.length - 2 - i >= 0 ? shown[shown.length - 2 - i] : null;
+                            final oAt = older != null && older['at'] is Timestamp ? (older['at'] as Timestamp).toDate() : null;
+                            final newDay = at != null && (oAt == null || oAt.day != at.day || oAt.month != at.month || oAt.year != at.year);
+                            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              if (newDay)
+                                Center(
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(vertical: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+                                    child: Text(_dayLabel(at), style: const TextStyle(fontSize: 11, color: Color(0xFFFFD36A), fontWeight: FontWeight.w800)),
+                                  ),
+                                ),
+                              if (at != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 6),
+                                  child: Text(_timeLabel(at), style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                                ),
+                              _msg(m),
+                            ]);
+                          },
                         );
                       }),
                     ),
@@ -3222,10 +3284,28 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               child: Row(children: [
-                _round(Icons.chat_bubble_rounded, Skin.s.card, () {
-                  setState(() => typing = true);
-                  WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
-                }),
+                // chat box like before: a shiny rounded "Say hi..." pill (not a second message icon)
+                GestureDetector(
+                  onTap: () {
+                    setState(() => typing = true);
+                    WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
+                  },
+                  child: Container(
+                    height: 36,
+                    width: 116,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: LinearGradient(colors: kVibe ? const [Color(0xCC3A1226), Color(0xCC16070F)] : const [Color(0xCC1E2D55), Color(0xCC0F1630)]),
+                      border: Border.all(color: const Color(0x99FFD36A), width: 1),
+                    ),
+                    child: const Row(children: [
+                      Icon(Icons.chat_bubble_outline_rounded, size: 16, color: Color(0xFFFFD36A)),
+                      SizedBox(width: 6),
+                      Text('Say hi...', style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 // private messages: red count of unread, tap = inbox
                 const PmBell(size: 36),
@@ -3382,6 +3462,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   // room bar buttons blend with the app's theme: dark glass in the theme colour, icon in the theme's gold
   // (Second: night blue + gold, Mehfil: royal wine + champagne); the gift button keeps a soft highlight
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _dayLabel(DateTime t) => '${t.day} ${_months[t.month - 1]} ${t.year}';
+  static String _timeLabel(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '${t.day} ${_months[t.month - 1]}  $h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
+  }
+
   Widget _round(IconData i, Color c, VoidCallback f) {
     final base = kVibe ? const Color(0xFF3A1226) : const Color(0xFF172443);
     final hot = c == kPink; // gift
