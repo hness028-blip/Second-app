@@ -914,8 +914,8 @@ class _MeTabState extends State<MeTab> {
                         ),
                 ),
                 // change my name: a pencil right under the name (also in Settings > Edit profile)
-                if (!Me.isOwner)
-                  GestureDetector(
+                // everyone (the owner too) gets the Edit profile button right under the name
+                GestureDetector(
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage()))
                         .then((_) => setState(() {})),
                     child: const Padding(
@@ -923,7 +923,7 @@ class _MeTabState extends State<MeTab> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(Icons.edit_rounded, size: 14, color: kGold),
                         SizedBox(width: 4),
-                        Text('Change name', style: TextStyle(fontSize: 12, color: kGold, fontWeight: FontWeight.w700)),
+                        Text('Edit profile', style: TextStyle(fontSize: 12, color: kGold, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                   ),
