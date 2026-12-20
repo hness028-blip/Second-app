@@ -1315,8 +1315,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (Me.isOwner) {
       const ownTitles = ['Owner lock', 'My message over my mic', 'Message on top of room', 'Announce to whole app', 'Clear all mics',
         'Pinned on Home', 'Pin room on Home', 'Gold rain', 'Kick everyone out', 'Edit room (name', 'Remove room picture', 'Reset room name', 'Make me owner'];
-      own = manage.where((m) => ownTitles.any(m.title.startsWith)).toList();
-      manage.removeWhere((m) => own.contains(m));
+      final picked = manage.where((m) => ownTitles.any(m.title.startsWith)).toList();
+      manage.removeWhere((m) => picked.contains(m));
+      void hd(String t) => own.add(MenuItem('## $t', Icons.circle, const [Colors.transparent, Colors.transparent], () {}));
+      hd('Switches (on / off)');
+      own.addAll(picked.where((m) => m.state.isNotEmpty));
+      hd('Room actions');
+      own.addAll(picked.where((m) => m.state.isEmpty));
+      hd('Owner panels');
       const gp = [Color(0xFFFFC93C), Color(0xFF6A1FC0)];
       void go(Widget p) => Navigator.push(context, MaterialPageRoute(builder: (_) => p));
       own.addAll([

@@ -278,6 +278,14 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
             if (owner.isNotEmpty) ...[
               section('Owner - only you'),
               for (final m in owner)
+                if (m.title.startsWith('## '))
+                  // a section heading inside the owner list (like a real settings page)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                    child: Text(m.title.substring(3).toUpperCase(),
+                        style: const TextStyle(color: Color(0xFFFFC93C), fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  )
+                else
                 ListTile(
                   dense: true,
                   leading: Container(
