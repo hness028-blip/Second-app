@@ -1,0 +1,41 @@
+# LOCKED - never remove these (owner's rule, 20 Dec 2026)
+
+Everything below is final. Fix it if it breaks - never delete or hide it.
+
+## Owner (ID 143) - Settings > OWNER (ONLY YOU)
+- Hidden mode (hides only where he is; profile stays normal)
+- My message over my mic (on/off)
+- My tags (any tags, hide levels / VIP / SVIP / family)
+- Edit profile and name font
+- Owner Panel
+- Salary requests
+- Live dashboard
+- Reports inbox
+- Admin actions log (incl. his warnings)
+- Announce to whole app
+- Find any person or room
+
+## Owner on every card
+- Owner tools: ID, gifts, emojis, voice, pictures, PM, room chat, DP ban (10 min ... 1 year, permanent, remove),
+  official warning, reset name, remove picture
+- Give VIP / SVIP, Send coins, Give badge / power, Ban ID + phone, Mic time of X
+- Make / remove admin and supervisor (any room, any card), move mic, mic off with times, take off mic, kick
+
+## Owner in every room (Menu)
+- Owner lock, Edit room, Remove room picture, Reset room name, Pin room on Home
+- Message on top of room, My message over my mic, Announce to whole app
+- Chat freeze, Mute all mics, Clear all mics, Kick everyone out, Gold rain
+- Mic lock options (10 min ... permanent, Owner lock), Lock all empty mics = owner lock
+- Room-owner rights in every room, no password / fee / block
+
+## Everyone
+- My entries (Automatic VIP entry, Off, every owned entry, name strip on/off, hide others' entries)
+- My mic time, Send salary (143 pinned first, then coin sellers), salary button on 143 / seller cards
+- Share room, Share ID, Report, CP / Gifts / Honor on Me page
+- 3D emoji tab (his 16 + ~150 Fluent 3D), Live tab
+- Use / In use for every owned item
+
+## Rules
+- Nothing automatic on anyone's DP / profile / mic (no auto frame, ring or wave) - only what they put on.
+- Typed chat shows only in the chat below (owner's own over-mic bubble only when his switch is ON).
+- Rules are for users, never for ID 143.
