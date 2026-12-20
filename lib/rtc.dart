@@ -158,7 +158,8 @@ class Rtc {
         if (n.contains('failed') || n.contains('interrupted') || n.contains('busy')) _retryMic();
       },
     ));
-    await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: true);
+    // no voice detection on MY mic while only listening (it can wake the phone's mic)
+    await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: false);
     // clear, clean voice: good voice quality + a light noise filter (outside noise, fans, traffic) for
     // the phone mic, earbuds and hands-free alike - balanced, so the voice itself is not cut
     try {
@@ -253,6 +254,9 @@ class Rtc {
     micOpen = onSeat && !muted;
     if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
     await _scenario(onSeat && (!muted || mixing));
+    try {
+      await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
+    } catch (_) {}
     await e.setClientRole(
         role: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
     await e.updateChannelMediaOptions(ChannelMediaOptions(
