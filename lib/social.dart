@@ -564,7 +564,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
       onDoubleTap: () => openFull(c),
       child: SingleChildScrollView(child: Container(
         margin: const EdgeInsets.all(10),
-        child: _creatureBehind(d, vipCardBg(d, Glossy(
+        child: _creatureBehind(d, (Glossy(
           colors: _cardCreature(d) == null
               ? [Skin.s.grad.first, Skin.s.card]
               : [Skin.s.grad.first.withValues(alpha: 0.62), Skin.s.card.withValues(alpha: 0.72)],
@@ -590,8 +590,30 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ]),
                 ),
               ),
+            // everyone's card opens like the owner's: their own VIP / SVIP frame big on top, picture inside it
+            if (!isSpecialId(d))
+              GestureDetector(
+                onTap: () => openFull(c),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Center(
+                    child: tierOf(d) > 0
+                        ? FloatBob(
+                            child: HoleFrame(
+                              frame: tierOf(d) > 10
+                                  ? 'frame_pulse_svip${(tierOf(d) - 10).clamp(1, 8)}'
+                                  : 'frame_pulse_vipx${tierOf(d).clamp(1, 8)}',
+                              size: 190,
+                              bigPhoto: true,
+                              child: (dd) => Avatar(name, size: dd, pic: (d['pic'] ?? '').toString()),
+                            ),
+                          )
+                        : Avatar(name.isEmpty ? '?' : name, size: 92, ring: false, pic: (d['pic'] ?? '').toString()),
+                  ),
+                ),
+              ),
             Row(children: [
-              if (!isSpecialId(d) && ii(d['vip']) <= 0) GestureDetector(
+              if (false) GestureDetector(
                 onTap: () => openFull(c),
                 child: tierOf(d) > 0 || id == '143'
                     // VIP / SVIP: their moving crown frame, floating up and down, picture inside
