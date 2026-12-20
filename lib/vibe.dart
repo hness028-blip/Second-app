@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
 import 'cpfx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -134,6 +136,49 @@ class _FamilyPageState extends State<FamilyPage> {
     if (mounted) setState(() {});
   }
 
+  /// leader edits the family: name, notice and picture
+  Future<void> _edit() async {
+    final name = TextEditingController(text: Me.family), note = TextEditingController(text: (VStore.d['famNote'] ?? '').toString());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (x) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('Edit family'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 20, decoration: const InputDecoration(hintText: 'Family name')),
+          TextField(controller: note, maxLength: 120, maxLines: 3, decoration: const InputDecoration(hintText: 'Family notice (members see it)')),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: () async {
+              final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 320, maxHeight: 320, imageQuality: 80);
+              if (f == null) return;
+              final b = await f.readAsBytes();
+              if (!x.mounted) return;
+              if (!await pictureIsClean(x, b, where: 'family picture')) return;
+              VStore.d['famPic'] = base64Encode(b);
+              await VStore.save();
+              if (x.mounted) toast(x, 'Family picture changed');
+            },
+            icon: const Icon(Icons.photo_library_rounded),
+            label: const Text('Change family picture'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(x, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final n = name.text.trim();
+      if (n.length >= 2) Me.family = n;
+      VStore.d['famNote'] = note.text.trim();
+      await Me.save();
+      await VStore.save();
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> _checkIn() async {
     if (VStore.d['famCheck'] == VStore.today()) {
       toast(context, 'Already checked in today');
@@ -207,18 +252,30 @@ class _FamilyPageState extends State<FamilyPage> {
         child: Row(children: [
           famShield(level, size: 70),
           const SizedBox(width: 8),
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: goldGrad),
-            child: Text(Me.family[0].toUpperCase(),
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF2A1A00))),
+          GestureDetector(
+            onTap: _edit,
+            child: Container(
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: goldGrad),
+              child: (VStore.d['famPic'] ?? '').toString().isNotEmpty
+                  ? Image.memory(base64Decode(VStore.d['famPic'].toString()), width: 64, height: 64, fit: BoxFit.cover)
+                  : Text(Me.family[0].toUpperCase(),
+                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF2A1A00))),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(Me.family, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              Row(children: [
+                Flexible(child: Text(Me.family, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+                IconButton(onPressed: _edit, tooltip: 'Edit family', visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_rounded, size: 18, color: kGold)),
+              ]),
+              if ((VStore.d['famNote'] ?? '').toString().isNotEmpty)
+                Text(VStore.d['famNote'].toString(), style: const TextStyle(color: kSub, fontSize: 12)),
               const SizedBox(height: 4),
               Row(children: [
                 Pill('Family Lv.$level', const Color(0xFF7B3CFF)),
@@ -238,6 +295,8 @@ class _FamilyPageState extends State<FamilyPage> {
         Expanded(child: GoldButton('Daily check-in', onTap: _checkIn, height: 44)),
         const SizedBox(width: 10),
         Expanded(child: GoldButton('Invite', onTap: _invite, height: 44)),
+        const SizedBox(width: 10),
+        Expanded(child: GoldButton('Edit', onTap: _edit, height: 44)),
       ]),
       const SizedBox(height: 14),
       const Text('Family Stars', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
