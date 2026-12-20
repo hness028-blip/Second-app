@@ -24,6 +24,14 @@ class Restrict {
       final s = await Cloud.db.collection('restrict').doc(u).get();
       r = s.data() ?? {};
     } catch (_) {}
+    // DP banned: my picture is taken off (everyone sees the plain letter) until the ban ends
+    if (on('dp') && (Me.thumb.isNotEmpty || Me.photo.isNotEmpty)) {
+      Me.thumb = '';
+      Me.photo = '';
+      try {
+        await Me.save();
+      } catch (_) {}
+    }
   }
 
   /// is this thing stopped for me right now ('ban', 'gifts', 'emoji', 'voice', 'pics', 'pm')
@@ -56,6 +64,8 @@ const kStopItems = [
   ['voice', 'Stop voice (mic) in every room', Icons.mic_off_rounded],
   ['pics', 'Stop pictures (room + PM)', Icons.image_not_supported_rounded],
   ['pm', 'Stop private messages', Icons.speaker_notes_off_rounded],
+  ['chat', 'Stop room chat (can\'t type in any room)', Icons.comments_disabled_rounded],
+  ['dp', 'Ban DP (picture removed, can\'t put a new one)', Icons.no_photography_rounded],
 ];
 
 /// Owner: what to stop for this person, then for how long
@@ -77,7 +87,7 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
     backgroundColor: kCard,
     isScrollControlled: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(padding: const EdgeInsets.all(12), child: Text('Owner tools - $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
         for (final it in kStopItems)
           ListTile(
@@ -89,30 +99,33 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
               final pick = await showModalBottomSheet<int>(
                 context: context,
                 backgroundColor: kCard,
+                isScrollControlled: true,
                 builder: (c2) => SafeArea(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Padding(padding: const EdgeInsets.all(12), child: Text(it[1] as String, style: const TextStyle(fontWeight: FontWeight.w900))),
-                    for (final o in const [['1 day', 1], ['2 days', 2], ['1 week', 7], ['1 month', 30], ['Permanent', -1], ['Remove (allow again)', 0]])
+                    for (final o in const [['10 minutes', 10], ['30 minutes', 30], ['1 hour', 60], ['6 hours', 360], ['1 day', 1440], ['2 days', 2880], ['3 days', 4320],
+                        ['1 week', 10080], ['2 weeks', 20160], ['1 month', 43200], ['3 months', 129600], ['6 months', 259200], ['1 year', 525600],
+                        ['Permanent', -1], ['Remove (allow again)', 0]])
                       ListTile(title: Text(o[0] as String), onTap: () => Navigator.pop(c2, o[1] as int)),
-                  ]),
+                  ])),
                 ),
               );
               if (pick == null) return;
               final k = it[0] as String;
               try {
                 await Cloud.db.collection('restrict').doc(uid).set({
-                  k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 86400000),
+                  k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 60000),
                 }, SetOptions(merge: true));
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(pick == 0 ? '${it[1]}: removed for $name' : '${it[1]}: done for $name (${pick < 0 ? 'permanent' : '$pick day(s)'})')));
+                      content: Text(pick == 0 ? '${it[1]}: removed for $name' : '${it[1]}: done for $name (${pick < 0 ? 'permanent' : (pick < 60 ? '$pick min' : pick < 1440 ? '${pick ~/ 60} hour(s)' : '${pick ~/ 1440} day(s)')})')));
                 }
               } catch (e) {
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not saved: $e')));
               }
             },
           ),
-      ]),
+      ])),
     ),
   );
 }

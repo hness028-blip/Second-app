@@ -299,6 +299,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _sendTyped() {
     final v = ctl.text.trim();
     if (v.isEmpty) return;
+    if (Restrict.blocked(context, 'chat', 'room chat')) return;
     // @Name in the text -> that person gets told (highlighted line + small note)
     final ments = <String>[];
     for (final e in _mentioned.entries) {

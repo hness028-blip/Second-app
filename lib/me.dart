@@ -21,7 +21,7 @@ import 'cloud.dart';
 import 'fx.dart';
 import 'bubbles.dart';
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
-import 'ownertools.dart' show OwnerTagsPage;
+import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
 import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName;
 import 'guard.dart' show Guard;
@@ -517,6 +517,7 @@ Future<void> pickMyGif(BuildContext context) async {
     toast(context, 'Moving (GIF) picture unlocks at VIP6, VIP7 and VIP8');
     return;
   }
+  if (Restrict.blocked(context, 'dp', 'profile picture')) return;
   final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
   final data = r?.files.single.bytes;
   if (data == null) return;
@@ -538,6 +539,7 @@ Future<void> pickMyGif(BuildContext context) async {
 
 /// Pick my picture from the gallery. GIF (moving picture) only for VIP6, VIP7, VIP8 (and SVIP6+).
 Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource.gallery}) async {
+  if (Restrict.blocked(context, 'dp', 'profile picture')) return;
   final x = await ImagePicker().pickImage(source: source, imageQuality: 92);
   if (x == null) return;
   final gif = x.path.toLowerCase().endsWith('.gif') || x.name.toLowerCase().endsWith('.gif');
