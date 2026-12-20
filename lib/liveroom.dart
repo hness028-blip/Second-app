@@ -653,6 +653,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               d.reference.delete().catchError((_) {}); // that phone left without leaving the mic
             } else if (v['ghost'] == true && v['uid'] != myUid) {
               // the owner in hidden mode: his seat looks empty to everyone else
+            } else if (v['uid'] == null && v['locked'] == true && ((v['lockUntil'] as num?) ?? 0) > 0 &&
+                ((v['lockUntil'] as num?) ?? 0) < DateTime.now().millisecondsSinceEpoch) {
+              d.reference.delete().catchError((_) {}); // a timed mic lock ran out: the mic opens by itself
             } else {
               seats[i] = v;
             }
@@ -1780,6 +1783,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     missionStep('mic');
     final cur = seats[i];
     if (cur != null && cur['uid'] != null) return;
+    if (cur != null && cur['ownerLock'] == true && !Me.isOwner) {
+      toast(context, 'This mic is locked by the app owner');
+      return;
+    }
     if (cur != null && cur['locked'] == true && !_boss) {
       toast(context, 'This seat is locked');
       return;
@@ -1832,6 +1839,35 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _mySeatIdx = old; // the move failed: stay on the old seat
       if (mounted) toast(context, 'Seat not taken: $e');
     }
+  }
+
+  /// owner: lock an empty mic - for a time, for ever, or with his own lock nobody else can open
+  void _ownerLockSeat(int i) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: kCard,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.all(12), child: Text('Lock mic NO.${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+          for (final o in const [['10 minutes', 10, false], ['1 hour', 60, false], ['1 day', 1440, false], ['1 week', 10080, false],
+              ['Permanent (room bosses can open)', 0, false], ['Owner lock (only I can open)', 0, true]])
+            ListTile(
+              leading: Icon((o[2] as bool) ? Icons.lock_person_rounded : Icons.lock_rounded, color: (o[2] as bool) ? const Color(0xFFFF5A5A) : kGold),
+              title: Text(o[0] as String),
+              onTap: () {
+                Navigator.pop(c);
+                final mins = o[1] as int;
+                seatsCol.doc('$i').set({
+                  'locked': true,
+                  'lockUntil': mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000,
+                  if (o[2] as bool) 'ownerLock': true,
+                }).catchError((_) {});
+                toast(context, 'Mic NO.${i + 1} locked (${o[0]})');
+              },
+            ),
+        ]),
+      ),
+    );
   }
 
   /// the seat I sit on now (so an old copy of me on another seat is cleared)
@@ -2071,7 +2107,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           ],
         ).then((v) {
           if (v == 'sit') _takeSeat(i);
-          if (v == 'lock') seatsCol.doc('$i').set({'locked': !(d?['locked'] == true)});
+          if (v == 'lock') {
+            if (d?['ownerLock'] == true && !Me.isOwner) {
+              toast(context, 'Only the app owner can open this mic');
+            } else if (Me.isOwner && d?['locked'] != true) {
+              _ownerLockSeat(i);
+            } else {
+              seatsCol.doc('$i').set({'locked': !(d?['locked'] == true)});
+            }
+          }
           if (v == 'lockall') {
             for (var k = 0; k < nSeats; k++) {
               if (seats[k] == null || seats[k]!['uid'] == null) seatsCol.doc('$k').set({'locked': true}).catchError((_) {});
@@ -2080,7 +2124,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           }
           if (v == 'unlockall') {
             for (var k = 0; k < nSeats; k++) {
-              if (seats[k] != null && seats[k]!['uid'] == null && seats[k]!['locked'] == true) seatsCol.doc('$k').delete().catchError((_) {});
+              if (seats[k] != null && seats[k]!['uid'] == null && seats[k]!['locked'] == true && (seats[k]!['ownerLock'] != true || Me.isOwner)) {
+                seatsCol.doc('$k').delete().catchError((_) {});
+              }
             }
             toast(context, 'All mics unlocked');
           }
