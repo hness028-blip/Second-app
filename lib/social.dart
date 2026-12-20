@@ -694,6 +694,20 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ),
                 ),
               ),
+            // owner: give / remove VIP or SVIP right here (any level, any number of days)
+            if (id.isNotEmpty && id != Me.shownId && Me.isOwner)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7B3CFF)),
+                    icon: const Icon(Icons.workspace_premium_rounded, color: Colors.white),
+                    label: Text('Give VIP / SVIP to $name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () => _giveVipFromCard(context, id, name),
+                  ),
+                ),
+              ),
             ...extra,
           ]),
         ))),
@@ -1747,6 +1761,57 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
 
 
 /// Owner (password saved on the phone) or a reseller (PIN) sends coins to this ID right from the card.
+Future<void> _giveVipFromCard(BuildContext context, String id, String name) async {
+  final p = await SharedPreferences.getInstance();
+  final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
+  if (pass.isEmpty) {
+    if (context.mounted) toast(context, 'Open Owner Panel once and put your password');
+    return;
+  }
+  if (!context.mounted) return;
+  var days = 30;
+  Future<void> give(int vip, int svip) async {
+    final r = await Guard.post('/ban/vip', {'pass': pass, 'id': id, 'vip': vip, 'svip': svip, 'days': days});
+    if (context.mounted) {
+      toast(context, r['ok'] == true
+          ? (vip == 0 && svip == 0 ? 'VIP / SVIP removed from $name' : '${svip > 0 ? 'SVIP$svip' : 'VIP$vip'} given to $name for $days days')
+          : 'Not done: ${r['error'] ?? 'error'}');
+    }
+  }
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: kCard,
+    isScrollControlled: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('VIP / SVIP for $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, children: [
+              for (final d in const [7, 15, 30, 90, 365])
+                ChoiceChip(label: Text('$d days'), selected: days == d, onSelected: (_) => set(() => days = d)),
+            ]),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (var v = 1; v <= 8; v++)
+                FilledButton.tonal(onPressed: () { Navigator.pop(c); give(v, 0); }, child: Text('VIP$v')),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (var v = 1; v <= 8; v++)
+                FilledButton.tonal(onPressed: () { Navigator.pop(c); give(0, v); }, child: Text('SVIP$v')),
+            ]),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: () { Navigator.pop(c); give(0, 0); }, child: const Text('Remove VIP / SVIP')),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
 Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) async {
   final amt = TextEditingController();
   final pin = TextEditingController();
