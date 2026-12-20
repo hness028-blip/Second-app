@@ -296,7 +296,7 @@ Future<void> refreshMyRole() async {
 }
 
 // every power in one place (Give power): top staff, sellers, BD / agency chain, hosts, helpers
-const kStaffRoles = ['Co-Owner', 'CEO', 'Super Admin', 'Admin', 'Super Manager', 'Manager', 'Moderator', 'Super Reseller', 'Reseller', 'VIP Reseller', 'Sub Reseller',
+const kStaffRoles = ['Co-Owner', 'CEO', 'Super Admin', 'Admin', 'Supervisor', 'Super Manager', 'Manager', 'Moderator', 'Super Reseller', 'Reseller', 'VIP Reseller', 'Sub Reseller',
   'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Super Host', 'Host', 'CS', 'Official'];
 
 /// Who can give which role (the chain). Every grant waits for the owner's approval.

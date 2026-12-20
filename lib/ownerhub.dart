@@ -47,14 +47,19 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
       ok = Me.isOwner && pass.text == Owner.pass && Owner.pass.isNotEmpty;
       if (!ok && mounted) toastMsg(context, 'Server not answering - check internet and tap Check again');
     }
-    if (ok) {
-      (await SharedPreferences.getInstance()).setString('banPass', pass.text);
-      await Owner.setPass(pass.text);
-      Me.prettyId = '143';
-      await Me.save();
-      await Cloud.markOwner();
-    }
+    // show the answer at once; the saving below runs in the background (it must never keep "Checking" on screen)
     if (mounted) setState(() => passOk = ok);
+    if (ok) {
+      () async {
+        try {
+          (await SharedPreferences.getInstance()).setString('banPass', pass.text);
+          await Owner.setPass(pass.text).timeout(const Duration(seconds: 5));
+          Me.prettyId = '143';
+          await Me.save().timeout(const Duration(seconds: 5));
+          await Cloud.markOwner().timeout(const Duration(seconds: 8));
+        } catch (_) {}
+      }();
+    }
   }
 
   void _open(String title, Widget body) =>
@@ -306,10 +311,19 @@ class _PowerBoxState extends _IdBoxState<_PowerBox> {
         ...head(),
         const Text('Which power to give? (all powers below it turn on automatically)', style: TextStyle(color: kSub)),
         const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final r in kStaffRoles)
-            FilledButton.tonal(onPressed: () => run('/ban/role', {'role': r}, 'ID ${id.text.trim()} is now $r'), child: Text(r)),
-        ]),
+        // every power in one place, in groups
+        for (final g in const [
+          ['TOP STAFF', 'Co-Owner', 'CEO', 'Super Admin', 'Admin', 'Supervisor', 'Super Manager', 'Manager', 'Moderator', 'CS', 'Official'],
+          ['SELLERS', 'Super Reseller', 'Reseller', 'VIP Reseller', 'Sub Reseller'],
+          ['BD / AGENCY', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent'],
+          ['HOSTS', 'Super Host', 'Host'],
+        ]) ...[
+          Padding(padding: const EdgeInsets.fromLTRB(2, 12, 2, 6), child: Text(g[0], style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, letterSpacing: 1))),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final r in g.skip(1))
+              FilledButton.tonal(onPressed: () => run('/ban/role', {'role': r}, 'ID ${id.text.trim()} is now $r'), child: Text(r)),
+          ]),
+        ],
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => run('/ban/role', {'role': ''}, 'Power hata di'),

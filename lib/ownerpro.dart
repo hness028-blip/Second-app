@@ -647,7 +647,16 @@ class _RoomBlocksNowState extends State<_RoomBlocksNow> {
         }
       }
     } catch (_) {}
-    if (mounted) setState(() => rows = out);
+    // a person saved without a name (older kicks): look the name + ID up from the account
+    final names = <String, String>{};
+    await Future.wait(out.where((x) => x.$5 == x.$4).map((x) async {
+      try {
+        final u = (await Cloud.db.collection('users').doc(x.$4).get()).data() ?? {};
+        names[x.$4] = '${u['name'] ?? 'User'}  (ID ${u['shortId'] ?? '?'})';
+      } catch (_) {}
+    }));
+    final fixed = [for (final x in out) names.containsKey(x.$4) ? (x.$1, x.$2, x.$3, x.$4, names[x.$4]!, x.$6, x.$7) : x];
+    if (mounted) setState(() => rows = fixed);
   }
 
   Future<void> _undo((String, String, String, String, String, String, String) x) async {
