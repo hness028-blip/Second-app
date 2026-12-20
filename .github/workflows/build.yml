@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: [ 'shutup/**', '.github/workflows/build-shutup.yml' ]
   workflow_dispatch:
 
 permissions:

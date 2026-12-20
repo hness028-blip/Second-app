@@ -883,7 +883,14 @@ font-weight:800;font-size:18px;text-decoration:none}p{color:#ccc;font-size:14px}
       if (url.pathname === "/mehfil" || url.pathname.startsWith("/mehfil/")) return await mehfilRoutes(env, url);
       if (url.pathname === "/control" || url.pathname.startsWith("/control/")) return await controlRoutes(env, url);
       if (!env.GH_TOKEN) return new Response("GH_TOKEN secret missing", { status: 500 });
-      const rel = await latest(env);
+      // ShutUp builds now come from the Second-app repo (tag shutup-N); the old Affi repo is the fallback
+      let rel = null, relRepo = REPO, relTok = null;
+      try {
+        const st = env.SECOND_TOKEN || env.GH_TOKEN;
+        const rs = await gh(env, "/repos/" + SECOND_REPO + "/releases?per_page=60", null, st);
+        if (rs.ok) { const n = newestRel(await rs.json(), "shutup-"); if (n) { rel = n; relRepo = SECOND_REPO; relTok = st; } }
+      } catch (e) {}
+      if (!rel) rel = await latest(env);
       const build = (rel.tag_name || "").replace(/\D/g, "") || "0";
       if (url.pathname === "/version") {
         const uid = url.searchParams.get("uid") || "";
@@ -892,7 +899,7 @@ font-weight:800;font-size:18px;text-decoration:none}p{color:#ccc;font-size:14px}
         return new Response(build, { headers: { "cache-control": "no-store" } });
       }
       if (url.pathname === "/apk" || url.pathname === "/" + APK_NAME) {
-        const r = await asset(env, rel, APK_NAME);
+        const r = await asset(env, rel, APK_NAME, relRepo === REPO ? undefined : relRepo, relTok || undefined);
         return new Response(r.body, {
           headers: {
             "content-type": "application/vnd.android.package-archive",

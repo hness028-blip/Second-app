@@ -1,0 +1,98 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFFI Admin</title>
+<style>
+ body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eefc}
+ .wrap{max-width:640px;margin:auto;padding:14px}
+ h1{font-size:22px;margin:6px 0 14px} h2{font-size:16px;margin:18px 0 8px;color:#9fb3d9}
+ .card{background:#141d31;border:1px solid #24324f;border-radius:14px;padding:12px;margin-bottom:10px}
+ input,textarea{width:100%;box-sizing:border-box;background:#0b1220;color:#e8eefc;border:1px solid #2e3f63;
+   border-radius:10px;padding:10px;font-size:15px}
+ button{background:#1f6feb;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px;margin:4px 4px 0 0}
+ button.red{background:#c93c3c} button.green{background:#2a9d55} button.gray{background:#3a4866}
+ .row{display:flex;gap:8px;align-items:center} .row input{flex:1}
+ .muted{color:#8193b8;font-size:13px} .big{font-size:17px;font-weight:600}
+ .tag{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12px;margin-left:6px}
+ .ok{background:#1d4d33} .blocked{background:#5a2020} .pending{background:#5a4a15}
+ .switch{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+</style></head><body><div class="wrap">
+<h1>AFFI Admin</h1>
+<div id="login" class="card">
+  <div class="muted">Admin password</div>
+  <div class="row"><input id="pass" type="password"><button onclick="login()">Kholo</button></div>
+  <div id="err" class="muted"></div>
+</div>
+<div id="panel" style="display:none">
+  <div class="card">
+    <div class="switch"><span class="big">App</span>
+      <button id="offBtn" onclick="toggleOff()"></button></div>
+    <div class="muted">Band hone par users ko ye message dikhega:</div>
+    <textarea id="offMsg" rows="2"></textarea>
+    <button class="gray" onclick="saveMsg()">Message save</button>
+    <div class="switch" style="margin-top:12px"><span>Naye users ko pehle mera approval chahiye</span>
+      <button id="apprBtn" onclick="toggleApprove()"></button></div>
+    <div class="muted" style="margin-top:10px">Har user ki roz ki limit (sawal)</div>
+    <div class="row"><input id="defLim" type="number" min="0"><button class="gray" onclick="saveDef()">Save</button></div>
+  </div>
+  <h2 id="usersTitle">Users</h2>
+  <button class="gray" onclick="call('list')">Refresh</button>
+  <div id="users"></div>
+</div></div>
+<script>
+let P = "", data = null;
+try { P = localStorage.getItem("affi_pass") || ""; } catch (e) {}
+document.getElementById("pass").value = P;
+if (P) call("list");
+function login(){ P = document.getElementById("pass").value; call("list"); }
+async function call(action, extra){
+  const r = await fetch("/admin/api", {method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify(Object.assign({pass:P, action}, extra||{}))});
+  const j = await r.json();
+  if (!r.ok) { document.getElementById("err").textContent = j.error || "error";
+               document.getElementById("login").style.display=""; document.getElementById("panel").style.display="none"; return; }
+  try { localStorage.setItem("affi_pass", P); } catch (e) {}
+  data = j; draw();
+}
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function when(t){ if(!t) return "-"; const d=new Date(t); return d.toLocaleString(); }
+function draw(){
+  document.getElementById("login").style.display="none";
+  document.getElementById("panel").style.display="";
+  const c = data.config;
+  const ob = document.getElementById("offBtn");
+  ob.textContent = c.off==="1" ? "BAND hai - Kholo" : "CHAL rahi hai - Band karo";
+  ob.className = c.off==="1" ? "green" : "red";
+  const ab = document.getElementById("apprBtn");
+  ab.textContent = c.approve==="1" ? "ON" : "OFF"; ab.className = c.approve==="1" ? "green" : "gray";
+  document.getElementById("offMsg").value = c.off_message || "";
+  document.getElementById("defLim").value = c.default_limit || "50";
+  document.getElementById("usersTitle").textContent = "Users (" + data.users.length + ")";
+  const def = parseInt(c.default_limit||"50");
+  let h = "";
+  for (const u of data.users) {
+    const lim = (u.lim===null||u.lim===undefined) ? def : u.lim;
+    const d = esc(u.device);
+    const tag = {ok:"chal raha",blocked:"BLOCK",pending:"approval baqi"}[u.status] || esc(u.status);
+    h += '<div class="card"><div class="big">' + esc(u.name||"(naam nahi)");
+    h += '<span class="tag ' + esc(u.status) + '">' + tag + '</span></div>';
+    h += '<div class="muted">' + esc(u.phone) + ' - Android ' + esc(u.android) + ' - AFFI ' + esc(u.version) + '</div>';
+    h += '<div class="muted">Aaj: ' + u.today + ' / ' + lim + ' sawal - Kul: ' + u.total + '</div>';
+    h += '<div class="muted">Aakhri baar: ' + when(u.last) + '</div>';
+    if (u.status==="ok") h += '<button class="red" onclick="setStatus(&quot;' + d + '&quot;,&quot;blocked&quot;)">Block</button>';
+    else h += '<button class="green" onclick="setStatus(&quot;' + d + '&quot;,&quot;ok&quot;)">' + (u.status==="pending" ? "Approve" : "Unblock") + '</button>';
+    const lv = (u.lim===null||u.lim===undefined) ? "" : u.lim;
+    h += '<div class="row"><input id="lim_' + d + '" type="number" min="0" placeholder="limit (khaali = ' + def + ')" value="' + lv + '">';
+    h += '<button class="gray" onclick="setLim(&quot;' + d + '&quot;)">Limit save</button></div>';
+    h += '<button class="gray" onclick="delUser(&quot;' + d + '&quot;)">Delete</button></div>';
+  }
+  document.getElementById("users").innerHTML = h || '<div class="muted">Abhi koi user nahi.</div>';
+}
+function toggleOff(){ const off = data.config.off!=="1";
+  if (off && !confirm("Sab users ke liye AFFI band karein?")) return; call("config",{off}); }
+function toggleApprove(){ call("config",{approve: data.config.approve!=="1"}); }
+function saveMsg(){ call("config",{off_message: document.getElementById("offMsg").value}); }
+function saveDef(){ call("config",{default_limit: document.getElementById("defLim").value}); }
+function setStatus(device, status){ call("status",{device, status}); }
+function setLim(device){ call("limit",{device, lim: document.getElementById("lim_"+device).value}); }
+function delUser(device){ if(confirm("Is user ko list se hatayein?")) call("delete",{device}); }
+</script></body></html>

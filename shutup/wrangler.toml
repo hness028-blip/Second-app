@@ -1,0 +1,10 @@
+{
+  // ...
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_id": "0b6a1953-1b82-400a-949f-0652b10cc370"
+    }
+  ],
+  // ...
+}

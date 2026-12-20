@@ -1,0 +1,107 @@
+name: Build ShutUp
+
+on:
+  # ShutUp's code now lives here (shutup/) because the Affi repo's GitHub builds are blocked by billing
+  push:
+    branches: [ main ]
+    paths: [ 'shutup/**' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    defaults:
+      run:
+        working-directory: shutup
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Get code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool \
+            pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo5 cmake libffi-dev libssl-dev build-essential ccache
+
+      - name: Install Buildozer
+        run: |
+          pip install --upgrade pip
+          pip install buildozer==1.5.0 cython==0.29.36
+
+      - name: Cache Buildozer
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            shutup/.buildozer
+          key: buildozer-${{ hashFiles('shutup/buildozer.spec') }}
+
+      - name: Use AFFI signing key (same key every build)
+        env:
+          KS: ${{ secrets.AFFI_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "AFFI signing key in use"
+          else
+            echo "No AFFI_DEBUG_KEYSTORE secret yet - using a random key"
+          fi
+
+      - name: Stamp build number (for the in-app update check)
+        run: echo "BUILD = $(( ${{ github.run_number }} + 300 ))" > affi_build.py
+
+      - name: Build APK
+        run: yes | buildozer -v android debug
+
+      - name: Sign APK with the AFFI key (same key every build)
+        env:
+          KS: ${{ secrets.AFFI_DEBUG_KEYSTORE }}
+        run: |
+          AS=$(ls ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > /tmp/affi.keystore
+            for f in bin/*.apk; do
+              "$AS" sign --ks /tmp/affi.keystore --ks-pass pass:android \
+                --ks-key-alias androiddebugkey --key-pass pass:android "$f"
+            done
+            rm -f /tmp/affi.keystore
+          fi
+
+      - name: Show APK signing key (to check updates install on top)
+        run: |
+          AS=$(ls ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
+          for f in bin/*.apk; do echo "$f"; "$AS" verify --print-certs "$f" | grep -E "DN|SHA-256" || true; done
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AFFI-apk
+          path: shutup/bin/*.apk
+
+      - name: Publish update (AFFI checks this to update itself)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          N=$(( ${{ github.run_number }} + 300 ))
+          cp "$(ls bin/*.apk | head -1)" AFFI.apk
+          echo "$N" > version.txt
+          gh release create "shutup-$N" AFFI.apk version.txt \
+            --repo "${{ github.repository }}" --latest=false \
+            --title "ShutUp build $N" \
+            --notes "${NOTES:-new build}"
