@@ -1,5 +1,6 @@
 // Room Menu (like the big apps: Atmosphere + Manage with round shiny icons) and the
 // half-screen emoji panel with tabs (glossy picture emojis that bounce on the mic).
+import 'f3d_list.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,11 @@ const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kE
 
 Widget emoPic(String e, double size) {
   // real smooth animated emojis (Google Noto, downloaded by the build): 'n:<code>'
+  // 3D emojis (Microsoft Fluent, downloaded by the build): 'f:<name>'
+  if (e.startsWith('f:')) {
+    return Image.asset('assets/f3d/${e.substring(2)}.png', width: size * 1.1, height: size * 1.1, gaplessPlayback: true,
+        filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+  }
   if (e.startsWith('n:')) {
     return Image.asset('assets/noto/${e.substring(2)}.webp', width: size * 1.15, height: size * 1.15, gaplessPlayback: true,
         filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
@@ -75,6 +81,22 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
               ),
             );
           }
+          // 3D emojis: pop in, then float gently up and down with a soft breathing glow (no shaking)
+          if (widget.id.startsWith('f:')) {
+            final t = (DateTime.now().millisecondsSinceEpoch - _born) / 450.0;
+            final k = t >= 1 ? 1.0 : Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
+            final w = sin(a.value * pi * 2);
+            return Transform.translate(
+              offset: Offset(0, -w * widget.size * 0.08 - (1 - k) * widget.size * 0.4),
+              child: Transform.scale(
+                scale: (0.3 + 0.75 * k) * (1 + w * 0.04),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: const Color(0x55FF8AC6), blurRadius: (14 + 6 * w.abs()) * k)]),
+                  child: emoPic(widget.id, widget.size * 1.15),
+                ),
+              ),
+            );
+          }
           final b = sin(a.value * pi * 2).abs();
           return Transform.translate(
             offset: Offset(0, -b * widget.size * 0.22),
@@ -88,8 +110,8 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
 void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
   final tabs = kVibe
-      ? {'3D': kEmoHis, 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
-      : {'3D': kEmoHis, if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'], 'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
+      ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
+      : {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'], 'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
   var tab = tabs.keys.first;
   showModalBottomSheet(
     context: context,

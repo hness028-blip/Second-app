@@ -33,6 +33,7 @@ flutter:
     - assets/
     - assets/svga/
     - assets/noto/
+    - assets/f3d/
   fonts:
     - family: Anton
       fonts:

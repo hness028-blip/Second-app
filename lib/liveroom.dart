@@ -2799,7 +2799,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         (mine ? talking.contains(0) : talking.contains(ii(d['aid'], -1)));
     final emoFresh = taken &&
         d['emo'] != null &&
-        DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < (d['emo'].toString().startsWith('n:') ? 4500 : 3500);
+        DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < (d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:') ? 4500 : 3500);
     // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
     // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
     final colW = (w / perRow).floorToDouble();
@@ -2902,7 +2902,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             ),
           if (emoFresh)
-            (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:') || d['emo'].toString().startsWith('n:'))
+            (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:') || d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:'))
                 ? EmoImgPop(d['emo'].toString().startsWith('img:') ? d['emo'].toString().substring(4) : d['emo'].toString(),
                     size: sz * 0.85)
                 : EmoPop((d['emo']).toString(), size: 40),
