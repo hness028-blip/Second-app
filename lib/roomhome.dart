@@ -1,0 +1,816 @@
+import 'flavor.dart';
+// Home: the rooms list like the big apps - warm light theme, My / Popular / New / Video tabs,
+// gift banner, Wealth / CP / Family TOP cards, country chips, framed room rows with flag,
+// room level, Room:ID, notice line and a fire count.
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import 'cloud.dart';
+import 'search.dart' show SearchPage;
+import 'liveroom.dart';
+import 'me.dart' show toast;
+import 'follow.dart' show Follow;
+import 'state.dart';
+import 'roomhub.dart';
+import 'ui.dart';
+import 'cropper.dart';
+import 'package:image_picker/image_picker.dart';
+import 'ownerplus.dart' show AppCfg;
+
+// VIBE WORLD: dark smooth teal (Yumi look); Second: warm light orange
+const _ink = kVibe ? Color(0xFFF2FFFC) : Color(0xFF2A1A10);
+const _soft = kVibe ? Color(0xFF9CC9C2) : Color(0xFF8A7A6E);
+const _teal = kVibe ? Color(0xFFD99AAE) : Color(0xFF13B5A6); // Mehfil: rose-champagne
+
+const kCountries = [
+  ['Hot', '\u{1F525}', ''],
+  ['Pakistan', '\u{1F1F5}\u{1F1F0}', 'PK'],
+  ['India', '\u{1F1EE}\u{1F1F3}', 'IN'],
+  ['Canada', '\u{1F1E8}\u{1F1E6}', 'CA'],
+  ['UAE', '\u{1F1E6}\u{1F1EA}', 'AE'],
+  ['Saudi', '\u{1F1F8}\u{1F1E6}', 'SA'],
+  ['UK', '\u{1F1EC}\u{1F1E7}', 'GB'],
+];
+
+String flagOf(String code) {
+  for (final c in kCountries) {
+    if (c[2] == code) return c[1];
+  }
+  return '\u{1F1F5}\u{1F1F0}';
+}
+
+/// Room level from its gifts this week.
+int roomLevel(Map<String, dynamic> d) {
+  final w = roomWeekGifts(d);
+  return (w ~/ (50000 * kCoinX)).clamp(0, 100); // level 0 up to 100
+}
+
+/// Frame around the room picture: the owner's pick, else by level.
+String roomFrame(Map<String, dynamic> d) {
+  final f = (d['frame'] ?? '').toString();
+  if (f.isNotEmpty) return f;
+  final lv = roomLevel(d);
+  if (lv >= 20) return 'gold';
+  if (lv >= 12) return 'amethyst';
+  if (lv >= 6) return 'rose';
+  if (lv >= 3) return 'crystal';
+  return 'emerald';
+}
+
+class RoomsHome extends StatefulWidget {
+  const RoomsHome({super.key});
+  @override
+  State<RoomsHome> createState() => _RoomsHomeState();
+}
+
+class _RoomsHomeState extends State<RoomsHome> {
+  int tab = 1; // 0 My, 1 Popular, 2 New, 3 Video
+  int country = 0;
+  int myTab = 1; // My: 0 Follow, 1 Recently, 2 Admin
+  int followSub = 0; // Follow: 0 Rooms, 1 Users (where the people I follow are sitting now)
+  Set<String> follow = {};
+  List<String> recent = [];
+
+  @override
+  void initState() {
+    super.initState();
+    followedRooms().then((f) {
+      if (mounted) setState(() => follow = f);
+    });
+    recentRooms().then((r) {
+      if (mounted) setState(() => recent = r);
+    });
+  }
+
+  // search opens a full page with a browser-style search bar: finds the person AND their room
+  void _search() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()));
+
+  Future<void> _open(String id, Map<String, dynamic> d) async {
+    // my own room: open it straight (and open it again if I had closed it)
+    if (d['ownerId'] == Cloud.user?.uid && Cloud.user != null) {
+      if (d['closed'] == true) roomsCol.doc(id).update({'closed': false}).catchError((_) {});
+      Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id)));
+      return;
+    }
+    if (!await payJoinFee(context, id, d)) return;
+    if (!mounted) return;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: kVibe
+              ? [Color(0xFF0E3B37), Color(0xFF0A2C29), Color(0xFF082422), Color(0xFF061C1A)]
+              : [Color(0xFFFFB067), Color(0xFFFFD9AE), Color(0xFFFFF3E6), Color(0xFFFFF8F0)],
+          stops: [0, 0.18, 0.4, 1],
+        ),
+      ),
+      child: SafeArea(
+        child: Column(children: [
+          // top tabs + home + search
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 8, 0),
+            child: Row(children: [
+              for (var i = 0; i < (kVibe ? 3 : 4); i++) // Mehfil: voice only, no Video tab
+                GestureDetector(
+                  onTap: () => setState(() => tab = i),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(['My', 'Popular', 'New', 'Video'][i],
+                          style: TextStyle(
+                              fontSize: tab == i ? 24 : 17,
+                              fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600,
+                              color: tab == i ? _ink : _ink.withValues(alpha: 0.7))),
+                      Container(
+                          width: 22,
+                          height: 4,
+                          decoration: BoxDecoration(
+                              color: tab == i ? _teal : Colors.transparent, borderRadius: BorderRadius.circular(2))),
+                    ]),
+                  ),
+                ),
+              const Spacer(),
+              IconButton(
+                  tooltip: 'My room',
+                  onPressed: () => createRoom(context, ''),
+                  icon: const Icon(Icons.home_outlined, color: _ink, size: 28)),
+              IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded, color: _ink, size: 28)),
+            ]),
+          ),
+          Expanded(
+            child: tab == 3
+                ? const _VideoNote()
+                : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: roomsCol.orderBy('createdAt', descending: true).limit(80).snapshots(),
+                    builder: (_, snap) {
+                      var docs = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).toList();
+                      // closed rooms are hidden from everyone except their owner
+                      docs = docs.where((d) => d.data()['closed'] != true || d.data()['ownerId'] == Cloud.user?.uid).toList();
+                      int wk(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                          roomWeekGifts(d.data());
+                      if (tab == 1) docs.sort((a, b) => wk(b).compareTo(wk(a)));
+                      // My: my own room on top, then Follow / Recently / Admin
+                      QueryDocumentSnapshot<Map<String, dynamic>>? mine;
+                      if (tab == 0) {
+                        final me = Cloud.user?.uid;
+                        for (final d in docs) {
+                          if (d.data()['ownerId'] == me) mine = d;
+                        }
+                        final others = docs.where((d) => d.data()['ownerId'] != me);
+                        if (myTab == 0) docs = others.where((d) => follow.contains(d.id)).toList();
+                        if (myTab == 1) {
+                          docs = others.where((d) => recent.contains(d.id)).toList()
+                            ..sort((a, b) => recent.indexOf(a.id).compareTo(recent.indexOf(b.id)));
+                        }
+                        if (myTab == 2) {
+                          docs = others
+                              .where((d) => ((d.data()['admins'] as List?) ?? const []).contains(me) ||
+                                  ((d.data()['sups'] as List?) ?? const []).contains(me))
+                              .toList();
+                        }
+                      }
+                      final code = kCountries[country][2];
+                      if (code.isNotEmpty) {
+                        docs = docs.where((d) => (d.data()['country'] ?? 'PK') == code).toList();
+                      }
+                      return ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 90), children: [
+                        if (AppCfg.notice.isNotEmpty)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(color: kVibe ? const Color(0xFF123E3A) : const Color(0xFFFFF1D6), borderRadius: BorderRadius.circular(12)),
+                            child: Row(children: [
+                              const Icon(Icons.campaign_rounded, color: Color(0xFFE0782B), size: 18),
+                              const SizedBox(width: 6),
+                              Expanded(child: Text(AppCfg.notice, style: TextStyle(color: kVibe ? const Color(0xFFFFE08A) : const Color(0xFF6B3A12), fontSize: 12.5, fontWeight: FontWeight.w700))),
+                            ]),
+                          ),
+                        if (tab == 0 && mine != null) _row(mine.id, mine.data()),
+                        if (tab == 0)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(children: [
+                              for (var i = 0; i < 3; i++)
+                                GestureDetector(
+                                  onTap: () => setState(() => myTab = i),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(right: 8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: myTab == i ? _teal.withValues(alpha: 0.15) : (kVibe ? const Color(0xFF123E3A) : const Color(0xFFF1EEEA)),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(const ['Follow', 'Recently', 'Admin'][i],
+                                        style: TextStyle(color: myTab == i ? _teal : _soft, fontSize: 15, fontWeight: FontWeight.w700)),
+                                  ),
+                                ),
+                            ]),
+                          ),
+                        if (tab == 0 && myTab == 0)
+                          Row(children: [
+                            for (var i = 0; i < 2; i++)
+                              GestureDetector(
+                                onTap: () => setState(() => followSub = i),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 2, 24, 6),
+                                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                    Text(const ['Rooms', 'Users'][i],
+                                        style: TextStyle(color: followSub == i ? _ink : _soft, fontSize: 16, fontWeight: followSub == i ? FontWeight.w800 : FontWeight.w500)),
+                                    const SizedBox(height: 3),
+                                    Container(width: 26, height: 3, decoration: BoxDecoration(color: followSub == i ? _teal : Colors.transparent, borderRadius: BorderRadius.circular(2))),
+                                  ]),
+                                ),
+                              ),
+                          ]),
+                        if (tab == 0 && myTab == 0 && followSub == 1) _FriendsInRooms(onOpen: _open, row: _row),
+                        if (tab != 0) const _GiftBanner(),
+                        if (tab != 0) const SizedBox(height: 8),
+                        if (tab != 0) const Top3Banners(),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 40,
+                          child: ListView(scrollDirection: Axis.horizontal, children: [
+                            for (var i = 0; i < kCountries.length; i++)
+                              GestureDetector(
+                                onTap: () => setState(() => country = i),
+                                child: Container(
+                                  margin: const EdgeInsets.only(right: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: kVibe ? const Color(0xFF123E3A) : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: country == i ? _teal : (kVibe ? const Color(0x334FE0C8) : const Color(0xFFEDE3D8)), width: 1.5),
+                                  ),
+                                  child: Text('${kCountries[i][1]} ${kCountries[i][0]}',
+                                      style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                          ]),
+                        ),
+                        const SizedBox(height: 10),
+                        if (docs.isEmpty && !(tab == 0 && myTab == 0 && followSub == 1))
+                          Padding(
+                            padding: const EdgeInsets.all(30),
+                            child: Text(
+                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here'][myTab] : 'No rooms here yet',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: _soft)),
+                          ),
+                        if (!(tab == 0 && myTab == 0 && followSub == 1)) for (final d in docs) _row(d.id, d.data()),
+                      ]);
+                    },
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _row(String id, Map<String, dynamic> d) {
+    final lv = roomLevel(d);
+    final notice = (d['notice'] ?? d['announcement'] ?? 'Welcome everyone!').toString();
+    final fr = roomFrame(d);
+    final tint = {
+      'gold': const Color(0xFFFFF4DA),
+      'amethyst': const Color(0xFFF3EAFF),
+      'rose': const Color(0xFFFFEDF3),
+      'crystal': const Color(0xFFEAF4FF),
+    }[fr] ?? Colors.white;
+    final rowA = kVibe ? const Color(0xFF3A1226) : Colors.white; // Mehfil: royal wine cards
+    final rowB = kVibe ? Color.lerp(const Color(0xFF16070F), tint, 0.06)! : tint;
+    return GestureDetector(
+      onTap: () => _open(id, d),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(2, 2, 8, 2),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [rowA, rowB]),
+          border: kVibe ? Border.all(color: const Color(0x66E9C58E), width: 1) : null,
+          borderRadius: BorderRadius.circular(kVibe ? 22 : 18),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        // Mehfil: room picture on the RIGHT and a little bigger (Second keeps it on the left)
+        child: Row(textDirection: kVibe ? TextDirection.rtl : TextDirection.ltr, children: [
+          // framed room picture
+          RoomPic(d, size: kVibe ? 66 : 60),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ShinyRoomName((d['title'] ?? 'Room').toString(), size: 16, dark: !kVibe, shine: roomShine(d)),
+              const SizedBox(height: 2),
+              Row(children: [
+                Text(flagOf((d['country'] ?? 'PK').toString()), style: const TextStyle(fontSize: 17)),
+                const SizedBox(width: 6),
+                RoomLvBadge(lv),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text('Room:${d['sid'] ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _teal, fontSize: 14, fontWeight: FontWeight.w600)),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              _InRoom(id),
+              Row(children: [
+                Expanded(
+                  child: Text(notice,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _soft, fontSize: 13)),
+                ),
+                _Fire(id),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _GiftBanner extends StatelessWidget {
+  const _GiftBanner();
+  @override
+  Widget build(BuildContext context) {
+    // owner's moving gift-stage banner with the title written on it
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 4.3, // slim, like the AYOME home banner
+        child: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/home_gift_banner.webp', fit: BoxFit.cover, gaplessPlayback: true),
+          Align(
+            alignment: const Alignment(-0.62, 0),
+            child: ShaderMask(
+              shaderCallback: (r) =>
+                  const LinearGradient(colors: [Color(0xFFFFF1B8), Color(0xFFFFC93C), Color(0xFFFFF1B8)]).createShader(r),
+              child: const Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Come and get your',
+                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 6)])),
+                Text('Custom Gift !',
+                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.1, shadows: [Shadow(color: Colors.black87, blurRadius: 8)])),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _VideoNote extends StatelessWidget {
+  const _VideoNote();
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Text('Video rooms: tap the camera button below to go live', style: TextStyle(color: _soft)),
+      );
+}
+
+/// Square (rounded corners) room picture with its decorative frame - used everywhere a room shows.
+class RoomPic extends StatelessWidget {
+  final Map<String, dynamic> d;
+  final double size;
+  const RoomPic(this.d, {super.key, this.size = 60});
+  @override
+  Widget build(BuildContext context) {
+    final fr = roomFrame(d);
+    final inner = size * 0.74;
+    // room picture; if the owner never set one, the owner's own DP is the room picture
+    final bytes = picBytes((d['rpic'] ?? '').toString()) ?? picBytes((d['pic'] ?? '').toString());
+    final title = (d['title'] ?? d['name'] ?? '?').toString();
+    final c = Colors.primaries[title.hashCode.abs() % Colors.primaries.length];
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(inner * 0.22),
+          child: bytes != null
+              ? Image.memory(bytes, width: inner, height: inner, fit: BoxFit.cover, gaplessPlayback: true)
+              : Container(
+                  width: inner,
+                  height: inner,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(gradient: LinearGradient(colors: [c.shade300, c.shade800])),
+                  child: Text(title.isEmpty ? '?' : title[0].toUpperCase(),
+                      style: TextStyle(fontSize: inner * 0.45, fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+        ),
+        IgnorePointer(child: Image.asset('assets/rframe_$fr.png', width: size, height: size)),
+        // locked room: a gold padlock on the picture (everyone sees the room needs a code)
+        if ((d['pin'] ?? '').toString().isNotEmpty)
+          Container(
+            width: inner,
+            height: inner,
+            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(inner * 0.22)),
+            alignment: Alignment.center,
+            child: Icon(Icons.lock_rounded, size: inner * 0.42, color: const Color(0xFFFFC93C),
+                shadows: const [Shadow(color: Colors.black, blurRadius: 6)]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Room owner: change the room picture, name and frame.
+void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room, Map<String, dynamic> info) {
+  final name = TextEditingController(text: (info['title'] ?? '').toString());
+  var frame = (info['frame'] ?? '').toString();
+  var rpic = (info['rpic'] ?? '').toString();
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFF16121F),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Edit room', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () async {
+              final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 90);
+              if (x == null || !c.mounted) return;
+              final cut = await cropPicture(c, await x.readAsBytes(), aspect: 1, outWidth: 400);
+              if (cut == null) return;
+              var t = await makeThumb(cut, px: 220);
+              if (t.isEmpty) t = await makeThumb(cut, px: 160);
+              if (t.isEmpty) {
+                if (c.mounted) toast(c, 'This picture could not be used - try another one');
+                return;
+              }
+              set(() => rpic = t);
+            },
+            child: Stack(clipBehavior: Clip.none, children: [
+              RoomPic({...info, 'rpic': rpic, 'frame': frame, 'title': name.text}, size: 110),
+              const Positioned(
+                right: 4,
+                bottom: 4,
+                child: CircleAvatar(radius: 14, backgroundColor: Colors.black87, child: Icon(Icons.edit_rounded, size: 16, color: kGold)),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: name,
+            maxLength: 30,
+            decoration: InputDecoration(
+              labelText: 'Room name',
+              filled: true,
+              fillColor: kCard2,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+          const Align(alignment: Alignment.centerLeft, child: Text('Frame', style: TextStyle(fontWeight: FontWeight.w800))),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 70,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final f in ['gold', 'crystal', 'rose', 'amethyst', 'emerald'])
+                GestureDetector(
+                  onTap: () => set(() => frame = f),
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: frame == f ? kGold : Colors.white12, width: 2),
+                    ),
+                    child: Image.asset('assets/rframe_$f.png', width: 58, height: 58),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () async {
+                try {
+                  await room.update({
+                    'title': name.text.trim().isEmpty ? (info['title'] ?? 'Room') : name.text.trim(),
+                    if (frame.isNotEmpty) 'frame': frame,
+                    if (rpic.isNotEmpty) 'rpic': rpic,
+                  });
+                  if (c.mounted) toast(c, 'Room saved');
+                  if (c.mounted) Navigator.pop(c);
+                } catch (e) {
+                  if (c.mounted) toast(c, 'Not saved: $e');
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+
+/// the people sitting in a room right now: small overlapping pictures + how many (like AYOME)
+class _InRoom extends StatelessWidget {
+  final String id;
+  const _InRoom(this.id);
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: roomsCol.doc(id).collection('seats').snapshots(),
+      builder: (_, snap) {
+        final ppl = _sitting(snap.data);
+        if (ppl.isEmpty) return const SizedBox.shrink();
+        final show = ppl.take(5).toList();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: SizedBox(
+            height: 24,
+            child: Stack(children: [
+              for (var i = 0; i < show.length; i++)
+                Positioned(
+                  left: i * 16.0,
+                  child: Container(
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.2)),
+                    child: Avatar((show[i]['name'] ?? '?').toString(), pic: (show[i]['pic'] ?? '').toString(), size: 22, ring: false),
+                  ),
+                ),
+              Positioned(
+                left: show.length * 16.0 + 4,
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: _teal),
+                  child: Text('${ppl.length}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+/// Follow > Users: the people I follow who are sitting in a room right now, with that room
+class _FriendsInRooms extends StatelessWidget {
+  final Future<void> Function(String, Map<String, dynamic>) onOpen;
+  final Widget Function(String, Map<String, dynamic>) row;
+  const _FriendsInRooms({required this.onOpen, required this.row});
+
+  Future<List<(Map<String, dynamic>, String, Map<String, dynamic>)>> _load() async {
+    final people = await Follow.list(Me.shownId, 'following');
+    final out = <(Map<String, dynamic>, String, Map<String, dynamic>)>[];
+    final rooms = <String, Map<String, dynamic>?>{};
+    for (final p in people.take(60)) {
+      try {
+        final d = (await Cloud.db.collection('pub').doc(p['sid'].toString()).get()).data() ?? {};
+        final rid = (d['room'] ?? '').toString();
+        final at = d['roomAt'];
+        if (rid.isEmpty || at is! Timestamp || DateTime.now().difference(at.toDate()).inMinutes > 3) continue;
+        rooms[rid] ??= (await roomsCol.doc(rid).get()).data();
+        final r = rooms[rid];
+        if (r == null || r['closed'] == true) continue;
+        out.add(({...p, if ((d['pic'] ?? '').toString().isNotEmpty) 'pic': d['pic']}, rid, r));
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<(Map<String, dynamic>, String, Map<String, dynamic>)>>(
+      future: _load(),
+      builder: (_, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+        }
+        final l = snap.data ?? const [];
+        if (l.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(30),
+            child: Text('People you follow who are in a room right now show here', textAlign: TextAlign.center, style: TextStyle(color: _soft)),
+          );
+        }
+        return Column(children: [
+          for (final e in l)
+            Stack(children: [
+              row(e.$2, e.$3),
+              // who of my friends is in this room
+              Positioned(
+                right: 14,
+                top: 10,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 10, 2),
+                  decoration: BoxDecoration(color: _teal.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Avatar((e.$1['name'] ?? '?').toString(), pic: (e.$1['pic'] ?? '').toString(), size: 22, ring: false),
+                    const SizedBox(width: 5),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 110),
+                      child: Text((e.$1['name'] ?? '').toString(),
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFFE0782B), fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
+                  ]),
+                ),
+              ),
+            ]),
+        ]);
+      },
+    );
+  }
+}
+
+
+List<Map<String, dynamic>> _sitting(QuerySnapshot<Map<String, dynamic>>? q) {
+  final now = DateTime.now();
+  return (q?.docs ?? const []).map((d) => d.data()).where((v) {
+    if (v['uid'] == null || v['ghost'] == true) return false;
+    final hb = v['hb'];
+    return hb is! Timestamp || now.difference(hb.toDate()).inSeconds < 60;
+  }).toList();
+}
+
+/// room heat: 40 for every person sitting in the room right now (like AYOME), with a flame badge
+class _Fire extends StatelessWidget {
+  final String id;
+  const _Fire(this.id);
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: roomsCol.doc(id).collection('seats').snapshots(),
+      builder: (_, snap) {
+        final n = _sitting(snap.data).length * 40;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(6, 2, 9, 2),
+          decoration: BoxDecoration(color: kVibe ? const Color(0x22FFFFFF) : const Color(0x14000000), borderRadius: BorderRadius.circular(12)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ShaderMask(
+              shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFD23D), Color(0xFFFF5A1F)], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(r),
+              child: const Icon(Icons.local_fire_department_rounded, size: 16, color: Colors.white),
+            ),
+            const SizedBox(width: 2),
+            Text('$n', style: const TextStyle(color: _soft, fontSize: 13, fontWeight: FontWeight.w700)),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+
+/// Room level badge 0 - 100: a shiny gem whose colour and shape change every 10 levels (like AYOME)
+class RoomLvBadge extends StatelessWidget {
+  final int lv;
+  const RoomLvBadge(this.lv, {super.key});
+  static const _tiers = [
+    // [gem colours, pill colours, icon]
+    [[0xFFBFD9FF, 0xFF5A8BFF], [0xFF8FB8FF, 0xFF3E6FE0]], // 0-9 blue crystal
+    [[0xFF9BFFB5, 0xFF16B04A], [0xFF46D27A, 0xFF0E8E3A]], // 10-19 green emerald
+    [[0xFFFFF08A, 0xFFFF9A1F], [0xFFFFB347, 0xFFE06A10]], // 20-29 gold star
+    [[0xFFFFB0E6, 0xFFE0329A], [0xFFFF6FC0, 0xFFC0157A]], // 30-39 pink ruby
+    [[0xFFD8B0FF, 0xFF8A3CFF], [0xFFB27BFF, 0xFF6A22D8]], // 40-49 purple amethyst
+    [[0xFFFFB3A0, 0xFFE0301A], [0xFFFF6A50, 0xFFB81E0E]], // 50-59 red fire
+    [[0xFFA0FFF4, 0xFF10B5A6], [0xFF3FE0C8, 0xFF0B8C80]], // 60-69 teal
+    [[0xFFFFFFFF, 0xFFB0B8C8], [0xFFD8DEE8, 0xFF7A8496]], // 70-79 platinum
+    [[0xFFFFF4C2, 0xFFE0A100], [0xFFFFD45E, 0xFFB8862B]], // 80-89 royal gold
+    [[0xFFFF7AD9, 0xFF6A5CFF], [0xFFFF4FA3, 0xFF7B3CFF]], // 90-100 rainbow legend
+  ];
+  @override
+  Widget build(BuildContext context) {
+    // his moving room-level badges: 1-10 each its own, then one per 10 levels (20, 30 ... 100).
+    // Mehfil uses the same set with a slightly shifted colour so the two apps differ.
+    if (lv >= 1) {
+      final n = lv <= 10 ? lv : (lv ~/ 10 * 10).clamp(10, 100);
+      return Image.asset('assets/${kVibe ? 'rlvm' : 'rlv'}_$n.webp',
+          height: 22, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => _old());
+    }
+    return _old();
+  }
+
+  Widget _old() {
+    final t = _tiers[(lv ~/ 10).clamp(0, 9)];
+    final gem = (t[0]).map((e) => Color(e)).toList();
+    final pill = (t[1]).map((e) => Color(e)).toList();
+    final icon = lv >= 80
+        ? Icons.workspace_premium_rounded
+        : (lv >= 20 && lv < 30 ? Icons.star_rounded : Icons.diamond_rounded);
+    return Container(
+      height: 20,
+      padding: const EdgeInsets.fromLTRB(2, 0, 8, 0),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: pill),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [BoxShadow(color: pill.first.withValues(alpha: 0.4), blurRadius: 4)],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 17,
+          height: 17,
+          decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: gem), border: Border.all(color: Colors.white70, width: 1)),
+          child: Icon(icon, size: 11, color: Colors.white),
+        ),
+        const SizedBox(width: 3),
+        Text('$lv', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black38, blurRadius: 2)])),
+      ]),
+    );
+  }
+}
+
+
+/// Room name that shines: bright gold / cyan / pink / white colours flowing slowly through the letters
+/// how much a room name shines: 0 plain (level 0, no VIP), then more colours as the room level
+/// or the owner's VIP / SVIP goes up
+int roomShine(Map<String, dynamic> d) {
+  final lv = roomLevel(d);
+  final vip = (d['ownerVip'] as num?)?.toInt() ?? 0, sv = (d['ownerSvip'] as num?)?.toInt() ?? 0;
+  var t = lv >= 50 ? 3 : (lv >= 20 ? 2 : (lv >= 1 ? 1 : 0));
+  final o = sv >= 5 ? 3 : (sv >= 1 || vip >= 5 ? 2 : (vip >= 1 ? 1 : 0));
+  return t > o ? t : o;
+}
+
+class ShinyRoomName extends StatefulWidget {
+  final String text;
+  final double size;
+  final bool dark; // on a light card use deeper colours
+  final int shine; // 0 plain, 1 gold, 2 three colours, 3 full rainbow
+  final List<Color>? theme; // room theme colours: the name takes the theme's look (like AYOME)
+  const ShinyRoomName(this.text, {super.key, this.size = 16, this.dark = false, this.shine = 3, this.theme});
+  @override
+  State<ShinyRoomName> createState() => _ShinyRoomNameState();
+}
+
+class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 5))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: widget.size, fontWeight: FontWeight.w900, letterSpacing: 0.3,
+        color: widget.dark ? const Color(0xFF2A1A10) : Colors.white);
+    if (widget.shine <= 0 && widget.theme == null) return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final all = widget.dark
+        ? const [Color(0xFF8A5A00), Color(0xFF0E7FA8), Color(0xFFB0127A), Color(0xFF6A22D8), Color(0xFF8A5A00)]
+        : const [Color(0xFFFFE9A8), Color(0xFF7FE8FF), Color(0xFFFF8AD8), Color(0xFFFFFFFF), Color(0xFFFFE9A8)];
+    final gold = widget.dark
+        ? const [Color(0xFF8A5A00), Color(0xFFC98A12), Color(0xFF8A5A00)]
+        : const [Color(0xFFFFE9A8), Color(0xFFFFC93C), Color(0xFFFFE9A8)];
+    final cols = widget.theme ?? (widget.shine == 1 ? gold : (widget.shine == 2 ? [all[0], all[1], all[2], all[0]] : all));
+    // emojis keep their own colours (the shine only goes over letters, never turns emojis into blobs)
+    final parts = _splitEmoji(widget.text);
+    final st = TextStyle(fontSize: widget.size, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.3);
+    final hasEmoji = parts.any((p) => p.$2);
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final p in parts)
+          _maybeFlex(hasEmoji,
+            p.$2
+                ? Text(p.$1, maxLines: 1, overflow: TextOverflow.clip, style: st.copyWith(color: null))
+                : ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (r) => LinearGradient(
+                      begin: Alignment(-1 - a.value * 2, 0),
+                      end: Alignment(1 - a.value * 2, 0),
+                      tileMode: TileMode.repeated,
+                      colors: cols,
+                    ).createShader(r),
+                    child: Text(p.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
+                  ),
+          ),
+      ]),
+    );
+  }
+}
+
+
+/// plain names keep one piece (safe anywhere); names with emojis are drawn piece by piece
+Widget _maybeFlex(bool emoji, Widget w) => w;
+
+/// Split text into (piece, isEmoji) runs, so emojis are drawn in their own colours.
+List<(String, bool)> _splitEmoji(String t) {
+  final out = <(String, bool)>[];
+  final re = RegExp(r'(\p{Extended_Pictographic}(\u{FE0F}|\u{200D}\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*|[\u{1F1E6}-\u{1F1FF}]{2})', unicode: true);
+  var i = 0;
+  for (final m in re.allMatches(t)) {
+    if (m.start > i) out.add((t.substring(i, m.start), false));
+    out.add((m.group(0)!, true));
+    i = m.end;
+  }
+  if (i < t.length) out.add((t.substring(i), false));
+  if (out.isEmpty) out.add((t, false));
+  return out;
+}

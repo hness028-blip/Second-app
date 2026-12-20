@@ -1,0 +1,343 @@
+// Owner Panel, made simple: one section per job. Type the ID, then pick what to do.
+// Every action goes to the ShutUp server with the owner password; the phone of that ID
+// picks it up within 2 minutes.
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'cloud.dart';
+import 'guard.dart';
+import 'owner.dart' show Owner, kStaffRoles;
+import 'ownerplus.dart';
+import 'picguard.dart' show PicReportsPage;
+import 'chatcheck.dart' show ChatCheckPage;
+import 'state.dart';
+import 'ui.dart';
+
+class OwnerHubPage extends StatefulWidget {
+  const OwnerHubPage({super.key});
+  @override
+  State<OwnerHubPage> createState() => _OwnerHubPageState();
+}
+
+class _OwnerHubPageState extends State<OwnerHubPage> {
+  final pass = TextEditingController();
+  bool? passOk;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      pass.text = p.getString('banPass') ?? Owner.pass;
+      _checkPass();
+    });
+  }
+
+  Future<void> _checkPass() async {
+    if (pass.text.isEmpty) {
+      setState(() => passOk = false);
+      return;
+    }
+    final r = await Guard.post('/ban/staff', {'pass': pass.text});
+    final ok = r['ok'] == true;
+    if (ok) {
+      (await SharedPreferences.getInstance()).setString('banPass', pass.text);
+      await Owner.setPass(pass.text);
+      Me.prettyId = '143';
+      await Me.save();
+      await Cloud.markOwner();
+    }
+    if (mounted) setState(() => passOk = ok);
+  }
+
+  void _open(String title, Widget body) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
+
+  @override
+  Widget build(BuildContext context) {
+    Widget section(IconData ic, Color c, String t, String sub, VoidCallback go) => Card(
+          color: kCard2,
+          margin: const EdgeInsets.only(bottom: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            leading: CircleAvatar(radius: 24, backgroundColor: c, child: Icon(ic, color: Colors.white)),
+            title: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kText)),
+            subtitle: Text(sub, style: const TextStyle(color: kSub)),
+            trailing: const Icon(Icons.chevron_right_rounded, color: kSub),
+            onTap: passOk == true ? go : () => toastMsg(context, 'First put the owner password and tap Check'),
+          ),
+        );
+    final p = pass.text;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Owner Panel')),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: pass,
+              obscureText: true,
+              style: const TextStyle(color: kText),
+              decoration: _dec('Owner password (ShutUp admin password)'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(onPressed: _checkPass, child: const Text('Check')),
+        ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            passOk == null ? 'Checking password...' : (passOk! ? '✅ Password OK - all sections open' : '❌ Wrong password - nothing will work until it is right'),
+            style: TextStyle(color: passOk == true ? const Color(0xFF4CD964) : const Color(0xFFFF6B6B), fontWeight: FontWeight.w700),
+          ),
+        ),
+        Card(
+          color: kCard2,
+          margin: const EdgeInsets.only(bottom: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: SwitchListTile(
+            secondary: const Icon(Icons.visibility_off_rounded, color: kGold),
+            title: const Text('Hide my ID (invisible)', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Fully invisible everywhere: no name, no Mystery, no ID, no picture - your mic seat looks empty, no join message, not in member lists or visitors', style: TextStyle(color: kSub)),
+            value: Me.hidden,
+            onChanged: (v) async {
+              setState(() {
+                Me.opts['hidden'] = v;
+                Me.hideMe = v;
+              });
+              await Me.save();
+            },
+          ),
+        ),
+        section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'ID likho, coins bhejo ya wapas lo',
+            () => _open('Send coins', _CoinsBox(pass: p))),
+        section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'ID likho, phir Reseller, Admin, BD... chuno',
+            () => _open('Give power', _PowerBox(pass: p))),
+        section(Icons.diamond_rounded, const Color(0xFFE2408A), 'VIP / SVIP', 'ID likho, VIP1-8 ya SVIP1-8 do (30 din) ya hatao',
+            () => _open('VIP / SVIP', _VipBox(pass: p))),
+        section(Icons.block_rounded, const Color(0xFFD9443B), 'Block / Unblock', 'ID ya us ke phones block karo',
+            () => _open('Block / Unblock', _BlockBox(pass: p))),
+        section(Icons.point_of_sale_rounded, const Color(0xFF2E9E6B), 'Resellers', 'Stock, PIN, freeze, wapas lo, log',
+            () => _open('Resellers', ResellerTab(pass: p))),
+        section(Icons.payments_rounded, const Color(0xFF3B82F6), 'Salaries', 'Staff ki salary (US\$), paid mark karo',
+            () => _open('Salaries', SalaryTab(pass: p))),
+        section(Icons.tune_rounded, const Color(0xFF8B5CF6), 'App control', 'Games, gifts on/off, notice, maintenance, WhatsApp',
+            () => _open('App control', AppControlTab(pass: p))),
+        section(Icons.no_photography_rounded, const Color(0xFFE04848), 'Dirty pictures', 'Kis ID ne gandi picture bhejne ki koshish ki (room / PM)',
+            () => _open('Dirty pictures', const PicReportsPage())),
+        section(Icons.forum_rounded, const Color(0xFF0EA5E9), 'Check chats', 'Complaint wali ID likho, us ke PM parho (sirf parhna)',
+            () => _open('Check chats', const ChatCheckPage())),
+        section(Icons.groups_rounded, const Color(0xFF64748B), 'Staff list & phones', 'Sab staff, naye phones, host requests',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => BansPage(pass: p)))),
+      ]),
+    );
+  }
+}
+
+InputDecoration _dec(String h) => InputDecoration(
+    hintText: h,
+    hintStyle: const TextStyle(color: kSub),
+    filled: true,
+    fillColor: kCard2,
+    isDense: true,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none));
+
+void toastMsg(BuildContext c, String t) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
+
+/// shared: the ID box + a result line
+abstract class _IdBoxState<T extends StatefulWidget> extends State<T> {
+  final id = TextEditingController();
+  String note = '';
+  bool busy = false;
+  String get pass;
+
+  Future<void> run(String path, Map<String, dynamic> body, String okText) async {
+    final who = id.text.trim();
+    if (who.isEmpty) {
+      setState(() => note = 'Pehle ID likho');
+      return;
+    }
+    setState(() => busy = true);
+    final r = await Guard.post(path, {'pass': pass, 'id': who, ...body});
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      note = r['ok'] == true ? '✅ $okText (2 minute ke andar us ke phone pe)' : '❌ ${r['error'] ?? 'Error'}';
+    });
+  }
+
+  List<Widget> head() => [
+        TextField(
+            controller: id,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(color: kText, fontSize: 18),
+            decoration: _dec('User ID')),
+        const SizedBox(height: 12),
+      ];
+
+  Widget foot() => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: busy
+            ? const Center(child: CircularProgressIndicator())
+            : Text(note, style: const TextStyle(color: kText, fontSize: 15, fontWeight: FontWeight.w600)),
+      );
+}
+
+class _CoinsBox extends StatefulWidget {
+  final String pass;
+  const _CoinsBox({required this.pass});
+  @override
+  State<_CoinsBox> createState() => _CoinsBoxState();
+}
+
+class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
+  final amt = TextEditingController();
+  bool toReseller = false; // user wallet  OR  a reseller's stock
+  @override
+  String get pass => widget.pass;
+
+  void _go(int sign) {
+    final n = int.tryParse(amt.text.replaceAll(',', '').trim()) ?? 0;
+    if (n <= 0) {
+      setState(() => note = 'Kitne coins? number likho');
+      return;
+    }
+    if (toReseller) {
+      // reseller stock: the reseller then sells from it (every send is logged)
+      run('/ban/rstock', {'rid': id.text.trim(), 'add': n * sign},
+          sign > 0 ? '$n coins reseller ${id.text.trim()} ke stock mein daal diye' : '$n coins reseller ke stock se wapas le liye');
+      return;
+    }
+    run('/ban/gold', {'gold': n * sign}, sign > 0 ? '$n coins bhej diye ID ${id.text.trim()} ko' : '$n coins wapas le liye');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        // who gets the coins: a normal user (wallet) or a reseller (his selling stock)
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('User'), icon: Icon(Icons.person_rounded)),
+            ButtonSegment(value: true, label: Text('Reseller stock'), icon: Icon(Icons.storefront_rounded)),
+          ],
+          selected: {toReseller},
+          onSelectionChanged: (v) => setState(() => toReseller = v.first),
+        ),
+        const SizedBox(height: 10),
+        ...head(),
+        TextField(controller: amt, keyboardType: TextInputType.number, style: const TextStyle(color: kText, fontSize: 18), decoration: _dec('Coins (jaise 100000)')),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final q in [10000, 100000, 1000000, 10000000])
+            ActionChip(label: Text(q >= 1000000 ? '${q ~/ 1000000}M' : '${q ~/ 1000}K'), onPressed: () => setState(() => amt.text = '$q')),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: FilledButton.icon(onPressed: () => _go(1), icon: const Icon(Icons.send_rounded), label: const Text('Send coins'))),
+          const SizedBox(width: 8),
+          Expanded(
+              child: OutlinedButton.icon(
+                  onPressed: () => _go(-1), icon: const Icon(Icons.remove_circle_outline_rounded), label: const Text('Take back'))),
+        ]),
+        foot(),
+      ]);
+}
+
+class _PowerBox extends StatefulWidget {
+  final String pass;
+  const _PowerBox({required this.pass});
+  @override
+  State<_PowerBox> createState() => _PowerBoxState();
+}
+
+class _PowerBoxState extends _IdBoxState<_PowerBox> {
+  @override
+  String get pass => widget.pass;
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        ...head(),
+        const Text('Kaunsi power deni hai? (us ke neeche wali sab powers khud on ho jayengi)', style: TextStyle(color: kSub)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in kStaffRoles)
+            FilledButton.tonal(onPressed: () => run('/ban/role', {'role': r}, 'ID ${id.text.trim()} ab $r hai'), child: Text(r)),
+        ]),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => run('/ban/role', {'role': ''}, 'Power hata di'),
+          icon: const Icon(Icons.person_remove_rounded, color: Color(0xFFFF6B6B)),
+          label: const Text('Remove power'),
+        ),
+        foot(),
+      ]);
+}
+
+class _VipBox extends StatefulWidget {
+  final String pass;
+  const _VipBox({required this.pass});
+  @override
+  State<_VipBox> createState() => _VipBoxState();
+}
+
+class _VipBoxState extends _IdBoxState<_VipBox> {
+  @override
+  String get pass => widget.pass;
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        ...head(),
+        const Text('VIP (30 din)', style: TextStyle(color: kSub)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var v = 1; v <= 8; v++)
+            FilledButton.tonal(onPressed: () => run('/ban/vip', {'vip': v, 'svip': 0, 'days': 30}, 'VIP$v de diya'), child: Text('VIP$v')),
+        ]),
+        const SizedBox(height: 12),
+        const Text('SVIP (30 din)', style: TextStyle(color: kSub)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var v = 1; v <= 8; v++)
+            FilledButton.tonal(onPressed: () => run('/ban/vip', {'vip': 0, 'svip': v, 'days': 30}, 'SVIP$v de diya'), child: Text('SVIP$v')),
+        ]),
+        const SizedBox(height: 12),
+        OutlinedButton(onPressed: () => run('/ban/vip', {'vip': 0, 'svip': 0}, 'VIP/SVIP hata diya'), child: const Text('Remove VIP / SVIP')),
+        foot(),
+      ]);
+}
+
+class _BlockBox extends StatefulWidget {
+  final String pass;
+  const _BlockBox({required this.pass});
+  @override
+  State<_BlockBox> createState() => _BlockBoxState();
+}
+
+class _BlockBoxState extends _IdBoxState<_BlockBox> {
+  @override
+  String get pass => widget.pass;
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        ...head(),
+        FilledButton.icon(
+            onPressed: () => run('/ban/set', {'on': true}, 'ID block ho gayi'), icon: const Icon(Icons.block_rounded), label: const Text('Block ID')),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+            onPressed: () => run('/ban/set', {'on': true, 'devices': true}, 'ID aur us ke sab phones block'),
+            icon: const Icon(Icons.phonelink_lock_rounded),
+            label: const Text('Block ID + all its phones')),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+            onPressed: () => run('/ban/set', {'on': false, 'devices': true}, 'Unblock ho gayi'),
+            icon: const Icon(Icons.lock_open_rounded),
+            label: const Text('Unblock')),
+        foot(),
+      ]);
+}
+
+/// Send coins on its own page (SHUT UP Control: first tile) - user wallet or reseller stock, plus / minus.
+class CoinsPage extends StatelessWidget {
+  final String pass;
+  const CoinsPage({super.key, required this.pass});
+  @override
+  Widget build(BuildContext context) => _CoinsBox(pass: pass);
+}

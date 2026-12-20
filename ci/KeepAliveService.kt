@@ -1,0 +1,69 @@
+package com.shutup.second
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+
+/** Keeps the room voice running with the app in the background, so your ID stays on the mic. */
+class KeepAliveService : Service() {
+    private var lock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "EXIT_ROOM") {
+            // Exit from the notification: leave the seat + voice, free the mic, close the notification
+            MainActivity.exitRoom()
+            try { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true) } catch (e: Exception) { }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel("room", "Room voice", NotificationManager.IMPORTANCE_LOW))
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val exit = PendingIntent.getService(
+            this, 1, Intent(this, KeepAliveService::class.java).setAction("EXIT_ROOM"),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "room") else Notification.Builder(this)
+        val n = b.setContentTitle("Second")
+            .setContentText("You are in a room - tap to go back, or Exit to leave the mic")
+            .setSmallIcon(applicationInfo.icon)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Exit room", exit).build())
+            .build()
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(7, n)
+            }
+        } catch (e: Exception) {
+            try { startForeground(7, n) } catch (e2: Exception) { }
+        }
+        if (lock == null) {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "second:room").apply { acquire(48L * 3600 * 1000) }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        try { lock?.release() } catch (e: Exception) { }
+        lock = null
+        super.onDestroy()
+    }
+}

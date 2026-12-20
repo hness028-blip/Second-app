@@ -1,0 +1,384 @@
+// Device + ID blocks. The app reports this phone to the server on start and every
+// 2 minutes; a blocked phone (or blocked ID) gets a lock screen. A blocked phone
+// can't be used with ANY other ID either. Owner page: Owner > Devices & bans.
+import 'dart:async';
+import 'errlog.dart';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'roomplus.dart' show navKey;
+import 'rtc.dart';
+import 'social.dart' show loadBlocked;
+import 'ownerplus.dart';
+import 'state.dart';
+import 'rewards.dart' show Rw;
+import 'ui.dart';
+
+const kBanServer = 'https://shutup.hness028.workers.dev';
+
+class Guard {
+  static const _ch = MethodChannel('second/keepalive');
+  static String dev = '';
+  static String model = '';
+  static bool blocked = false;
+  static Timer? _t;
+
+  static Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) async {
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final req = await c.postUrl(Uri.parse('$kBanServer$path'));
+      req.headers.contentType = ContentType.json;
+      req.headers.set('User-Agent', 'Second-App');
+      req.write(jsonEncode({'app': 'second', ...body}));
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      final txt = await res.transform(utf8.decoder).join();
+      try {
+        final j = jsonDecode(txt) as Map<String, dynamic>;
+        // a server 'no' gets written to the problem log (Control > System check shows it)
+        if (j['ok'] == false && j['error'] != null && path != '/ban/seen') ErrLog.add('server $path', j['error'].toString());
+        return j;
+      } catch (_) {
+        if (res.statusCode >= 400) ErrLog.add('server $path', 'HTTP ${res.statusCode} ${txt.length > 120 ? txt.substring(0, 120) : txt}');
+        return {'error': 'HTTP ${res.statusCode}'};
+      }
+    } finally {
+      c.close();
+    }
+  }
+
+  /// Call once after login; keeps checking every 2 minutes.
+  static void start() {
+    loadBlocked();
+    check();
+    _t?.cancel();
+    _t = Timer.periodic(const Duration(minutes: 2), (_) => check());
+  }
+
+  static Future<void> check() async {
+    try {
+      if (dev.isEmpty) {
+        final m = await _ch.invokeMethod('device');
+        if (m is Map) {
+          dev = (m['id'] ?? '').toString();
+          model = (m['model'] ?? '').toString();
+        }
+      }
+      await AppCfg.pull(); // owner's switches: games, gifts, notice, maintenance
+      if (AppCfg.maintenance && !blocked) {
+        blocked = true;
+        navKey.currentState?.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const BlockedPage(why: 'The app is under maintenance. Please open it again later.')),
+            (_) => false);
+        return;
+      }
+      if (dev.isEmpty) return;
+      final r = await post('/ban/seen', {'dev': dev, 'id': Me.uid, 'name': Me.name, 'model': model});
+      // VIP / SVIP the owner gave this ID (owner panel: Devices & bans > Give VIP)
+      final g = r['grant'];
+      if (g is Map) {
+        final until = (g['until'] is num) ? (g['until'] as num).toInt() : 0;
+        final v = (g['vip'] is num) ? (g['vip'] as num).toInt() : 0;
+        final sv = (g['svip'] is num) ? (g['svip'] as num).toInt() : 0;
+        var changed = false;
+        if (v > 0 && (Me.vip != v || Me.vipUntil < until)) {
+          Me.vip = v;
+          Me.vipUntil = until;
+          changed = true;
+        }
+        if (sv > 0 && (Me.svip != sv || Me.svipUntil < until)) {
+          Me.svip = sv;
+          Me.svipUntil = until;
+          changed = true;
+        }
+        if (changed) await Me.save();
+      }
+      // gold the owner / a reseller sent to this ID (handed over once by the server)
+      final gl = r['gold'];
+      if (gl is num && gl > 0) {
+        Me.gold += gl.toInt();
+        if (!Me.isOwner) {
+          Me.bought += gl.toInt(); // counts towards VIP
+          Rw.addBought(gl.toInt()); // weekly / monthly buying rewards
+        }
+        await Me.save();
+        goldIn.value = gl.toInt();
+      }
+      // staff power the owner gave this ID (Owner Panel)
+      if (r.containsKey('role') && !Me.isOwner) {
+        final role = (r['role'] ?? '').toString();
+        if (role != Me.role) {
+          Me.role = role;
+          await Me.save();
+        }
+      }
+      if (r['blocked'] == true && !blocked) {
+        blocked = true;
+        await Rtc.leave();
+        navKey.currentState?.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => BlockedPage(why: (r['why'] ?? 'Blocked').toString())), (_) => false);
+      }
+    } catch (_) {
+      // no internet: try again next time
+    }
+  }
+}
+
+class BlockedPage extends StatelessWidget {
+  final String why;
+  const BlockedPage({super.key, required this.why});
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0B0A12),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(30),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.block_rounded, size: 80, color: Color(0xFFFF5A5A)),
+                const SizedBox(height: 16),
+                Text(why, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                const Text('Contact support if you think this is a mistake.',
+                    textAlign: TextAlign.center, style: TextStyle(color: kSub)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Owner: see the phones of any ID and block / unblock a phone or an ID.
+/// last gold amount that arrived from the owner (pages can show a message)
+final ValueNotifier<int> goldIn = ValueNotifier(0);
+
+class BansPage extends StatefulWidget {
+  final String pass;
+  const BansPage({super.key, required this.pass});
+  @override
+  State<BansPage> createState() => _BansPageState();
+}
+
+class _BansPageState extends State<BansPage> {
+  final idCtl = TextEditingController();
+  final goldCtl = TextEditingController();
+  List hostReq = [];
+  late final passCtl = TextEditingController(text: widget.pass);
+  List devices = [];
+  bool idBlocked = false;
+  String note = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _loadStaff();
+    _hosts();
+  }
+
+  Future<void> _hosts([String done = '']) async {
+    final r = await Guard.post('/ban/hostlist', {'pass': passCtl.text, if (done.isNotEmpty) 'done': done});
+    if (r['ok'] == true && mounted) setState(() => hostReq = (r['list'] as List?) ?? []);
+  }
+
+  Future<void> _gold(String id) async {
+    final n = int.tryParse(goldCtl.text.replaceAll(',', '').trim()) ?? 0;
+    if (n <= 0) {
+      setState(() => note = 'Type how much gold');
+      return;
+    }
+    final r = await Guard.post('/ban/gold', {'pass': passCtl.text, 'id': id, 'gold': n});
+    setState(() => note = r['ok'] == true ? '$n gold sent to ID $id (arrives within 2 minutes)' : (r['error'] ?? 'error').toString());
+    if (r['ok'] == true) goldCtl.clear();
+  }
+
+  Future<void> _load() async {
+    final r = await Guard.post('/ban/list', {'pass': passCtl.text, if (idCtl.text.trim().isNotEmpty) 'id': idCtl.text.trim()});
+    setState(() {
+      if (r['ok'] == true) {
+        devices = (r['devices'] as List?) ?? [];
+        idBlocked = r['idBlocked'] == true;
+        note = idCtl.text.trim().isEmpty ? 'Newest phones' : 'Phones used by ID ${idCtl.text.trim()}';
+      } else {
+        note = (r['error'] ?? 'error').toString();
+      }
+    });
+  }
+
+  Future<void> _set(Map<String, dynamic> what, bool on) async {
+    final r = await Guard.post('/ban/set', {'pass': passCtl.text, ...what, 'on': on});
+    setState(() => note = r['ok'] == true ? (on ? 'Blocked' : 'Unblocked') : (r['error'] ?? 'error').toString());
+    await _load();
+  }
+
+  Future<void> _role(String id, String role) async {
+    final r = await Guard.post('/ban/role', {'pass': passCtl.text, 'id': id, 'role': role});
+    setState(() => note = r['ok'] == true
+        ? (role.isEmpty ? 'Power removed from $id' : 'ID $id is now $role (shows within 2 minutes)')
+        : (r['error'] ?? 'error').toString());
+    await _loadStaff();
+  }
+
+  Map staff = {};
+  Future<void> _loadStaff() async {
+    final r = await Guard.post('/ban/staff', {'pass': passCtl.text});
+    if (r['ok'] == true && mounted) setState(() => staff = (r['staff'] as Map?) ?? {});
+  }
+
+  Future<void> _vip(String id, int vip, int svip) async {
+    final r = await Guard.post('/ban/vip', {'pass': passCtl.text, 'id': id, 'vip': vip, 'svip': svip, 'days': 30});
+    setState(() => note = r['ok'] == true
+        ? (vip + svip == 0 ? 'VIP removed from $id' : 'ID $id now has ${vip > 0 ? 'VIP$vip' : 'SVIP$svip'} for 30 days (shows within 2 minutes)')
+        : (r['error'] ?? 'error').toString());
+  }
+
+  String _ago(int ms) {
+    if (ms == 0) return '';
+    final m = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms)).inMinutes;
+    return m < 60 ? '${m}m ago' : (m < 1440 ? '${m ~/ 60}h ago' : '${m ~/ 1440}d ago');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final id = idCtl.text.trim();
+    InputDecoration dec(String h) => InputDecoration(
+        hintText: h,
+        hintStyle: const TextStyle(color: kSub),
+        filled: true,
+        fillColor: kCard2,
+        isDense: true,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none));
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+      appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          title: const Text('Owner Panel'),
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: 'Users'),
+            Tab(text: 'Gold & Resellers'),
+            Tab(text: 'Salaries'),
+            Tab(text: 'App control'),
+            Tab(text: 'Powers'),
+          ])),
+      body: TabBarView(children: [
+        ListView(padding: const EdgeInsets.all(14), children: [
+        TextField(controller: passCtl, obscureText: true, style: const TextStyle(color: kText), decoration: dec('Owner password (ShutUp admin)')),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+              child: TextField(
+                  controller: idCtl,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(color: kText),
+                  decoration: dec('User ID (power, VIP, block)'))),
+          IconButton(onPressed: _load, icon: const Icon(Icons.search_rounded)),
+        ]),
+        if (id.isNotEmpty) ...[
+          const Padding(
+              padding: EdgeInsets.only(top: 6, bottom: 2),
+              child: Text('Give power', style: TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (final r in const ['Super Admin', 'Manager', 'Admin', 'Official', 'CS', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host'])
+              ActionChip(label: Text(r), onPressed: () => _role(id, r)),
+            ActionChip(label: const Text('Remove power'), onPressed: () => _role(id, '')),
+          ]),
+          const Padding(
+              padding: EdgeInsets.only(top: 6, bottom: 2),
+              child: Text('VIP / SVIP', style: TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+        ],
+        if (id.isNotEmpty)
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final v in [6, 7, 8])
+              ActionChip(label: Text('VIP$v 30 days'), onPressed: () => _vip(id, v, 0)),
+            for (final v in [6, 7, 8])
+              ActionChip(label: Text('SVIP$v 30 days'), onPressed: () => _vip(id, 0, v)),
+            ActionChip(label: const Text('Remove VIP'), onPressed: () => _vip(id, 0, 0)),
+          ]),
+        if (id.isNotEmpty) ...[
+          const Padding(
+              padding: EdgeInsets.only(top: 6, bottom: 2),
+              child: Text('Send gold (after the user pays you)', style: TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+          Row(children: [
+            Expanded(
+                child: TextField(
+                    controller: goldCtl,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(color: kText),
+                    decoration: dec('Gold, e.g. 14000 for US\$10'))),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: () => _gold(id), child: const Text('Send')),
+          ]),
+        ],
+        if (id.isNotEmpty)
+          Wrap(spacing: 8, children: [
+            ActionChip(
+                label: Text(idBlocked ? 'Unblock ID $id' : 'Block ID $id'),
+                onPressed: () => _set({'id': id}, !idBlocked)),
+            ActionChip(
+                label: Text('Block ID $id + all its phones'),
+                onPressed: () => _set({'id': id, 'devices': true}, true)),
+          ]),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(note, style: const TextStyle(color: kGold))),
+        if (hostReq.isNotEmpty) ...[
+          const Text('Host requests', style: TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+          for (final h in hostReq)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.mic_external_on_rounded, color: kGold),
+              title: Text('${h['name']}  (ID ${h['id']})', style: const TextStyle(color: kText)),
+              subtitle: Text('${h['note'] ?? ''}', style: const TextStyle(color: kSub)),
+              trailing: Wrap(children: [
+                TextButton(
+                    onPressed: () async {
+                      await _role(h['id'].toString(), 'Host');
+                      await _hosts(h['id'].toString());
+                    },
+                    child: const Text('Make host')),
+                TextButton(onPressed: () => _hosts(h['id'].toString()), child: const Text('Reject')),
+              ]),
+            ),
+          const Divider(),
+        ],
+        if (staff.isNotEmpty) ...[
+          const Text('Staff with powers', style: TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+          for (final e in staff.entries)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.shield_rounded, color: kGold),
+              title: Text('ID ${e.key}', style: const TextStyle(color: kText)),
+              subtitle: Text('${e.value}', style: const TextStyle(color: kSub)),
+              trailing: TextButton(onPressed: () => _role(e.key.toString(), ''), child: const Text('Remove')),
+              onTap: () => setState(() => idCtl.text = e.key.toString()),
+            ),
+          const Divider(),
+        ],
+        for (final d in devices)
+          Card(
+            color: kCard2,
+            child: ListTile(
+              dense: true,
+              leading: Icon(Icons.phone_android_rounded, color: d['blocked'] == true ? const Color(0xFFFF5A5A) : kGold),
+              title: Text('${d['model']}  ${d['name']}', style: const TextStyle(color: kText)),
+              subtitle: Text('IDs: ${(d['ids'] as List).join(', ')}   ${_ago((d['last'] as num?)?.toInt() ?? 0)}',
+                  style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(
+                onPressed: () => _set({'dev': d['dev']}, d['blocked'] != true),
+                child: Text(d['blocked'] == true ? 'Unblock' : 'Block phone',
+                    style: TextStyle(color: d['blocked'] == true ? Colors.greenAccent : const Color(0xFFFF5A5A))),
+              ),
+            ),
+          ),
+      ]),
+        ResellerTab(pass: passCtl.text),
+        SalaryTab(pass: passCtl.text),
+        AppControlTab(pass: passCtl.text),
+        const PowerLadderTab(),
+      ]),
+    ),
+    );
+  }
+}

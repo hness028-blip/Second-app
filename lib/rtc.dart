@@ -1,0 +1,508 @@
+// Real voice and video with Agora. Tokens come from the voicechat server.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import 'state.dart';
+
+/// App left (home button, other app, screen off): ALL voice stops at once - no sound in, no mic out.
+class _BgWatch with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    if (st == AppLifecycleState.paused || st == AppLifecycleState.hidden || st == AppLifecycleState.detached) {
+      Rtc.goBackground();
+    } else if (st == AppLifecycleState.resumed) {
+      Rtc.fixAudio(); // another app (a call, voice note, recorder) may have taken the sound away - take it back
+      if (Rtc.wasCut) {
+        Rtc.wasCut = false;
+        Rtc.cameBack.value++;
+      }
+    }
+  }
+}
+
+class Rtc {
+  static bool _watching = false;
+  static void watchApp() {
+    if (_watching) return;
+    _watching = true;
+    WidgetsBinding.instance.addObserver(_BgWatch());
+  }
+
+  /// goes up each time the app went to the background while in a room / live (rooms free the seat)
+  static final wentAway = ValueNotifier<int>(0);
+  /// goes up when the app is opened again after that (rooms reconnect as a listener, mic stays OFF)
+  static final cameBack = ValueNotifier<int>(0);
+  static bool wasCut = false;
+
+  /// App left (home button / other app / screen off): stay in the room and keep HEARING it, keep the seat,
+  /// but the mic is muted at once (nobody is heard by surprise). Coming back it stays muted: the person
+  /// taps the mic to talk again. Video lives still close (Rtc.video).
+  static Future<void> goBackground() async {
+    if (_e == null && channel == null) return;
+    wasCut = true;
+    final e = _e;
+    if (video) {
+      wentAway.value++;
+      await leave();
+      return;
+    }
+    try {
+      // app in the background (other app / call): don't keep the phone's sound forced to the loudspeaker
+      await e?.setEnableSpeakerphone(false);
+    } catch (_) {}
+    try {
+      micOpen = false;
+      micMuted = true;
+      if (mixing) {
+        await e?.muteRecordingSignal(true); // music keeps going to the room, my voice is off
+      } else {
+        await e?.muteLocalAudioStream(true);
+        // let go of the phone's mic so other apps (calls, WhatsApp, recorder) can use it
+        await e?.enableLocalAudio(false);
+      }
+    } catch (_) {}
+    wentAway.value++;
+  }
+
+  static const appId = 'c9f3ba0fb7904dbc95249f297f237b20';
+  static const server = 'https://voicechat.hness028.workers.dev';
+
+  static RtcEngine? _e;
+  static String? channel;
+  static bool video = false;
+  static String status = '';
+
+  /// Agora uids talking right now (0 = me).
+  static final talking = ValueNotifier<Set<int>>(<int>{});
+
+  /// Remote users in the channel (for live video: the host).
+  static final remotes = ValueNotifier<List<int>>(<int>[]);
+
+  static RtcEngine? get engine => _e;
+
+  // One Agora number per phone for this app run. Built from my ID plus a random tail, so the
+  // same ID on two phones (the owner, 143, often is) never knocks the other one off the voice.
+  static int? _aid;
+  static String _aidFor = '';
+  static int get myUid {
+    if (_aid != null && _aidFor == Me.uid) return _aid!;
+    final n = int.tryParse(Me.uid) ?? 0;
+    final tail = Random().nextInt(900) + 100;
+    _aid = (n > 0 && n < 4000000) ? n * 1000 + tail : 900000000 + Random().nextInt(99999999);
+    _aidFor = Me.uid;
+    return _aid!;
+  }
+
+  static Future<String> _token(String ch, int uid) async {
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await c.postUrl(Uri.parse('$server/vc/token'));
+      req.headers.contentType = ContentType.json;
+      req.headers.set('User-Agent', 'Second-App');
+      req.write(jsonEncode({'uid': 'second_${Me.uid}', 'channel': ch, 'agora_uid': uid}));
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      final d = jsonDecode(body) as Map<String, dynamic>;
+      final t = (d['token'] ?? '').toString();
+      if (t.isEmpty) throw Exception(d['error'] ?? 'no token');
+      return t;
+    } finally {
+      c.close();
+    }
+  }
+
+  static Future<RtcEngine> _engine() async {
+    if (_e != null) return _e!;
+    final e = createAgoraRtcEngine();
+    await e.initialize(const RtcEngineContext(
+      appId: appId,
+      channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+    ));
+    e.registerEventHandler(RtcEngineEventHandler(
+      onJoinChannelSuccess: (RtcConnection c, int elapsed) => status = 'connected',
+      onUserJoined: (RtcConnection c, int uid, int elapsed) {
+        remotes.value = [...remotes.value.where((x) => x != uid), uid];
+      },
+      onUserOffline: (RtcConnection c, int uid, UserOfflineReasonType r) {
+        remotes.value = remotes.value.where((x) => x != uid).toList();
+      },
+      onAudioVolumeIndication: (RtcConnection c, List<AudioVolumeInfo> speakers, int n, int total) {
+        final s = <int>{};
+        for (final sp in speakers) {
+          if ((sp.volume ?? 0) > 12) s.add(sp.uid ?? 0);
+        }
+        talking.value = s;
+      },
+      onError: (ErrorCodeType err, String msg) => status = 'error ${err.name}',
+      // another app grabbed the mic / sound (a call, WhatsApp voice, Claude voice...): when it lets go,
+      // the room voice comes back by itself instead of staying silent
+      onLocalAudioStateChanged: (c, st, r) {
+        final n = '$st $r'.toLowerCase();
+        if (n.contains('failed') || n.contains('interrupted') || n.contains('busy')) _retryMic();
+      },
+    ));
+    await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: true);
+    // clear, clean voice: good voice quality + a light noise filter (outside noise, fans, traffic) for
+    // the phone mic, earbuds and hands-free alike - balanced, so the voice itself is not cut
+    try {
+      await e.setAudioProfile(
+          profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioChatroom);
+    } catch (_) {}
+    try {
+      await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // AI filter off: it cut soft voices; only the light normal filter + auto level stay
+    } catch (_) {}
+    try {
+      // echo cancel + automatic level so loud and soft voices come out even
+      await e.setParameters('{"che.audio.aec.enable":true}');
+      await e.setParameters('{"che.audio.agc.enable":true}');
+      await e.setParameters('{"che.audio.ns.enable":true}');
+    } catch (_) {}
+    _e = e;
+    return e;
+  }
+
+  /// Audio room: everyone listens; people on a seat also talk.
+  static Future<String?> joinVoice(String ch, {required bool onSeat}) async {
+    try {
+      if (!(await Permission.microphone.request()).isGranted) return 'Mic permission is needed';
+      Permission.notification.request().catchError((_) => PermissionStatus.denied);
+      if (channel == ch && _e != null) {
+        await setSpeaker(onSeat);
+        return null;
+      }
+      await _btOk();
+      await leave(); // frees the old engine first
+      final e = await _engine();
+      final uid = myUid;
+      final token = await _token(ch, uid);
+      await e.disableVideo();
+      await e.enableAudio();
+      await e.enableLocalAudio(onSeat); // only people on a seat open the mic; listeners never hold it
+      await e.setDefaultAudioRouteToSpeakerphone(true);
+      video = false;
+      channel = ch;
+      remotes.value = [];
+      await _joinSafe(e, () => e.joinChannel(
+        token: token,
+        channelId: ch,
+        uid: uid,
+        options: ChannelMediaOptions(
+          clientRoleType: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+          publishMicrophoneTrack: onSeat,
+          publishCameraTrack: false,
+          autoSubscribeAudio: true,
+          autoSubscribeVideo: false,
+        ),
+      ));
+      keepAlive(true); // the room keeps playing in the background (mic gets muted when the app is left)
+      return null;
+    } catch (e) {
+      channel = null;
+      return 'Voice: $e';
+    }
+  }
+
+  /// Android 12+: without "Nearby devices" (Bluetooth connect) the voice engine cannot use the earbuds
+  /// and the sound jumps to the phone speaker. Ask once; earbuds then stay connected in rooms and lives.
+  static Future<void> _btOk() async {
+    try {
+      final st = await Permission.bluetoothConnect.status;
+      if (!st.isGranted && !st.isPermanentlyDenied) await Permission.bluetoothConnect.request();
+    } catch (_) {}
+  }
+
+  static Future<void> setSpeaker(bool onSeat, {bool muted = true}) async {
+    final e = _e;
+    if (e == null || channel == null) return;
+    if (onSeat) {
+      // mute is set FIRST - the mic never sends anything by itself; only the person's own tap unmutes
+      await e.muteLocalAudioStream(muted);
+      await e.enableAudio();
+      // a muted seat does not hold the phone's mic (other apps keep working); it opens when unmuted
+      await e.enableLocalAudio(!muted || mixing);
+      // with room music playing the stream stays open (the song goes out); only my voice is silenced
+      await e.muteLocalAudioStream(mixing ? false : muted);
+      if (mixing) {
+        try {
+          await e.muteRecordingSignal(muted);
+        } catch (_) {}
+      }
+    }
+    micMuted = muted;
+    micOpen = onSeat && !muted;
+    if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
+    await e.setClientRole(
+        role: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
+    await e.updateChannelMediaOptions(ChannelMediaOptions(
+      clientRoleType: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+      publishMicrophoneTrack: onSeat,
+    ));
+  }
+
+  /// true while my mic is open (on a seat and unmuted)
+  static bool micOpen = false;
+  static Timer? _micRetry;
+
+  /// mic was taken by another app: try again every 3 s until it works (only while I want to talk)
+  static void _retryMic() {
+    _micRetry?.cancel();
+    var n = 0;
+    _micRetry = Timer.periodic(const Duration(seconds: 3), (t) async {
+      n++;
+      final e = _e;
+      if (e == null || !micOpen || n > 40) {
+        t.cancel();
+        return;
+      }
+      try {
+        await e.enableLocalAudio(false);
+        await e.enableLocalAudio(true);
+        await e.muteLocalAudioStream(false);
+      } catch (_) {}
+    });
+  }
+
+  /// back in the app: room sound plays again and, if I was talking, my mic opens again
+  static Future<void> fixAudio() async {
+    final e = _e;
+    if (e == null || channel == null || video) return;
+    try {
+      await e.enableAudio();
+      await e.setEnableSpeakerphone(true); // back in the room: loudspeaker again (earbuds / Bluetooth still win)
+      if (micOpen) {
+        await e.enableLocalAudio(false);
+        await e.enableLocalAudio(true);
+        await e.muteLocalAudioStream(false);
+      }
+    } catch (_) {}
+  }
+
+  /// room music is playing from this phone (the mic track must stay open for it)
+  static bool mixing = false;
+
+  /// muted = the phone's mic is really released (other apps can use it); unmuted = opened again
+  static Future<void> mute(bool m) async {
+    final e = _e;
+    if (e == null) return;
+    micOpen = !m;
+    micMuted = m;
+    if (mixing) {
+      // music playing: the room keeps hearing the song; mute only silences my voice
+      try {
+        await e.enableLocalAudio(true);
+        await e.muteLocalAudioStream(false);
+        await e.muteRecordingSignal(m);
+      } catch (_) {}
+      return;
+    }
+    if (m) {
+      _micRetry?.cancel();
+      await e.muteLocalAudioStream(true);
+      await e.enableLocalAudio(false);
+    } else {
+      try {
+        await e.muteRecordingSignal(false);
+      } catch (_) {}
+      await e.enableLocalAudio(true);
+      await e.muteLocalAudioStream(false);
+    }
+  }
+
+  /// my mic button state (true = my voice is off)
+  static bool micMuted = true;
+
+  /// music started / stopped: the song goes out to the room even while my voice is muted
+  static Future<void> musicOn(bool on) async {
+    final e = _e;
+    mixing = on;
+    if (e == null) return;
+    try {
+      if (on) {
+        await e.enableLocalAudio(true);
+        await e.muteLocalAudioStream(false);
+        await e.muteRecordingSignal(micMuted);
+      } else {
+        await e.muteRecordingSignal(false);
+        if (micMuted) {
+          await e.muteLocalAudioStream(true);
+          await e.enableLocalAudio(false);
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// Live video: the host sends camera + mic, viewers watch.
+  static Future<String?> joinLive(String ch, {required bool host}) async {
+    try {
+      if (host) {
+        final p = await [Permission.camera, Permission.microphone].request();
+        if (!(p[Permission.camera]?.isGranted ?? false) || !(p[Permission.microphone]?.isGranted ?? false)) {
+          return 'Camera and mic permission are needed';
+        }
+      }
+      await _btOk();
+      await leave(); // frees the old engine first
+      final e = await _engine();
+      final uid = myUid;
+      liveUid = uid;
+      final token = await _token(ch, uid);
+      await e.enableVideo();
+      await e.enableAudio();
+      await e.setDefaultAudioRouteToSpeakerphone(true);
+      if (host) await e.startPreview();
+      video = true;
+      channel = ch;
+      remotes.value = [];
+      await _joinSafe(e, () => e.joinChannel(
+        token: token,
+        channelId: ch,
+        uid: uid,
+        options: ChannelMediaOptions(
+          clientRoleType: host ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+          publishMicrophoneTrack: host,
+          publishCameraTrack: host,
+          autoSubscribeAudio: true,
+          autoSubscribeVideo: true,
+        ),
+      ));
+      return null;
+    } catch (e) {
+      channel = null;
+      return 'Live: $e';
+    }
+  }
+
+  static Future<void> switchCamera() async => _e?.switchCamera();
+
+  /// my Agora uid in the current live (host or viewer)
+  static int liveUid = 0;
+
+  /// host / guest camera off-on (viewers then see the host picture instead)
+  static Future<void> camOff(bool off) async {
+    final e = _e;
+    if (e == null) return;
+    try {
+      await e.muteLocalVideoStream(off);
+      await e.enableLocalVideo(!off);
+    } catch (_) {}
+  }
+
+  /// viewer: turn all live sound off / on on this phone
+  static Future<void> soundOff(bool off) async {
+    try {
+      await _e?.muteAllRemoteAudioStreams(off);
+    } catch (_) {}
+  }
+
+  /// viewer accepted by the host: send camera + mic (guest window), or stop again
+  static Future<String?> becomeGuest(bool on) async {
+    final e = _e;
+    if (e == null || channel == null) return 'Not in a live';
+    try {
+      if (on) {
+        final p = await [Permission.camera, Permission.microphone].request();
+        if (!(p[Permission.camera]?.isGranted ?? false) || !(p[Permission.microphone]?.isGranted ?? false)) {
+          return 'Camera and mic permission are needed';
+        }
+        await e.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
+        await e.enableLocalVideo(true);
+        await e.startPreview();
+      }
+      await e.updateChannelMediaOptions(ChannelMediaOptions(
+        clientRoleType: on ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+        publishCameraTrack: on,
+        publishMicrophoneTrack: on,
+      ));
+      if (!on) {
+        await e.stopPreview();
+        await e.setClientRole(role: ClientRoleType.clientRoleAudience);
+      }
+      return null;
+    } catch (err) {
+      return 'Guest: $err';
+    }
+  }
+
+  /// Join; if Agora says "already in a channel" (-17), leave cleanly, wait a moment and try once more.
+  static Future<void> _joinSafe(RtcEngine e, Future<void> Function() join) async {
+    try {
+      await join();
+    } on AgoraRtcException catch (x) {
+      if (x.code != -17) rethrow;
+      try {
+        await e.leaveChannel();
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 900));
+      await join();
+    }
+  }
+
+  static Future<void> leave() async {
+    final e = _e;
+    if (e == null) return;
+    // always leave, even if we think we are out: a failed join can leave the engine half-inside,
+    // and then every next join fails with AgoraRtcException(-17)
+    try {
+      if (video) await e.stopPreview();
+      await e.leaveChannel();
+    } catch (_) {}
+    // give the mic back to the phone: switch local capture off and free the engine completely,
+    // so other apps (calls, WhatsApp, recorder) can use the mic again
+    try {
+      await e.enableLocalAudio(false);
+    } catch (_) {}
+    // hand the phone's sound back as it was: speaker flag off, so calls / other apps / earbuds
+    // don't stay stuck on the loudspeaker after leaving a room
+    try {
+      await e.setEnableSpeakerphone(false);
+    } catch (_) {}
+    try {
+      await e.release();
+    } catch (_) {}
+    // a newer room may already have made a new engine while this one was closing: never wipe that one
+    if (identical(_e, e)) {
+      _e = null;
+      channel = null;
+      video = false;
+      remotes.value = [];
+      talking.value = <int>{};
+    }
+    keepAlive(false);
+  }
+
+  /// Foreground service: the room keeps running (and you stay on the mic) with the app in the background.
+  static const _keep = MethodChannel('second/keepalive');
+
+  /// Goes up by one each time "Exit room" is tapped on the notification.
+  static final exitRequest = ValueNotifier<int>(0);
+  static bool _exitHooked = false;
+
+  static void keepAlive(bool on) {
+    if (!_exitHooked) {
+      _exitHooked = true;
+      _keep.setMethodCallHandler((call) async {
+        if (call.method == 'exitRoom') {
+          exitRequest.value++;
+          await leave(); // frees the mic right away
+        }
+        return null;
+      });
+    }
+    _keep.invokeMethod(on ? 'start' : 'stop').catchError((_) => false);
+  }
+
+  /// Makes a safe Agora channel name.
+  static String chan(String prefix, String raw) {
+    final s = raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final cut = s.length > 40 ? s.substring(0, 40) : s;
+    return '${prefix}_$cut';
+  }
+}

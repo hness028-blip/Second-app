@@ -1,0 +1,47 @@
+package com.shutup.second
+
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    companion object {
+        /** Used by the notification's Exit button to tell the app to leave the room. */
+        var channel: MethodChannel? = null
+
+        fun exitRoom() {
+            Handler(Looper.getMainLooper()).post {
+                try { channel?.invokeMethod("exitRoom", null) } catch (e: Exception) { }
+            }
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "second/keepalive")
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
+            if (call.method == "device") {
+                // a fixed ID for this phone (same for every account on it) + the phone model
+                val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
+                result.success(mapOf("id" to id, "model" to (Build.MANUFACTURER + " " + Build.MODEL)))
+                return@setMethodCallHandler
+            }
+            try {
+                val i = Intent(this, KeepAliveService::class.java)
+                if (call.method == "start") {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+                } else {
+                    stopService(i)
+                }
+                result.success(true)
+            } catch (e: Exception) {
+                result.success(false)
+            }
+        }
+    }
+}

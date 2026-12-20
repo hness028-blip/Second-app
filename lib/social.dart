@@ -1,0 +1,1635 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+import 'dart:math';
+import 'dm.dart' show openDm;
+// Who-is-who: my public data for rooms/lives, the small bottom user card, ID copy.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'cloud.dart';
+import 'fx.dart';
+import 'me.dart' show myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
+import 'dart:io';
+import 'cropper.dart';
+import 'package:image_picker/image_picker.dart';
+import 'vibe.dart' show myFamLevel;
+import 'flavor.dart';
+import 'state.dart';
+import 'lvplates.dart';
+import 'svga.dart';
+import 'ui.dart';
+import 'follow.dart';
+import 'guard.dart' show Guard;
+import 'ownerplus.dart' show can;
+import 'cpfx.dart' show cpTag;
+import 'giftanim.dart' show AnimFrame, svipFrameColors;
+import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
+
+int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
+
+/// My data that goes with every seat, chat line, comment and gift.
+Map<String, dynamic> myPublic() => Me.hidden
+    ? {
+        // invisible owner: nothing about him is shown anywhere
+        'uid': Cloud.user?.uid ?? '',
+        'name': '',
+        'pic': '',
+        'sid': '',
+        'roles': const <String>[],
+        'pretty': false,
+        'ghost': true,
+      }
+    : {
+      'uid': Cloud.user?.uid ?? '',
+      'name': Me.name,
+      'pic': Me.thumb,
+      'sid': Me.shownId,
+      'roles': myRoles(),
+      'pretty': Me.prettyId.isNotEmpty, // special (bought) ID: rainbow waving name + ID
+      ...myTags(),
+    };
+
+/// someone with a special (bought) ID, or the owner
+bool isSpecialId(Map<String, dynamic> d) => (d['sid'] ?? '').toString() == '143' || d['pretty'] == true;
+
+List<String> rolesOf(Map<String, dynamic> d) =>
+    ((d['roles'] ?? const []) as List).map((e) => e.toString()).toList();
+
+Future<void> copyId(BuildContext context, String id, {String what = 'ID'}) async {
+  if (id.isEmpty) return;
+  await Clipboard.setData(ClipboardData(text: id));
+  if (context.mounted) toast(context, '$what $id copied');
+}
+
+/// Name + badges in one line (chat, seats, comments).
+Widget nameLine(Map<String, dynamic> d, {double size = 13, Color? color}) {
+  final roles = rolesOf(d);
+  final tier = tierOf(d);
+  final c = color ?? (tier > 10 ? const Color(0xFFFF8AC6) : (tier > 0 ? vipColors(tier).first : kGold));
+  return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 3, runSpacing: 2, children: [
+    for (final r in roles.take(2)) Transform.scale(scale: 0.85, child: roleTag(r)),
+    tagsOf(d),
+    ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
+  ]);
+}
+
+/// Shining name for VIP6 and up (and every SVIP): a light sweeps across the letters,
+/// with its own colours for VIP6 / VIP7 / VIP8 / SVIP.
+List<Color>? shineColors(int tier) {
+  if (tier > 10) return const [Color(0xFFFF4FD8), Color(0xFFFFE8FF), Color(0xFF9B5CFF), Color(0xFFFF4FD8)];
+  if (tier >= 8) return const [Color(0xFF00E5FF), Color(0xFFFFFFFF), Color(0xFF7C4DFF), Color(0xFFFF4081), Color(0xFF00E5FF)];
+  if (tier == 7) return const [Color(0xFFFF5C8A), Color(0xFFFFF0F5), Color(0xFFFF9A3C), Color(0xFFFF5C8A)];
+  if (tier == 6) return const [Color(0xFFFFC93C), Color(0xFFFFFBE6), Color(0xFFFF9800), Color(0xFFFFC93C)];
+  return null;
+}
+
+/// "ShutUp" (the owner) in any spelling
+bool isOwnerName(String n) => n.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '') == 'shutup';
+
+/// dark, shiny colours the owner's name moves through (picked at random, one after another)
+const kOwnerCols = [
+  // bright, clear colours so the owner's name reads well on dark rooms and chat
+  Color(0xFFFF2D55), Color(0xFF2F8CFF), Color(0xFF22E07A), Color(0xFFB05CFF), Color(0xFFFFC21A),
+  Color(0xFFFF3FA4), Color(0xFF19D3E6), Color(0xFFFF7A1A), Color(0xFF8C6BFF), Color(0xFFFF4D4D),
+];
+
+/// Who is an admin / supervisor in the room I'm in now (set by the room screen).
+class RoomRoles {
+  static Set<String> admins = {};
+  static Set<String> sups = {};
+}
+
+/// Name colours that tell at a glance who someone is. App staff colour always wins,
+/// even when that person is also made admin in some room.
+List<Color>? roleShine(Map<String, dynamic> d) {
+  final r = rolesOf(d).map((e) => e.toLowerCase()).toSet();
+  List<Color> c(int a, int b) => [Color(a), Color(b), const Color(0xFFFFFFFF), Color(b), Color(a)];
+  if (r.contains('super admin')) return c(0xFF004E5C, 0xFF00E5FF); // cyan
+  if (r.contains('manager')) return c(0xFF5C2A00, 0xFFFF8A00); // orange
+  if (r.contains('admin')) return c(0xFF0B3D00, 0xFF7CFF3A); // lime
+  if (r.contains('official')) return c(0xFF001A66, 0xFF3D7BFF); // blue
+  if (r.contains('cs')) return c(0xFF5C0033, 0xFFFF4FA3); // pink
+  final uid = (d['uid'] ?? '').toString();
+  // room supervisor / admin: one plain colour, no moving shine (moving colours are only for VIP / SVIP / staff)
+  if (uid.isNotEmpty && RoomRoles.sups.contains(uid)) return const [Color(0xFFC9A4FF), Color(0xFFC9A4FF)]; // purple
+  if (uid.isNotEmpty && RoomRoles.admins.contains(uid)) return const [Color(0xFF6FF0C3), Color(0xFF6FF0C3)]; // mint green
+  return null;
+}
+
+class ShinyName extends StatefulWidget {
+  final String text;
+  final int tier;
+  final double size;
+  final Color color;
+  final bool special; // special-ID holders: many colours + waving letters
+  final List<Color>? roleCols; // staff / room admin / supervisor colour
+  final bool royal; // false = normal bold font (names on mic seats in rooms)
+  const ShinyName(this.text, {super.key, required this.tier, this.size = 14, this.color = kGold, this.special = false, this.roleCols, this.royal = true});
+  @override
+  State<ShinyName> createState() => _ShinyNameState();
+}
+
+class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void initState() {
+    super.initState();
+    if (shineColors(widget.tier) != null || widget.special || widget.roleCols != null || isOwnerName(widget.text)) a.repeat();
+  }
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // the owner's name is always written big and bold in a stylish font, shining gold
+    if (isOwnerName(widget.text)) {
+      // slow and smooth: colour changes to a random new dark-shiny colour every few seconds,
+      // a soft light passes every 6 s, letters wave gently (one wave every 4 s)
+      return AnimatedBuilder(
+        animation: a,
+        builder: (_, __) {
+          // clear bright rainbow letters like "HUNTER" in the reference: cyan, yellow, pink, purple, green,
+          // flowing very slowly; no dark shades, no blur
+          final ms = DateTime.now().millisecondsSinceEpoch;
+          final sh = (ms % 8000) / 8000.0;
+          Widget letters(TextStyle st) => Padding(
+                padding: EdgeInsets.symmetric(vertical: widget.size * 0.14),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < 'SHUT UP'.length; i++)
+                    Transform.translate(
+                      // a very small, gentle wave so the name feels alive (he asked: minor, not much)
+                      offset: Offset(sin((ms % 900) / 900.0 * 2 * pi + i * 1.3) * widget.size * 0.025,
+                          sin((ms % 2200) / 2200.0 * 2 * pi + i * 0.7) * widget.size * 0.07), // light, visible shake
+                      child: Text('SHUT UP'[i], style: st),
+                    ),
+                ]),
+              );
+          final base = widget.royal
+              ? TextStyle(fontFamily: 'Royal', fontSize: widget.size * 1.25, letterSpacing: 1.2, fontWeight: FontWeight.w900)
+              : TextStyle(fontSize: widget.size * 1.1, letterSpacing: 0.6, fontWeight: FontWeight.w900);
+          return Stack(children: [
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (r) => LinearGradient(
+                begin: Alignment(-1 - sh * 2, 0),
+                end: Alignment(3 - sh * 2, 0),
+                tileMode: TileMode.repeated,
+                // like his reference (Berlin Reseller card): royal purple flowing into teal-cyan, with a bright light passing
+                colors: const [Color(0xFF8A4DFF), Color(0xFFB36BFF), Color(0xFF2FD3E6), Color(0xFF14B8C8), Color(0xFFD9F7FF), Color(0xFF8A4DFF)],
+              ).createShader(r),
+              child: letters(base.copyWith(color: Colors.white)),
+            ),
+            // hair-thin golden edge on every letter: the corners stay sharp, never blurry
+            letters(base.copyWith(
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 0.7
+                  ..color = const Color(0x993A1477))),
+          ]);
+        },
+      );
+    }
+    var cols = widget.roleCols ?? shineColors(widget.tier);
+    // special-ID names: many colours flowing through the name
+    if (widget.special) {
+      // dark 'hacker' shine: deep black-green with a neon green / white flash
+      cols = const [Color(0xFF00290F), Color(0xFF00A33C), Color(0xFF39FF7A), Color(0xFFEFFFF4), Color(0xFF39FF7A), Color(0xFF006B27), Color(0xFF00290F)];
+    }
+    // special-ID names: colours flow but the letters stay still (only the owner's name waves)
+    final t = Text(widget.text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: widget.size, fontWeight: FontWeight.w900, color: cols == null ? widget.color : Colors.white));
+    if (cols == null) return t;
+    final cc = cols;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, child) => ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) {
+          final x = a.value * 2 - 0.5;
+          return LinearGradient(
+            begin: Alignment(-1 + x * 2, 0),
+            end: Alignment(1 + x * 2, 0),
+            colors: cc,
+            tileMode: TileMode.mirror,
+          ).createShader(r);
+        },
+        child: child,
+      ),
+      child: t,
+    );
+  }
+}
+
+/// Special (pretty / owner) ID: a glowing purple pill with an "ID" crest and a light running across;
+/// a normal ID is the hacker-style shining number.
+/// Moving multi-colour gradient for unique / VIP IDs (red, gold, green, cyan, blue, pink... flowing).
+Shader idRainbow(Rect r, double t) => LinearGradient(
+      begin: Alignment(-1.0 - 2 * t, 0),
+      end: Alignment(3.0 - 2 * t, 0),
+      tileMode: TileMode.repeated,
+      colors: const [Color(0xFFB0001E), Color(0xFFD4A017), Color(0xFFFFF3C4), Color(0xFF0B6E4F), Color(0xFF0D3B9E), Color(0xFFE8DDFF), Color(0xFF5E1AA8), Color(0xFFB0001E)],
+    ).createShader(r);
+
+class SpecialIdPill extends StatefulWidget {
+  final String id;
+  final bool special;
+  final int level;
+  const SpecialIdPill(this.id, {super.key, required this.special, required this.level});
+  @override
+  State<SpecialIdPill> createState() => _SpecialIdPillState();
+}
+
+class _SpecialIdPillState extends State<SpecialIdPill> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.special) return ShinyId(widget.id, level: widget.level, size: 16, plain: Colors.white70);
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, __) {
+        final t = a.value;
+        // Second: AYOME style - dark pill with a gold edge, gold "ID" crest, shining deep-red number.
+        // Mehfil: its own style - wine pill, champagne crest, rose-gold number.
+        final pill = kVibe ? const [Color(0xFF3A1024), Color(0xFF1A0710)] : const [Color(0xFF2A0606), Color(0xFF120202)];
+        final edge = kVibe ? const Color(0xFFE9C58E) : const Color(0xFFFFC94D);
+        final crest = kVibe ? const [Color(0xFFFFF1D6), Color(0xFFD9A86C)] : const [Color(0xFFFFF0B3), Color(0xFFE0A12A)];
+        final nc = kVibe
+            ? const [Color(0xFFFFD9C9), Color(0xFFF29AB3), Color(0xFFFFF3E6), Color(0xFFF29AB3), Color(0xFFFFD9C9)]
+            : const [Color(0xFFFF2A2A), Color(0xFFFF7A5C), Color(0xFFFFE0D6), Color(0xFFFF2A2A), Color(0xFFB30000)];
+        return Container(
+          padding: const EdgeInsets.fromLTRB(3, 2, 12, 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(colors: pill),
+            border: Border.all(color: edge, width: 1.2),
+            boxShadow: [BoxShadow(color: edge.withValues(alpha: 0.25 + 0.35 * (0.5 - (t - 0.5).abs()) * 2), blurRadius: 10)],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              // small "ID" crest so the number is the main thing
+              padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 0.5),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: LinearGradient(colors: crest)),
+              child: Text('ID', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: kVibe ? const Color(0xFF4A0F26) : const Color(0xFF5A0A00))),
+            ),
+            const SizedBox(width: 6),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < widget.id.length; i++)
+                Transform.translate(
+                  // only the owner's ID waves; bought special IDs only flow in colours
+                  offset: Offset(0, widget.id == '143' ? sin(t * 2 * pi - i * 0.7) * 1.6 : 0),
+                  child: Stack(children: [
+                    Text(widget.id[i],
+                        style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                            foreground: Paint()
+                              ..style = PaintingStyle.stroke
+                              ..strokeWidth = 2.2
+                              ..color = kVibe ? const Color(0xFF2A0612) : const Color(0xFF1A0000))),
+                    ShaderMask(
+                      blendMode: BlendMode.srcIn,
+                      shaderCallback: (r) => LinearGradient(
+                        begin: Alignment(-1 - t * 2 + i * 0.6, 0),
+                        end: Alignment(3 - t * 2 + i * 0.6, 0),
+                        tileMode: TileMode.repeated,
+                        colors: nc,
+                      ).createShader(r),
+                      child: Text(widget.id[i],
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.8)),
+                    ),
+                  ]),
+                ),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// The ID number shines like hacker text: plain at the start, then green matrix, blue, purple,
+/// gold and rainbow as the wealth level goes up (faster and brighter each step).
+class ShinyId extends StatefulWidget {
+  final String id;
+  final int level;
+  final double size;
+  final Color plain;
+  const ShinyId(this.id, {super.key, required this.level, this.size = 14, this.plain = kSub});
+  @override
+  State<ShinyId> createState() => _ShinyIdState();
+}
+
+class _ShinyIdState extends State<ShinyId> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(
+      vsync: this, duration: Duration(milliseconds: (2600 - widget.level * 20).clamp(900, 2600)))
+    ..repeat();
+  static List<Color>? cols(int lv) {
+    if (lv < 5) return null;
+    if (lv < 15) return const [Color(0xFF00FF88), Color(0xFFB9FFD9), Color(0xFF00C46A)];
+    if (lv < 25) return const [Color(0xFF00E5FF), Color(0xFFE0FBFF), Color(0xFF2979FF)];
+    if (lv < 40) return const [Color(0xFFB388FF), Color(0xFFFFFFFF), Color(0xFF7C4DFF)];
+    if (lv < 60) return const [Color(0xFFFFD54A), Color(0xFFFFFFFF), Color(0xFFFF8F00)];
+    return const [Color(0xFFFF4081), Color(0xFFFFEB3B), Color(0xFF00E5FF), Color(0xFF76FF03), Color(0xFFE040FB)];
+  }
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // AYOME style: from level 5 (and VIP / owner) a gold "ID" crest with a red shining number
+    // gold ID crest only for the owner here; bought special IDs use SpecialIdPill / VipIdPill(special)
+    if (widget.id == '143') {
+      return VipIdPill(widget.id, tier: widget.id == '143' ? 8 : (widget.level ~/ 8 + 1).clamp(1, 8), special: widget.id == '143');
+    }
+    const List<Color>? c = null; // normal IDs stay plain (no colours) - colours are for special IDs only
+    final t = Text('ID ${widget.id}',
+        style: TextStyle(
+            fontSize: widget.size,
+            fontWeight: FontWeight.w900,
+            letterSpacing: c == null ? 0 : 1.2,
+            fontFamily: c == null ? null : 'monospace',
+            color: c == null ? widget.plain : Colors.white));
+    if (c == null) return t;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, child) => Container(
+        decoration: BoxDecoration(boxShadow: [
+          BoxShadow(color: c.first.withValues(alpha: (0.15 + widget.level / 150).clamp(0.0, 0.6)), blurRadius: 10),
+        ]),
+        child: ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment(-1 + a.value * 4 - 1, 0),
+            end: Alignment(1 + a.value * 4 - 1, 0),
+            colors: c,
+            tileMode: TileMode.mirror,
+          ).createShader(r),
+          child: child,
+        ),
+      ),
+      child: t,
+    );
+  }
+}
+
+/// Name on top, then the badge row like the big apps: wealth level, receiving level,
+/// family plate, VIP/SVIP, then the shiny role badges (Owner, Seller, BD, Agency...).
+Widget badgeName(Map<String, dynamic> d, {double size = 16}) {
+  final tier = tierOf(d);
+  final c = tier > 10 ? const Color(0xFFFF8AC6) : (tier > 0 ? vipColors(tier).first : kGold);
+  final fam = (d['fam'] ?? '').toString();
+  final wl = (d['wl'] is num) ? (d['wl'] as num).toInt() : 1;
+  final cl = (d['cl'] is num) ? (d['cl'] as num).toInt() : 1;
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    ShinyName((d['name'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d)),
+    const SizedBox(height: 3),
+    // every badge the same height, in one even line that simply continues on the next line
+    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 4, children: [
+      for (final w in <Widget>[
+        levelPill(wl),
+        levelPill(cl, charm: true),
+        if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
+        if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
+        for (final r in sortRoles(rolesOf(d))) shinyRoleBadge(r, h: 18),
+        if (fam.isNotEmpty) familyBadge(fam, height: 20, lv: ii(d['flv'], 1)),
+        if ((d['cp'] ?? '').toString().contains('|'))
+          cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10),
+      ])
+        SizedBox(height: 20, child: FittedBox(fit: BoxFit.contain, child: w)),
+    ]),
+  ]);
+}
+
+/// Small card at the bottom: who is this. ID gets copied right away.
+// ------------------------------------------------------------------ everyone's latest public card
+// pub/{shownId} holds my newest VIP / SVIP / levels / badges / frame, so others always see them
+// (seats, chat and room rows only keep what was true when they were written).
+final Map<String, Map<String, dynamic>> _pubCache = {};
+Timer? _pubTimer;
+String _pubLast = '';
+
+void startPublishing() {
+  _pubTimer?.cancel();
+  Future<void> push() async {
+    if (Cloud.user == null || Me.shownId.isEmpty) return;
+    final p = Map<String, dynamic>.from(myPublic());
+    if (p['ghost'] == true) return; // hidden owner publishes nothing new
+    final key = p.toString();
+    if (key == _pubLast) return;
+    try {
+      await Cloud.db.collection('pub').doc(Me.shownId).set({...p, 'at': FieldValue.serverTimestamp()});
+      _pubLast = key;
+    } catch (_) {}
+  }
+  Future<void> cpEnds() async {
+    // a CP partner used a Separation card: the CP ends on my side too
+    if (Cloud.user == null || Me.cps.isEmpty) return;
+    try {
+      final q = await Cloud.db.collection('cpend').where('to', isEqualTo: Me.name).limit(10).get();
+      var changed = false;
+      for (final d in q.docs) {
+        final from = (d.data()['from'] ?? '').toString();
+        if (Me.cps.remove(from) != null) changed = true;
+        await d.reference.delete().catchError((_) {});
+      }
+      if (changed) await Me.save();
+    } catch (_) {}
+  }
+  Future.delayed(const Duration(seconds: 4), () {
+    push();
+    cpEnds();
+  });
+  _pubTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+    push();
+    cpEnds();
+  });
+}
+
+/// Newest public card of [d]'s person merged over [d] (falls back to [d] when offline).
+Future<Map<String, dynamic>> freshPublic(Map<String, dynamic> d) async {
+  final id = (d['sid'] ?? '').toString();
+  if (id.isEmpty) return d;
+  if (id == Me.shownId) return {...d, ...myPublic()};
+  try {
+    final s = await Cloud.db.collection('pub').doc(id).get().timeout(const Duration(milliseconds: 1800));
+    final p = s.data();
+    if (p != null) {
+      p.remove('at');
+      _pubCache[id] = p;
+    }
+  } catch (_) {}
+  final p = _pubCache[id];
+  if (p == null) return d;
+  return {...d, ...p, if ((p['pic'] ?? '').toString().isEmpty && (d['pic'] ?? '').toString().isNotEmpty) 'pic': d['pic']};
+}
+
+/// Opens the small card with the person's newest VIP / SVIP / badges.
+Future<void> showUserCard(BuildContext context, Map<String, dynamic> d,
+    {VoidCallback? onGift, List<Widget> extra = const []}) async {
+  final f = await freshPublic(d);
+  if (!context.mounted) return;
+  _showUserCard(context, f, onGift: onGift, extra: extra);
+}
+
+void _showUserCard(BuildContext context, Map<String, dynamic> d,
+    {VoidCallback? onGift, List<Widget> extra = const []}) {
+  final id = (d['sid'] ?? '').toString();
+  final name = (d['name'] ?? '').toString();
+  final roles = rolesOf(d);
+  final wl = ii(d['wl'], 1);
+  final cl = ii(d['cl'], 1);
+  // the ID is copied only when you tap the ID itself (not on every tap on a user)
+  // 1st tap on a user = this small card; 2nd tap (picture, name or a double tap) = full profile
+  void openFull(BuildContext c) {
+    Navigator.pop(c);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: d)));
+  }
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (c) => SafeArea(
+      child: GestureDetector(
+      onDoubleTap: () => openFull(c),
+      child: Container(
+        margin: const EdgeInsets.all(10),
+        child: _creatureBehind(d, vipCardBg(d, Glossy(
+          colors: _cardCreature(d) == null
+              ? [Skin.s.grad.first, Skin.s.card]
+              : [Skin.s.grad.first.withValues(alpha: 0.62), Skin.s.card.withValues(alpha: 0.72)],
+          border: Skin.s.accent.withValues(alpha: 0.5),
+          padding: const EdgeInsets.all(14),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // special ID / owner: the moving crown-and-wings header with the picture in its ring
+            if (isSpecialId(d))
+              GestureDetector(
+                onTap: () => openFull(c),
+                child: SizedBox(
+                  width: 300,
+                  height: 166,
+                  child: Stack(children: [
+                    Positioned(
+                      left: 150 - 39,
+                      top: 166 * 0.618 - 39,
+                      child: Avatar(id == '143' ? 'SHUT UP' : name, size: 78, ring: false, pic: (d['pic'] ?? '').toString()),
+                    ),
+                    Positioned.fill(
+                        child: IgnorePointer(
+                            child: Image.asset('assets/card_crown_wings.webp', fit: BoxFit.fill, gaplessPlayback: true))),
+                  ]),
+                ),
+              ),
+            Row(children: [
+              if (!isSpecialId(d)) GestureDetector(
+                onTap: () => openFull(c),
+                child: tierOf(d) > 0 || id == '143'
+                    // VIP / SVIP: their moving crown frame, floating up and down, picture inside
+                    ? FloatBob(
+                        child: HoleFrame(
+                          frame: id == '143' || tierOf(d) > 10
+                              ? 'frame_pulse_svip${id == '143' ? 8 : (tierOf(d) - 10).clamp(1, 8)}'
+                              : 'frame_pulse_vipx${tierOf(d).clamp(1, 8)}',
+                          size: 104,
+                          bigPhoto: true,
+                          child: (dd) => Avatar(name, size: dd, pic: (d['pic'] ?? '').toString()),
+                        ),
+                      )
+                    : PulseRing(on: false, size: 62, color: Skin.s.accent, child: Avatar(name, size: 62)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  GestureDetector(
+                    onTap: () => openFull(c),
+                    child: ShinyName(id == '143' ? 'SHUT UP' : name,
+                        tier: id == '143' ? 18 : tierOf(d), size: 20, special: isSpecialId(d)),
+                  ),
+                  GestureDetector(
+                    onTap: () => copyId(c, id),
+                    child: Row(children: [
+                      (id == '143' || isSpecialId(d)) // special ID only for those who take one, not for VIP
+                          ? VipIdPill(id, tier: id == '143' ? 8 : (ii(d['sv']) > 0 ? ii(d['sv']) : ii(d['vip'])), special: isSpecialId(d))
+                          : ShinyId(id, level: wl, size: 14),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.copy_rounded, size: 14, color: kSub),
+                      const SizedBox(width: 6),
+                      if (id.isNotEmpty) const Text('copied', style: TextStyle(fontSize: 11, color: kSub)),
+                    ]),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 4, runSpacing: 4, children: [
+                    for (final r in sortRoles(roles)) roleTag(r),
+                    if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
+                    if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
+                    lvBadge(wl),
+                    lvBadge(cl, charm: true),
+                  ]),
+                  const SizedBox(height: 4),
+                  idLevelMedal(wl, size: 34),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            if (id != Me.shownId) ...[
+              CardFollow(id: id, name: name),
+              const SizedBox(height: 8),
+            ],
+            Row(children: [
+              _btn(c, Icons.card_giftcard_rounded, 'Gift', onGift ?? () => toast(c, 'Open a room or live to send gifts')),
+              _btn(c, Icons.chat_bubble_rounded, 'Message', () {
+                Navigator.pop(c);
+                openDm(context, id: id, name: id == '143' ? 'SHUT UP' : name, pic: (d['pic'] ?? '').toString());
+              }),
+              _btn(c, Icons.badge_rounded, 'Full profile', () {
+                Navigator.pop(c);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: d)));
+              }),
+              if (id.isNotEmpty && id != Me.shownId)
+                _btn(c, Icons.block_rounded, isBlocked(id) ? 'Unblock' : 'Block', () async {
+                  Navigator.pop(c);
+                  if (isBlocked(id)) {
+                    await unblockUser(id);
+                    if (context.mounted) toast(context, '$name unblocked');
+                  } else {
+                    await blockUser(id, name);
+                    if (context.mounted) toast(context, '$name blocked - you will not see their messages');
+                  }
+                }),
+            ]),
+            // owner / resellers: send coins straight from this card (no panel to open)
+            if (id.isNotEmpty && id != Me.shownId && (Me.isOwner || can('resell')))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE0A100)),
+                    icon: const Icon(Icons.monetization_on_rounded, color: Colors.black),
+                    label: Text(Me.isOwner ? 'Send coins to $name' : 'Send coins (reseller)',
+                        style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                    onPressed: () => _sendCoinsFromCard(context, id, name),
+                  ),
+                ),
+              ),
+            ...extra,
+          ]),
+        ))),
+      ),
+      ),
+    ),
+  );
+}
+
+/// Follow / Follow back / Friends + Add friend, on the small card.
+class CardFollow extends StatefulWidget {
+  final String id;
+  final String name;
+  const CardFollow({super.key, required this.id, required this.name});
+  @override
+  State<CardFollow> createState() => _CardFollowState();
+}
+
+class _CardFollowState extends State<CardFollow> {
+  @override
+  Widget build(BuildContext context) => FollowButton(data: {'sid': widget.id, 'name': widget.name});
+}
+
+Widget _btn(BuildContext c, IconData i, String t, VoidCallback f) => Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: f,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(children: [
+            Icon(i, color: Skin.s.accent),
+            const SizedBox(height: 3),
+            Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    );
+
+/// Second step: the full profile of someone (AYOME style): banner header,
+/// big photo, name + ID, badges in order, then follow stats, levels, gift wall.
+class FullProfilePage extends StatelessWidget {
+  final Map<String, dynamic> data;
+  const FullProfilePage({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+        future: freshPublic(data),
+        initialData: data,
+        builder: (_, s) => YumiProfile(key: ValueKey(s.connectionState), data: s.data ?? data),
+      );
+
+  Widget oldBuild(BuildContext context) {
+    final d = data;
+    final id = (d['sid'] ?? '').toString();
+    final name = (d['name'] ?? '').toString();
+    final wl = ii(d['wl'], 1);
+    final cl = ii(d['cl'], 1);
+    final sv = ii(d['sv']);
+    final vip = ii(d['vip']);
+    final mine = id == Me.shownId;
+    final owner = id == '143';
+    final pretty = owner || (mine && Me.prettyId.isNotEmpty);
+    final roles = sortRoles(rolesOf(d));
+    final medal = wl >= 50 ? 'id_level_high' : (wl >= 20 ? 'id_level_mid' : 'id_level_low');
+    final plate = nameplateFor(vip, sv, owner: owner);
+    return Scaffold(
+      backgroundColor: Skin.s.bg,
+      body: ListView(padding: EdgeInsets.zero, children: [
+        // banner header with the big photo on its edge
+        SizedBox(
+          height: 300,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              bottom: 70,
+              child: Shine(
+                every: const Duration(milliseconds: 3200),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: sv > 0
+                          ? const [Color(0xFFFF4FA3), Color(0xFF7B1FA2), Color(0xFF1A0B2E)]
+                          : (vip > 0
+                              ? [vipColors(vip).first, vipColors(vip).last, const Color(0xFF120E1C)]
+                              : [Skin.s.accent, Skin.s.grad.first, Skin.s.bg]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Row(children: [
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_ios_new_rounded)),
+                const Spacer(),
+                IconButton(onPressed: () => copyId(context, id), icon: const Icon(Icons.share_rounded)),
+              ]),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Center(
+                child: mine
+                    ? MyAvatar(key: ValueKey(Me.photo + Me.frame), size: 140)
+                    : PulseRing(on: tierOf(d) > 0, size: 128, color: Skin.s.accent, child: Avatar(name, size: 128)),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        Center(child: nameLine({...d, 'roles': const []}, size: 22)),
+        const SizedBox(height: 4),
+        Center(
+          child: GestureDetector(
+            onTap: () => copyId(context, id),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: pretty ? goldGrad : null,
+                color: pretty ? null : Colors.white10,
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (pretty) const Icon(Icons.diamond_rounded, size: 14, color: Colors.black),
+                pretty
+                    ? Text(' ID $id ', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.black))
+                    : ShinyId(id, level: owner ? 99 : wl, size: 15),
+                Icon(Icons.copy_rounded, size: 13, color: pretty ? Colors.black : kSub),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // badges in order: special ID, SVIP, VIP, levels, family, then staff roles
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
+              if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
+              tapBig(context, medal, idLevelMedal(wl, size: 30 + (wl / 10).clamp(0, 10).toDouble()), title: 'Level $wl'),
+              lvBadge(wl),
+              lvBadge(cl, charm: true),
+              if (mine && Me.family.isNotEmpty)
+                tapBig(context, 'nameplate_leader', familyBadge(Me.family, height: 32, lv: myFamLevel()), title: 'Family Leader'),
+              for (final r in roles) shinyRoleBadge(r),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            // nameplate only once someone has VIP / SVIP5+ (or is the owner), always with the name inside
+            if (vip > 0 || sv >= 5 || owner)
+              tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, owner ? 'SHUT UP' : name))),
+            if (owner) tapBig(context, 'bd_owner', crest('bd_owner', size: 42), title: 'Owner'),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Center(
+          child: Wrap(spacing: 2, children: [
+            for (final m in kMedals)
+              tapBig(
+                context,
+                m[0] as String,
+                Opacity(
+                  opacity: (owner || wl >= (m[1] as int)) ? 1 : 0.25,
+                  child: SizedBox(width: 40, height: 40, child: SvgaView(m[0] as String)),
+                ),
+                title: 'Unlocks at Lv${m[1]}',
+              ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: FollowRow(id: id, name: name),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: Row(children: [
+            Expanded(
+                child: Glossy(
+                    colors: const [Color(0xFF2563EB), Color(0xFF1E3A8A)],
+                    child: Column(children: [
+                      const Text('Wealth', style: TextStyle(color: Colors.white70)),
+                      Text('Lv $wl', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                    ]))),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Glossy(
+                    colors: const [Color(0xFFD6336C), Color(0xFF831843)],
+                    child: Column(children: [
+                      const Text('Charm', style: TextStyle(color: Colors.white70)),
+                      Text('Lv $cl', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                    ]))),
+          ]),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
+          child: Text('Gift wall', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: GiftWall(id: id, mine: mine),
+        ),
+      ]),
+    );
+  }
+}
+
+
+// ------------------------------------------------------------------ follow / follow back + gift wall
+
+class FollowRow extends StatefulWidget {
+  final String id;
+  final String name;
+  const FollowRow({super.key, required this.id, required this.name});
+  @override
+  State<FollowRow> createState() => _FollowRowState();
+}
+
+class _FollowRowState extends State<FollowRow> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.id != Me.shownId) Follow.visit({'sid': widget.id, 'name': widget.name}); // counts as a visitor
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = widget.id == Me.shownId;
+    return Column(children: [
+      FollowCounts(id: widget.id, color: kText, showFriends: false),
+      if (!mine) ...[
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: FollowButton(data: {'sid': widget.id, 'name': widget.name})),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => openDm(context, id: widget.id, name: widget.name),
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: kCard2),
+                child: const Text('Message', style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
+        ]),
+      ],
+    ]);
+  }
+}
+
+class GiftWall extends StatelessWidget {
+  final String id;
+  final bool mine;
+  const GiftWall({super.key, required this.id, required this.mine});
+
+  @override
+  Widget build(BuildContext context) {
+    final seed = id.hashCode.abs();
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 0.8,
+      children: [
+        for (var i = 0; i < kGifts.length; i++)
+          Container(
+            decoration: BoxDecoration(color: kCard2, borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.all(4),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              pic(kGifts[i].path, 40),
+              const SizedBox(height: 2),
+              Text(kGifts[i].name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10)),
+              Text('x${mine ? 0 : (seed >> (i % 16)) % 30}',
+                  style: const TextStyle(fontSize: 11, color: kGold, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+      ],
+    );
+  }
+}
+
+
+// ------------------------------------------------------------------ my block list (people I blocked)
+/// id -> name
+final Map<String, String> blockedUsers = {};
+bool _blockLoaded = false;
+
+Future<void> loadBlocked() async {
+  if (_blockLoaded) return;
+  final p = await SharedPreferences.getInstance();
+  for (final x in p.getStringList('blocked') ?? const <String>[]) {
+    final i = x.indexOf('|');
+    if (i > 0) blockedUsers[x.substring(0, i)] = x.substring(i + 1);
+  }
+  _blockLoaded = true;
+}
+
+bool isBlocked(String id) => id.isNotEmpty && blockedUsers.containsKey(id);
+
+Future<void> _saveBlocked() async {
+  final p = await SharedPreferences.getInstance();
+  await p.setStringList('blocked', [for (final e in blockedUsers.entries) '${e.key}|${e.value}']);
+}
+
+Future<void> blockUser(String id, String name) async {
+  await loadBlocked();
+  blockedUsers[id] = name;
+  await _saveBlocked();
+}
+
+Future<void> unblockUser(String id) async {
+  await loadBlocked();
+  blockedUsers.remove(id);
+  await _saveBlocked();
+}
+
+class BlockListPage extends StatefulWidget {
+  const BlockListPage({super.key});
+  @override
+  State<BlockListPage> createState() => _BlockListPageState();
+}
+
+class _BlockListPageState extends State<BlockListPage> {
+  @override
+  void initState() {
+    super.initState();
+    loadBlocked().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Block list')),
+        body: blockedUsers.isEmpty
+            ? const Center(
+                child: Padding(
+                padding: EdgeInsets.all(30),
+                child: Text('No one is blocked.\nTap a person in a room and press Block.',
+                    textAlign: TextAlign.center, style: TextStyle(color: kSub)),
+              ))
+            : ListView(children: [
+                for (final e in blockedUsers.entries.toList())
+                  ListTile(
+                    leading: Avatar(e.value, size: 40),
+                    title: Text(e.value),
+                    subtitle: Text('ID ${e.key}', style: const TextStyle(color: kSub)),
+                    trailing: TextButton(
+                        onPressed: () async {
+                          await unblockUser(e.key);
+                          if (mounted) setState(() {});
+                        },
+                        child: const Text('Unblock')),
+                  ),
+              ]),
+      );
+}
+
+
+// ------------------------------------------------------------------ profile page in the Yumi style
+const _ykTeal = Color(0xFF13284A);
+const _ykCard = Color(0xFF1A3460);
+const _ykEdge = Color(0xFF5B86D6);
+const _ykGold = Color(0xFFE0B354);
+
+class YumiProfile extends StatefulWidget {
+  final Map<String, dynamic> data;
+  const YumiProfile({super.key, required this.data});
+  @override
+  State<YumiProfile> createState() => _YumiProfileState();
+}
+
+class _YumiProfileState extends State<YumiProfile> {
+  int tab = 0;
+
+  Widget _section(String title, Widget child, {Widget? right}) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+        decoration: BoxDecoration(
+          color: _ykCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _ykEdge.withValues(alpha: 0.6)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text('( $title )', style: const TextStyle(fontFamily: 'serif', fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8))),
+            const Spacer(),
+            if (right != null) right,
+          ]),
+          const SizedBox(height: 10),
+          child,
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.data;
+    final id = (d['sid'] ?? '').toString();
+    final name = (d['name'] ?? '').toString();
+    final wl = ii(d['wl'], 1);
+    final cl = ii(d['cl'], 1);
+    final mine = id == Me.shownId;
+    final owner = id == '143';
+    final sv = owner ? 8 : ii(d['sv']);
+    final vip = owner ? 8 : ii(d['vip']);
+    final special = owner || (mine && Me.prettyId.isNotEmpty);
+    final roles = sortRoles(rolesOf(d));
+    final fam = (d['fam'] ?? '').toString();
+    final cp = (d['cp'] ?? '').toString();
+    final plate = nameplateFor(vip, sv, owner: owner);
+    final myPlate = mine ? platePic(Me.plate) : (d['np'] ?? '').toString();
+    final w = MediaQuery.of(context).size.width;
+    return Scaffold(
+      backgroundColor: _ykTeal,
+      body: ListView(padding: EdgeInsets.zero, children: [
+        // cover: big blurred colour photo area, the picture in a frame on the left, SVIP crest on the right
+        SizedBox(
+          height: 330,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              bottom: 60,
+              child: Shine(
+                every: const Duration(milliseconds: 3600),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+                      sv > 0 ? svipFrameColors(sv).first : const Color(0xFF3A5FA8),
+                      const Color(0xFF1B3366),
+                      _ykTeal,
+                    ]),
+                  ),
+                  child: mine && Me.cover.isNotEmpty
+                      ? Image.file(File(Me.cover), fit: BoxFit.cover, width: double.infinity, gaplessPlayback: true)
+                      : Opacity(opacity: 0.25, child: Center(child: Avatar(name, size: w * 0.7, ring: false))),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Row(children: [
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white)),
+                const Spacer(),
+                // my own profile: pencil to change the background picture
+                if (mine)
+                  IconButton(
+                    tooltip: 'Change background',
+                    onPressed: () => picOptions(context, cover: true, done: () {
+                      if (mounted) setState(() {});
+                    }),
+                    icon: const CircleAvatar(
+                        radius: 16, backgroundColor: Colors.black54, child: Icon(Icons.edit_rounded, size: 18, color: Colors.white)),
+                  ),
+                IconButton(onPressed: () => copyId(context, id), icon: const Icon(Icons.share_rounded, color: Colors.white)),
+              ]),
+            ),
+            // gold border line with a jewel in the middle
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 60,
+              child: Container(height: 4, decoration: const BoxDecoration(gradient: LinearGradient(colors: [_ykGold, Color(0xFF3A5FA8), _ykGold]))),
+            ),
+            Positioned(
+              left: w / 2 - 18,
+              bottom: 44,
+              child: Transform.rotate(
+                angle: 0.785,
+                child: Container(width: 32, height: 32, decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF7CFFB0), Color(0xFF0E8C5A)]),
+                    border: Border.all(color: _ykGold, width: 2),
+                    boxShadow: const [BoxShadow(color: Color(0x887CFFB0), blurRadius: 14)])),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              bottom: 0,
+              child: Column(children: [
+                mine
+                    // pencil on my picture to change it
+                    ? GestureDetector(
+                        onTap: () => picOptions(context, cover: false, done: () {
+                          if (mounted) setState(() {});
+                        }),
+                        child: Stack(clipBehavior: Clip.none, children: [
+                          MyAvatar(key: ValueKey(Me.photo + Me.frame), size: 118),
+                          const Positioned(
+                            right: 4,
+                            bottom: 4,
+                            child: CircleAvatar(
+                                radius: 15,
+                                backgroundColor: Color(0xFFF5C04A),
+                                child: Icon(Icons.edit_rounded, size: 17, color: Colors.black)),
+                          ),
+                        ]),
+                      )
+                    : (sv > 0
+                        ? AnimFrame(size: 118, colors: svipFrameColors(sv), child: Avatar(name, size: 96, ring: false))
+                        : Avatar(name, size: 110)),
+                if (fam.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      gradient: const LinearGradient(colors: [Color(0xFF4A2A6A), Color(0xFF241238)]),
+                      border: Border.all(color: _ykGold),
+                    ),
+                    child: const Text('FAMILY ELITE', style: TextStyle(fontFamily: 'serif', fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFFFFE08A))),
+                  ),
+              ]),
+            ),
+            if (sv > 0)
+              Positioned(
+                right: 6,
+                bottom: 0,
+                child: tapBig(context, 'badge_svip$sv',
+                    SizedBox(width: 130, height: 110, child: SvgaView('badge_svip$sv', placeholder: pic('assets/frame_svip$sv.png', 100))),
+                    title: 'SVIP$sv'),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: ShinyName(owner ? 'SHUT UP' : name, tier: sv > 0 ? 10 + sv : vip, size: 24)),
+            ]),
+            const SizedBox(height: 4),
+            GestureDetector(
+              onTap: () => copyId(context, id),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                SpecialIdPill(id, special: special, level: owner ? 99 : wl),
+                const SizedBox(width: 6),
+                const Icon(Icons.copy_rounded, size: 16, color: Colors.white54),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            // badges: SVIP, VIP, levels, special, roles
+            Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
+              if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
+              levelPill(wl),
+              levelPill(cl, charm: true),
+              if (cp.contains('|')) cpTag(cp.split('|').first, cp.split('|').last),
+              for (final r in roles) shinyRoleBadge(r),
+            ]),
+          ]),
+        ),
+        // Following / Follower / Send / Receive
+        Container(
+          margin: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: _ykCard,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: _ykEdge.withValues(alpha: 0.6)),
+          ),
+          child: Row(children: [
+            for (final p in [
+              ['Following', fmt(ii(d['fol']))],
+              ['Follower', fmt(ii(d['fans']))],
+              ['Send', fmt(ii(d['sent']))],
+              ['Receive', fmt(ii(d['recv']))],
+            ])
+              Expanded(
+                child: Column(children: [
+                  Text(p[0], style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(p[1], style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                ]),
+              ),
+          ]),
+        ),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: FollowRow(id: id, name: name)),
+        // nameplates
+        if (vip > 0 || sv >= 5 || owner || fam.isNotEmpty || myPlate.isNotEmpty || wl >= 10 || cl >= 10)
+          _section(
+              'Nameplate',
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                // only ONE nameplate (the one worn): bought plate > VIP/SVIP plate > wealth level > charm level
+                if (myPlate.isNotEmpty)
+                  namePlate(myPlate, owner ? 'SHUT UP' : name, height: 46)
+                else if (vip > 0 || sv >= 5 || owner)
+                  tapBig(context, plate, SizedBox(width: 150, height: 50, child: plateWithName(plate, owner ? 'SHUT UP' : name)))
+                else if (wl >= 10)
+                  levelPlate(wl, name, height: 50)
+                else if (cl >= 10)
+                  levelPlate(cl, name, charm: true, height: 50),
+                if (fam.isNotEmpty)
+                  tapBig(context, 'nameplate_leader', familyBadge(fam, height: 40, lv: ii(d['flv'], 1)), title: 'Family'),
+              ])),
+        // badge gallery (medals): lit when reached, grey until then; tap to play
+        _section(
+            'Badges',
+            Wrap(spacing: 8, runSpacing: 10, children: [
+              if (owner) tapBig(context, 'bd_owner', crest('bd_owner', size: 58), title: 'Owner'),
+              for (final m in kMedals)
+                tapBig(
+                  context,
+                  m[0] as String,
+                  Opacity(
+                    opacity: (owner || wl >= (m[1] as int)) ? 1 : 0.28,
+                    child: SizedBox(width: 58, height: 58, child: SvgaView(m[0] as String)),
+                  ),
+                  title: 'Unlocks at Lv${m[1]}',
+                ),
+            ])),
+        // tabs
+        Container(
+          margin: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: const Color(0xFF0E1C38), borderRadius: BorderRadius.circular(26)),
+          child: Row(children: [
+            for (final t in const ['Relationship', 'Honor', 'Gifts'])
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => tab = const ['Relationship', 'Honor', 'Gifts'].indexOf(t)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      color: tab == const ['Relationship', 'Honor', 'Gifts'].indexOf(t) ? _ykCard : Colors.transparent,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(t,
+                        style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: tab == const ['Relationship', 'Honor', 'Gifts'].indexOf(t) ? const Color(0xFFFFE9A8) : Colors.white54)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        if (tab == 0) ...[
+          _section(
+              'CP',
+              Container(
+                height: 110,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: const LinearGradient(colors: [Color(0xFFFF7EB6), Color(0xFFB04CFF)]),
+                  border: Border.all(color: _ykGold, width: 2),
+                ),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                  Avatar(name, size: 64),
+                  const Icon(Icons.favorite_rounded, color: Colors.white, size: 44, shadows: [Shadow(color: Colors.pinkAccent, blurRadius: 16)]),
+                  cp.contains('|')
+                      ? Avatar(cp.split('|').first, size: 64)
+                      : const CircleAvatar(radius: 32, backgroundColor: Colors.white24, child: Text('?', style: TextStyle(fontSize: 28, color: Colors.white))),
+                ]),
+              ),
+              right: const Text('CP Space >', style: TextStyle(color: Color(0xFFFFE9A8)))),
+          _section(
+              'Family',
+              fam.isEmpty
+                  ? const Text('Not in a family yet', style: TextStyle(color: Colors.white54))
+                  : Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: const LinearGradient(colors: [Color(0xFF1E6B4E), Color(0xFF0F3E2E)]),
+                        border: Border.all(color: _ykGold),
+                      ),
+                      child: Row(children: [
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: _ykGold, width: 2)),
+                          child: Avatar(fam, size: 56, ring: false),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(fam, style: const TextStyle(fontFamily: 'serif', fontStyle: FontStyle.italic, fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+                            const SizedBox(height: 4),
+                            familyBadge(fam, height: 30, lv: ii(d['flv'], 1)),
+                          ]),
+                        ),
+                      ]),
+                    )),
+        ],
+        if (tab == 1)
+          _section(
+              'Levels',
+              Row(children: [
+                Expanded(child: Column(children: [const Text('Wealth', style: TextStyle(color: Colors.white70)), const SizedBox(height: 6), levelPill(wl), const SizedBox(height: 6), idLevelMedal(wl, size: 60)])),
+                Expanded(child: Column(children: [const Text('Charm', style: TextStyle(color: Colors.white70)), const SizedBox(height: 6), levelPill(cl, charm: true), const SizedBox(height: 6), idLevelMedal(cl, size: 60)])),
+              ])),
+        if (tab == 2) Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: GiftWall(id: id, mine: mine)),
+        const SizedBox(height: 30),
+      ]),
+    );
+  }
+}
+
+
+/// SVIP / VIP ID like the big apps: a gold "ID" crest and a red number with a light sweeping
+/// across it; the glow gets stronger with the tier.
+class VipIdPill extends StatefulWidget {
+  final String id;
+  final int tier;
+  final bool special;
+  const VipIdPill(this.id, {super.key, required this.tier, this.special = false});
+  @override
+  State<VipIdPill> createState() => _VipIdPillState();
+}
+
+class _VipIdPillState extends State<VipIdPill> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = (widget.tier.clamp(1, 8)) / 8;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, __) {
+        final t = a.value;
+        final sweep = (Rect r) => LinearGradient(
+              begin: Alignment(-2.5 + t * 5, -0.3),
+              end: Alignment(-1.6 + t * 5, 0.3),
+              colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.95), Colors.white.withValues(alpha: 0)],
+            ).createShader(r);
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          // gold crest with "ID"
+          Container(
+            width: 26,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFF1A8), Color(0xFFE0A820), Color(0xFF9A6200), Color(0xFFFFD75A)]),
+              border: Border.all(color: const Color(0xFF7A4A00), width: 1),
+              boxShadow: [BoxShadow(color: const Color(0xFFFFC23A).withValues(alpha: 0.3 + 0.5 * g), blurRadius: 6 + 8 * g)],
+            ),
+            child: ShaderMask(
+              blendMode: BlendMode.srcATop,
+              shaderCallback: sweep,
+              child: const Text('ID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Color(0xFFB31010))),
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(left: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              gradient: LinearGradient(colors: [const Color(0xFFFFE8A0).withValues(alpha: 0.0), const Color(0xFFFFE8A0).withValues(alpha: 0.35 * g), const Color(0xFFFFE8A0).withValues(alpha: 0.0)]),
+            ),
+            child: ShaderMask(
+              blendMode: BlendMode.srcATop,
+              shaderCallback: sweep,
+              // unique ID number in many moving colours
+              child: ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (r) => widget.special
+                    ? idRainbow(r, t)
+                    : const LinearGradient(colors: [Color(0xFFE01818), Color(0xFFE01818)]).createShader(r),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < widget.id.length; i++)
+                    Transform.translate(
+                      offset: Offset(0, widget.id == '143' ? sin(t * 2 * pi - i * 0.7) * 2.2 : 0),
+                      child: Text(widget.id[i],
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.6,
+                              shadows: [Shadow(color: const Color(0xFFFFB000).withValues(alpha: 0.5 + 0.5 * g), blurRadius: 4 + 6 * g)])),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+
+/// Gently floats its child up and down (crown frames on the user card).
+class FloatBob extends StatefulWidget {
+  final Widget child;
+  const FloatBob({super.key, required this.child});
+  @override
+  State<FloatBob> createState() => _FloatBobState();
+}
+
+class _FloatBobState extends State<FloatBob> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, child) => Transform.translate(offset: Offset(0, sin(a.value * 2 * pi) * 4), child: child),
+        child: widget.child,
+      );
+}
+
+
+/// VIP1-8 (no special ID): the owner's moving "personal page" card behind the user card,
+/// with the picture in its round window at the top.
+/// moving creature behind a VIP / SVIP person's card: SVIP & owner dragon, VIP6-8 phoenix,
+/// VIP3-5 lion, VIP1-2 panther (his moving art), slowly floating
+String? _cardCreature(Map<String, dynamic> d) {
+  final t = (d['sid'] ?? '').toString() == '143' ? 18 : tierOf(d);
+  if (t > 10) return 'dragon';
+  if (t >= 6) return 'phoenix';
+  if (t >= 3) return 'lion';
+  if (t >= 1) return 'panther';
+  return null;
+}
+
+Widget _creatureBehind(Map<String, dynamic> d, Widget card) {
+  final c = _cardCreature(d);
+  if (c == null) return card;
+  return Stack(children: [
+    Positioned.fill(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          color: const Color(0xFF0E0A16),
+          child: FloatBob(
+            child: Opacity(
+              opacity: 0.55,
+              child: Image.asset('assets/box_$c.webp', fit: BoxFit.cover, gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => const SizedBox()),
+            ),
+          ),
+        ),
+      ),
+    ),
+    card,
+  ]);
+}
+
+Widget vipCardBg(Map<String, dynamic> d, Widget card) {
+  final vip = ii(d['vip']);
+  if (vip <= 0 || isSpecialId(d)) return card;
+  final name = (d['name'] ?? '').toString();
+  return LayoutBuilder(builder: (_, box) {
+    final w = box.maxWidth.isFinite ? box.maxWidth : 360.0;
+    final ih = w * 450 / 360; // picture height
+    final dia = w * 0.278;
+    final top = ih * 0.245 - dia / 2;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Stack(children: [
+        Positioned.fill(child: Container(color: const Color(0xFF0E0A16))),
+        Positioned(top: top, left: w / 2 - dia / 2, child: Avatar(name, size: dia, ring: false)),
+        Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: ih,
+            child: IgnorePointer(
+                child: Image.asset('assets/vipcard_${vip.clamp(1, 8)}.webp', fit: BoxFit.fill, gaplessPlayback: true))),
+        Padding(
+          padding: EdgeInsets.only(top: ih * 0.42),
+          child: card,
+        ),
+      ]),
+    );
+  });
+}
+
+
+/// Edit pencil: a small menu first (upload, camera, remove) - not straight into the gallery.
+void picOptions(BuildContext context, {required bool cover, required VoidCallback done}) {
+  Future<void> setCover(ImageSource src) async {
+    final x = await ImagePicker().pickImage(source: src, imageQuality: 88);
+    if (x == null) return;
+    if (!context.mounted) return;
+    final c = await cropPicture(context, await x.readAsBytes(), aspect: 16 / 10, outWidth: 1080);
+    if (c == null) return;
+    final path = await savePic(c, 'my_cover_${DateTime.now().millisecondsSinceEpoch}.png');
+    Me.cover = path.isNotEmpty ? path : x.path;
+    await Me.save();
+  }
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: const Color(0xFF16121F),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Text(cover ? 'Profile background' : 'Profile picture',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.upload_rounded, color: kGold),
+          title: Text(cover ? 'Upload background' : 'Upload picture'),
+          subtitle: cover ? null : const Text('GIF (moving picture) for VIP6, VIP7, VIP8'),
+          onTap: () async {
+            Navigator.pop(c);
+            cover ? await setCover(ImageSource.gallery) : await pickMyPhoto(context);
+            done();
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.photo_camera_rounded, color: kGold),
+          title: const Text('Take a photo'),
+          onTap: () async {
+            Navigator.pop(c);
+            cover ? await setCover(ImageSource.camera) : await pickMyPhoto(context, source: ImageSource.camera);
+            done();
+          },
+        ),
+        if (!cover)
+          ListTile(
+            leading: const Icon(Icons.filter_frames_rounded, color: kGold),
+            title: const Text('Frame: wear / remove'),
+            onTap: () async {
+              Navigator.pop(c);
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyFramePage()));
+              done();
+            },
+          ),
+        if (cover ? Me.cover.isNotEmpty : Me.photo.isNotEmpty)
+          ListTile(
+            leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+            title: const Text('Remove'),
+            onTap: () async {
+              Navigator.pop(c);
+              if (cover) {
+                Me.cover = '';
+              } else {
+                Me.photo = '';
+                Me.thumb = '';
+              }
+              await Me.save();
+              done();
+            },
+          ),
+        const SizedBox(height: 8),
+      ]),
+    ),
+  );
+}
+
+
+/// Owner (password saved on the phone) or a reseller (PIN) sends coins to this ID right from the card.
+Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) async {
+  final amt = TextEditingController();
+  final pin = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      backgroundColor: kCard,
+      title: Text('Coins for $name (ID $id)'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amt, keyboardType: TextInputType.number, autofocus: true, decoration: const InputDecoration(hintText: 'How many coins (minus = take back)')),
+        if (!Me.isOwner) TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'Your reseller PIN')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send')),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final n = int.tryParse(amt.text.trim()) ?? 0;
+  if (n == 0) return;
+  Map<String, dynamic> r;
+  if (Me.isOwner) {
+    final p = await SharedPreferences.getInstance();
+    final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
+    if (pass.isEmpty) {
+      if (context.mounted) toast(context, 'Open Owner Panel once and put your password');
+      return;
+    }
+    r = await Guard.post('/ban/gold', {'pass': pass, 'id': id, 'gold': n});
+  } else {
+    if (n < 0) {
+      if (context.mounted) toast(context, 'Only the owner can take coins back');
+      return;
+    }
+    r = await Guard.post('/ban/rsend', {'rid': Me.uid, 'pin': pin.text.trim(), 'to': id, 'gold': n, 'note': 'from card'});
+  }
+  if (context.mounted) {
+    toast(context, r['ok'] == true ? (n > 0 ? '${fmt(n)} coins sent to $name' : '${fmt(-n)} coins taken back') : 'Not sent: ${r['error'] ?? 'error'}');
+  }
+}

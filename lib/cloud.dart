@@ -1,0 +1,138 @@
+import 'flavor.dart';
+// Firebase: real login and a fixed 6-digit ID for every user.
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'state.dart';
+
+class Cloud {
+  static bool ready = false;
+  static String error = '';
+
+  static Future<void> init() async {
+    if (ready) return;
+    try {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: 'AIzaSyCeH-8ieLWai0EPxoS_K6TAjg3WWSUZ3Tc',
+          appId: '1:101628795280:android:a969a31af8dca0141dbb15',
+          messagingSenderId: '101628795280',
+          projectId: 'second-641ea',
+          storageBucket: 'second-641ea.firebasestorage.app',
+        ),
+      );
+      ready = true;
+    } catch (e) {
+      error = '$e';
+    }
+  }
+
+  static FirebaseAuth get auth => FirebaseAuth.instance;
+  /// Second and VIBE WORLD share one Firebase project but keep everything apart:
+  /// VIBE's top-level collections start with v_ (v_users, v_rooms ...).
+  static AppDb get db => const AppDb();
+  static User? get user => ready ? auth.currentUser : null;
+
+  /// A real account = Google or phone. Old quick (anonymous) accounts must log in again.
+  static bool get realAccount {
+    final u = ready ? auth.currentUser : null;
+    return u != null && !u.isAnonymous;
+  }
+
+  /// Log in with Google / phone. If this phone had an old quick account, link it so
+  /// its ID, coins and level stay; if that Google/phone already has an account, use that one.
+  static Future<void> signInWith(AuthCredential cred) async {
+    final u = auth.currentUser;
+    if (u != null && u.isAnonymous) {
+      try {
+        await u.linkWithCredential(cred);
+        return;
+      } on FirebaseAuthException catch (e) {
+        if (e.code != 'credential-already-in-use' && e.code != 'email-already-in-use' &&
+            e.code != 'provider-already-linked') rethrow;
+      }
+    }
+    await auth.signInWithCredential(cred);
+  }
+
+  /// Remember on the account that this login is the app owner (ID 143).
+  static Future<void> markOwner() async {
+    final u = auth.currentUser;
+    if (u == null) return;
+    try {
+      await db.collection('users').doc(u.uid).set({'owner': true}, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  /// Load my profile from the cloud, or make a new one with a fresh ID.
+  /// Returns false when the profile is new and has no name yet.
+  static Future<bool> loadOrCreate({String name = ''}) async {
+    final u = auth.currentUser!;
+    final ref = db.collection('users').doc(u.uid);
+    final snap = await ref.get();
+    if (snap.exists) {
+      final d = snap.data() ?? {};
+      Me.name = (d['name'] ?? Me.name).toString();
+      Me.uid = (d['shortId'] ?? Me.uid).toString();
+      Me.bio = (d['bio'] ?? Me.bio).toString();
+      // the owner stays the owner on every phone / reinstall (saved on the account, not only on the phone)
+      if (d['owner'] == true) Me.prettyId = '143';
+      await Me.save();
+      return true;
+    }
+    if (name.trim().length < 2) return false;
+    final id = await _claimId(u.uid);
+    await ref.set({
+      'name': name.trim(),
+      'shortId': id,
+      'phone': u.phoneNumber ?? '',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    Me.name = name.trim();
+    Me.uid = id;
+    await Me.save();
+    return true;
+  }
+
+  /// Takes a free 6-digit number. The rules let each number be taken only once.
+  static Future<String> _claimId(String authUid) async {
+    final r = Random.secure();
+    for (var i = 0; i < 15; i++) {
+      final id = (100000 + r.nextInt(900000)).toString();
+      try {
+        await db.collection('ids').doc(id).set({'uid': authUid});
+        return id;
+      } catch (_) {
+        // taken, try another number
+      }
+    }
+    throw Exception('Could not get an ID. Check internet and try again.');
+  }
+
+  static Future<void> saveProfile() async {
+    final u = user;
+    if (u == null) return;
+    try {
+      await db.collection('users').doc(u.uid).update({'name': Me.name, 'bio': Me.bio});
+    } catch (_) {}
+  }
+
+  static Future<void> signOut() async {
+    if (ready) await auth.signOut();
+  }
+}
+
+
+/// Firestore with each app's own collections (subcollections stay the same inside).
+class AppDb {
+  const AppDb();
+  /// which app's data: '' = Second, 'v_' = Mehfil (the Control app switches it)
+  static String prefix = kVibe ? 'v_' : '';
+  CollectionReference<Map<String, dynamic>> collection(String name) =>
+      FirebaseFirestore.instance.collection('$prefix$name');
+  Future<T> runTransaction<T>(TransactionHandler<T> h) => FirebaseFirestore.instance.runTransaction(h);
+  WriteBatch batch() => FirebaseFirestore.instance.batch();
+}

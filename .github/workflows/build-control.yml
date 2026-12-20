@@ -1,0 +1,71 @@
+name: Build Control
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project files
+        run: |
+          flutter create --org com.shutup --project-name control --platforms android .
+          rm -rf test
+          sed -i 's/android:label="control"/android:label="SHUT UP Control"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          f=$(ls android/app/build.gradle* | head -1)
+          sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/' "$f"
+          if [ "${f##*.}" = "kts" ]; then cat ci/app-extra.kts >> "$f"; fi
+          if [ -f android/build.gradle.kts ]; then
+            printf '\nsubprojects {\n    tasks.configureEach { if (name.startsWith("lintVital")) enabled = false }\n}\n' >> android/build.gradle.kts
+            cat ci/root-extra.kts >> android/build.gradle.kts
+          else
+            printf '\nsubprojects {\n    tasks.configureEach { if (it.name.startsWith("lintVital")) it.enabled = false }\n}\n' >> android/build.gradle
+          fi
+
+      - name: Owner name font (Cinzel Decorative, OFL)
+        run: |
+          curl -fsSL -o fonts/CinzelDecorative-Black.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/cinzeldecorative/CinzelDecorative-Black.ttf \
+            || cp fonts/Anton-Regular.ttf fonts/CinzelDecorative-Black.ttf
+          ls -la fonts
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Same signing key every build
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          mkdir -p ~/.android
+          # the signing key is kept encrypted; its password is the KS_PASS secret (Settings > Secrets > Actions)
+          openssl enc -d -aes-256-cbc -pbkdf2 -in keys/sign.enc -out ~/.android/debug.keystore -pass env:KS_PASS
+
+      - name: Build APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64 -t lib/control_main.dart --dart-define=BUILD=${{ github.run_number }} --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Control.apk
+          ls -la Control.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: control-${{ github.run_number }}
+          name: SHUT UP Control build ${{ github.run_number }}
+          files: Control.apk
+          make_latest: false

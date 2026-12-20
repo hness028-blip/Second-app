@@ -1,0 +1,519 @@
+import 'svga.dart' show SvgaView;
+import 'dart:math';
+// Owner-only area: unlocked with the owner password (checked by the second-ai server).
+// Inside: chat with Claude AI. Nobody else sees or can use it.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'cloud.dart';
+import 'guard.dart';
+import 'state.dart';
+import 'ui.dart';
+import 'ownerhub.dart' show OwnerHubPage;
+
+const kAiServer = 'https://second-ai.hness028.workers.dev';
+
+class Owner {
+  static String pass = '';
+  static int _taps = 0;
+
+  static Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    pass = p.getString('ownerPass') ?? '';
+  }
+
+  static Future<void> setPass(String v) async {
+    pass = v;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('ownerPass', v);
+  }
+
+  /// Hidden door: tap "About" 7 times.
+  static void tap(BuildContext context, VoidCallback normal) {
+    _taps++;
+    if (_taps >= 7) {
+      _taps = 0;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerPage()));
+    } else {
+      normal();
+    }
+  }
+
+  static Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) async {
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final req = await c.postUrl(Uri.parse('$kAiServer$path'));
+      req.headers.contentType = ContentType.json;
+      req.headers.set('User-Agent', 'Second-App');
+      req.write(jsonEncode(body));
+      final res = await req.close().timeout(const Duration(seconds: 90));
+      final txt = await res.transform(utf8.decoder).join();
+      try {
+        return jsonDecode(txt) as Map<String, dynamic>;
+      } catch (_) {
+        return {'error': 'HTTP ${res.statusCode}'};
+      }
+    } finally {
+      c.close();
+    }
+  }
+}
+
+class OwnerPage extends StatefulWidget {
+  const OwnerPage({super.key});
+  @override
+  State<OwnerPage> createState() => _OwnerPageState();
+}
+
+class _OwnerPageState extends State<OwnerPage> {
+  final passCtl = TextEditingController();
+  final msgCtl = TextEditingController();
+  final scroll = ScrollController();
+  final chat = <Map<String, String>>[];
+  bool open = false;
+  bool busy = false;
+  String note = '';
+
+  @override
+  void initState() {
+    super.initState();
+    Owner.load().then((_) {
+      if (Owner.pass.isNotEmpty) _check(Owner.pass);
+    });
+  }
+
+  Future<void> _check(String p) async {
+    setState(() {
+      busy = true;
+      note = 'Checking...';
+    });
+    try {
+      var r = await Owner.post('/owner', {'pass': p});
+      if (r['ok'] != true) {
+        // the second-ai server may not have /owner yet (HTTP 404): check the same
+        // password on the ShutUp server instead (one owner password for all apps)
+        try {
+          final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+          final req = await c.getUrl(Uri.parse('https://shutup.hness028.workers.dev/owner?pass=${Uri.encodeQueryComponent(p)}'));
+          req.headers.set('User-Agent', 'Second-App');
+          final res = await req.close();
+          final txt = (await res.transform(utf8.decoder).join()).trim();
+          c.close();
+          if (txt == 'ok') r = {'ok': true};
+        } catch (_) {}
+      }
+      if (r['ok'] == true) {
+        await Owner.setPass(p);
+        // the owner's ID is always 143, with OWNER / CEO / Official tags
+        Me.prettyId = '143';
+        await Me.save();
+        await Cloud.markOwner();
+        open = true;
+        note = '';
+      } else {
+        // keep the saved password (a bad network must not take away the owner's ID 143)
+        // (an 'HTTP 404' here only meant the second-ai server has no owner check; the real answer is the password)
+        note = 'Wrong password - use the ShutUp admin password';
+      }
+    } catch (e) {
+      note = 'Server: $e';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _send() async {
+    final t = msgCtl.text.trim();
+    if (t.isEmpty || busy) return;
+    msgCtl.clear();
+    setState(() {
+      chat.add({'role': 'user', 'content': t});
+      busy = true;
+    });
+    _down();
+    try {
+      final r = await Owner.post('/ai', {'pass': Owner.pass, 'messages': chat});
+      final text = (r['text'] ?? '').toString();
+      final err = (r['error'] ?? 'no answer').toString();
+      chat.add({
+        'role': 'assistant',
+        'content': text.isNotEmpty
+            ? text
+            : (err.contains('404') ? 'AI chat is not set up on the server yet. Owner Panel (shield icon above) works normally.' : 'Error: $err')
+      });
+    } catch (e) {
+      chat.add({'role': 'assistant', 'content': 'Error: $e'});
+    }
+    if (mounted) setState(() => busy = false);
+    _down();
+  }
+
+  void _down() => Future.delayed(const Duration(milliseconds: 120), () {
+        if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        title: Text(open ? 'Owner - Claude AI' : 'Owner'),
+        actions: [
+          if (open)
+            IconButton(
+              tooltip: 'Owner Panel: powers, VIP, blocks',
+              icon: const Icon(Icons.admin_panel_settings_rounded),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
+            ),
+          if (open)
+            IconButton(
+              tooltip: 'Roles',
+              icon: const Icon(Icons.badge_rounded),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RolesPage())),
+            ),
+          if (open)
+            IconButton(
+              tooltip: 'Lock',
+              icon: const Icon(Icons.lock_rounded),
+              onPressed: () async {
+                await Owner.setPass('');
+                if (context.mounted) Navigator.pop(context);
+              },
+            ),
+        ],
+      ),
+      body: Column(children: [
+        // moving gold-crown OWNER PANEL banner
+        const SizedBox(height: 150, child: SvgaView('owner_banner')),
+        Expanded(child: open ? _chat() : _lock()),
+      ]),
+    );
+  }
+
+  Widget _lock() => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(children: [
+          const Icon(Icons.admin_panel_settings_rounded, size: 70, color: kGold),
+          const SizedBox(height: 16),
+          TextField(
+            controller: passCtl,
+            obscureText: true,
+            style: const TextStyle(color: kText),
+            decoration: InputDecoration(
+              hintText: 'Owner password',
+              hintStyle: const TextStyle(color: kSub),
+              filled: true,
+              fillColor: kCard2,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (busy)
+            const CircularProgressIndicator(color: kGold)
+          else
+            GoldButton('Open', onTap: () => _check(passCtl.text.trim())),
+          const SizedBox(height: 12),
+          Text(note, style: const TextStyle(color: kSub)),
+        ]),
+      );
+
+  Widget _chat() => Column(children: [
+        Expanded(
+          child: ListView.builder(
+            controller: scroll,
+            padding: const EdgeInsets.all(12),
+            itemCount: chat.length + (busy ? 1 : 0),
+            itemBuilder: (_, i) {
+              if (i >= chat.length) {
+                return const Padding(
+                    padding: EdgeInsets.all(8), child: Text('Claude is typing...', style: TextStyle(color: kSub)));
+              }
+              final m = chat[i];
+              final me = m['role'] == 'user';
+              return Align(
+                alignment: me ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.all(12),
+                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+                  decoration: BoxDecoration(
+                    color: me ? const Color(0xFF6A3DE8) : kCard2,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: SelectableText(m['content'] ?? '', style: const TextStyle(color: kText)),
+                ),
+              );
+            },
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: msgCtl,
+                  minLines: 1,
+                  maxLines: 5,
+                  style: const TextStyle(color: kText),
+                  decoration: InputDecoration(
+                    hintText: 'Ask Claude...',
+                    hintStyle: const TextStyle(color: kSub),
+                    filled: true,
+                    fillColor: kCard2,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(onPressed: busy ? null : _send, icon: const Icon(Icons.send_rounded)),
+            ]),
+          ),
+        ),
+      ]);
+}
+
+
+/// Asks the server which role this phone's ID has, so the tag shows everywhere.
+Future<void> refreshMyRole() async {
+  try {
+    if (Me.isOwner) return;
+    final r = await Owner.post('/role', {'id': Me.shownId, 'sec': await staffSec()});
+    final role = (r['role'] ?? '').toString();
+    if (role != Me.role) {
+      Me.role = role;
+      await Me.save();
+    }
+  } catch (_) {}
+}
+
+const kStaffRoles = ['Super Admin', 'Manager', 'Admin', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host', 'CS', 'Official'];
+
+/// Who can give which role (the chain). Every grant waits for the owner's approval.
+const kChain = {
+  'Super Admin': ['Manager', 'Admin', 'CS', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host'],
+  'Manager': ['Reseller'],
+  'Reseller': ['Super BD'],
+  'Super BD': ['BD'],
+  'BD': ['Agency', 'Agent'],
+  'Agency': ['Host'],
+};
+
+/// A secret made once on this phone; proves to the server that requests come from this ID's phone.
+Future<String> staffSec() async {
+  final p = await SharedPreferences.getInstance();
+  var s = p.getString('staffSec') ?? '';
+  if (s.length < 16) {
+    final r = Random.secure();
+    s = List.generate(32, (_) => 'abcdefghijkmnpqrstuvwxyz23456789'[r.nextInt(32)]).join();
+    await p.setString('staffSec', s);
+  }
+  return s;
+}
+
+/// Staff page: give the next role in the chain to any ID (no limit), see your team.
+class MyTeamPage extends StatefulWidget {
+  const MyTeamPage({super.key});
+  @override
+  State<MyTeamPage> createState() => _MyTeamPageState();
+}
+
+class _MyTeamPageState extends State<MyTeamPage> {
+  final idCtl = TextEditingController();
+  List team = [], pending = [];
+  String note = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await Owner.post('/my_team', {'by': Me.shownId, 'sec': await staffSec()});
+      if (r['ok'] == true) {
+        team = (r['team'] as List?) ?? [];
+        pending = (r['pending'] as List?) ?? [];
+      } else {
+        note = (r['error'] ?? '').toString();
+      }
+    } catch (e) {
+      note = 'Server: $e';
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _give(String role) async {
+    final id = idCtl.text.trim();
+    if (id.isEmpty) {
+      setState(() => note = 'Write the user ID');
+      return;
+    }
+    try {
+      final r = await Owner.post('/request_role', {'by': Me.shownId, 'sec': await staffSec(), 'id': id, 'role': role});
+      note = r['ok'] == true ? 'ID $id -> $role: sent to the owner for approval' : (r['error'] ?? 'error').toString();
+    } catch (e) {
+      note = 'Server: $e';
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final can = kChain[Me.role] ?? const <String>[];
+    return Scaffold(
+      appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${Me.role})')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can give: ${can.join(', ')}  (no limit, owner approves)',
+            style: const TextStyle(color: kSub)),
+        const SizedBox(height: 10),
+        TextField(
+          controller: idCtl,
+          keyboardType: TextInputType.number,
+          style: const TextStyle(color: kText),
+          decoration: InputDecoration(
+            hintText: 'User ID',
+            hintStyle: const TextStyle(color: kSub),
+            filled: true,
+            fillColor: kCard2,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in can) ActionChip(label: Text('Give $r'), onPressed: () => _give(r)),
+        ]),
+        const SizedBox(height: 8),
+        Text(note, style: const TextStyle(color: kGold)),
+        const SizedBox(height: 14),
+        Text('Waiting for approval (${pending.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
+        for (final q in pending)
+          ListTile(dense: true, title: Text('ID ${q['id']}', style: const TextStyle(color: kText)),
+              trailing: Text('${q['role']}', style: const TextStyle(color: kSub))),
+        const SizedBox(height: 10),
+        Text('My team (${team.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
+        for (final x in team)
+          ListTile(dense: true, title: Text('ID ${x['id']}', style: const TextStyle(color: kText)),
+              trailing: Text('${x['role']}', style: const TextStyle(color: kGold))),
+      ]),
+    );
+  }
+}
+
+/// Owner gives roles (Super Admin, Admin, Reseller ...) to any ID.
+class RolesPage extends StatefulWidget {
+  const RolesPage({super.key});
+  @override
+  State<RolesPage> createState() => _RolesPageState();
+}
+
+class _RolesPageState extends State<RolesPage> {
+  final idCtl = TextEditingController();
+  List staff = [];
+  List reqs = [];
+  String note = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final q = await Owner.post('/requests', {'pass': Owner.pass});
+      if (q['ok'] == true) reqs = (q['requests'] as List?) ?? [];
+      final r = await Owner.post('/staff', {'pass': Owner.pass});
+      if (r['ok'] == true) {
+        staff = (r['staff'] as List?) ?? [];
+      } else {
+        note = (r['error'] ?? '').toString();
+      }
+    } catch (e) {
+      note = 'Server: $e';
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _set(String role) async {
+    final id = idCtl.text.trim();
+    if (id.isEmpty) {
+      setState(() => note = 'Enter a user ID');
+      return;
+    }
+    try {
+      final r = await Owner.post('/set_role', {'pass': Owner.pass, 'id': id, 'role': role});
+      note = r['ok'] == true ? 'ID $id is now ${role.isEmpty ? 'a normal user' : role}' : (r['error'] ?? 'error').toString();
+    } catch (e) {
+      note = 'Server: $e';
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(backgroundColor: Colors.transparent, title: const Text('Roles')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        TextField(
+          controller: idCtl,
+          keyboardType: TextInputType.number,
+          style: const TextStyle(color: kText),
+          decoration: InputDecoration(
+            hintText: 'User ID',
+            hintStyle: const TextStyle(color: kSub),
+            filled: true,
+            fillColor: kCard2,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in kStaffRoles)
+            ActionChip(label: Text(r), onPressed: () => _set(r)),
+          ActionChip(label: const Text('Remove role'), onPressed: () => _set('')),
+        ]),
+        const SizedBox(height: 10),
+        Text(note, style: const TextStyle(color: kGold)),
+        const SizedBox(height: 16),
+        Text('Approvals (${reqs.length})', style: const TextStyle(color: kText, fontSize: 16, fontWeight: FontWeight.w800)),
+        for (final q in reqs)
+          Card(
+            color: kCard2,
+            child: ListTile(
+              dense: true,
+              title: Text('${q['byRole']} ${q['by']} wants ID ${q['id']} as ${q['role']}',
+                  style: const TextStyle(color: kText)),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                    icon: const Icon(Icons.check_circle_rounded, color: Colors.greenAccent),
+                    onPressed: () async {
+                      await Owner.post('/approve', {'pass': Owner.pass, 'rid': q['rid'], 'ok': true});
+                      await _load();
+                    }),
+                IconButton(
+                    icon: const Icon(Icons.cancel_rounded, color: Colors.redAccent),
+                    onPressed: () async {
+                      await Owner.post('/approve', {'pass': Owner.pass, 'rid': q['rid'], 'ok': false});
+                      await _load();
+                    }),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 16),
+        const Text('Staff', style: TextStyle(color: kText, fontSize: 16, fontWeight: FontWeight.w800)),
+        for (final x in staff)
+          ListTile(
+            dense: true,
+            title: Text('ID ${x['id']}', style: const TextStyle(color: kText)),
+            trailing: Text('${x['role']}', style: const TextStyle(color: kGold)),
+            onTap: () => idCtl.text = '${x['id']}',
+          ),
+      ]),
+    );
+  }
+}

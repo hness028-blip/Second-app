@@ -1,0 +1,256 @@
+import 'flavor.dart';
+// Everything the app remembers about me (saved on the phone).
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+const int kDay = 86400;
+
+int nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+class Me {
+  static String _name = '';
+  // the app owner (ID 143) is always shown as SHUT UP everywhere: seats, chat, cards, rankings
+  static String get name => isOwner ? 'SHUT UP' : _name;
+  static set name(String v) => _name = v;
+  static String get realName => _name;
+  static String uid = '';
+  static String bio = '';
+  static int gold = 20000;
+  static int received = 0; // gifts I got (charm + diamonds)
+  static int sent = 0; // gold I spent (wealth)
+  static int recharged = 0; // gold I bought
+  static int bought = 0; // all gold ever bought from the owner / a reseller (never goes down) -> VIP level
+  static int diaUsed = 0;
+  static bool firstBonusUsed = false;
+  static bool demoWiped = false; // free test gold taken back once
+  static int svip = 0;
+  static int svipUntil = 0;
+  static int vip = 0;
+  static int vipUntil = 0;
+  static String prettyId = '';
+  static String car = '';
+  static String frame = '';
+  static String seat = '';
+  static String wave = '';
+  static String badge = ''; // bought official badge (key)
+  static String plate = ''; // bought nameplate (key)
+  static String bubble = ''; // chat bubble skin I use (bubbles.dart kBubbleSkins id)
+  static String thumb = ''; // small copy of my picture others see
+  static String photo = ''; // my picture (a GIF moves only for VIP6+ / SVIP6+)
+  static String cover = ''; // my profile background picture
+  static Map<String, int> bag = {}; // item -> expiry time (sec) or count for cards
+  static Map<String, String> cps = {}; // person -> cp type
+  static String family = '';
+  static String role = ''; // CS, Manager, Reseller, Agent, BD, Admin, Host (given by the owner)
+  static int roomGifts = 0; // gifts received in my room this week
+  static String roomWeek = '';
+  static List<int> roomClaimed = [];
+  static bool get isOwner => uid == '143' || prettyId == '143';
+  /// owner's invisible mode: no 'joined' message, no visitor mark, not counted as a viewer
+  static bool hideMe = false; // kept in its own key so nothing else can switch it off
+  static bool get hidden => isOwner && (hideMe || opts['hidden'] == true);
+  static bool get canGif => vipNow >= 6 || svipNow >= 6 || isOwner;
+  static Map<String, bool> opts = {'bgAudio': true, 'dmFriends': true, 'showLevels': true};
+
+  static int get diamonds => received - diaUsed < 0 ? 0 : received - diaUsed;
+  static String get shownId => prettyId.isNotEmpty ? prettyId : uid;
+  // the owner (ID 143) always has VIP8 and SVIP8, forever
+  static int get vipNow {
+    if (isOwner) return 8;
+    final given = (vip > 0 && vipUntil > nowSec()) ? vip : 0;
+    final paid = vipFromBought(bought);
+    return given > paid ? given : paid;
+  }
+
+  /// VIP by how much gold someone bought in total ($1 = 1,400 gold)
+  static const vipSteps = [14000 * kCoinX, 70000 * kCoinX, 140000 * kCoinX, 350000 * kCoinX, 700000 * kCoinX, 1400000 * kCoinX, 3500000 * kCoinX, 7000000 * kCoinX];
+  static int vipFromBought(int g) {
+    var v = 0;
+    for (var i = 0; i < vipSteps.length; i++) {
+      if (g >= vipSteps[i]) v = i + 1;
+    }
+    return v;
+  }
+
+  /// mic wave that comes free with each VIP level
+  static const vipWave = ['wave_peach', 'wave_gold', 'wave_purple', 'wave_bars_neon', 'wave_hearts', 'wave_flame', 'wave_rainbow', 'wave_galaxy'];
+  static int get svipNow => isOwner ? 8 : ((svip > 0 && svipUntil > nowSec()) ? svip : 0);
+
+  static bool owned(String key) {
+    final w = vipWave.indexOf(key);
+    if (w >= 0 && vipNow >= w + 1) return true; // VIP mic wave, yours while you have that VIP
+    return (bag[key] ?? 0) > nowSec();
+  }
+  static int daysLeft(String key) {
+    final v = bag[key] ?? 0;
+    if (v <= nowSec()) return 0;
+    return ((v - nowSec()) ~/ kDay) + 1;
+  }
+
+  static int cards(String key) {
+    final v = bag[key] ?? 0;
+    return v < 1000000000 ? v : 0;
+  }
+
+  static bool spend(int n) {
+    if (gold < n) return false;
+    gold -= n;
+    sent += n;
+    save();
+    return true;
+  }
+
+  static Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    name = p.getString('name') ?? '';
+    uid = p.getString('uid') ?? '';
+    hideMe = p.getBool('ownerHidden') ?? false;
+    final raw = p.getString('state');
+    if (raw == null) return;
+    try {
+      final d = jsonDecode(raw) as Map<String, dynamic>;
+      bio = d['bio'] ?? '';
+      gold = d['gold'] ?? 20000;
+      received = d['received'] ?? 0;
+      sent = d['sent'] ?? 0;
+      recharged = d['recharged'] ?? 0;
+      bought = d['bought'] ?? 0;
+      diaUsed = d['diaUsed'] ?? 0;
+      firstBonusUsed = d['firstBonusUsed'] ?? false;
+      demoWiped = d['demoWiped'] ?? false;
+      svip = d['svip'] ?? 0;
+      svipUntil = d['svipUntil'] ?? 0;
+      vip = d['vip'] ?? 0;
+      vipUntil = d['vipUntil'] ?? 0;
+      prettyId = d['prettyId'] ?? '';
+      car = d['car'] ?? '';
+      frame = d['frame'] ?? '';
+      seat = d['seat'] ?? '';
+      wave = d['wave'] ?? '';
+      badge = d['badge'] ?? '';
+      plate = d['plate'] ?? '';
+      bubble = d['bubble'] ?? '';
+      photo = d['photo'] ?? '';
+      thumb = d['thumb'] ?? '';
+      cover = d['cover'] ?? '';
+      family = d['family'] ?? '';
+      role = d['role'] ?? '';
+      roomGifts = d['roomGifts'] ?? 0;
+      roomWeek = d['roomWeek'] ?? '';
+      roomClaimed = List<int>.from((d['roomClaimed'] ?? []) as List);
+      bag = Map<String, int>.from((d['bag'] ?? {}) as Map);
+      cps = Map<String, String>.from((d['cps'] ?? {}) as Map);
+      opts = Map<String, bool>.from((d['opts'] ?? opts) as Map);
+      if (hideMe) opts['hidden'] = true;
+    } catch (_) {}
+    // the old Recharge page gave gold for free; take that free gold back once (not from the owner)
+    if (!demoWiped && !isOwner) {
+      if (recharged > 0) {
+        final free = recharged + (firstBonusUsed ? recharged ~/ 5 : 0);
+        gold = gold - free < 0 ? 0 : gold - free;
+        recharged = 0;
+        firstBonusUsed = false;
+      }
+      demoWiped = true;
+      save();
+    }
+    expireCheck();
+  }
+
+  static void expireCheck() {
+    if (car.isNotEmpty && !owned(car)) car = '';
+    if (frame.isNotEmpty && !owned(frame)) frame = '';
+    if (seat.isNotEmpty && !owned(seat)) seat = '';
+    if (wave.isNotEmpty && !owned(wave)) wave = '';
+    if (badge.isNotEmpty && !owned(badge)) badge = '';
+    if (plate.isNotEmpty && !owned(plate)) plate = '';
+  }
+
+  /// Week number: the room reward starts again every Monday.
+  static String thisWeek() {
+    final d = DateTime.now();
+    final monday = d.subtract(Duration(days: d.weekday - 1));
+    return '${monday.year}-${monday.month}-${monday.day}';
+  }
+
+  static void weekCheck() {
+    final w = thisWeek();
+    if (roomWeek != w) {
+      roomWeek = w;
+      roomGifts = 0;
+      roomClaimed = [];
+    }
+  }
+
+  static Future<void> save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('name', name);
+    await p.setString('uid', uid);
+    await p.setBool('ownerHidden', hideMe);
+    await p.setString(
+        'state',
+        jsonEncode({
+          'bio': bio,
+          'gold': gold,
+          'received': received,
+          'sent': sent,
+          'recharged': recharged,
+          'bought': bought,
+          'diaUsed': diaUsed,
+          'firstBonusUsed': firstBonusUsed,
+          'demoWiped': demoWiped,
+          'svip': svip,
+          'svipUntil': svipUntil,
+          'vip': vip,
+          'vipUntil': vipUntil,
+          'prettyId': prettyId,
+          'car': car,
+          'frame': frame,
+          'seat': seat,
+          'wave': wave,
+          'badge': badge,
+          'plate': plate,
+          'bubble': bubble,
+          'photo': photo,
+          'thumb': thumb,
+          'cover': cover,
+          'family': family,
+          'role': role,
+          'roomGifts': roomGifts,
+          'roomWeek': roomWeek,
+          'roomClaimed': roomClaimed,
+          'bag': bag,
+          'cps': cps,
+          'opts': opts,
+        }));
+  }
+
+  static Future<void> reset() async {
+    final p = await SharedPreferences.getInstance();
+    await p.clear();
+    name = '';
+    uid = '';
+    gold = 20000;
+    received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = 0;
+    firstBonusUsed = false;
+    prettyId = car = frame = seat = wave = family = bio = role = roomWeek = photo = thumb = cover = plate = bubble = '';
+    roomGifts = 0;
+    roomClaimed = [];
+    bag = {};
+    cps = {};
+  }
+}
+
+// Wealth / Charm level 1..100 from the amount
+int levelOf(int x0) {
+  final x = x0 ~/ kCoinX; // same levels for the same money in both apps
+  if (x <= 0) return 1;
+  var lv = 1;
+  while (lv < 100 && needFor(lv + 1) <= x) {
+    lv++;
+  }
+  return lv;
+}
+
+int needFor(int lv) => (lv - 1) * (lv - 1) * 1000;

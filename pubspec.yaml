@@ -1,0 +1,40 @@
+name: second
+description: Second - live video, audio rooms, gifts.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.2.3
+  firebase_core: any
+  firebase_auth: any
+  cloud_firestore: any
+  agora_rtc_engine: ^6.3.2
+  permission_handler: ^11.3.1
+  archive: ^3.6.1
+  image_picker: ^1.1.2
+  google_sign_in: ^6.2.2
+  url_launcher: ^6.3.0
+  file_picker: ^8.1.2
+  webview_flutter: ^4.10.0
+  webview_flutter_android: ^4.3.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/svga/
+  fonts:
+    - family: Anton
+      fonts:
+        - asset: fonts/Anton-Regular.ttf
+    - family: Royal
+      fonts:
+        - asset: fonts/CinzelDecorative-Black.ttf

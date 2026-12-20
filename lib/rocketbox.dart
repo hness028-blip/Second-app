@@ -1,0 +1,656 @@
+// Treasure boxes of the Treasure Rocket: one box per rocket. When the room's weekly gifts reach a rocket,
+// its box unlocks; everyone in the room can open it once a week (the lid flies open, light bursts out,
+// the prize pops up). Prizes are store items for some days, so no free gold leaks.
+import 'flavor.dart';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'state.dart';
+import 'ui.dart';
+
+// [item key, picture, name, days]
+const kBoxPrizes = [
+  [
+    ['xcar_ruby', 'fx_car_ruby_icon', 'Ruby Supercar', 1],
+    ['fr_emerald2', 'frame_emerald2', 'Emerald Crown frame', 1],
+  ],
+  [
+    ['xcar_sapphire', 'fx_car_sapphire_icon', 'Sapphire Supercar', 2],
+    ['fr_icephoenix', 'frame_icephoenix', 'Ice Phoenix frame', 2],
+  ],
+  [
+    ['xcar_gold', 'fx_car_gold_icon', 'Gold Supercar', 2],
+    ['fr_blackdragon', 'frame_blackdragon', 'Black Dragon frame', 2],
+  ],
+  [
+    ['xchariot_gold', 'fx_chariot_gold_icon', 'Royal Gold Chariot', 3],
+    ['fr_p_dragon', 'frame_p_dragon', 'Golden Dragon frame', 3],
+  ],
+  [
+    ['car_jet', 'ga_jet', 'Golden Private Jet', 3],
+    ['fr_whitecrown', 'frame_whitecrown', 'White-Gold Crown frame', 3],
+  ],
+];
+/// his moving gift boxes (lion, panther, phoenix, dragon) for rockets 2-5; rocket 1 keeps the drawn chest
+const _boxArt = ['panther', 'lion', 'panther', 'phoenix', 'dragon'];
+/// box 1 is the panther box turned blue, so every box is a 3D box
+const _boxHue = [-95.0, 0.0, 0.0, 0.0, 0.0];
+
+/// turn the colours of a picture by [deg] degrees (one 3D picture, many colours)
+Widget hueTint(Widget w, double deg) {
+  if (deg == 0) return w;
+  final a = deg * pi / 180;
+  final c = cos(a), sn = sin(a);
+  return ColorFiltered(
+    colorFilter: ColorFilter.matrix(<double>[
+      0.213 + c * 0.787 - sn * 0.213, 0.715 - c * 0.715 - sn * 0.715, 0.072 - c * 0.072 + sn * 0.928, 0, 0,
+      0.213 - c * 0.213 + sn * 0.143, 0.715 + c * 0.285 + sn * 0.140, 0.072 - c * 0.072 - sn * 0.283, 0, 0,
+      0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072, 0, 0,
+      0, 0, 0, 1, 0,
+    ]),
+    child: w,
+  );
+}
+
+/// colour turn of the gold 3D rocket for each rocket level: blue, green, red, purple, gold
+const kRocketHue = [175.0, 85.0, -40.0, -110.0, 0.0];
+
+/// The 3D rocket: his glossy gold rocket, floating, tilting, with a burning trail; recoloured per level
+class Rocket3D extends StatefulWidget {
+  final int level;
+  final double size;
+  final bool live;
+  const Rocket3D({super.key, required this.level, this.size = 200, this.live = true});
+  @override
+  State<Rocket3D> createState() => _Rocket3DState();
+}
+
+class _Rocket3DState extends State<Rocket3D> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size;
+    final pic = hueTint(Image.asset('assets/gift_rocket.png', width: s, height: s, fit: BoxFit.contain), kRocketHue[widget.level.clamp(0, 4)] + (kVibe ? -14 : 0));
+    if (!widget.live) return pic;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, child) {
+        final t = a.value * 2 * pi;
+        return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          // soft glow under it
+          Container(
+            width: s * 0.7,
+            height: s * 0.7,
+            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+              BoxShadow(color: const Color(0xFFFFC23A).withValues(alpha: 0.22 + 0.12 * sin(t * 2)), blurRadius: s * 0.3, spreadRadius: s * 0.02),
+            ]),
+          ),
+          Transform.translate(
+            offset: Offset(sin(t) * s * 0.02, -sin(t) * s * 0.05),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0015)
+                ..rotateY(sin(t) * 0.35)
+                ..rotateZ(sin(t * 0.5) * 0.05),
+              child: Transform.scale(scale: 1 + 0.03 * sin(t * 3), child: child),
+            ),
+          ),
+        ]);
+      },
+      child: pic,
+    );
+  }
+}
+
+/// A reward picture that is alive: floats, turns a little in 3D, glows and gets a passing shine
+class RewardShine extends StatefulWidget {
+  final Widget child;
+  final double size;
+  const RewardShine({super.key, required this.child, this.size = 44});
+  @override
+  State<RewardShine> createState() => _RewardShineState();
+}
+
+class _RewardShineState extends State<RewardShine> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: 2000 + Random().nextInt(900)))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, child) {
+          final v = a.value, t = v * 2 * pi;
+          return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            Container(
+              width: widget.size * 0.9,
+              height: widget.size * 0.9,
+              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+                BoxShadow(color: const Color(0xFFFFC94D).withValues(alpha: 0.25 + 0.2 * sin(t)), blurRadius: widget.size * 0.4),
+              ]),
+            ),
+            Transform.translate(
+              offset: Offset(0, -widget.size * 0.06 * sin(t)),
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.002)
+                  ..rotateY(0.45 * sin(t)),
+                child: ShaderMask(
+                  blendMode: BlendMode.srcATop,
+                  shaderCallback: (r) => LinearGradient(
+                    begin: Alignment(-1.5 + v * 3, -1),
+                    end: Alignment(-0.5 + v * 3, 1),
+                    colors: const [Colors.transparent, Color(0x99FFFFFF), Colors.transparent],
+                    stops: const [0.4, 0.5, 0.6],
+                  ).createShader(r),
+                  child: child,
+                ),
+              ),
+            ),
+          ]);
+        },
+        child: widget.child,
+      );
+}
+
+/// Mehfil shows the same boxes with the colour turned a little, so the two apps look different
+Widget boxTint(Widget w) {
+  if (!kVibe) return w;
+  const a = -0.25; // radians
+  final c = cos(a), sn = sin(a);
+  return ColorFiltered(
+    colorFilter: ColorFilter.matrix(<double>[
+      0.213 + c * 0.787 - sn * 0.213, 0.715 - c * 0.715 - sn * 0.715, 0.072 - c * 0.072 + sn * 0.928, 0, 0,
+      0.213 - c * 0.213 + sn * 0.143, 0.715 + c * 0.285 + sn * 0.140, 0.072 - c * 0.072 - sn * 0.283, 0, 0,
+      0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072, 0, 0,
+      0, 0, 0, 1, 0,
+    ]),
+    child: w,
+  );
+}
+
+const _boxCols = [Color(0xFF39A0FF), Color(0xFF3DDC97), Color(0xFFFF5252), Color(0xFFB57BFF), Color(0xFFF5C04A)];
+
+String _weekKey() {
+  final n = DateTime.now().toUtc();
+  final monday = DateTime.utc(n.year, n.month, n.day).subtract(Duration(days: n.weekday - 1));
+  return '${monday.year}${monday.month.toString().padLeft(2, '0')}${monday.day.toString().padLeft(2, '0')}';
+}
+
+class RocketBoxes extends StatefulWidget {
+  const RocketBoxes({super.key, required this.roomId, required this.level});
+  final String roomId;
+  final int level; // highest rocket reached this week (-1 none)
+  @override
+  State<RocketBoxes> createState() => _RocketBoxesState();
+}
+
+class _RocketBoxesState extends State<RocketBoxes> with SingleTickerProviderStateMixin {
+  Set<int> opened = {};
+  late final AnimationController bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
+  String get _k => 'rbox_${widget.roomId}_${_weekKey()}';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() => opened = (p.getStringList(_k) ?? const []).map(int.parse).toSet());
+    });
+  }
+
+  @override
+  void dispose() {
+    bob.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(int i) async {
+    if (i > widget.level) {
+      toastBox(context, 'Room gifts must reach rocket ${i + 1} to unlock this box');
+      return;
+    }
+    if (opened.contains(i)) {
+      toastBox(context, 'Already opened this week - comes back on Monday');
+      return;
+    }
+    final list = kBoxPrizes[i];
+    final prize = list[Random().nextInt(list.length)];
+    final now = nowSec();
+    final key = prize[0] as String;
+    final cur = Me.bag[key] ?? 0;
+    Me.bag[key] = (cur > now ? cur : now) + (prize[3] as int) * 86400;
+    await Me.save();
+    final p = await SharedPreferences.getInstance();
+    opened.add(i);
+    await p.setStringList(_k, opened.map((e) => '$e').toList());
+    if (!mounted) return;
+    setState(() {});
+    await showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (_) => ChestOpenDialog(colour: _boxCols[i], art: _boxArt[i], artHue: _boxHue[i], picture: prize[1] as String, title: prize[2] as String, days: prize[3] as int),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 84,
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        for (var i = 0; i < 5; i++)
+          GestureDetector(
+            onTap: () => _open(i),
+            child: AnimatedBuilder(
+              animation: bob,
+              builder: (_, __) {
+                final ready = i <= widget.level && !opened.contains(i);
+                return Transform.translate(
+                  offset: Offset(0, ready ? -4 * bob.value : 0),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    _boxArt[i] != null
+                        ? Opacity(
+                            opacity: i > widget.level ? 0.45 : 1,
+                            child: hueTint(boxTint(Image.asset('assets/box_${_boxArt[i]}_still.webp', width: 54, height: 50, fit: BoxFit.contain)), _boxHue[i]),
+                          )
+                        : SizedBox(
+                            width: 54,
+                            height: 50,
+                            child: CustomPaint(
+                              painter: ChestPainter(_boxCols[i], lid: opened.contains(i) ? 1 : 0, glow: ready ? bob.value : 0, locked: i > widget.level),
+                            ),
+                          ),
+                    const SizedBox(height: 3),
+                    Text(
+                      opened.contains(i) ? 'Opened' : (i <= widget.level ? 'OPEN!' : 'Rocket ${i + 1}'),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: ready ? kGold : Colors.white60),
+                    ),
+                  ]),
+                );
+              },
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+void toastBox(BuildContext c, String t) => ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text(t)));
+
+/// A treasure chest drawn in code. [lid] 0 closed .. 1 fully open.
+class ChestPainter extends CustomPainter {
+  ChestPainter(this.c, {this.lid = 0, this.glow = 0, this.locked = false});
+  final Color c;
+  final double lid, glow;
+  final bool locked;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final body = Rect.fromLTWH(w * 0.08, h * 0.42, w * 0.84, h * 0.52);
+    final dark = Color.lerp(c, Colors.black, 0.45)!;
+    final light = Color.lerp(c, Colors.white, 0.35)!;
+    if (glow > 0 || lid > 0) {
+      final g = lid > 0 ? 1.0 : glow;
+      canvas.drawCircle(Offset(w / 2, h * 0.45), w * (0.45 + 0.2 * g),
+          Paint()..shader = RadialGradient(colors: [kGold.withOpacity(0.55 * g), Colors.transparent]).createShader(Rect.fromCircle(center: Offset(w / 2, h * 0.45), radius: w * 0.65)));
+    }
+    // body
+    canvas.drawRRect(RRect.fromRectAndRadius(body, Radius.circular(w * 0.06)),
+        Paint()..shader = LinearGradient(colors: [light, c, dark], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(body));
+    final gold = Paint()..shader = const LinearGradient(colors: [Color(0xFFFFF1B0), Color(0xFFF5C04A), Color(0xFFB8862B)]).createShader(body);
+    canvas.drawRect(Rect.fromLTWH(body.left, body.top, body.width, h * 0.06), gold);
+    canvas.drawRect(Rect.fromLTWH(w * 0.2, body.top, w * 0.07, body.height), gold);
+    canvas.drawRect(Rect.fromLTWH(w * 0.73, body.top, w * 0.07, body.height), gold);
+    // lid (rotates back around its hinge)
+    canvas.save();
+    canvas.translate(w / 2, h * 0.42);
+    canvas.transform((Matrix4.identity()
+          ..setEntry(3, 2, 0.004)
+          ..rotateX(-lid * 1.9))
+        .storage);
+    final lidR = Rect.fromLTWH(-w * 0.44, -h * 0.3, w * 0.88, h * 0.32);
+    canvas.drawRRect(RRect.fromRectAndCorners(lidR, topLeft: Radius.circular(w * 0.3), topRight: Radius.circular(w * 0.3)),
+        Paint()..shader = LinearGradient(colors: [light, c, dark], begin: Alignment.topCenter, end: Alignment.bottomCenter).createShader(lidR));
+    canvas.drawRect(Rect.fromLTWH(-w * 0.44, -h * 0.04, w * 0.88, h * 0.05), gold);
+    canvas.restore();
+    // lock
+    final lock = Offset(w / 2, h * 0.52);
+    canvas.drawCircle(lock, w * 0.08, gold);
+    canvas.drawCircle(lock, w * 0.03, Paint()..color = Colors.black54);
+    if (locked) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w * 0.82, h * 0.2), width: w * 0.22, height: h * 0.2), const Radius.circular(3)),
+          Paint()..color = Colors.black54);
+      canvas.drawCircle(Offset(w * 0.82, h * 0.2), w * 0.035, Paint()..color = Colors.white70);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ChestPainter o) => o.lid != lid || o.glow != glow || o.locked != locked || o.c != c;
+}
+
+/// Big chest that shakes, flies open with light rays and sparkles, then shows the prize.
+class ChestOpenDialog extends StatefulWidget {
+  const ChestOpenDialog({super.key, required this.colour, this.art, this.artHue = 0, required this.picture, required this.title, required this.days});
+  final Color colour;
+  final String? art;
+  final double artHue;
+  final String picture, title;
+  final int days;
+  @override
+  State<ChestOpenDialog> createState() => _ChestOpenDialogState();
+}
+
+class _ChestOpenDialogState extends State<ChestOpenDialog> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..forward();
+  final sparks = List.generate(26, (i) => [Random().nextDouble() * 2 * pi, 0.5 + Random().nextDouble()]);
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: Colors.transparent,
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (_, __) {
+            final t = a.value;
+            final shake = t < 0.3 ? sin(t * 90) * 6 * (1 - t / 0.3) : 0.0;
+            final open = ((t - 0.3) / 0.2).clamp(0.0, 1.0);
+            final prize = Curves.easeOutBack.transform(((t - 0.45) / 0.35).clamp(0.0, 1.0));
+            return Center(
+              child: SizedBox(
+                width: 320,
+                height: 420,
+                child: Stack(alignment: Alignment.center, children: [
+                  // light rays
+                  if (open > 0)
+                    Transform.rotate(
+                      angle: t * 2,
+                      child: CustomPaint(size: const Size(320, 320), painter: _Rays(open, widget.colour)),
+                    ),
+                  // sparkles
+                  for (final s in sparks)
+                    if (open > 0)
+                      Transform.translate(
+                        offset: Offset(cos(s[0]) * 150 * open * s[1], sin(s[0]) * 150 * open * s[1] + 40),
+                        child: Opacity(
+                          opacity: (1 - open * 0.7).clamp(0.0, 1.0),
+                          child: const Icon(Icons.auto_awesome, color: kGold, size: 14),
+                        ),
+                      ),
+                  Positioned(
+                    bottom: 70,
+                    child: Transform.translate(
+                      offset: Offset(shake, 0),
+                      child: widget.art != null
+                          // his moving box: the creature bursts out of the box
+                          ? hueTint(boxTint(Image.asset('assets/box_${widget.art}.webp', width: 230, height: 230, gaplessPlayback: true)), widget.artHue)
+                          : SizedBox(width: 170, height: 150, child: CustomPaint(painter: ChestPainter(widget.colour, lid: open, glow: open))),
+                    ),
+                  ),
+                  Positioned(
+                    top: 40 + 50 * (1 - prize),
+                    child: Opacity(
+                      opacity: prize.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: 0.4 + 0.6 * prize,
+                        child: Column(children: [
+                          pic('assets/${widget.picture}.png', 120),
+                          const SizedBox(height: 6),
+                          GoldText(widget.title, size: 18),
+                          Text('${widget.days} day${widget.days > 1 ? 's' : ''} - in your Bag', style: const TextStyle(color: Colors.white70)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                  if (t > 0.9) const Positioned(bottom: 20, child: Text('Tap to close', style: TextStyle(color: Colors.white54))),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Rays extends CustomPainter {
+  _Rays(this.k, this.c);
+  final double k;
+  final Color c;
+  @override
+  void paint(Canvas canvas, Size s) {
+    final o = s.center(Offset.zero);
+    for (var i = 0; i < 14; i++) {
+      final a = i * 2 * pi / 14;
+      final p = Path()
+        ..moveTo(o.dx, o.dy)
+        ..lineTo(o.dx + cos(a - 0.09) * s.width * 0.6, o.dy + sin(a - 0.09) * s.width * 0.6)
+        ..lineTo(o.dx + cos(a + 0.09) * s.width * 0.6, o.dy + sin(a + 0.09) * s.width * 0.6)
+        ..close();
+      canvas.drawPath(p, Paint()..color = Color.lerp(kGold, c, (i % 2) * 0.5)!.withOpacity(0.28 * k));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Rays o) => o.k != k;
+}
+
+// ---------------------------------------------------------------- Treasure Rocket: 4 trigger boxes
+/// room gifts this week needed for each of the 4 rockets (play this much -> this box opens)
+const kRocket4Goal = [20000, 100000, 500000, 2000000];
+/// what is INSIDE each rocket box (shown on the box before it opens): his moving rides + VIP/SVIP frames,
+/// richer box by box. [item key, picture, name, days]
+const kRocketPrizes = [
+  [
+    ['ride_lioncub', 'ga_lion_s', 'Lion Cub Ride', 3],
+    ['frame_pulse_vipx3', 'frame_pulse_vipx3', 'VIP3 Frame', 3],
+  ],
+  [
+    ['ride_yacht_m', 'ga_yacht_m', 'Silver Yacht Ride', 5],
+    ['frame_pulse_vipx6', 'frame_pulse_vipx6', 'VIP6 Frame', 5],
+  ],
+  [
+    ['ride_firedragon', 'ga_dragon_m', 'Fire Dragon Ride', 7],
+    ['frame_pulse_svip5', 'frame_pulse_svip5', 'SVIP5 Frame', 5],
+  ],
+  [
+    ['ride_dragonking', 'ga_dragon_l', 'Dragon King Ride', 10],
+    ['ride_rocket', 'ga_rkt_l', 'Royal Rocket Ride', 10],
+    ['frame_pulse_svip8', 'frame_pulse_svip8', 'SVIP8 Frame', 7],
+  ],
+];
+const _r4Hue = [175.0, 85.0, -110.0, 0.0]; // blue, green, purple, gold rocket
+const _r4Size = [0.62, 0.74, 0.87, 1.0]; // rockets grow box by box
+
+/// His launching rocket (from his GIF), recoloured and sized per box.
+Widget rocketLaunch(int i, double h) => SizedBox(
+      width: h * 0.62,
+      height: h,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          color: const Color(0xFF0B0820),
+          alignment: Alignment.bottomCenter,
+          child: hueTint(
+            Image.asset('assets/rkt_launch.webp', height: h * _r4Size[i], fit: BoxFit.contain, gaplessPlayback: true),
+            _r4Hue[i] + (kVibe ? -14 : 0),
+          ),
+        ),
+      ),
+    );
+
+class RocketTriggers extends StatefulWidget {
+  const RocketTriggers({super.key, required this.roomId, required this.week, this.compact = false});
+  final String roomId;
+  final bool compact; // small box in the room (right half, under the mics)
+  final int week; // room gifts this week
+  @override
+  State<RocketTriggers> createState() => _RocketTriggersState();
+}
+
+class _RocketTriggersState extends State<RocketTriggers> with SingleTickerProviderStateMixin {
+  Set<int> opened = {};
+  late final AnimationController glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  String get _k => 'rbox4_${widget.roomId}_${_weekKey()}';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() => opened = (p.getStringList(_k) ?? const []).map(int.parse).toSet());
+    });
+  }
+
+  @override
+  void dispose() {
+    glow.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(int i) async {
+    if (widget.week < kRocket4Goal[i]) {
+      toastBox(context, 'Room ke gifts ${_n(kRocket4Goal[i])} hone par ye box khulega');
+      return;
+    }
+    if (opened.contains(i)) {
+      toastBox(context, 'Is hafte khol liya - Monday ko phir milega');
+      return;
+    }
+    // a rocket box gives EVERYTHING shown inside it
+    final list = kRocketPrizes[i];
+    final now = nowSec();
+    for (final pz in list) {
+      final key = pz[0] as String;
+      final cur = Me.bag[key] ?? 0;
+      Me.bag[key] = (cur > now ? cur : now) + (pz[3] as int) * 86400;
+    }
+    final prize = list.first;
+    await Me.save();
+    final p = await SharedPreferences.getInstance();
+    opened.add(i);
+    await p.setStringList(_k, opened.map((e) => '$e').toList());
+    if (!mounted) return;
+    setState(() {});
+    final j = i + 1; // his creature boxes (lion, panther, phoenix, dragon)
+    await showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (_) => ChestOpenDialog(
+          colour: _boxCols[j], art: _boxArt[j], artHue: _boxHue[j], picture: prize[1] as String,
+          title: list.map((e) => e[2]).join(' + '), days: prize[3] as int),
+    );
+  }
+
+  int sel = 0; // which rocket's section is open
+
+  // 4 rockets on top; tap one and its section opens below (progress, what's inside, OPEN)
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.compact;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        for (var i = 0; i < 4; i++)
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => sel = i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.fromLTRB(2, 4, 2, 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A1440), Color(0xFF0B0820)]),
+                  border: Border.all(color: sel == i ? const Color(0xFFFFD36A) : Colors.white12, width: sel == i ? 1.6 : 1),
+                ),
+                child: Column(children: [
+                  rocketLaunch(i, c ? 44 : 60),
+                  if (sel == i) Container(margin: const EdgeInsets.only(top: 2), width: 18, height: 3, color: const Color(0xFFFFD36A)),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      _box(sel),
+    ]);
+  }
+
+  Widget _box(int i) {
+    final goal = kRocket4Goal[i];
+    final reached = widget.week >= goal;
+    final done = opened.contains(i);
+    final prog = (widget.week / goal).clamp(0.0, 1.0).toDouble();
+    final list = kRocketPrizes[i];
+    Widget cell(List<Object> pz, double s) => Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            color: const Color(0xFF3A1E14),
+            border: Border.all(color: const Color(0x99E0B354)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/${pz[1]}.png', width: s, height: s, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(Icons.card_giftcard_rounded, size: s * 0.7, color: kGold)),
+            Text('${pz[3]} days', style: const TextStyle(fontSize: 9.5, color: Colors.white, fontWeight: FontWeight.w800)),
+          ]),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text('Rocket ${i + 1}: send gifts to launch', style: const TextStyle(fontSize: 11, color: Colors.white70))),
+        Text('${_n(widget.week < goal ? widget.week : goal)}/${_n(goal)}',
+            style: const TextStyle(fontSize: 11, color: Color(0xFFFFD36A), fontWeight: FontWeight.w900)),
+      ]),
+      const SizedBox(height: 4),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: LinearProgressIndicator(value: prog, minHeight: 7, backgroundColor: const Color(0xFF3A2414), color: const Color(0xFFFFC23A)),
+      ),
+      const SizedBox(height: 8),
+      // what's inside: the first prize big, the rest small beside it
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        cell(list.first, 64),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Wrap(spacing: 6, runSpacing: 6, children: [for (final pz in list.skip(1)) cell(pz, 34)]),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      GestureDetector(
+        onTap: () => _open(i),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: reached && !done ? goldGrad : null,
+            color: reached && !done ? null : Colors.black38,
+          ),
+          child: Text(done ? 'Opened this week' : (reached ? 'OPEN' : 'Locked'),
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: reached && !done ? Colors.black : Colors.white60)),
+        ),
+      ),
+    ]);
+  }
+}
+
+String _n(int v) => v >= 1000000 ? '${(v / 1000000).toStringAsFixed(v % 1000000 == 0 ? 0 : 1)}M' : (v >= 1000 ? '${v ~/ 1000}K' : '$v');

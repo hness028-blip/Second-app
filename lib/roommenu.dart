@@ -1,0 +1,374 @@
+// Room Menu (like the big apps: Atmosphere + Manage with round shiny icons) and the
+// half-screen emoji panel with tabs (glossy picture emojis that bounce on the mic).
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import 'flavor.dart';
+import 'svga.dart' show ZipAnim;
+import 'ui.dart';
+
+/// Picture emojis (assets/emo_<name>.png); "zip:" ones are moving stickers.
+// removed (looked fake / wrong picture): think, clap, ok, thumb, rose
+const kEmoFaces = ['smile', 'lol', 'love', 'cool', 'wow', 'cry', 'angry', 'shy', 'kiss', 'tongue', 'sad', 'shh'];
+const kEmoMore = ['heart', 'brokenheart', 'pinkheart', 'hearthands', 'peace', 'party', 'fire', 'star'];
+const kEmoStickers = ['zip:bear_cool'];
+
+/// His moving glossy emojis (GIFs keyed out, 2026-12-19).
+const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', 'g_laugh', 'g_diamond', 'g_music'];
+
+/// Emojis that have a moving version (assets/emo_<name>.webp, his MP4s keyed out).
+const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kEmoGlow};
+
+Widget emoPic(String e, double size) {
+  if (kEmoAnim.contains(e)) {
+    return Image.asset('assets/emo_$e.webp', width: size * 1.1, height: size * 1.1, gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+  }
+  if (e.startsWith('zip:')) return ZipAnim('assets/emo_${e.substring(4)}.zip', size: size * 1.25, fps: 10);
+  return Image.asset('assets/emo_$e.png', width: size, height: size,
+      errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+}
+
+/// Bouncing picture emoji over a mic seat.
+class EmoImgPop extends StatefulWidget {
+  final String id;
+  final double size;
+  const EmoImgPop(this.id, {super.key, this.size = 40});
+  @override
+  State<EmoImgPop> createState() => _EmoImgPopState();
+}
+
+class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, __) {
+          final b = sin(a.value * pi * 2).abs();
+          return Transform.translate(
+            offset: Offset(0, -b * widget.size * 0.22),
+            child: Transform.scale(scale: 0.92 + b * 0.22, child: emoPic(widget.id, widget.size)),
+          );
+        },
+      );
+}
+
+/// Half-screen emoji panel with tabs.
+void openEmojiPanel(BuildContext context, void Function(String id) pick) {
+  // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
+  final tabs = kVibe
+      ? {'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
+      : {'Moving': kEmoGlow, 'Emoji': kEmoFaces, 'Love': kEmoMore, 'Stickers': kEmoStickers};
+  var tab = tabs.keys.first;
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: kVibe ? const Color(0xF2240C18) : const Color(0xF0161226),
+    shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        side: kVibe ? const BorderSide(color: Color(0x88E9C58E)) : BorderSide.none),
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => SizedBox(
+        height: MediaQuery.of(c).size.height * 0.42,
+        child: Column(children: [
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final t in tabs.keys)
+              GestureDetector(
+                onTap: () => set(() => tab = t),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: tab == t ? (kVibe ? const Color(0xFFE9A6B6) : const Color(0xFFFFD45E)) : Colors.white10,
+                  ),
+                  child: Text(t,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13, color: tab == t ? Colors.black : Colors.white70)),
+                ),
+              ),
+          ]),
+          Expanded(
+            child: GridView.count(
+              crossAxisCount: kVibe ? 4 : 5,
+              padding: const EdgeInsets.all(14),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              children: [
+                for (final e in tabs[tab]!)
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.pop(c);
+                      pick(e.startsWith('zip:') ? e : 'img:$e');
+                    },
+                    child: Center(child: emoPic(e, kVibe ? 54 : 46)),
+                  ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+class MenuItem {
+  final String title;
+  final IconData icon;
+  final List<Color> colors;
+  final VoidCallback onTap;
+  final bool dot;
+  final String pic; // moving icon (assets/menu_<pic>.webp); empty = drawn icon
+  final String state; // 'ON' / 'OFF' shown on the button (empty = none)
+  const MenuItem(this.title, this.icon, this.colors, this.onTap, {this.dot = false, this.pic = '', this.state = ''});
+}
+
+/// The room Menu: two sections of round, shiny icons.
+void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem> manage) {
+  Widget section(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(0, 10, 0, 6),
+        child: Row(children: [
+          const Expanded(child: Divider(color: Colors.white24, indent: 20, endIndent: 10)),
+          Text(t, style: const TextStyle(color: Color(0xFFFFC65C), fontWeight: FontWeight.w800, fontSize: 14)),
+          const Expanded(child: Divider(color: Colors.white24, indent: 10, endIndent: 20)),
+        ]),
+      );
+  Widget grid(BuildContext c, List<MenuItem> items) => GridView.count(
+        crossAxisCount: kVibe ? 3 : 4, // Mehfil: bigger buttons, 3 in a row
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        childAspectRatio: 0.85,
+        children: [
+          for (final m in items)
+            GestureDetector(
+              onTap: () {
+                Navigator.pop(c);
+                m.onTap();
+              },
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Stack(clipBehavior: Clip.none, children: [
+                  if (m.pic.isNotEmpty)
+                    SizedBox(
+                        width: 60,
+                        height: 60,
+                        child: Image.asset(m.pic.startsWith('game_') ? 'assets/${m.pic}.webp' : 'assets/menu_${m.pic}.webp', gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) => Icon(m.icon, color: Colors.white, size: 30)))
+                  else
+                  _Glossy3D(icon: m.icon, colors: m.colors),
+                  if (m.dot)
+                    const Positioned(right: 0, top: 0, child: CircleAvatar(radius: 5, backgroundColor: Color(0xFFFF3D7F))),
+                  if (m.state.isNotEmpty)
+                    Positioned(
+                      right: -6,
+                      bottom: -2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: m.state == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white, width: 1),
+                        ),
+                        child: Text(m.state, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Text(m.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+        ],
+      );
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: kVibe ? const Color(0xF00B2620) : const Color(0xF0151425), // Mehfil: emerald
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (c) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.75),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(
+              padding: EdgeInsets.only(left: 12),
+              child: Text('Menu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+            ),
+            section(kVibe ? 'Fun & Games' : 'Atmosphere'),
+            grid(c, atmosphere),
+            section(kVibe ? 'Room Controls' : 'Manage'),
+            grid(c, manage),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A simple list sheet (on-mic list, admins, blacklist...).
+void showListSheet(BuildContext context, String title, List<Widget> rows) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: kCard,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        ),
+        if (rows.isEmpty)
+          const Padding(padding: EdgeInsets.all(20), child: Text('Nobody here yet', style: TextStyle(color: kSub))),
+        Flexible(child: ListView(shrinkWrap: true, children: rows)),
+      ]),
+    ),
+  );
+}
+
+
+/// Menu icon that breathes and has a light sweeping over it (not a flat picture).
+class _LiveIcon extends StatefulWidget {
+  final Widget child;
+  const _LiveIcon({required this.child});
+  @override
+  State<_LiveIcon> createState() => _LiveIconState();
+}
+
+class _LiveIconState extends State<_LiveIcon> with SingleTickerProviderStateMixin {
+  late final AnimationController a =
+      AnimationController(vsync: this, duration: Duration(milliseconds: 1800 + Random().nextInt(900)))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, child) {
+          final v = a.value;
+          return Transform.scale(
+            scale: 1 + 0.06 * sin(v * pi * 2),
+            child: ShaderMask(
+              blendMode: BlendMode.srcATop,
+              shaderCallback: (r) => LinearGradient(
+                begin: Alignment(-1.5 + v * 3, -1),
+                end: Alignment(-0.5 + v * 3, 1),
+                colors: const [Colors.transparent, Color(0x88FFFFFF), Colors.transparent],
+                stops: const [0.35, 0.5, 0.65],
+              ).createShader(r),
+              child: child,
+            ),
+          );
+        },
+        child: widget.child,
+      );
+}
+
+
+/// Drawn menu icons made to look like the moving 3D ones: glossy ball with a gold rim, a light that
+/// sweeps over it, a ring of sparkles turning around it, and the icon itself gently bouncing.
+class _Glossy3D extends StatefulWidget {
+  final IconData icon;
+  final List<Color> colors;
+  const _Glossy3D({required this.icon, required this.colors});
+  @override
+  State<_Glossy3D> createState() => _Glossy3DState();
+}
+
+class _Glossy3DState extends State<_Glossy3D> with SingleTickerProviderStateMixin {
+  late final AnimationController a =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    return SizedBox(
+      width: 60,
+      height: 60,
+      child: AnimatedBuilder(
+        animation: a,
+        builder: (_, __) {
+          final t = a.value * 2 * pi;
+          return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            // glow breathing behind
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+                BoxShadow(color: c.first.withValues(alpha: 0.45), blurRadius: 14, spreadRadius: 1),
+              ]),
+            ),
+            // the glossy ball (3D: light from top-left, dark bottom-right, gold rim)
+            Transform.scale(
+              scale: 1 + 0.04 * sin(t),
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.35, -0.45),
+                    radius: 0.95,
+                    colors: [Color.lerp(c.first, Colors.white, 0.45)!, c.first, c.last, Color.lerp(c.last, Colors.black, 0.45)!],
+                    stops: const [0.0, 0.35, 0.75, 1.0],
+                  ),
+                  border: Border.all(color: const Color(0xFFFFD36A), width: 2.2),
+                ),
+                child: ClipOval(
+                  child: Stack(alignment: Alignment.center, children: [
+                    // shiny top highlight
+                    Positioned(
+                      top: 3,
+                      child: Container(
+                        width: 34,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                              colors: [Color(0x99FFFFFF), Color(0x00FFFFFF)]),
+                        ),
+                      ),
+                    ),
+                    // (no moving light sweep: the colour stays the same all the time)
+                    // the icon: small bounce + tilt, with a shadow so it looks raised
+                    Transform.translate(
+                      offset: Offset(0, -2 * sin(t * 2).abs()),
+                      child: Transform.rotate(
+                        angle: 0.12 * sin(t),
+                        child: Icon(widget.icon, color: Colors.white, size: 26,
+                            shadows: const [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 2))]),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            // sparkles turning around the ball
+            for (var k = 0; k < 3; k++)
+              Transform.translate(
+                offset: Offset(cos(t + k * 2.1) * 29, sin(t + k * 2.1) * 29),
+                child: Icon(Icons.auto_awesome, size: 8 + 3 * sin(t * 2 + k).abs(), color: const Color(0xFFFFE9A8)),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}

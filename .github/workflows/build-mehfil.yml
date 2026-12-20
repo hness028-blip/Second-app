@@ -1,0 +1,96 @@
+name: Build Mehfil
+
+# Mehfil is paused (owner's decision 2026-12-19): it stays on its current build and only builds
+# when started by hand (Actions > Build Mehfil > Run workflow). Work goes into Second first.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project files
+        run: |
+          flutter create --org com.shutup --project-name mehfil --platforms android .
+          rm -rf test
+          # app name shown under the icon
+          sed -i 's/android:label="mehfil"/android:label="Mehfil"/' android/app/src/main/AndroidManifest.xml
+          # internet + mic + camera for live streaming
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          # Mehfil's own Firebase app file when added, else a stand-in so the build still works
+          if [ -f firebase/google-services-mehfil.json ]; then cp firebase/google-services-mehfil.json android/app/google-services.json; else cp ci/vibe/google-services-temp.json android/app/google-services.json; fi
+          # Mehfil icon
+          cp -r ci/vibe/res/* android/app/src/main/res/
+          # stay in the room with the app in the background (foreground service)
+          kd=android/app/src/main/kotlin/com/shutup/mehfil
+          mkdir -p $kd
+          cp ci/MainActivity.kt ci/KeepAliveService.kt $kd/
+          sed -i 's/^package com.shutup.second/package com.shutup.mehfil/' $kd/*.kt
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#    <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="microphone"/>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -n "KeepAlive\|FOREGROUND" android/app/src/main/AndroidManifest.xml
+          # Firebase needs Android 7+ (minSdk 24)
+          f=$(ls android/app/build.gradle* | head -1)
+          sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/' "$f"
+          grep -n minSdk "$f" || true
+          # leave out Agora video add-ons we never use (beauty, face, AI video...) = smaller APK
+          if [ "${f##*.}" = "kts" ]; then cat ci/app-extra.kts >> "$f"; fi
+          # skip Android lint on release (it crashes on the Firebase plugin)
+          if [ -f android/build.gradle.kts ]; then
+            printf '\nsubprojects {\n    tasks.configureEach { if (name.startsWith("lintVital")) enabled = false }\n}\n' >> android/build.gradle.kts
+            cat ci/root-extra.kts >> android/build.gradle.kts
+          else
+            printf '\nsubprojects {\n    tasks.configureEach { if (it.name.startsWith("lintVital")) it.enabled = false }\n}\n' >> android/build.gradle
+          fi
+
+      - name: Owner name font (Cinzel Decorative, OFL)
+        run: |
+          curl -fsSL -o fonts/CinzelDecorative-Black.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/cinzeldecorative/CinzelDecorative-Black.ttf \
+            || cp fonts/Anton-Regular.ttf fonts/CinzelDecorative-Black.ttf
+          ls -la fonts
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Check code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Same signing key every build
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          mkdir -p ~/.android
+          # the signing key is kept encrypted; its password is the KS_PASS secret (Settings > Secrets > Actions)
+          openssl enc -d -aes-256-cbc -pbkdf2 -in keys/sign.enc -out ~/.android/debug.keystore -pass env:KS_PASS
+
+      - name: Build APK
+        run: |
+          # one APK per phone type = much smaller download (Second.apk = arm64, almost every phone)
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APP=vibe
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Mehfil.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk Mehfil-old-phones.apk
+          ls -la Mehfil*.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mehfil-${{ github.run_number }}
+          name: Mehfil build ${{ github.run_number }}
+          files: |
+            Mehfil.apk
+            Mehfil-old-phones.apk
+          make_latest: false

@@ -1,0 +1,1075 @@
+// SHUT UP Control: the owner's own app (not for Play Store). One login, then everything of
+// Second AND Mehfil in one place: numbers, users, rooms, coin history (hisaab), all owner tools,
+// dirty-picture reports, PM checks and every link.
+// Built from the same code with:  flutter build apk -t lib/control_main.dart
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+// ---- hacker look for SHUT UP Control: black screen, neon green, monospace text
+const hkGreen = Color(0xFF39FF14);
+const hkText = Color(0xFFB8FFB0);
+const hkDim = Color(0xFF4FA35A);
+const hkPanel = Color(0xFF07140A);
+const hkBg2 = Color(0xFF041008);
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'chatcheck.dart' show ChatCheckPage;
+import 'cloud.dart';
+import 'guard.dart' show Guard;
+import 'errlog.dart' show explainError;
+import 'owner.dart' show Owner;
+import 'ownerhub.dart' show OwnerHubPage, CoinsPage;
+import 'picguard.dart' show PicReportsPage;
+import 'ui.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  ErrorWidget.builder = (d) => const SizedBox.shrink();
+  runApp(const ControlApp());
+}
+
+const int kCtlBuild = int.fromEnvironment('BUILD', defaultValue: 0);
+
+/// Control updates itself: looks for a newer Control build and offers it (one tap download, then Install)
+Future<void> _checkUpdate(BuildContext context) async {
+  if (kCtlBuild == 0) return;
+  try {
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    final req = await c.getUrl(Uri.parse('https://shutup.hness028.workers.dev/control/version?t=${DateTime.now().millisecondsSinceEpoch}'));
+    final res = await req.close().timeout(const Duration(seconds: 15));
+    final n = int.tryParse((await res.transform(const SystemEncoding().decoder).join()).trim()) ?? 0;
+    c.close();
+    if (n <= kCtlBuild || !context.mounted) return;
+    showDialog(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Update available'),
+        content: Text('You have Control build $kCtlBuild. New build $n is ready. Tap Update, then Install.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Later')),
+          FilledButton(
+            onPressed: () => launchUrl(Uri.parse('https://shutup.hness028.workers.dev/control/apk?b=$n'), mode: LaunchMode.externalApplication),
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  } catch (_) {}
+}
+
+/// which app is shown right now
+final ValueNotifier<String> ctlApp = ValueNotifier('second');
+
+void _setApp(String a) {
+  ctlApp.value = a;
+  if (a != 'shutup') AppDb.prefix = a == 'mehfil' ? 'v_' : '';
+}
+
+final _navKey = GlobalKey<NavigatorState>();
+
+class ControlApp extends StatelessWidget {
+  const ControlApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'SHUT UP Control',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: Colors.black,
+          fontFamily: 'monospace',
+          colorScheme: const ColorScheme.dark(primary: hkGreen, onPrimary: Colors.black, secondary: hkGreen, surface: hkBg2, onSurface: hkText),
+          appBarTheme: const AppBarTheme(
+              backgroundColor: Colors.black,
+              foregroundColor: hkGreen,
+              titleTextStyle: TextStyle(fontFamily: 'monospace', color: hkGreen, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          inputDecorationTheme: const InputDecorationTheme(
+              filled: true,
+              fillColor: hkPanel,
+              hintStyle: TextStyle(color: hkDim),
+              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x5539FF14))),
+              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: hkGreen))),
+          textTheme: const TextTheme().apply(bodyColor: hkText, displayColor: hkGreen, fontFamily: 'monospace'),
+          useMaterial3: true,
+        ),
+        navigatorKey: _navKey,
+        home: const _Gate(),
+      );
+}
+
+// ------------------------------------------------------------------ login (owner password)
+class _Gate extends StatefulWidget {
+  const _Gate();
+  @override
+  State<_Gate> createState() => _GateState();
+}
+
+class _GateState extends State<_Gate> {
+  final pass = TextEditingController();
+  String msg = 'Starting...';
+  bool busy = true, ok = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    await Cloud.init();
+    try {
+      if (Cloud.ready && FirebaseAuth.instance.currentUser == null) {
+        await FirebaseAuth.instance.signInAnonymously();
+      }
+    } catch (_) {}
+    final p = await SharedPreferences.getInstance();
+    pass.text = p.getString('banPass') ?? '';
+    if (pass.text.isNotEmpty) {
+      await _check();
+    } else {
+      setState(() {
+        busy = false;
+        msg = Cloud.ready ? 'Owner password daalo' : 'Firebase error: ${Cloud.error}';
+      });
+    }
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      busy = true;
+      msg = 'Checking...';
+    });
+    final r = await Guard.post('/ban/staff', {'pass': pass.text.trim()});
+    if (r['ok'] == true) {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('banPass', pass.text.trim());
+      await p.setString('ownerPass', pass.text.trim());
+      if (!mounted) return;
+      Owner.pass = pass.text.trim(); // one owner password for every tool in Control
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ControlHome(pass: pass.text.trim())));
+      Future.delayed(const Duration(seconds: 2), () {
+        final ctx = _navKey.currentContext;
+        if (ctx != null) _checkUpdate(ctx);
+      });
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        busy = false;
+        msg = 'Galat password (${r['error'] ?? 'error'})';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.admin_panel_settings_rounded, size: 80, color: hkGreen),
+              const SizedBox(height: 10),
+              const Text('SHUT UP Control', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: hkGreen)),
+              const Text('Second + Mehfil - sab kuch ek jagah', style: TextStyle(color: hkDim)),
+              const SizedBox(height: 28),
+              TextField(
+                controller: pass,
+                obscureText: true,
+                style: const TextStyle(color: hkText),
+                decoration: const InputDecoration(hintText: 'Owner password', filled: true, fillColor: hkPanel),
+                onSubmitted: (_) => _check(),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(onPressed: busy ? null : _check, child: const Text('Login')),
+              ),
+              const SizedBox(height: 12),
+              Text(msg, style: const TextStyle(color: hkDim)),
+            ]),
+          ),
+        ),
+      );
+}
+
+// ------------------------------------------------------------------ home
+class ControlHome extends StatelessWidget {
+  final String pass;
+  const ControlHome({super.key, required this.pass});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+        valueListenable: ctlApp,
+        builder: (_, app, __) {
+          void open(String t, Widget w) => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text('$t · ${_appName(app)}')), body: w)));
+          Widget tile(IconData ic, Color c, String t, String sub, VoidCallback go) => Card(
+                color: hkPanel,
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                child: ListTile(
+                  leading: CircleAvatar(radius: 22, backgroundColor: c, child: Icon(ic, color: Colors.white)),
+                  title: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, color: hkText)),
+                  subtitle: Text(sub, style: const TextStyle(color: hkDim)),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: hkDim),
+                  onTap: go,
+                ),
+              );
+          return Scaffold(
+            appBar: AppBar(title: const Text('> SHUT_UP://control_', style: TextStyle(fontWeight: FontWeight.w900, color: hkGreen))),
+            body: ListView(padding: const EdgeInsets.all(14), children: [
+              // app switch
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'second', label: Text('Second'), icon: Icon(Icons.mic_rounded)),
+                  ButtonSegment(value: 'mehfil', label: Text('Mehfil'), icon: Icon(Icons.celebration_rounded)),
+                  ButtonSegment(value: 'shutup', label: Text('ShutUp'), icon: Icon(Icons.smart_toy_rounded)),
+                ],
+                selected: {app},
+                onSelectionChanged: (s) => _setApp(s.first),
+              ),
+              const SizedBox(height: 12),
+              if (app == 'shutup') ...[
+                tile(Icons.admin_panel_settings_rounded, const Color(0xFF7B4DFF), 'ShutUp admin panel', 'Plans, users and everything of the ShutUp app',
+                    () => open('Admin panel', const _Web('https://shutup.hness028.workers.dev/panel'))),
+                tile(Icons.download_rounded, const Color(0xFF2E9E6B), 'ShutUp download page', 'What users see when they get ShutUp',
+                    () => open('Download page', const _Web('https://shutup.hness028.workers.dev/'))),
+                tile(Icons.android_rounded, const Color(0xFF3B82F6), 'Install newest ShutUp', 'Direct APK',
+                    () => launchUrl(Uri.parse('https://shutup.hness028.workers.dev/apk'), mode: LaunchMode.externalApplication)),
+                tile(Icons.build_circle_rounded, const Color(0xFF64748B), 'ShutUp builds', 'GitHub Actions of the ShutUp app',
+                    () => launchUrl(Uri.parse('https://github.com/hness028-blip/Affi/actions'), mode: LaunchMode.externalApplication)),
+              ] else ...[
+              _Stats(key: ValueKey(app)),
+              const SizedBox(height: 12),
+              tile(Icons.monitor_heart_rounded, const Color(0xFF16A34A), 'System check', 'Servers live test + apps ke masle, saaf zubaan mein',
+                  () => open('System check', HealthPage(pass: pass))),
+              // coins first: send to a user's wallet or a reseller's stock (minus = take back)
+              tile(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Coins bhejo / wapas lo', 'User ke wallet mein ya Reseller ke stock mein',
+                  () => open('Coins', CoinsPage(pass: pass))),
+              tile(Icons.workspace_premium_rounded, const Color(0xFF9B3CFF), 'VIP resellers', 'Kuch logon ko VIP/SVIP stock do - woh aage users ko dein',
+                  () => open('VIP resellers', VipResellerPage(pass: pass))),
+              tile(Icons.system_update_rounded, const Color(0xFFFF5A8A), 'Updates', 'Newest builds; send the update to every phone now; share install links',
+                  () => open('Updates', _UpdatesPage(pass: pass))),
+              tile(Icons.people_alt_rounded, const Color(0xFF3B82F6), 'Users', 'Sab IDs: naam, gold, VIP, login type - search bhi',
+                  () => open('Users', const _UsersPage())),
+              tile(Icons.meeting_room_rounded, const Color(0xFF8B5CF6), 'Rooms', 'Sab rooms, owner, level, lock',
+                  () => open('Rooms', const _RoomsPage())),
+              tile(Icons.receipt_long_rounded, const Color(0xFF2E9E6B), 'Hisaab / History', 'Kis ne kitne coins diye / liye, resellers ka poora log, totals',
+                  () => open('Hisaab', _HisaabPage(pass: pass))),
+              tile(Icons.admin_panel_settings_rounded, const Color(0xFFE0A100), 'Owner tools', 'Coins, power, VIP, block, resellers, salary, app control, staff',
+                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage()))),
+              tile(Icons.no_photography_rounded, const Color(0xFFE04848), 'Dirty pictures', 'Kis ID ne gandi picture bhejni chahi',
+                  () => open('Dirty pictures', const PicReportsPage())),
+              tile(Icons.forum_rounded, const Color(0xFF0EA5E9), 'Check chats', 'Complaint wali ID ke PM parho',
+                  () => open('Check chats', const ChatCheckPage())),
+              tile(Icons.link_rounded, const Color(0xFF64748B), 'Links', 'Downloads, Firebase, Cloudflare, GitHub, Agora - sab',
+                  () => open('Links', const _LinksPage())),
+              ],
+            ]),
+          );
+        },
+      );
+}
+
+String _appName(String a) => a == 'mehfil' ? 'Mehfil' : (a == 'shutup' ? 'ShutUp' : 'Second');
+
+// ------------------------------------------------------------------ numbers
+class _Stats extends StatefulWidget {
+  const _Stats({super.key});
+  @override
+  State<_Stats> createState() => _StatsState();
+}
+
+class _StatsState extends State<_Stats> {
+  final Map<String, String> n = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final dayAgo = Timestamp.fromDate(DateTime.now().subtract(const Duration(days: 1)));
+    final q = <String, Query<Map<String, dynamic>>>{
+      'Users': Cloud.db.collection('users'),
+      'Rooms': Cloud.db.collection('rooms'),
+      'Lives': Cloud.db.collection('lives'),
+      'Reports': Cloud.db.collection('pic_reports'),
+      'PM chats': Cloud.db.collection('chats'),
+      'Chats 24h': Cloud.db.collection('chats').where('at', isGreaterThan: dayAgo),
+    };
+    for (final e in q.entries) {
+      try {
+        final c = await e.value.count().get();
+        n[e.key] = '${c.count ?? 0}';
+      } catch (_) {
+        n[e.key] = '-';
+      }
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final k in ['Users', 'Rooms', 'Lives', 'PM chats', 'Chats 24h', 'Reports'])
+          Container(
+            width: (MediaQuery.of(context).size.width - 28 - 16) / 3,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(color: hkPanel, borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Text(n[k] ?? '...', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: hkGreen)),
+              Text(k, style: const TextStyle(color: hkDim, fontSize: 12)),
+            ]),
+          ),
+      ]);
+}
+
+// ------------------------------------------------------------------ users
+class _UsersPage extends StatefulWidget {
+  const _UsersPage();
+  @override
+  State<_UsersPage> createState() => _UsersPageState();
+}
+
+class _UsersPageState extends State<_UsersPage> {
+  final q = TextEditingController();
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> docs = [];
+  bool busy = true;
+  String sort = 'gold';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => busy = true);
+    final t = q.text.trim();
+    try {
+      final col = Cloud.db.collection('users');
+      if (t.isEmpty) {
+        docs = (await col.orderBy(sort, descending: true).limit(300).get()).docs;
+      } else {
+        // ID (pretty ID) or name
+        // the 6-digit ID is 'shortId' on the user (and ids/<ID> points to the login); also pretty ID and name
+        final s0 = await col.where('shortId', isEqualTo: t).limit(5).get();
+        final a = await col.where('prettyId', isEqualTo: t).limit(20).get();
+        final b = await col.where('name', isEqualTo: t).limit(20).get();
+        final c = await col.doc(t).get();
+        docs = [...s0.docs, ...a.docs.where((d) => s0.docs.every((x) => x.id != d.id)), ...b.docs];
+        if (docs.isEmpty) {
+          try {
+            final idDoc = await Cloud.db.collection('ids').doc(t).get();
+            final au = (idDoc.data()?['uid'] ?? '').toString();
+            if (au.isNotEmpty) docs.addAll((await col.where(FieldPath.documentId, isEqualTo: au).get()).docs);
+          } catch (_) {}
+        }
+        if (c.exists && docs.every((d) => d.id != c.id)) {
+          final one = await col.where(FieldPath.documentId, isEqualTo: t).get();
+          docs.addAll(one.docs);
+        }
+      }
+    } catch (e) {
+      docs = [];
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: q,
+                style: const TextStyle(color: hkText),
+                decoration: const InputDecoration(hintText: 'ID ya naam (khali = sab)', isDense: true, filled: true, fillColor: hkPanel),
+                onSubmitted: (_) => _load(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: _load, child: const Text('Search')),
+          ]),
+        ),
+        Row(children: [
+          const SizedBox(width: 12),
+          const Text('Sort:', style: TextStyle(color: hkDim)),
+          for (final s in ['gold', 'vip', 'svip'])
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: ChoiceChip(
+                label: Text(s.toUpperCase()),
+                selected: sort == s,
+                onSelected: (_) {
+                  sort = s;
+                  _load();
+                },
+              ),
+            ),
+        ]),
+        Expanded(
+          child: busy
+              ? const Center(child: CircularProgressIndicator())
+              : docs.isEmpty
+                  ? const Center(child: Text('Kuch nahi mila', style: TextStyle(color: hkDim)))
+                  : ListView.builder(
+                      itemCount: docs.length,
+                      itemBuilder: (_, i) {
+                        final d = docs[i].data();
+                        return ListTile(
+                          leading: CircleAvatar(
+                              backgroundColor: hkPanel,
+                              child: Text(((d['name'] ?? '?').toString().isEmpty ? '?' : (d['name'] ?? '?').toString()[0]))),
+                          title: Text('${d['name'] ?? '(no name)'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(
+                              'ID ${(d['prettyId'] ?? '').toString().isNotEmpty ? d['prettyId'] : (d['shortId'] ?? docs[i].id)}  ·  gold ${d['gold'] ?? 0}  ·  VIP ${d['vip'] ?? 0} / SVIP ${d['svip'] ?? 0}',
+                              style: const TextStyle(color: hkDim, fontSize: 12)),
+                          onTap: () => Navigator.push(
+                              context, MaterialPageRoute(builder: (_) => _UserPage(id: docs[i].id, data: d))),
+                        );
+                      },
+                    ),
+        ),
+      ]);
+}
+
+class _UserPage extends StatelessWidget {
+  final String id;
+  final Map<String, dynamic> data;
+  const _UserPage({required this.id, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = data.keys.where((k) => !{'pic', 'thumb', 'photo', 'rpic'}.contains(k)).toList()..sort();
+    final sid = (data['prettyId'] ?? '').toString().isNotEmpty ? data['prettyId'].toString() : (data['shortId'] ?? id).toString();
+    return Scaffold(
+      appBar: AppBar(title: Text('${data['name'] ?? ''} · ID $sid')),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+            icon: const Icon(Icons.copy_rounded),
+            label: const Text('Copy ID'),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: sid));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ID copied')));
+            },
+          ),
+          // give this user a VIP / SVIP level (30 days) or remove it
+          FilledButton.icon(
+            icon: const Icon(Icons.workspace_premium_rounded),
+            label: const Text('VIP / SVIP do'),
+            onPressed: () => showVipPicker(context, sid),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.forum_rounded),
+            label: const Text('PM check'),
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) =>
+                        Scaffold(appBar: AppBar(title: Text('Chats of $sid')), body: ChatCheckPage(startId: sid)))),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        for (final k in keys)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.white10))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 120, child: Text(k, style: const TextStyle(color: hkDim))),
+              Expanded(child: SelectableText(_show(data[k]), style: const TextStyle(color: hkText))),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+String _show(dynamic v) {
+  if (v is Timestamp) return v.toDate().toString().substring(0, 16);
+  final s = v.toString();
+  return s.length > 300 ? '${s.substring(0, 300)}...' : s;
+}
+
+// ------------------------------------------------------------------ rooms
+class _RoomsPage extends StatelessWidget {
+  const _RoomsPage();
+  @override
+  Widget build(BuildContext context) => FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        future: Cloud.db.collection('rooms').limit(300).get(),
+        builder: (_, s) {
+          if (s.hasError) return Center(child: Text('${s.error}', style: const TextStyle(color: hkDim)));
+          if (!s.hasData) return const Center(child: CircularProgressIndicator());
+          final docs = s.data!.docs;
+          if (docs.isEmpty) return const Center(child: Text('Koi room nahi', style: TextStyle(color: hkDim)));
+          return ListView(children: [
+            for (final d in docs)
+              ListTile(
+                leading: Icon((d.data()['pin'] ?? '').toString().isNotEmpty ? Icons.lock_rounded : Icons.meeting_room_rounded,
+                    color: hkGreen),
+                title: Text('${d.data()['title'] ?? 'Room'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                    'Room ID ${d.data()['sid'] ?? d.id}  ·  owner ${d.data()['ownerName'] ?? d.data()['ownerId'] ?? ''}  ·  admins ${((d.data()['admins'] as List?) ?? const []).length}',
+                    style: const TextStyle(color: hkDim, fontSize: 12)),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _UserPage(id: d.id, data: d.data()))),
+              ),
+          ]);
+        },
+      );
+}
+
+// ------------------------------------------------------------------ hisaab (coin history)
+class _HisaabPage extends StatefulWidget {
+  final String pass;
+  const _HisaabPage({required this.pass});
+  @override
+  State<_HisaabPage> createState() => _HisaabPageState();
+}
+
+class _HisaabPageState extends State<_HisaabPage> {
+  List log = [], goldlog = [], rs = [];
+  String note = 'Loading...', filter = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final r = await Guard.post('/ban/rall', {'pass': widget.pass});
+    if (!mounted) return;
+    setState(() {
+      if (r['ok'] == true) {
+        rs = (r['resellers'] as List?) ?? [];
+        log = (r['log'] as List?) ?? [];
+        goldlog = (r['goldlog'] as List?) ?? [];
+        note = '';
+      } else {
+        note = (r['error'] ?? 'error').toString();
+      }
+    });
+  }
+
+  int _sum(List l) => l.fold<int>(0, (a, x) => a + (((x as Map)['n'] as num?)?.toInt() ?? 0));
+
+  @override
+  Widget build(BuildContext context) {
+    bool hit(Map x) =>
+        filter.isEmpty || x['rid'].toString() == filter || x['to'].toString() == filter || x['id'].toString() == filter;
+    final l1 = log.where((x) => hit(x as Map)).toList(), l2 = goldlog.where((x) => hit(x as Map)).toList();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    int since(List l, int ms) =>
+        _sum(l.where((x) => (((x as Map)['at'] as num?)?.toInt() ?? 0) > now - ms).toList());
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        if (note.isNotEmpty) Text(note, style: const TextStyle(color: hkDim)),
+        TextField(
+          style: const TextStyle(color: hkText),
+          decoration: const InputDecoration(hintText: 'Sirf is ID ka hisaab (khali = sab)', isDense: true, filled: true, fillColor: hkPanel),
+          onChanged: (v) => setState(() => filter = v.trim()),
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          _box('Resellers ne diye (aaj)', since(l1, 86400000)),
+          _box('Resellers ne diye (7 din)', since(l1, 7 * 86400000)),
+          _box('Resellers ne diye (sab)', _sum(l1)),
+          _box('Owner ne diye (aaj)', since(l2, 86400000)),
+          _box('Owner ne diye (7 din)', since(l2, 7 * 86400000)),
+          _box('Owner ne diye (sab)', _sum(l2)),
+        ]),
+        const SizedBox(height: 14),
+        Text('Resellers (${rs.length})', style: const TextStyle(fontWeight: FontWeight.w900, color: hkGreen)),
+        for (final x in rs)
+          ListTile(
+            dense: true,
+            title: Text('ID ${(x as Map)['rid'] ?? x['id'] ?? ''}  ·  stock ${x['stock'] ?? x['gold'] ?? 0}'),
+            subtitle: Text('${x['name'] ?? ''} ${x['frozen'] == true ? '· FROZEN' : ''}', style: const TextStyle(color: hkDim)),
+          ),
+        const SizedBox(height: 10),
+        Text('Reseller -> user (${l1.length})', style: const TextStyle(fontWeight: FontWeight.w900, color: hkGreen)),
+        for (final x in l1.take(300))
+          ListTile(
+            dense: true,
+            title: Text('${(x as Map)['rid']} -> ${x['to']} : ${x['n']} gold'),
+            subtitle: Text('${_when((x['at'] as num?)?.toInt() ?? 0)}  ${x['note'] ?? ''}', style: const TextStyle(color: hkDim)),
+          ),
+        const SizedBox(height: 10),
+        Text('Owner -> user (${l2.length})', style: const TextStyle(fontWeight: FontWeight.w900, color: hkGreen)),
+        for (final x in l2.take(300))
+          ListTile(
+            dense: true,
+            title: Text('To ${(x as Map)['id']} : ${x['n']} gold'),
+            subtitle: Text(_when((x['at'] as num?)?.toInt() ?? 0), style: const TextStyle(color: hkDim)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _box(String t, int v) => Container(
+        width: (MediaQuery.of(context).size.width - 24 - 16) / 3,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: hkPanel, borderRadius: BorderRadius.circular(12)),
+        child: Column(children: [
+          Text(_k(v), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: hkGreen)),
+          Text(t, textAlign: TextAlign.center, style: const TextStyle(color: hkDim, fontSize: 11)),
+        ]),
+      );
+}
+
+String _k(int v) => v >= 1000000 ? '${(v / 1000000).toStringAsFixed(1)}M' : (v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}K' : '$v');
+
+String _when(int ms) {
+  if (ms <= 0) return '';
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.day}/${d.month}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
+// ------------------------------------------------------------------ links
+class _LinksPage extends StatelessWidget {
+  const _LinksPage();
+  static const links = [
+    ['— Download links (give to users) —', ''],
+    ['Second (direct APK)', 'https://shutup.hness028.workers.dev/second/apk'],
+    ['Second download page', 'https://shutup.hness028.workers.dev/second'],
+    ['Second for old phones', 'https://shutup.hness028.workers.dev/second/old'],
+    ['Mehfil (direct APK)', 'https://shutup.hness028.workers.dev/mehfil/apk'],
+    ['Mehfil download page', 'https://shutup.hness028.workers.dev/mehfil'],
+    ['ShutUp (direct APK)', 'https://shutup.hness028.workers.dev/apk'],
+    ['ShutUp page', 'https://shutup.hness028.workers.dev/'],
+    ['SHUT UP Control (this app)', 'https://shutup.hness028.workers.dev/control/apk'],
+    ['— Admin panels —', ''],
+    ['ShutUp admin panel', 'https://shutup.hness028.workers.dev/panel'],
+    ['Voice chat admin', 'https://voicechat.hness028.workers.dev/admin'],
+    ['— Firebase (logins + database) —', ''],
+    ['Firebase project', 'https://console.firebase.google.com/project/second-641ea/overview'],
+    ['Firebase users (logins)', 'https://console.firebase.google.com/project/second-641ea/authentication/users'],
+    ['Firebase login methods (Google / phone)', 'https://console.firebase.google.com/project/second-641ea/authentication/providers'],
+    ['Firebase SMS regions', 'https://console.firebase.google.com/project/second-641ea/authentication/settings'],
+    ['Firebase database', 'https://console.firebase.google.com/project/second-641ea/firestore'],
+    ['Firebase database rules', 'https://console.firebase.google.com/project/second-641ea/firestore/rules'],
+    ['Firebase usage & billing', 'https://console.firebase.google.com/project/second-641ea/usage'],
+    ['Firebase app settings (SHA, google-services)', 'https://console.firebase.google.com/project/second-641ea/settings/general'],
+    ['— Servers (Cloudflare) —', ''],
+    ['Cloudflare dashboard', 'https://dash.cloudflare.com/'],
+    ['Cloudflare workers (all servers)', 'https://dash.cloudflare.com/?to=/:account/workers-and-pages'],
+    ['Cloudflare KV (coins / bans data)', 'https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces'],
+    ['Cloudflare usage (daily limits)', 'https://dash.cloudflare.com/?to=/:account/workers/plans'],
+    ['Cloudflare billing', 'https://dash.cloudflare.com/?to=/:account/billing'],
+    ['Server: shutup (downloads, coins, bans)', 'https://shutup.hness028.workers.dev/'],
+    ['Server: voicechat (voice tokens)', 'https://voicechat.hness028.workers.dev/'],
+    ['Server: second-ai (AI, picture check)', 'https://second-ai.hness028.workers.dev/'],
+    ['— Agora (voice / video) —', ''],
+    ['Agora console', 'https://console.agora.io/'],
+    ['Agora usage (minutes)', 'https://console.agora.io/usage'],
+    ['Agora billing', 'https://console.agora.io/finance/billing'],
+    ['Agora projects / App ID', 'https://console.agora.io/projects'],
+    ['— Google Cloud (Firebase billing) —', ''],
+    ['Google Cloud billing', 'https://console.cloud.google.com/billing'],
+    ['Firebase plan (Spark / Blaze)', 'https://console.firebase.google.com/project/second-641ea/usage/details'],
+    ['Google Cloud API keys', 'https://console.cloud.google.com/apis/credentials?project=second-641ea'],
+    ['Google Cloud quotas', 'https://console.cloud.google.com/iam-admin/quotas?project=second-641ea'],
+    ['— AI (Claude API for second-ai) —', ''],
+    ['Claude API console', 'https://console.anthropic.com/'],
+    ['Claude API keys', 'https://console.anthropic.com/settings/keys'],
+    ['Claude API billing', 'https://console.anthropic.com/settings/billing'],
+    ['Claude API usage', 'https://console.anthropic.com/usage'],
+    ['— Builds / code (GitHub) —', ''],
+    ['Second + Mehfil + Control code (GitHub)', 'https://github.com/hness028-blip/Second-'],
+    ['Builds (GitHub Actions)', 'https://github.com/hness028-blip/Second-/actions'],
+    ['All APKs (GitHub Releases)', 'https://github.com/hness028-blip/Second-/releases'],
+    ['ShutUp / AFFI code + servers (GitHub)', 'https://github.com/hness028-blip/Affi'],
+    ['ShutUp builds + server deploys', 'https://github.com/hness028-blip/Affi/actions'],
+    ['Old voice chat app (GitHub)', 'https://github.com/hness028-blip/Voice-chat-app'],
+    ['GitHub billing', 'https://github.com/settings/billing'],
+    ['GitHub Actions minutes / budget', 'https://github.com/settings/billing/budgets'],
+    ['GitHub tokens', 'https://github.com/settings/personal-access-tokens'],
+    ['— Store / accounts —', ''],
+    ['Google Play Console', 'https://play.google.com/console'],
+    ['Google Search Console', 'https://search.google.com/search-console/welcome'],
+    ['Facebook developers (apps)', 'https://developers.facebook.com/apps'],
+  ];
+  @override
+  Widget build(BuildContext context) => ListView(children: [
+        for (final l in links)
+          if (l[1].isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text(l[0], style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900)),
+            )
+          else
+          ListTile(
+            leading: const Icon(Icons.open_in_new_rounded, color: hkGreen),
+            title: Text(l[0], style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(l[1], style: const TextStyle(color: hkDim, fontSize: 12)),
+            onTap: () => launchUrl(Uri.parse(l[1]), mode: LaunchMode.externalApplication),
+            onLongPress: () => Clipboard.setData(ClipboardData(text: l[1])),
+            // copy or send (WhatsApp) without opening the site
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 20, color: Colors.white70),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: l[1]));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copy ho gaya')));
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.send_rounded, size: 20, color: Color(0xFF25D366)),
+                onPressed: () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(l[1])}'),
+                    mode: LaunchMode.externalApplication),
+              ),
+            ]),
+          ),
+      ]);
+}
+
+
+/// a web page inside Control (ShutUp admin panel etc.)
+class _Web extends StatefulWidget {
+  final String url;
+  const _Web(this.url);
+  @override
+  State<_Web> createState() => _WebState();
+}
+
+class _WebState extends State<_Web> {
+  late final WebViewController c = WebViewController()
+    ..setJavaScriptMode(JavaScriptMode.unrestricted)
+    ..loadRequest(Uri.parse(widget.url));
+  @override
+  Widget build(BuildContext context) => WebViewWidget(controller: c);
+}
+
+
+/// Updates: newest build of every app, push it to every phone now (the update box opens at once,
+/// people tap Install), and the direct install links to share (no page, straight APK).
+class _UpdatesPage extends StatefulWidget {
+  final String pass;
+  const _UpdatesPage({required this.pass});
+  @override
+  State<_UpdatesPage> createState() => _UpdatesPageState();
+}
+
+class _UpdatesPageState extends State<_UpdatesPage> {
+  static const base = 'https://shutup.hness028.workers.dev';
+  final b = <String, int>{};
+  String note = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<int> _ver(String path) async {
+    try {
+      final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+      final req = await c.getUrl(Uri.parse('$base$path?t=${DateTime.now().millisecondsSinceEpoch}'));
+      final res = await req.close().timeout(const Duration(seconds: 15));
+      final t = (await res.transform(const SystemEncoding().decoder).join()).trim();
+      c.close();
+      return int.tryParse(t) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> _load() async {
+    final r = await Future.wait([_ver('/second/version'), _ver('/mehfil/version'), _ver('/control/version')]);
+    if (!mounted) return;
+    setState(() {
+      b['Second'] = r[0];
+      b['Mehfil'] = r[1];
+      b['Control'] = r[2];
+    });
+  }
+
+  Future<void> _pushAll() async {
+    final top = [b['Second'] ?? 0, b['Mehfil'] ?? 0].reduce((x, y) => x > y ? x : y);
+    final r = await Guard.post('/ban/setconfig', {'pass': widget.pass, 'config': {'updateNow': top, 'updateSecond': b['Second'] ?? 0, 'updateMehfil': b['Mehfil'] ?? 0}});
+    if (!mounted) return;
+    setState(() => note = r['ok'] == true
+        ? 'Sent - every phone gets the update box within ~3 minutes (they tap Update, then Install)'
+        : 'Not sent: ${r['error'] ?? 'error'}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget appRow(String name, String path) => Card(
+          color: hkPanel,
+          child: ListTile(
+            title: Text('$name  ·  build ${b[name] ?? '...'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('$base$path', style: const TextStyle(color: hkDim, fontSize: 12)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'Copy install link',
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: '$base$path'));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name link copied - paste it to anyone')));
+                },
+              ),
+              IconButton(
+                tooltip: 'Share on WhatsApp',
+                icon: const Icon(Icons.share_rounded),
+                onPressed: () => launchUrl(
+                    Uri.parse('https://wa.me/?text=${Uri.encodeComponent('Install $name: $base$path')}'),
+                    mode: LaunchMode.externalApplication),
+              ),
+            ]),
+          ),
+        );
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.all(14), children: [
+        appRow('Second', '/second/apk'),
+        appRow('Mehfil', '/mehfil/apk'),
+        appRow('Control', '/control/apk'),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          icon: const Icon(Icons.campaign_rounded),
+          label: const Text('SEND - naya update sab ko bhejo', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          onPressed: _pushAll,
+        ),
+        const SizedBox(height: 10),
+        Text(note, style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        const Text(
+            'Phones that already have a build with the update box get every new build by themselves - no link needed. '
+            'Android still asks each person to tap Install once per update. Only very old builds need the link one time.',
+            style: TextStyle(color: hkDim, fontSize: 12)),
+      ]),
+    );
+  }
+}
+
+
+/// Pick VIP1-8 / SVIP1-8 for one ID (30 days) or remove; uses the owner password saved at login.
+void showVipPicker(BuildContext context, String id) {
+  Future<void> go(int vip, int svip) async {
+    final r = await Guard.post('/ban/vip', {'pass': Owner.pass, 'id': id, 'vip': vip, 'svip': svip, 'days': 30});
+    if (!context.mounted) return;
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(r['ok'] == true
+            ? (vip + svip == 0 ? 'VIP/SVIP hata diya - ID $id' : '${vip > 0 ? 'VIP$vip' : 'SVIP$svip'} de diya ID $id ko (30 din)')
+            : 'Nahi hua: ${r['error'] ?? 'error'}')));
+  }
+
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: hkBg2,
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('ID $id ko kaun sa?', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: hkText)),
+          const SizedBox(height: 10),
+          const Text('SVIP', style: TextStyle(color: hkGreen, fontWeight: FontWeight.w800)),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (var v = 1; v <= 8; v++) FilledButton.tonal(onPressed: () => go(0, v), child: Text('SVIP$v')),
+          ]),
+          const SizedBox(height: 10),
+          const Text('VIP', style: TextStyle(color: hkGreen, fontWeight: FontWeight.w800)),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (var v = 1; v <= 8; v++) FilledButton.tonal(onPressed: () => go(v, 0), child: Text('VIP$v')),
+          ]),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: () => go(0, 0), child: const Text('VIP / SVIP hatao')),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// Owner gives a reseller VIP / SVIP stock; the reseller then hands them out to users from the app.
+class VipResellerPage extends StatefulWidget {
+  final String pass;
+  const VipResellerPage({super.key, required this.pass});
+  @override
+  State<VipResellerPage> createState() => _VipResellerPageState();
+}
+
+class _VipResellerPageState extends State<VipResellerPage> {
+  final rid = TextEditingController(), count = TextEditingController(text: '1'), pin = TextEditingController();
+  String kind = 'vip';
+  int lv = 1;
+  String note = '';
+  Map<String, dynamic> vst = {};
+
+  Future<void> _go(int sign) async {
+    final n = int.tryParse(count.text.trim()) ?? 0;
+    if (rid.text.trim().isEmpty || n <= 0) {
+      setState(() => note = 'Reseller ID aur kitne - dono likho');
+      return;
+    }
+    final r = await Guard.post('/ban/rvstock', {
+      'pass': widget.pass,
+      'rid': rid.text.trim(),
+      'kind': kind,
+      'lv': lv,
+      'add': n * sign,
+      if (pin.text.trim().isNotEmpty) 'pin': pin.text.trim(),
+    });
+    if (!mounted) return;
+    setState(() {
+      if (r['ok'] == true) {
+        vst = Map<String, dynamic>.from((r['vst'] as Map?) ?? {});
+        note = sign > 0
+            ? '$n x ${kind.toUpperCase()}$lv reseller ${rid.text.trim()} ko de diye${r['hasPin'] == true ? '' : ' - PIN bhi set karo!'}'
+            : '$n x ${kind.toUpperCase()}$lv wapas le liye';
+      } else {
+        note = 'Nahi hua: ${r['error'] ?? 'error'}';
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('Kuch logon ko VIP / SVIP do - woh aage users ko 30 din ke liye de sakte hain (app mein Me > Reseller, apne PIN se).',
+            style: TextStyle(color: hkDim)),
+        const SizedBox(height: 12),
+        TextField(controller: rid, keyboardType: TextInputType.number, style: const TextStyle(color: hkText),
+            decoration: const InputDecoration(hintText: 'Reseller ki ID', filled: true, fillColor: hkPanel)),
+        const SizedBox(height: 8),
+        TextField(controller: pin, style: const TextStyle(color: hkText),
+            decoration: const InputDecoration(hintText: 'PIN (naye reseller ke liye, warna khali)', filled: true, fillColor: hkPanel)),
+        const SizedBox(height: 10),
+        SegmentedButton<String>(
+          segments: const [ButtonSegment(value: 'vip', label: Text('VIP')), ButtonSegment(value: 'svip', label: Text('SVIP'))],
+          selected: {kind},
+          onSelectionChanged: (x) => setState(() => kind = x.first),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (var v = 1; v <= 8; v++)
+            ChoiceChip(label: Text('${kind.toUpperCase()}$v'), selected: lv == v, onSelected: (_) => setState(() => lv = v)),
+        ]),
+        const SizedBox(height: 8),
+        TextField(controller: count, keyboardType: TextInputType.number, style: const TextStyle(color: hkText),
+            decoration: const InputDecoration(hintText: 'Kitne (jaise 5)', filled: true, fillColor: hkPanel)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: FilledButton(onPressed: () => _go(1), child: const Text('Stock do'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton(onPressed: () => _go(-1), child: const Text('Wapas lo'))),
+        ]),
+        if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(note, style: const TextStyle(color: hkGreen))),
+        if (vst.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text('Is reseller ke paas: ${vst.entries.where((e) => (e.value as num) > 0).map((e) => '${e.key.toUpperCase()} x${e.value}').join(', ')}',
+              style: const TextStyle(color: hkText)),
+        ],
+      ]);
+}
+
+
+/// System check: live tests of every server + the problems the apps reported, each explained in plain words.
+class HealthPage extends StatefulWidget {
+  final String pass;
+  const HealthPage({super.key, required this.pass});
+  @override
+  State<HealthPage> createState() => _HealthPageState();
+}
+
+class _HealthPageState extends State<HealthPage> {
+  final lines = <List<Object>>[]; // [ok, name, detail]
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> errs = [];
+  bool busy = false;
+
+  Future<(bool, String)> _get(String url) async {
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    final t0 = DateTime.now();
+    try {
+      final r = await (await c.getUrl(Uri.parse(url))).close().timeout(const Duration(seconds: 15));
+      final ms = DateTime.now().difference(t0).inMilliseconds;
+      return (r.statusCode < 500, 'HTTP ${r.statusCode} · ${ms}ms${ms > 3000 ? ' (slow - load on server)' : ''}');
+    } catch (e) {
+      return (false, '$e');
+    } finally {
+      c.close();
+    }
+  }
+
+  Future<void> _run() async {
+    setState(() {
+      busy = true;
+      lines.clear();
+    });
+    void add(bool ok, String n, String d) => setState(() => lines.add([ok, n, d]));
+    final a = await _get('https://shutup.hness028.workers.dev/second/version');
+    add(a.$1, 'Download / update server', a.$2);
+    final b = await Guard.post('/ban/config', {}).catchError((e) => <String, dynamic>{'error': '$e'});
+    add(b['ok'] == true, 'Coins / ban server', b['ok'] == true ? 'OK' : '${b['error']} -> ${explainError('server', '${b['error']}')}');
+    final p = await Guard.post('/ban/staff', {'pass': widget.pass}).catchError((e) => <String, dynamic>{'error': '$e'});
+    add(p['ok'] == true, 'Owner password', p['ok'] == true ? 'OK' : 'Password not accepted');
+    final v = await _get('https://voicechat.hness028.workers.dev/');
+    add(v.$1, 'Voice token server (Agora)', v.$2);
+    final ai = await _get('https://second-ai.hness028.workers.dev/');
+    add(ai.$1, 'AI / picture check server', ai.$2);
+    try {
+      final t0 = DateTime.now();
+      await Cloud.db.collection('rooms').limit(1).get();
+      add(true, 'Firebase database', 'OK · ${DateTime.now().difference(t0).inMilliseconds}ms');
+    } catch (e) {
+      add(false, 'Firebase database', '$e -> ${explainError('db', '$e')}');
+    }
+    try {
+      final q = await Cloud.db.collection('errlog').orderBy('at', descending: true).limit(80).get();
+      errs = q.docs;
+    } catch (_) {}
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+        Row(children: [
+          const Expanded(child: Text('> system_check --all', style: TextStyle(color: hkGreen, fontWeight: FontWeight.w900))),
+          FilledButton(onPressed: busy ? null : _run, child: Text(busy ? 'checking...' : 'Check again')),
+        ]),
+        const SizedBox(height: 8),
+        for (final l in lines)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Text('${l[0] == true ? '[ OK ]' : '[FAIL]'} ${l[1]}  ::  ${l[2]}',
+                style: TextStyle(color: l[0] == true ? hkGreen : const Color(0xFFFF4D4D), fontSize: 12.5)),
+          ),
+        const Divider(color: Color(0x5539FF14)),
+        Text('> problems reported by the apps (${errs.length})', style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900)),
+        if (errs.isEmpty && !busy) const Text('  no problems reported', style: TextStyle(color: hkDim)),
+        for (final e in errs)
+          Builder(builder: (_) {
+            final d = e.data();
+            final at = d['at'] is Timestamp ? (d['at'] as Timestamp).toDate().toString().substring(5, 16) : '';
+            return Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(border: Border.all(color: const Color(0x5539FF14)), borderRadius: BorderRadius.circular(6), color: hkPanel),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$at  ${d['app'] ?? ''}  ID ${d['id'] ?? ''}  @ ${d['where'] ?? ''}', style: const TextStyle(color: hkDim, fontSize: 11)),
+                Text('${d['msg'] ?? ''}', style: const TextStyle(color: Color(0xFFFF7A7A), fontSize: 12)),
+                Text('-> ${explainError((d['where'] ?? '').toString(), (d['msg'] ?? '').toString())}', style: const TextStyle(color: hkText, fontSize: 12)),
+              ]),
+            );
+          }),
+      ]);
+}

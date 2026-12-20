@@ -1,0 +1,8 @@
+build/
+.dart_tool/
+android/
+.flutter-plugins*
+pubspec.lock
+.metadata
+analysis_options.yaml
+keys/debug.keystore
