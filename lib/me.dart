@@ -1994,6 +1994,14 @@ class _BagPageState extends State<BagPage> {
     } else {
       final slot = slots[tab];
       final mine = _items(tab).where((it) => Me.owned(it.key)).toList();
+      // Frame tab: the VIP / SVIP frames that come FREE with my VIP / SVIP are in my Bag too
+      if (slot == 'frame') {
+        final sv = Me.isOwner ? 8 : Me.svipNow, v = Me.isOwner ? 8 : Me.vipNow;
+        mine.insertAll(0, [
+          if (sv > 0) Item('frame_pulse_svip$sv', 'SVIP$sv Frame (free)', 'frame_pulse_svip$sv', 0),
+          if (v > 0) Item('frame_pulse_vipx$v', 'VIP$v Frame (free)', 'frame_pulse_vipx$v', 0),
+        ]);
+      }
       body = mine.isEmpty
           ? Center(
               child: Padding(
@@ -2027,6 +2035,8 @@ class _BagPageState extends State<BagPage> {
       preview = badgeArt(it.pic, size: 80);
     } else if (slot == 'wave') {
       preview = Center(child: WaveRing(on: true, size: 54, wave: it.key, color: kTeal, child: Avatar(Me.name, pic: Me.thumb, size: 54, ring: false)));
+    } else if (slot == 'frame' && it.key.startsWith('frame_pulse_')) {
+      preview = Center(child: ZipAnim('assets/${it.pic}.zip', size: 92)); // moving VIP / SVIP frame
     } else if (slot == 'frame') {
       preview = Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 92));
     } else {
@@ -2054,7 +2064,7 @@ class _BagPageState extends State<BagPage> {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
             ),
-            Text(days > 0 ? '$days days left' : 'VIP reward', style: const TextStyle(fontSize: 11, color: kTeal)),
+            Text(Me.isOwner ? 'Free - Forever' : (days > 0 ? '$days days left' : 'Free with VIP'), style: const TextStyle(fontSize: 11, color: kTeal)),
             const SizedBox(height: 6),
             Container(
               margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
