@@ -175,15 +175,29 @@ class Rtc {
     return _aid!;
   }
 
+  /// slow internet (some countries reach the voice server slowly): try up to 3 times, each wait a bit longer
   static Future<String> _token(String ch, int uid) async {
-    final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    Object? last;
+    for (final secs in const [12, 20, 30]) {
+      try {
+        return await _token1(ch, uid, secs);
+      } catch (e) {
+        last = e;
+        await Future.delayed(const Duration(seconds: 1));
+      }
+    }
+    throw last ?? Exception('no token');
+  }
+
+  static Future<String> _token1(String ch, int uid, int secs) async {
+    final c = HttpClient()..connectionTimeout = Duration(seconds: secs);
     try {
       final req = await c.postUrl(Uri.parse('$server/vc/token'));
       req.headers.contentType = ContentType.json;
       req.headers.set('User-Agent', 'Second-App');
       req.write(jsonEncode({'uid': 'second_${Me.uid}', 'channel': ch, 'agora_uid': uid}));
-      final res = await req.close();
-      final body = await res.transform(utf8.decoder).join();
+      final res = await req.close().timeout(Duration(seconds: secs + 5));
+      final body = await res.transform(utf8.decoder).join().timeout(Duration(seconds: secs));
       final d = jsonDecode(body) as Map<String, dynamic>;
       final t = (d['token'] ?? '').toString();
       if (t.isEmpty) throw Exception(d['error'] ?? 'no token');
@@ -306,6 +320,11 @@ class Rtc {
       return null;
     } catch (e) {
       channel = null;
+      final t = '$e';
+      // plain words instead of a technical error on the room screen
+      if (t.contains('SocketException') || t.contains('TimeoutException') || t.contains('timed out') || t.contains('HandshakeException')) {
+        return 'Voice: internet is slow - could not connect. Close and open the room again.';
+      }
       return 'Voice: $e';
     }
   }
