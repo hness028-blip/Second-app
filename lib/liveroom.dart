@@ -2804,6 +2804,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
     final colW = (w / perRow).floorToDouble();
     return GestureDetector(
+      // opaque: an empty mic in a room with a seat style is only a picture that ignores taps - the whole
+      // seat must still catch the tap (in his own room no empty mic could be tapped at all)
+      behavior: HitTestBehavior.opaque,
       onTap: () => _tapSeat(i),
       child: SizedBox(width: colW, child: Column(mainAxisSize: MainAxisSize.min, children: [
         // every mic takes exactly the same space (a frame, seat or wave only draws around it)
