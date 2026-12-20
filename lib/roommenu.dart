@@ -142,58 +142,66 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
           const Expanded(child: Divider(color: Colors.white24, indent: 10, endIndent: 20)),
         ]),
       );
-  Widget grid(BuildContext c, List<MenuItem> items) => GridView.count(
-        crossAxisCount: kVibe ? 3 : 4, // Mehfil: bigger buttons, 3 in a row
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 0.85,
-        children: [
-          for (final m in items)
-            GestureDetector(
-              onTap: () {
-                Navigator.pop(c);
-                m.onTap();
-              },
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Stack(clipBehavior: Clip.none, children: [
-                  if (m.pic.isNotEmpty)
-                    SizedBox(
-                        width: 60,
-                        height: 60,
-                        child: Image.asset(m.pic.startsWith('game_') ? 'assets/${m.pic}.webp' : 'assets/menu_${m.pic}.webp', gaplessPlayback: true,
-                            errorBuilder: (_, __, ___) => Icon(m.icon, color: Colors.white, size: 30)))
-                  else
-                  _Glossy3D(icon: m.icon, colors: m.colors),
-                  if (m.dot)
-                    const Positioned(right: 0, top: 0, child: CircleAvatar(radius: 5, backgroundColor: Color(0xFFFF3D7F))),
-                  if (m.state.isNotEmpty)
-                    Positioned(
-                      right: -6,
-                      bottom: -2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: m.state == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white, width: 1),
+  // clean line icons (like the Me page: Wallet / Badges / Store / VIP), each section on a see-through card
+  final iconCol = kVibe ? const Color(0xFFF3D9A4) : const Color(0xFF9CC2FF);
+  Widget grid(BuildContext c, List<MenuItem> items) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(kVibe ? 26 : 20),
+          border: Border.all(color: iconCol.withValues(alpha: 0.35), width: 1.2),
+        ),
+        child: GridView.count(
+          crossAxisCount: kVibe ? 3 : 4, // Mehfil: bigger buttons, 3 in a row
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: kVibe ? 1.1 : 0.95,
+          children: [
+            for (final m in items)
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.pop(c);
+                  m.onTap();
+                },
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+                  Stack(clipBehavior: Clip.none, children: [
+                    // his 3D game boards stay as small pictures; everything else a clean line icon
+                    if (m.pic.startsWith('game_'))
+                      SizedBox(width: 40, height: 40, child: Image.asset('assets/${m.pic}.webp', gaplessPlayback: true))
+                    else
+                      Icon(m.icon, color: iconCol, size: kVibe ? 34 : 32),
+                    if (m.dot)
+                      const Positioned(right: -2, top: -2, child: CircleAvatar(radius: 5, backgroundColor: Color(0xFFFF3D7F))),
+                    if (m.state.isNotEmpty)
+                      Positioned(
+                        right: -14,
+                        bottom: -4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: m.state == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(m.state, style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Colors.white)),
                         ),
-                        child: Text(m.state, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
                       ),
-                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(m.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: const TextStyle(fontSize: 12.5, color: Colors.white, fontWeight: FontWeight.w500)),
                 ]),
-                const SizedBox(height: 6),
-                Text(m.title,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-        ],
+              ),
+          ],
+        ),
       );
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: kVibe ? const Color(0xF00B2620) : const Color(0xF0151425), // Mehfil: emerald
+    backgroundColor: kVibe ? const Color(0xD92A0A1A) : const Color(0xD914213D), // see-through: Mehfil wine, Second navy
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (c) => SafeArea(
       child: ConstrainedBox(
