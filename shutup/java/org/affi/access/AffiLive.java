@@ -1056,7 +1056,7 @@ public class AffiLive {
             // suppression / auto-gain / noise gate are OFF - soft and far voices pass
             boolean onHead = btOn || headset;
             try { if (AcousticEchoCanceler.isAvailable()) { AcousticEchoCanceler ec = AcousticEchoCanceler.create(rec.getAudioSessionId()); if (ec != null) ec.setEnabled(!onHead); } } catch (Exception ignored) { }
-            try { if (NoiseSuppressor.isAvailable()) { NoiseSuppressor ns = NoiseSuppressor.create(rec.getAudioSessionId()); if (ns != null) ns.setEnabled(true); /* owner 20 Dec: outside noise must be filtered */ } } catch (Exception ignored) { }
+            try { if (NoiseSuppressor.isAvailable()) { NoiseSuppressor ns = NoiseSuppressor.create(rec.getAudioSessionId()); if (ns != null) ns.setEnabled(false); /* the phone noise filter cut his voice too (302 did not hear) - kept off like build 255 */ } } catch (Exception ignored) { }
             try { if (AutomaticGainControl.isAvailable()) { AutomaticGainControl ag = AutomaticGainControl.create(rec.getAudioSessionId()); if (ag != null) ag.setEnabled(false); } } catch (Exception ignored) { }
             rec.startRecording();
             micThread = new Thread(new Runnable() {
