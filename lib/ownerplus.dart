@@ -260,6 +260,8 @@ class _ResellerTabState extends State<ResellerTab> {
         Wrap(spacing: 8, children: [
           ActionChip(label: const Text('Freeze reseller'), onPressed: () => _stock({'frozen': true})),
           ActionChip(label: const Text('Unfreeze'), onPressed: () => _stock({'frozen': false})),
+          ActionChip(label: const Text('Make SUPER reseller'), onPressed: () => _stock({'super': true})),
+          ActionChip(label: const Text('Remove super'), onPressed: () => _stock({'super': false})),
           ActionChip(label: const Text('Show only this ID'), onPressed: () => setState(() => filter = rid.text.trim())),
           if (filter.isNotEmpty) ActionChip(label: const Text('Show all'), onPressed: () => setState(() => filter = '')),
         ]),
@@ -272,8 +274,11 @@ class _ResellerTabState extends State<ResellerTab> {
               dense: true,
               leading: Icon(r['frozen'] == true ? Icons.ac_unit_rounded : Icons.storefront_rounded,
                   color: r['frozen'] == true ? Colors.lightBlueAccent : kGold),
-              title: Text('ID ${r['rid']}${r['frozen'] == true ? '  (FROZEN)' : ''}', style: const TextStyle(color: kText)),
-              subtitle: Text('Stock ${r['stock']}  |  sent ${r['sent']}  |  given ${r['given']}${r['hasPin'] == true ? '' : '  |  no PIN yet'}',
+              title: Text('ID ${r['rid']}${r['super'] == true ? '  ★ SUPER' : ''}${r['frozen'] == true ? '  (FROZEN)' : ''}', style: const TextStyle(color: kText)),
+              subtitle: Text('Stock ${r['stock']}  |  sent ${r['sent']}  |  given ${r['given']}'
+                  '${r['super'] == true ? '  |  passed ${r['passed']} to ${r['subs']} resellers' : ''}'
+                  '${(r['parent'] ?? '').toString().isNotEmpty ? '  |  under super ${r['parent']} (got ${r['got']})' : ''}'
+                  '${r['hasPin'] == true ? '' : '  |  no PIN yet'}',
                   style: const TextStyle(color: kSub, fontSize: 12)),
               onTap: () => setState(() => rid.text = r['rid'].toString()),
             ),
@@ -409,11 +414,34 @@ class _ResellerPageState extends State<ResellerPage> {
   String msg = '';
   Map<String, int> vst = {}; // VIP / SVIP stock from the owner: vip1..vip8, svip1..svip8
   final vto = TextEditingController();
+  // super reseller: passes stock to resellers under them
+  bool isSuper = false;
+  String parent = '';
+  List subs = [];
+  final sub = TextEditingController(), subGold = TextEditingController(), subPin = TextEditingController();
+
+  Future<void> _give({bool? freeze}) async {
+    final n = int.tryParse(subGold.text.trim()) ?? 0;
+    final r = await Guard.post('/ban/rgive', {
+      'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'sub': sub.text.trim(), 'gold': freeze == null ? n : 0,
+      if (subPin.text.trim().isNotEmpty) 'subPin': subPin.text.trim(),
+      if (freeze != null) 'frozen': freeze,
+    });
+    if (!mounted) return;
+    setState(() => msg = r['ok'] == true
+        ? (freeze != null ? 'Reseller ${sub.text.trim()} ${freeze ? 'frozen' : 'unfrozen'}' : 'Gave $n gold stock to reseller ${sub.text.trim()}')
+        : (r['error'] ?? 'error').toString());
+    if (r['ok'] == true) {
+      subGold.clear();
+      subPin.clear();
+      _me();
+    }
+  }
 
   Future<void> _giveVip(String key) async {
     final kind = key.startsWith('svip') ? 'svip' : 'vip';
     final lv = int.tryParse(key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
-    final r = await Guard.post('/ban/rvsend', {'rid': Me.uid, 'pin': pin.text.trim(), 'to': vto.text.trim(), 'kind': kind, 'lv': lv});
+    final r = await Guard.post('/ban/rvsend', {'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'to': vto.text.trim(), 'kind': kind, 'lv': lv});
     if (!mounted) return;
     setState(() => msg = r['ok'] == true
         ? '${key.toUpperCase()} (30 days) given to ID ${vto.text.trim()} - reaches them within 2 minutes'
@@ -422,7 +450,7 @@ class _ResellerPageState extends State<ResellerPage> {
   }
 
   Future<void> _me() async {
-    final r = await Guard.post('/ban/rme', {'rid': Me.uid, 'pin': pin.text.trim()});
+    final r = await Guard.post('/ban/rme', {'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim()});
     if (!mounted) return;
     setState(() {
       if (r['ok'] == true) {
@@ -431,6 +459,9 @@ class _ResellerPageState extends State<ResellerPage> {
         frozen = r['frozen'] == true;
         log = (r['log'] as List?) ?? [];
         vst = {for (final e in ((r['vst'] as Map?) ?? {}).entries) e.key.toString(): (e.value as num).toInt()};
+        isSuper = r['super'] == true;
+        parent = (r['parent'] ?? '').toString();
+        subs = (r['subs'] as List?) ?? [];
         msg = '';
       } else {
         msg = (r['error'] ?? 'error').toString();
@@ -440,7 +471,7 @@ class _ResellerPageState extends State<ResellerPage> {
 
   Future<void> _send() async {
     final n = int.tryParse(gold.text.trim()) ?? 0;
-    final r = await Guard.post('/ban/rsend', {'rid': Me.uid, 'pin': pin.text.trim(), 'to': to.text.trim(), 'gold': n, 'note': note.text.trim()});
+    final r = await Guard.post('/ban/rsend', {'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'to': to.text.trim(), 'gold': n, 'note': note.text.trim()});
     if (!mounted) return;
     setState(() => msg = r['ok'] == true ? 'Sent $n gold to ID ${to.text.trim()} (arrives within 2 minutes)' : (r['error'] ?? 'error').toString());
     if (r['ok'] == true) {
@@ -463,7 +494,37 @@ class _ResellerPageState extends State<ResellerPage> {
           ]),
           if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(msg, style: const TextStyle(color: kGold))),
           if (stock >= 0) ...[
-            _h('Stock: $stock gold   |   sent: $sent${frozen ? '   |   FROZEN' : ''}'),
+            _h('${isSuper ? 'SUPER RESELLER   |   ' : ''}Stock: $stock gold   |   sent: $sent${frozen ? '   |   FROZEN' : ''}'),
+            if (parent.isNotEmpty) Text('Your super reseller: ID $parent', style: const TextStyle(color: kSub, fontSize: 12)),
+            if (isSuper) ...[
+              _h('Give stock to your resellers'),
+              const Text('New reseller: type their ID, gold and a PIN for them. They open Me > Coin Seller with that PIN.',
+                  style: TextStyle(color: kSub, fontSize: 12)),
+              const SizedBox(height: 6),
+              TextField(controller: sub, keyboardType: TextInputType.number, style: const TextStyle(color: kText), decoration: _dec('Reseller ID')),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: TextField(controller: subGold, keyboardType: TextInputType.number, style: const TextStyle(color: kText), decoration: _dec('Gold stock'))),
+                const SizedBox(width: 6),
+                Expanded(child: TextField(controller: subPin, style: const TextStyle(color: kText), decoration: _dec('PIN (new reseller)'))),
+              ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                FilledButton(onPressed: frozen ? null : () => _give(), child: const Text('Give stock')),
+                ActionChip(label: const Text('Freeze'), onPressed: () => _give(freeze: true)),
+                ActionChip(label: const Text('Unfreeze'), onPressed: () => _give(freeze: false)),
+              ]),
+              _h('Your resellers (${subs.length})'),
+              for (final x in subs)
+                ListTile(
+                  dense: true,
+                  leading: Icon(x['frozen'] == true ? Icons.ac_unit_rounded : Icons.storefront_rounded, color: kGold),
+                  title: Text('ID ${x['rid']}${x['frozen'] == true ? '  (FROZEN)' : ''}', style: const TextStyle(color: kText)),
+                  subtitle: Text('Stock ${x['stock']}  |  got ${x['got']}  |  sent ${x['sent']}', style: const TextStyle(color: kSub, fontSize: 12)),
+                  onTap: () => setState(() => sub.text = x['rid'].toString()),
+                ),
+              _h('Send to a user'),
+            ],
             TextField(controller: to, keyboardType: TextInputType.number, style: const TextStyle(color: kText), decoration: _dec('User ID to send to')),
             const SizedBox(height: 6),
             TextField(controller: gold, keyboardType: TextInputType.number, style: const TextStyle(color: kText), decoration: _dec('Gold (US \$1 = 1,400 gold)')),

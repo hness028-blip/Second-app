@@ -20,6 +20,7 @@ import 'guard.dart' show Guard;
 import 'errlog.dart' show explainError;
 import 'owner.dart' show Owner;
 import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate, coinMoney;
+import 'ownerplus.dart' show ResellerTab;
 import 'picguard.dart' show PicReportsPage;
 import 'ui.dart';
 
@@ -541,6 +542,8 @@ class ControlHome extends StatelessWidget {
               // coins first: send to a user's wallet or a reseller's stock (minus = take back)
               tile(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Coins bhejo / wapas lo', 'User ke wallet mein ya Reseller ke stock mein',
                   () => open('Coins', CoinsPage(pass: pass))),
+              tile(Icons.storefront_rounded, const Color(0xFFFF8A00), 'Resellers & Super resellers', 'Stock, PIN, freeze; "Make SUPER" - super apne resellers ko stock de sakta hai',
+                  () => open('Resellers', ResellerTab(pass: pass))),
               tile(Icons.workspace_premium_rounded, const Color(0xFF9B3CFF), 'VIP resellers', 'Kuch logon ko VIP/SVIP stock do - woh aage users ko dein',
                   () => open('VIP resellers', VipResellerPage(pass: pass))),
               tile(Icons.system_update_rounded, const Color(0xFFFF5A8A), 'Updates', 'Newest builds; send the update to every phone now; share install links',
