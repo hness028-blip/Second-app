@@ -11,6 +11,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'flavor.dart';
+import 'fx.dart' show Shine;
 
 const kSvgaServer = 'https://raw.githubusercontent.com/hness028-blip/Voice-chat-app/main/svga/';
 
@@ -374,8 +375,30 @@ Widget familyBadge(String name, {double height = 24, int lv = 1}) => Row(mainAxi
       const SizedBox(width: 2),
       familyPlate(false, height: height),
       const SizedBox(width: 3),
-      Text(name.isEmpty ? 'FAMILY' : name,
-          style: TextStyle(fontSize: height * 0.5, fontWeight: FontWeight.w800, color: const Color(0xFFFFE08A))),
+      // family name shines more as the family level goes up (colour + glow follow the shield tier);
+      // from the 3rd tier a light slides across it (its own colours, never the same as the name or ID)
+      _famShine(lv, ShaderMask(
+        shaderCallback: (r) => LinearGradient(colors: const [
+          [Color(0xFFD8DEE9), Color(0xFFAEB7C4)],
+          [Color(0xFFB9F6CA), Color(0xFF6BCB77)],
+          [Color(0xFFB3E5FC), Color(0xFF4FC3F7)],
+          [Color(0xFFE1D5FF), Color(0xFFB388FF)],
+          [Color(0xFFFFCCBC), Color(0xFFFF8A65)],
+          [Color(0xFFFFC1E3), Color(0xFFFF4FA3)],
+          [Color(0xFFFFF3C4), Color(0xFFFFD45E), Color(0xFFE08A1E)],
+          [Color(0xFFFFFFFF), Color(0xFFFFE08A), Color(0xFFFF4FA3), Color(0xFF7FE3FF)],
+        ][famShieldTier(lv)]).createShader(r),
+        child: Text(name.isEmpty ? 'FAMILY' : name,
+            style: TextStyle(
+                fontSize: height * 0.5,
+                fontWeight: famShieldTier(lv) >= 4 ? FontWeight.w900 : FontWeight.w800,
+                color: Colors.white,
+                shadows: [
+                  Shadow(
+                      color: const Color(0xFFFFD45E).withValues(alpha: (famShieldTier(lv) / 7 * 0.8).clamp(0.0, 0.8)),
+                      blurRadius: 2.0 + famShieldTier(lv) * 1.5),
+                ])),
+      )),
       const SizedBox(width: 3),
       // family level pill: its colour changes with the family's shield tier
       Container(
@@ -397,6 +420,8 @@ Widget familyBadge(String name, {double height = 24, int lv = 1}) => Row(mainAxi
         child: Text('Lv.$lv', style: TextStyle(fontSize: height * 0.38, fontWeight: FontWeight.w900, color: Colors.white)),
       ),
     ]);
+
+Widget _famShine(int lv, Widget child) => famShieldTier(lv) >= 2 ? Shine(child: child) : child;
 
 Widget familyPlate(bool leader, {double height = 40}) => SizedBox(
     width: height * 1.78, height: height, child: SvgaView(leader ? 'nameplate_leader' : 'nameplate_member'));

@@ -16,7 +16,7 @@ import 'svga.dart';
 import 'ui.dart';
 import 'flavor.dart';
 import 'roomlock.dart' show askRoomUnlock;
-import 'fx.dart' show tierOf, tagsOf;
+import 'fx.dart' show tierOf, tagsOf, ShinyLevelBar;
 import 'social.dart' show ShinyName, freshPublic, showUserCard, myPublic;
 import 'roomhome.dart' show RoomPic, RoomLvBadge, roomLevel, editRoom;
 
@@ -395,11 +395,8 @@ class _RoomProfileState extends State<_RoomProfile> {
         Text('Lv.$lv', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFB8862B))),
         const SizedBox(width: 10),
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-                value: (into / step).clamp(0.0, 1.0).toDouble(), minHeight: 8, backgroundColor: Colors.white12, color: const Color(0xFFFFC23A)),
-          ),
+          // shines more as the room level goes up (colour band + sliding light line)
+          child: ShinyLevelBar(value: (into / step).clamp(0.0, 1.0).toDouble(), level: lv, height: 10),
         ),
         const SizedBox(width: 10),
         Text('Lv.${(lv + 1).clamp(0, 100)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFB8862B))),

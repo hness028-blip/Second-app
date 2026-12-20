@@ -1239,3 +1239,94 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
     );
   }
 }
+
+/// Room level bar that gets brighter with the level: colour by level band, a light line
+/// sliding through the filled part, and more glow at high levels.
+class ShinyLevelBar extends StatefulWidget {
+  final double value; // 0..1
+  final int level;
+  final double height;
+  const ShinyLevelBar({super.key, required this.value, required this.level, this.height = 10});
+  @override
+  State<ShinyLevelBar> createState() => _ShinyLevelBarState();
+}
+
+class _ShinyLevelBarState extends State<ShinyLevelBar> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+
+  static const _bands = [
+    [Color(0xFF9CA3AF), Color(0xFF6B7280)], // 1-9
+    [Color(0xFF6BCB77), Color(0xFF2E7D32)], // 10-19
+    [Color(0xFF4FC3F7), Color(0xFF1565C0)], // 20-29
+    [Color(0xFFB388FF), Color(0xFF5E35B1)], // 30-39
+    [Color(0xFFFF8A65), Color(0xFFD84315)], // 40-49
+    [Color(0xFFFF4FA3), Color(0xFFAD1457)], // 50-59
+    [Color(0xFFFFD45E), Color(0xFFE08A1E)], // 60-69
+    [Color(0xFFFFE08A), Color(0xFFFF4FA3), Color(0xFF7A2CFF)], // 70-79
+    [Color(0xFFFFF3C4), Color(0xFFFFB300), Color(0xFFFF2D55)], // 80-89
+    [Color(0xFFFFFFFF), Color(0xFFFFE08A), Color(0xFFFF4FA3), Color(0xFF7FE3FF)], // 90-100
+  ];
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final band = (widget.level ~/ 10).clamp(0, 9);
+    final cols = _bands[band];
+    final v = widget.value.clamp(0.0, 1.0);
+    final h = widget.height;
+    return SizedBox(
+      height: h,
+      child: LayoutBuilder(builder: (_, c) {
+        final w = c.maxWidth;
+        final fill = (w * v).clamp(h, w);
+        return Stack(children: [
+          Container(decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(h))),
+          Container(
+            width: fill,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(h),
+              gradient: LinearGradient(colors: cols),
+              boxShadow: [BoxShadow(color: cols.first.withValues(alpha: 0.15 + band * 0.06), blurRadius: 2.0 + band * 1.2)],
+            ),
+          ),
+          // a bright line sliding through the filled part (faster and brighter at higher levels)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(h),
+            child: SizedBox(
+              width: fill,
+              child: AnimatedBuilder(
+                animation: a,
+                builder: (_, __) => Align(
+                  alignment: Alignment(-1.4 + 2.8 * a.value, 0),
+                  child: Container(
+                    width: h * 2.2,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [
+                        Colors.white.withValues(alpha: 0),
+                        Colors.white.withValues(alpha: 0.35 + band * 0.05),
+                        Colors.white.withValues(alpha: 0),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // thin light line along the middle of the bar
+          Positioned(
+            left: h / 2,
+            width: (fill - h).clamp(0.0, w),
+            top: h / 2 - 0.5,
+            height: 1,
+            child: Container(color: Colors.white.withValues(alpha: 0.25 + band * 0.04)),
+          ),
+        ]);
+      }),
+    );
+  }
+}

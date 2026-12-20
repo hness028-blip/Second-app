@@ -1,9 +1,23 @@
-// Edit my name and bio (everyone can change their name; nobody but the owner can be "SHUT UP").
+// Edit my whole profile in one place: background pictures, profile picture, name, gender, country,
+// birthday and about me (nobody but the owner can be "SHUT UP"; the owner's name stays SHUT UP).
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'cloud.dart';
-import 'social.dart' show isOwnerName;
+import 'me.dart' show MyAvatar;
+import 'social.dart' show isOwnerName, picOptions, myCovers;
 import 'state.dart';
 import 'ui.dart';
+
+const kCountries = [
+  'Pakistan', 'India', 'Bangladesh', 'Afghanistan', 'Nepal', 'Sri Lanka', 'United Arab Emirates', 'Saudi Arabia',
+  'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Iraq', 'Iran', 'Turkey', 'Egypt', 'Jordan', 'Lebanon', 'Syria', 'Yemen',
+  'Morocco', 'Algeria', 'Tunisia', 'Libya', 'Sudan', 'Nigeria', 'Kenya', 'South Africa', 'United Kingdom', 'Ireland',
+  'Germany', 'France', 'Italy', 'Spain', 'Portugal', 'Netherlands', 'Belgium', 'Sweden', 'Norway', 'Denmark', 'Finland',
+  'Poland', 'Greece', 'Russia', 'Ukraine', 'Canada', 'United States', 'Mexico', 'Brazil', 'Argentina', 'Colombia',
+  'Australia', 'New Zealand', 'China', 'Japan', 'South Korea', 'Malaysia', 'Indonesia', 'Philippines', 'Thailand',
+  'Vietnam', 'Singapore', 'Other',
+];
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -14,6 +28,9 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   late final name = TextEditingController(text: Me.isOwner ? 'SHUT UP' : Me.name);
   late final bio = TextEditingController(text: Me.bio);
+  late String gender = Me.gender;
+  late String country = Me.country;
+  late String birthday = Me.birthday;
   String err = '';
   bool saving = false;
 
@@ -37,11 +54,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!Me.isOwner) Me.name = n.length > 20 ? n.substring(0, 20) : n;
     final b = bio.text.trim();
     Me.bio = b.length > 80 ? b.substring(0, 80) : b;
+    Me.gender = gender;
+    Me.country = country;
+    Me.birthday = birthday;
     await Me.save();
     await Cloud.saveProfile();
     if (!mounted) return;
     setState(() => saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved - everyone sees the new name')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));
     Navigator.pop(context);
   }
 
@@ -52,16 +72,113 @@ class _EditProfilePageState extends State<EditProfilePage> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
       );
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w900))),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          TextField(controller: name, maxLength: 20, enabled: !Me.isOwner, decoration: _dec('Name')),
-          const SizedBox(height: 8),
-          TextField(controller: bio, maxLength: 80, maxLines: 2, decoration: _dec('About me')),
-          if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: const TextStyle(color: kPink))),
-          const SizedBox(height: 14),
-          FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving...' : 'Save')),
-        ]),
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 6),
+        child: Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kSub)),
       );
+
+  Future<void> _pickBirthday() async {
+    final now = DateTime.now();
+    final start = DateTime.tryParse(birthday) ?? DateTime(now.year - 20);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: start,
+      firstDate: DateTime(now.year - 90),
+      lastDate: DateTime(now.year - 18, now.month, now.day),
+    );
+    if (d != null) {
+      setState(() => birthday = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final covers = myCovers();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w900))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        // background pictures (top of the profile)
+        _label('Background pictures'),
+        GestureDetector(
+          onTap: () => picOptions(context, cover: true, done: () => setState(() {})),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              height: 140,
+              color: kCard2,
+              child: covers.isEmpty
+                  ? const Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.add_photo_alternate_rounded, color: kGold, size: 34),
+                      SizedBox(height: 4),
+                      Text('Add background', style: TextStyle(color: kSub)),
+                    ]))
+                  : Stack(fit: StackFit.expand, children: [
+                      Image.file(File(covers.last), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                          child: Text('${covers.length} - Change', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ]),
+            ),
+          ),
+        ),
+        // profile picture
+        _label('Profile picture'),
+        Row(children: [
+          GestureDetector(
+            onTap: () => picOptions(context, cover: false, done: () => setState(() {})),
+            child: const MyAvatar(size: 72),
+          ),
+          const SizedBox(width: 14),
+          OutlinedButton.icon(
+            onPressed: () => picOptions(context, cover: false, done: () => setState(() {})),
+            icon: const Icon(Icons.camera_alt_rounded, size: 18),
+            label: const Text('Change picture'),
+          ),
+        ]),
+        _label('Name'),
+        TextField(controller: name, maxLength: 20, enabled: !Me.isOwner, decoration: _dec('Name')),
+        _label('Gender'),
+        Wrap(spacing: 8, children: [
+          for (final g in const ['Male', 'Female', 'Other'])
+            ChoiceChip(
+              label: Text(g),
+              selected: gender == g,
+              selectedColor: kGold.withValues(alpha: 0.35),
+              onSelected: (_) => setState(() => gender = g),
+            ),
+        ]),
+        _label('Country'),
+        DropdownButtonFormField<String>(
+          value: kCountries.contains(country) ? country : null,
+          isExpanded: true,
+          dropdownColor: kCard,
+          decoration: _dec('Country'),
+          items: [for (final c in kCountries) DropdownMenuItem(value: c, child: Text(c))],
+          onChanged: (v) => setState(() => country = v ?? ''),
+        ),
+        _label('Birthday'),
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: _pickBirthday,
+          child: InputDecorator(
+            decoration: _dec('Birthday'),
+            child: Text(birthday.isEmpty ? 'Pick a date' : birthday, style: TextStyle(color: birthday.isEmpty ? kSub : kText)),
+          ),
+        ),
+        _label('About me'),
+        TextField(controller: bio, maxLength: 80, maxLines: 2, decoration: _dec('About me')),
+        if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: const TextStyle(color: kPink))),
+        const SizedBox(height: 14),
+        FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving...' : 'Save')),
+        const SizedBox(height: 20),
+      ]),
+    );
+  }
 }

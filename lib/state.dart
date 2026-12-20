@@ -16,6 +16,9 @@ class Me {
   static String get realName => _name;
   static String uid = '';
   static String bio = '';
+  static String gender = ''; // Male / Female / Other
+  static String country = '';
+  static String birthday = ''; // yyyy-mm-dd
   static int gold = 20000;
   static int received = 0; // gifts I got (charm + diamonds)
   static int sent = 0; // gold I spent (wealth)
@@ -116,6 +119,9 @@ class Me {
     try {
       final d = jsonDecode(raw) as Map<String, dynamic>;
       bio = d['bio'] ?? '';
+      gender = (d['gender'] ?? '').toString();
+      country = (d['country'] ?? '').toString();
+      birthday = (d['birthday'] ?? '').toString();
       gold = d['gold'] ?? 20000;
       received = d['received'] ?? 0;
       sent = d['sent'] ?? 0;
@@ -199,6 +205,9 @@ class Me {
         'state',
         jsonEncode({
           'bio': bio,
+          'gender': gender,
+          'country': country,
+          'birthday': birthday,
           'gold': gold,
           'received': received,
           'sent': sent,
@@ -242,7 +251,7 @@ class Me {
     gold = 20000;
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = 0;
     firstBonusUsed = false;
-    prettyId = car = frame = seat = wave = family = bio = role = roomWeek = photo = thumb = cover = plate = bubble = '';
+    prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = '';
     roomGifts = 0;
     roomClaimed = [];
     bag = {};

@@ -78,6 +78,9 @@ class Cloud {
       Me.name = (d['name'] ?? Me.name).toString();
       Me.uid = (d['shortId'] ?? Me.uid).toString();
       Me.bio = (d['bio'] ?? Me.bio).toString();
+      Me.gender = (d['gender'] ?? Me.gender).toString();
+      Me.country = (d['country'] ?? Me.country).toString();
+      Me.birthday = (d['birthday'] ?? Me.birthday).toString();
       // the owner stays the owner on every phone / reinstall (saved on the account, not only on the phone)
       if (d['owner'] == true) Me.prettyId = '143';
       await Me.save();
@@ -116,7 +119,7 @@ class Cloud {
     final u = user;
     if (u == null) return;
     try {
-      await db.collection('users').doc(u.uid).update({'name': Me.name, 'bio': Me.bio});
+      await db.collection('users').doc(u.uid).update({'name': Me.name, 'bio': Me.bio, 'gender': Me.gender, 'country': Me.country, 'birthday': Me.birthday});
     } catch (_) {}
   }
 
