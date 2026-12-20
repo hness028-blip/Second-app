@@ -138,7 +138,7 @@ class _SendSalaryPageState extends State<SendSalaryPage> {
   Widget build(BuildContext context) {
     final sellers = ((AppCfg.c['sellers'] as List?) ?? const []).whereType<Map>().where((x) => (x['id'] ?? '').toString() != '143').toList();
     final list = [
-      {'name': 'SHUT UP (App owner)', 'id': '143', 'phone': (AppCfg.c['ownerPhone'] ?? '').toString(), 'pin': true},
+      {'name': 'SHUT UP (App owner)', 'id': '143', 'pin': true}, // only his ID, never a number
       ...sellers,
     ];
     return Scaffold(

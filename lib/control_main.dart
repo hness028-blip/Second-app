@@ -588,6 +588,16 @@ class ControlHome extends StatelessWidget {
                 tile(Icons.build_circle_rounded, const Color(0xFF64748B), 'ShutUp builds', 'GitHub Actions of the ShutUp app',
                     () => launchUrl(Uri.parse('https://github.com/hness028-blip/Affi/actions'), mode: LaunchMode.externalApplication)),
               ] else ...[
+              // PINNED: the newest Second app, always the latest build (open = install, long press = copy link)
+              GestureDetector(
+                onLongPress: () {
+                  Clipboard.setData(const ClipboardData(text: 'https://shutup.hness028.workers.dev/second/apk'));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Second link copied')));
+                },
+                child: tile(Icons.push_pin_rounded, const Color(0xFFFFC93C), 'Second - newest update (pinned)',
+                    'https://shutup.hness028.workers.dev/second/apk  -  tap to install, hold to copy',
+                    () => launchUrl(Uri.parse('https://shutup.hness028.workers.dev/second/apk'), mode: LaunchMode.externalApplication)),
+              ),
               _Stats(key: ValueKey(app)),
               const SizedBox(height: 12),
               tile(Icons.monitor_heart_rounded, const Color(0xFF16A34A), 'System check', 'Servers live test + apps ke masle, saaf zubaan mein',

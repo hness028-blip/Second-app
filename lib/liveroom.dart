@@ -885,7 +885,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// on entering: if an old session left me sitting on a seat, free it
   Future<void> _clearMyOldSeats() async {
     if (myUid.isEmpty) return;
-    await _removeMe();
+    // only OLD seats from before: if I already sat down again in this visit, never touch my new seat
+    // (this slow clean-up used to arrive after a quick sit-down and remove me - the mic then stopped working)
+    try {
+      final q = await seatsCol.where('uid', isEqualTo: myUid).get();
+      for (final d in q.docs) {
+        final i = int.tryParse(d.id) ?? -1;
+        if (_mySeatIdx != null && i == _mySeatIdx) continue;
+        final hb = d.data()['hb'];
+        if (hb is Timestamp && DateTime.now().difference(hb.toDate()).inSeconds < 40 && _mySeatIdx != null) continue;
+        await _freeSeatDoc(i);
+      }
+    } catch (_) {}
   }
 
   /// who played the most in this room: 1st, 2nd, 3rd ... with picture and amount
