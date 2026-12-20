@@ -2647,12 +2647,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    // long names shrink to fit - they never run over "10 seats" or the buttons
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: ShinyRoomName((info['title'] ?? 'Room').toString(), size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString())), // shines more with level / owner VIP
-                    ),
+                    // long names go on 2 lines; a line still too long slides (never runs over "10 seats" or the buttons)
+                    for (final line in _titleLines((info['title'] ?? 'Room').toString()))
+                      SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString()))),
                     GestureDetector(
                       onTap: () => copyId(context, (info['sid'] ?? '').toString(), what: 'Room ID'),
                       child: Row(children: [
@@ -3052,4 +3049,70 @@ class SeatFrame extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// a long room name split into 2 lines at the space nearest the middle (short names stay 1 line)
+List<String> _titleLines(String t) {
+  final r = t.runes.length;
+  if (r <= 16) return [t];
+  final mid = t.length ~/ 2;
+  var cut = -1;
+  for (var d = 0; d < mid; d++) {
+    if (mid + d < t.length && t[mid + d] == ' ') { cut = mid + d; break; }
+    if (mid - d > 0 && t[mid - d] == ' ') { cut = mid - d; break; }
+  }
+  if (cut <= 0) {
+    // no space: cut by letters (never inside an emoji pair)
+    final rs = t.runes.toList();
+    final h = rs.length ~/ 2;
+    return [String.fromCharCodes(rs.sublist(0, h)), String.fromCharCodes(rs.sublist(h))];
+  }
+  return [t.substring(0, cut).trim(), t.substring(cut).trim()];
+}
+
+/// one line that slides slowly left and back when it is wider than its space
+class SlideLine extends StatefulWidget {
+  final Widget child;
+  const SlideLine({super.key, required this.child});
+  @override
+  State<SlideLine> createState() => _SlideLineState();
+}
+
+class _SlideLineState extends State<SlideLine> {
+  final sc = ScrollController();
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  Future<void> _run() async {
+    while (mounted && _on) {
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (!mounted || !sc.hasClients) return;
+      final max = sc.position.maxScrollExtent;
+      if (max <= 0) return; // fits: no sliding
+      await sc.animateTo(max, duration: Duration(milliseconds: (max * 28).toInt().clamp(800, 9000)), curve: Curves.linear);
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (!mounted || !sc.hasClients) return;
+      await sc.animateTo(0, duration: Duration(milliseconds: (max * 28).toInt().clamp(800, 9000)), curve: Curves.linear);
+    }
+  }
+
+  @override
+  void dispose() {
+    _on = false;
+    sc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        controller: sc,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        child: widget.child,
+      );
 }
