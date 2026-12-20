@@ -1769,10 +1769,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       Rtc.micMuted = true; // the voice engine also starts with the phone's mic released
     }
     try {
-      // voice not joined yet (or it dropped)? join now straight as a speaker
+      // voice not joined yet (or it dropped)? join as a speaker - but NEVER wait for it before taking the
+      // seat (a stuck voice join used to make every seat tap do nothing)
+      Future<void>? voiceJoin;
       if (Rtc.channel != 'room_${widget.roomId}') {
-        final err = await Rtc.joinVoice('room_${widget.roomId}', onSeat: true);
-        if (mounted) setState(() => voiceNote = err ?? '');
+        voiceJoin = Rtc.joinVoice('room_${widget.roomId}', onSeat: true).timeout(const Duration(seconds: 10), onTimeout: () => 'Voice is slow - tap the mic again').then((err) {
+          if (mounted) setState(() => voiceNote = err ?? '');
+        }).catchError((_) {});
       }
       // remember the NEW seat first: the seat list can refresh while it is being written, and with the old
       // number still remembered the new seat was taken for a copy and cleared (ID vanished on a mic move)
@@ -1800,8 +1803,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
       } catch (_) {}
       if (_lockMuted) muted = true;
-      await Rtc.setSpeaker(true, muted: muted);
-      await Rtc.mute(muted);
+      if (voiceJoin != null) await voiceJoin;
+      await Rtc.setSpeaker(true, muted: muted).timeout(const Duration(seconds: 5), onTimeout: () {});
+      await Rtc.mute(muted).timeout(const Duration(seconds: 5), onTimeout: () {});
     } catch (e) {
       _mySeatIdx = old; // the move failed: stay on the old seat
       if (mounted) toast(context, 'Seat not taken: $e');
@@ -2702,7 +2706,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             IgnorePointer(
               child: Opacity(
                 opacity: d?['locked'] == true ? 0.5 : 1,
-                child: Image.asset('assets/${info['seatSkin']}.png', width: sz * 1.15, height: sz * 1.15, fit: BoxFit.contain,
+                child: Image.asset('assets/${info['seatSkin']}.png', width: sz * 1.0, height: sz * 1.0, fit: BoxFit.contain,
                     gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
               ),
             ),
