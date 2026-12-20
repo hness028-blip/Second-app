@@ -1526,15 +1526,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _playJoin(Map<String, dynamic> m) {
     final k = fxKey++;
     late Widget w;
-    w = EntryBanner(
-      key: ValueKey('j$k'),
-      name: (m['name'] ?? '').toString(),
-      tier: tierOf(m),
-      onDone: () {
-        if (mounted) setState(() => banners.remove(w));
-      },
-    );
-    setState(() => banners.add(w));
+    final wl = ii(m['wl'], 1);
+    void done() {
+      if (mounted) setState(() => banners.remove(w));
+    }
+    // from level 18: the straight level strip (DP inside, darker and fiercer every 10 levels)
+    final showSlide = entryTierFor(wl) > 0 || tierOf(m) > 0; // under level 18 only VIPs get a slide
+    w = entryTierFor(wl) > 0
+        ? EntryStrip(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), pic: _picOf(m), level: wl, vip: tierOf(m), onDone: done)
+        : EntryBanner(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), tier: tierOf(m), onDone: done);
+    if (showSlide) setState(() => banners.add(w));
     final t = tierOf(m);
     final sh = entrySheet((m['car'] ?? '').toString(), t > 10 ? t - 10 : 0);
     if (sh != null && showFx) {

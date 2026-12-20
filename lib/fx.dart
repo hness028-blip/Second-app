@@ -883,3 +883,193 @@ Widget _getCard(String label, Widget preview, VoidCallback onTap) => GestureDete
         ]),
       ),
     );
+
+// ------------------------------------------------------------------ level entry strip
+/// The levels where the entry strip changes: starts at 18, a new strip every 10 levels up to 100
+/// (18, 28, 38 ... 98). The owner can change them with config 'entryLevels'.
+List<int> entryLevels() {
+  final l = AppCfgLevels.levels;
+  return l.isNotEmpty ? l : const [18, 28, 38, 48, 58, 68, 78, 88, 98];
+}
+
+/// set from the owner's config on app start (kept here so fx.dart needs no ownerplus import)
+class AppCfgLevels {
+  static List<int> levels = const [];
+}
+
+/// which strip (0 = none, 1..6) a wealth level gets
+int entryTierFor(int lv) {
+  final ls = entryLevels();
+  var t = 0;
+  for (var i = 0; i < ls.length; i++) {
+    if (lv >= ls[i]) t = i + 1;
+  }
+  return t.clamp(0, 9);
+}
+
+/// A straight strip that slides in when someone enters: DP inside the strip (nothing sticks out),
+/// name, level and "entered". Calm colours at the first level, darker and fiercer higher up.
+class EntryStrip extends StatefulWidget {
+  final String name, pic;
+  final int level, vip;
+  final VoidCallback onDone;
+  const EntryStrip({super.key, required this.name, this.pic = '', required this.level, this.vip = 0, required this.onDone});
+  @override
+  State<EntryStrip> createState() => _EntryStripState();
+}
+
+class _EntryStripState extends State<EntryStrip> with SingleTickerProviderStateMixin {
+  late final AnimationController a =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..forward().whenComplete(widget.onDone);
+
+  // tier 1 calm -> tier 9 dark and dangerous: [start, middle, end, edge, glow]
+  static const _cols = [
+    [Color(0xFF4DB6E8), Color(0xFF2E7FB0), Color(0x332E7FB0), Color(0xFFCDEEFF), Color(0xFF4DB6E8)], // Lv18 soft sky
+    [Color(0xFF26A69A), Color(0xFF00695C), Color(0x3300695C), Color(0xFFB2F5EA), Color(0xFF26A69A)], // Lv28 teal
+    [Color(0xFF7B5CFF), Color(0xFF4527A0), Color(0x334527A0), Color(0xFFD6C8FF), Color(0xFF7B5CFF)], // Lv38 purple
+    [Color(0xFF5E35B1), Color(0xFF1A0F4D), Color(0x331A0F4D), Color(0xFFB39DDB), Color(0xFF7C4DFF)], // Lv48 deep violet
+    [Color(0xFFC2185B), Color(0xFF5A0D36), Color(0x335A0D36), Color(0xFFFFB3D1), Color(0xFFFF3D7F)], // Lv58 crimson
+    [Color(0xFFB71C1C), Color(0xFF3E0808), Color(0x333E0808), Color(0xFFFF8A65), Color(0xFFFF3D00)], // Lv68 blood red
+    [Color(0xFF5A0F0F), Color(0xFF160303), Color(0x55160303), Color(0xFFFF6D00), Color(0xFFFF3D00)], // Lv78 dark fire
+    [Color(0xFF1E0606), Color(0xFF080101), Color(0x66080101), Color(0xFFFF9100), Color(0xFFFF1744)], // Lv88 black fire
+    [Color(0xFF0A0A0A), Color(0xFF1A0505), Color(0x770A0A0A), Color(0xFFFFC400), Color(0xFFFF1744)], // Lv98 black gold, fiercest
+  ];
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = entryTierFor(widget.level).clamp(1, 9);
+    final c = _cols[t - 1];
+    final h = 42.0 + t * 1.2; // a small strip, a little taller higher up
+    final w = MediaQuery.of(context).size.width * 0.86;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: a,
+        builder: (_, child) {
+          final v = a.value;
+          final x = v < 0.14 ? (1 - Curves.easeOutCubic.transform(v / 0.14)) : (v > 0.88 ? -(v - 0.88) / 0.12 : 0.0);
+          return FractionalTranslation(translation: Offset(x * 1.2, 0), child: child);
+        },
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: AnimatedBuilder(
+              animation: a,
+              builder: (_, __) => CustomPaint(
+                painter: _StripPainter(c, t, a.value),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(10, 4, 18, 4),
+                  child: Row(children: [
+                    // DP sits inside the strip, square with soft corners (no round piece sticking out)
+                    Container(
+                      padding: const EdgeInsets.all(1.6),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: c[3]),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: SizedBox(width: h - 12, height: h - 12, child: Avatar(widget.name, pic: widget.pic, size: h - 12, ring: false)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(6), border: Border.all(color: c[3].withValues(alpha: 0.7))),
+                      child: Text('Lv${widget.level}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: c[3])),
+                    ),
+                    if (widget.vip > 0) ...[
+                      const SizedBox(width: 4),
+                      Text(widget.vip > 10 ? 'SVIP${widget.vip - 10}' : 'VIP${widget.vip}',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFFFD54F))),
+                    ],
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: widget.name, style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                          TextSpan(text: '  entered', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, shadows: [Shadow(color: c[4], blurRadius: 6)]),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StripPainter extends CustomPainter {
+  final List<Color> c;
+  final int t;
+  final double v;
+  _StripPainter(this.c, this.t, this.v);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    // straight strip with a cut point on the right end
+    final p = Path()
+      ..moveTo(4, 0)
+      ..lineTo(s.width - s.height * 0.45, 0)
+      ..lineTo(s.width, s.height / 2)
+      ..lineTo(s.width - s.height * 0.45, s.height)
+      ..lineTo(4, s.height)
+      ..quadraticBezierTo(0, s.height, 0, s.height - 4)
+      ..lineTo(0, 4)
+      ..quadraticBezierTo(0, 0, 4, 0)
+      ..close();
+    final r = Offset.zero & s;
+    // glow behind (stronger higher up)
+    canvas.drawPath(p, Paint()
+      ..color = c[4].withValues(alpha: 0.2 + t * 0.05)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.0 + t * 1.4));
+    canvas.drawPath(p, Paint()..shader = LinearGradient(colors: [c[0], c[1], c[2]], stops: const [0, 0.55, 1]).createShader(r));
+    canvas.save();
+    canvas.clipPath(p);
+    // dark tiers: moving flames / embers along the strip
+    if (t >= 6) {
+      final rnd = Random(7);
+      for (var i = 0; i < t * 4; i++) {
+        final fx = (rnd.nextDouble() + v * (0.6 + rnd.nextDouble())) % 1.0;
+        final fy = rnd.nextDouble();
+        final rr = 1.0 + rnd.nextDouble() * (t >= 8 ? 2.6 : 1.8);
+        canvas.drawCircle(Offset(fx * s.width, s.height * (0.15 + fy * 0.8) - (v * 30 * rnd.nextDouble()) % (s.height * 0.6)), rr,
+            Paint()..color = Color.lerp(c[4], const Color(0xFFFFE082), rnd.nextDouble())!.withValues(alpha: 0.8));
+      }
+      // fire tongue along the bottom
+      final fire = Path()..moveTo(0, s.height);
+      for (var x = 0.0; x <= s.width; x += 8) {
+        fire.lineTo(x, s.height - 3 - 5 * (0.5 + 0.5 * sin(x / 9 + v * 40)) * (t / 9));
+      }
+      fire
+        ..lineTo(s.width, s.height)
+        ..close();
+      canvas.drawPath(fire, Paint()..shader = LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [c[4], c[4].withValues(alpha: 0)]).createShader(r));
+    }
+    // light sweeping across
+    final sx = (v * 2.2 % 1.4 - 0.2) * s.width;
+    canvas.drawRect(r, Paint()
+      ..shader = LinearGradient(colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.28), Colors.white.withValues(alpha: 0)])
+          .createShader(Rect.fromLTWH(sx - 40, 0, 80, s.height)));
+    canvas.restore();
+    // edge line (gold for the top tiers)
+    canvas.drawPath(p, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0 + t * 0.18
+      ..color = c[3].withValues(alpha: 0.9));
+  }
+
+  @override
+  bool shouldRepaint(_StripPainter o) => o.v != v;
+}

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import 'guard.dart' show Guard;
+import 'fx.dart' show AppCfgLevels;
 import 'state.dart';
 import 'ui.dart';
 import 'me.dart' show kTeal;
@@ -51,6 +52,8 @@ class AppCfg {
     try {
       final r = await Guard.post('/ban/config', {});
       if (r['ok'] == true && r['config'] is Map) c = Map<String, dynamic>.from(r['config'] as Map);
+      final el = c['entryLevels'];
+      if (el is List) AppCfgLevels.levels = [for (final x in el) if (x is num) x.toInt()];
     } catch (_) {}
   }
 }
