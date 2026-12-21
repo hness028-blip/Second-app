@@ -498,8 +498,10 @@ async function controlRoutes(env, url) {
 async function agentRoutes(req, env, url) {
   const b = await req.json().catch(() => ({}));
   if (!env.ADMIN_PASS || b.pass !== env.ADMIN_PASS) return Response.json({ ok: false, error: "wrong owner password" }, { status: 403 });
-  if (!env.GH_TOKEN) return Response.json({ ok: false, error: "GH_TOKEN secret missing" });
-  const H = { "Authorization": "Bearer " + env.GH_TOKEN, "User-Agent": "ShutUp-agent",
+  // AGENT_TOKEN (Contents + Actions: read & write on Second-app) if he added one, else GH_TOKEN
+  const tok = env.AGENT_TOKEN || env.GH_TOKEN;
+  if (!tok) return Response.json({ ok: false, error: "no GitHub token on the server (add secret AGENT_TOKEN)" });
+  const H = { "Authorization": "Bearer " + tok, "User-Agent": "ShutUp-agent",
               "Accept": b.raw ? "application/vnd.github.raw" : "application/vnd.github+json",
               "X-GitHub-Api-Version": "2022-11-28" };
   if (url.pathname === "/agent/gh") {
@@ -510,6 +512,9 @@ async function agentRoutes(req, env, url) {
     const init = { method, headers: H };
     if (b.body !== undefined && method !== "GET") { init.body = JSON.stringify(b.body); H["content-type"] = "application/json"; }
     const r = await fetch("https://api.github.com" + path, init);
+    if ((r.status === 403 || r.status === 404) && method !== "GET")
+      return Response.json({ ok: false, error: "GitHub said " + r.status + ": the server's GitHub token may not write to Second-app. "
+        + "Owner: make a token with Contents + Actions = Read and write for Second-app and save it in Cloudflare worker 'shutup' as secret AGENT_TOKEN." }, { status: r.status });
     return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") || "text/plain" } });
   }
   if (url.pathname === "/agent/joblog") {
