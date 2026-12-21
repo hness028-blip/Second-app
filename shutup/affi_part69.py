@@ -93,6 +93,9 @@ class AppPart69:
             box.add_widget(row)
             mv.add_widget(box)
             state = {"busy": False}
+            # the Java class must be looked up on the main thread: a background thread only sees
+            # Android's own classes ("Didn't find class org.affi.access.AffiAgent")
+            AG = autoclass("org.affi.access.AffiAgent")
 
             def add(line):
                 log.text += "\n" + line + "\n"
@@ -102,7 +105,7 @@ class AppPart69:
                 if not state["busy"]:
                     return False
                 try:
-                    st.text = str(autoclass("org.affi.access.AffiAgent").getStatus())[:90]
+                    st.text = str(AG.getStatus())[:90]
                 except Exception:
                     pass
 
@@ -123,7 +126,7 @@ class AppPart69:
 
                 def work():
                     try:
-                        r = str(autoclass("org.affi.access.AffiAgent").chat(msg, key))
+                        r = str(AG.chat(msg, key))
                     except Exception as e:
                         r = "Error: %s" % e
 
