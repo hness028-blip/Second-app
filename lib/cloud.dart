@@ -208,16 +208,27 @@ class Cloud {
   /// Takes a free 6-digit number. The rules let each number be taken only once.
   static Future<String> _claimId(String authUid) async {
     final r = Random.secure();
+    Object? last;
     for (var i = 0; i < 15; i++) {
       final id = (100000 + r.nextInt(900000)).toString();
       try {
-        await db.collection('ids').doc(id).set({'uid': authUid});
+        // never wait for ever (slow internet kept the login spinning)
+        await db.collection('ids').doc(id).set({'uid': authUid}).timeout(const Duration(seconds: 12));
         return id;
-      } catch (_) {
+      } catch (e) {
+        last = e;
+        final t = '$e';
+        // the server said no for every number (daily free limit used up / no internet): stop and say so
+        if (t.contains('resource-exhausted') || t.contains('RESOURCE_EXHAUSTED') || t.contains('quota')) {
+          throw Exception('Server is busy right now (daily limit). Please try again in a little while.');
+        }
+        if (e is TimeoutException || t.contains('unavailable')) {
+          throw Exception('Internet is slow - please try again.');
+        }
         // taken, try another number
       }
     }
-    throw Exception('Could not get an ID. Check internet and try again.');
+    throw Exception('Could not get an ID. Check internet and try again. ($last)');
   }
 
   static Future<void> saveProfile() async {

@@ -180,8 +180,14 @@ class _RoomsHomeState extends State<RoomsHome> {
             child: tab == 3
                 ? const _VideoNote()
                 : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: roomsCol.orderBy('createdAt', descending: true).limit(80).snapshots(),
+                    initialData: homeRoomsLast,
+                    stream: homeRoomsStream, // ONE listener for the Home list (it was made again on every redraw = 80 reads each time)
                     builder: (_, snap) {
+                      if (snap.hasError && snap.data == null) {
+                        return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
+                            'Rooms could not load right now (server busy or no internet).\nPull down or open again in a moment.',
+                            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))));
+                      }
                       var docs = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).toList();
                       // closed rooms are hidden from everyone except their owner
                       docs = docs.where((d) => d.data()['closed'] != true || d.data()['ownerId'] == Cloud.user?.uid || Me.isOwner).toList(); // the app owner sees closed rooms too
@@ -591,7 +597,8 @@ class _InRoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: roomsCol.doc(id).collection('seats').snapshots(),
+      initialData: _seatLast[id],
+      stream: _seatsOf(id),
       builder: (_, snap) {
         final ppl = _sitting(snap.data);
         if (ppl.isEmpty) return const SizedBox.shrink();
@@ -730,7 +737,7 @@ List<Map<String, dynamic>> _sitting(QuerySnapshot<Map<String, dynamic>>? q) {
   return (q?.docs ?? const []).map((d) => d.data()).where((v) {
     if (v['uid'] == null || v['ghost'] == true) return false;
     final hb = v['hb'];
-    return hb is! Timestamp || now.difference(hb.toDate()).inSeconds < 60;
+    return hb is! Timestamp || now.difference(hb.toDate()).inSeconds < 150; // seats beat every 60 s now (60 hid people who were sitting)
   }).toList();
 }
 
@@ -741,7 +748,8 @@ class _Fire extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: roomsCol.doc(id).collection('seats').snapshots(),
+      initialData: _seatLast[id],
+      stream: _seatsOf(id),
       builder: (_, snap) {
         final n = _sitting(snap.data).length * 40;
         return Container(
@@ -945,3 +953,19 @@ class _RoomsById extends StatelessWidget {
         builder: (_, s) => Column(children: [for (final d in s.data ?? const []) row(d.id, d.data())]),
       );
 }
+
+/// the Home room list: one shared live listener for the whole app run; the newest list is kept so a
+/// redraw / tab change shows it at once instead of starting a new listener (80 reads each time)
+QuerySnapshot<Map<String, dynamic>>? homeRoomsLast;
+final Stream<QuerySnapshot<Map<String, dynamic>>> homeRoomsStream =
+    roomsCol.orderBy('createdAt', descending: true).limit(80).snapshots().map((q) => homeRoomsLast = q).asBroadcastStream();
+
+/// one shared seat listener per room card (picture row + heat used two, made again on every redraw)
+final _seatLast = <String, QuerySnapshot<Map<String, dynamic>>>{};
+final _seatStreams = <String, Stream<QuerySnapshot<Map<String, dynamic>>>>{};
+Stream<QuerySnapshot<Map<String, dynamic>>> _seatsOf(String id) =>
+    _seatStreams[id] ??= roomsCol.doc(id).collection('seats').snapshots().map((q) => _seatLast[id] = q).asBroadcastStream(
+        onCancel: (sub) {
+      sub.cancel(); // card off screen: stop listening (no reads for rooms nobody looks at)
+      _seatStreams.remove(id);
+    });

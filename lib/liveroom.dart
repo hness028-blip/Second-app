@@ -782,7 +782,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               if (prev == null || prev.$1 != mark) {
                 _hbSeen[key] = (mark, now);
               } else {
-                stale = now.difference(prev.$2).inSeconds > 240; // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
+                stale = now.difference(prev.$2).inSeconds > 150; // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
             // a leftover copy of MY ID on a mic I am not sitting on now (an old session, or one made while
@@ -790,7 +790,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             final hbMs = hb is Timestamp ? hb.millisecondsSinceEpoch : DateTime.now().millisecondsSinceEpoch;
             final leftover = v['uid'] == myUid && _mySeatIdx != i &&
                 ((v['ghost'] == true && !Me.hidden) || (_mySeatIdx == null && DateTime.now().millisecondsSinceEpoch - hbMs > 180000));
-            if (stale || leftover) {
+            // kicked / blacklisted IDs never stay on a mic (owner 21 Dec: kicked ID still showed on the mic)
+            final gone = v['uid'] != null && v['uid'] != myUid && (v['sid'] ?? '').toString() != '143' &&
+                (kickedUntil(info, v['uid'].toString()) != null || ((info['black'] as List?) ?? const []).contains(v['uid']));
+            if (stale || leftover || gone) {
               d.reference.delete().catchError((_) {}); // that phone left without leaving the mic
             } else if (v['ghost'] == true && v['uid'] != myUid) {
               // the owner in hidden mode: his seat looks empty to everyone else
@@ -949,6 +952,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
       if (hbN % 8 == 0) _inRoomMark(); // members list: every 2 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
+      _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
       if (m != null && hbN % 4 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags()}).catchError((_) {}); // every 60 s
@@ -992,7 +996,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
     _miniHb?.cancel();
     _miniHb = Timer.periodic(const Duration(seconds: 60), (_) {
-      seatRef?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
+      final s = _mySeatIdx ?? seat;
+      (s == null ? seatRef : seatsCol.doc('$s'))?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
     });
     MiniRoom.onClose = () {
@@ -1066,6 +1071,25 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _inRooms.remove(rid);
       _keptChat.remove(rid);
     }
+  }
+
+  /// IDs whose phone stopped beating (app closed, cleared from recents, no internet) leave the mic.
+  /// The seat list only refreshed when some mic changed, so a dead ID could sit there for ever.
+  void _sweepSeats() {
+    final now = DateTime.now();
+    var changed = false;
+    for (var i = 0; i < kSeats; i++) {
+      final v = seats[i];
+      final u = v?['uid'];
+      if (v == null || u == null || u == myUid || v['ghost'] == true) continue;
+      final prev = _hbSeen['$i|$u'];
+      if (prev != null && now.difference(prev.$2).inSeconds > 150) {
+        seatsCol.doc('$i').delete().catchError((_) {});
+        seats[i] = null;
+        changed = true;
+      }
+    }
+    if (changed && mounted) setState(() {});
   }
 
   Future<void> _clearMyOldSeats() async {
@@ -1813,6 +1837,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final list = <Map<String, dynamic>>[];
     for (final e in _hereDocs.entries) {
       final v = e.value;
+      if (e.key != myUid && kickedUntil(info, e.key) != null && (v['sid'] ?? '').toString() != '143') continue; // kicked: gone from the list at once
       if (v['ghost'] == true) continue; // hidden owner: never in the members list or count (not even on his own phone)
       if (e.key != myUid) {
         final at = v['at'];
@@ -1824,7 +1849,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (at is Timestamp && now.difference(at.toDate()).inMinutes.abs() > 10) continue;
         } else if (prev.$1 != mark) {
           _hereSeen[e.key] = (mark, now);
-        } else if (now.difference(prev.$2).inSeconds > 75) {
+        } else if (now.difference(prev.$2).inSeconds > 200) {
           continue;
         }
       }
@@ -2974,7 +2999,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 Navigator.pop(c);
                 final secs = o[1] as int;
                 final until = secs == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + secs * 1000;
-                seatsCol.doc('$i').delete().catchError((_) {});
+                if (i >= 0) seatsCol.doc('$i').delete().catchError((_) {});
+                for (var k = 0; k < kSeats; k++) {
+                  if (k != i && seats[k]?['uid'] == d['uid']) seatsCol.doc('$k').delete().catchError((_) {});
+                }
+                room.collection('here').doc('${d['uid']}').delete().catchError((_) {});
                 // saved on the room itself too (the server list can be full for the day): kicks.<uid> = until (0 = forever)
                 room.update({'kicks.${d['uid']}': until, 'kickNames.${d['uid']}': (d['name'] ?? '').toString()}).catchError((_) {});
                 Guard.post('/ban/rkick', {'room': widget.roomId, 'uid': d['uid'], 'until': until, 'by': Me.name})
