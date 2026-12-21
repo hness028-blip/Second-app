@@ -80,7 +80,8 @@ final List<Gift> kMoreGifts = () {
     final price = _priceAt(i);
     kGift3dLook[slug] = (i % 14, (i ~/ 14 + i * 3) % 10, i / (_kOrder.length - 1));
     if (have.isNotEmpty && !have.contains(slug)) continue;
-    out.add(Gift(_title(price, _kOrder[i][1]), 'f3d/$slug', price, _tabFor(price)));
+    // emoji (3D emoji picture) gifts are no longer sold (owner 21 Dec); kept as 'Old' so old chat lines still show
+    out.add(Gift(_title(price, _kOrder[i][1]), 'f3d/$slug', price, 'Old'));
   }
   // 500+ more 3D gifts in their own tabs (lib/gifts_more.dart), each with its own show
   for (var i = 0; i < kGiftsMore2.length; i++) {
@@ -89,8 +90,11 @@ final List<Gift> kMoreGifts = () {
     final price = g[2] as int;
     kGift3dLook[slug] = ((i * 5) % 14, (i * 3 + 1) % 10, (log(price + 1) / log(1000000)).clamp(0.0, 1.0));
     if (have.isNotEmpty && !have.contains(slug)) continue;
-    out.add(Gift(g[1] as String, 'f3d/$slug', price, g[3] as String));
+    out.add(Gift(g[1] as String, 'f3d/$slug', price, 'Old')); // emoji gifts not sold any more
   }
+  // HIS two gift videos (21 Dec): rose that grows + heart that bursts, first in the panel
+  out.insert(0, const Gift('Heart Burst', 'ga_heartburst', 199, 'Popular'));
+  out.insert(0, const Gift('Rose Bloom', 'ga_rosebloom', 99, 'Popular'));
   // lucky 3D gifts like his reference panel, all shining gold: may win back 2x ... 500x
   // HIS moving golden lucky gifts (green-screen MP4s -> assets/lk_*.webp): these come first
   for (final l in const [

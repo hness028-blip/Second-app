@@ -1988,7 +1988,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     for (final d in q.docs) {
       if (!seen.contains(d.id)) {
         seen.add(d.id);
-        if (!firstMsgs) {
+        // older lines that only arrive now (first list came from the phone's cache, the server sends the
+        // rest a moment later) are NOT new: no old entry strips / gift shows / joins for anyone (owner 21 Dec)
+        final fat = d.data()['at'];
+        final oldOne = !_restored && fat is Timestamp && fat.toDate().isBefore(_cameIn.subtract(const Duration(seconds: 5)));
+        if (oldOne) _oldIds.add(d.id);
+        if (!firstMsgs && !oldOne) {
           fresh.add(d.data());
           final sm = d.data();
           // what someone on a mic writes shows in a small bubble over their mic for 8 seconds
@@ -3187,7 +3192,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final picked = <String>{
       if (to != null) (to['uid'] ?? '').toString() else ...mic.map((e) => (e['uid'] ?? '').toString()),
     };
-    const tabs = ['Popular', 'Lucky', 'Exclusive', 'Couple', 'Relation', 'Luxury', 'Mega', 'Animals', 'Food', 'Travel', 'Nature', 'Fun', 'Bag'];
+    // only tabs that still have gifts (emoji gifts were taken out, their tabs went empty)
+    final tabs = [
+      for (final t in const ['Popular', 'Lucky', 'Exclusive', 'Couple', 'Relation', 'Luxury', 'Mega', 'Animals', 'Food', 'Travel', 'Nature', 'Fun', 'Bag'])
+        if (t == 'Bag' || t == 'Exclusive' || kGifts.any((g) => g.tab == t)) t
+    ];
     var tab = 'Popular';
     Gift? sel;
     var count = 1;

@@ -248,7 +248,7 @@ class _LoginPageState extends State<LoginPage> {
         // their typed name, else their Google name, else the start of their email
         final owner = (g?.email ?? '').toLowerCase() == 'hness028@gmail.com';
         bool reserved(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '').contains('shutup');
-        final cands = [ctl.text.trim(), (g?.displayName ?? '').trim(), (g?.email ?? '').split('@').first, 'User'];
+        final cands = [ctl.text.trim(), (g?.displayName ?? '').trim(), 'User']; // never the Gmail address (owner 21 Dec: users must not see their Gmail)
         var nm = cands.firstWhere((x) => x.length >= 2 && (owner || !reserved(x)), orElse: () => 'User');
         if (nm.length > 20) nm = nm.substring(0, 20);
         // a NEW ID: ask their name, gender, country and birthday first (Gmail name is only the suggestion)

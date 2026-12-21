@@ -67,9 +67,12 @@ class Rtc {
       } else {
         await e?.muteLocalAudioStream(true);
         _bgTimer?.cancel();
-        _bgTimer = Timer(const Duration(seconds: 15), () {
+        // owner 21 Dec: minimized / another app = the phone's mic is let go almost at once (WhatsApp etc.
+        // can use it); the ID stays on the seat, muted. 2 s so a screenshot or a pull-down doesn't restart it.
+        _bgTimer = Timer(const Duration(seconds: 2), () {
           _released = true;
           _e?.enableLocalAudio(false).catchError((_) {});
+          if (channel != null) keepAlive(true, mic: false); // background service no longer holds the microphone
         });
       }
     } catch (_) {}

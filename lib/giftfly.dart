@@ -10,6 +10,7 @@ import 'flavor.dart';
 import 'rocketbox.dart' show hueTint;
 import 'ui.dart';
 import 'gifts100.dart' show isGift3d, Gift3dShow, goldenGift;
+import 'swirlshow.dart';
 
 /// SVGA file name of a gift (every gift has one, small or big).
 String giftSvga(Gift g) {
@@ -120,7 +121,14 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
           // his moving gifts play over the WHOLE room like a real effect (rocket into space, jet across,
           // yacht on waves, lion / dragon charging in) - not a small picture
           // the 100+ 3D gifts: each its own full-room show
-          if (!flying && isGift3d(widget.gift))
+          // his gift videos (rose, heart): played over the room as they are
+          if (!flying && kVideoGift.contains(widget.gift.pic))
+            Positioned.fill(child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
+          // every other gift: the same show as his videos - golden swirl, grows, bursts over the room
+          // (lucky gifts keep their lucky show; lion run / rocket keep their own full-room ride)
+          else if (!flying && widget.gift.tab != 'Lucky' && !kFullGift.contains(widget.gift.pic))
+            Positioned.fill(child: SwirlBurstShow(gift: widget.gift, onDone: _showDone))
+          else if (!flying && isGift3d(widget.gift))
             Positioned.fill(child: Gift3dShow(gift: widget.gift, onDone: _showDone))
           else if (!flying && (giftAnimPath(widget.gift) != null || kFullGift.contains(widget.gift.pic)))
             Positioned.fill(child: BigGiftShow(gift: widget.gift, onDone: _showDone))

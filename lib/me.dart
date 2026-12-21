@@ -2475,7 +2475,8 @@ class _SettingsPageState extends State<SettingsPage> {
             child: row('About', () => _about(context), sub: 'Second - voice rooms & live', right: 'v0.3'),
           ),
           // which Gmail / number this ID is logged in with (each ID shows its own)
-          Builder(builder: (_) {
+          // users never see their Gmail; only the owner sees which account he is on
+          if (Me.isOwner) Builder(builder: (_) {
             final u = Cloud.user;
             final who = (u?.email ?? '').isNotEmpty ? u!.email! : ((u?.phoneNumber ?? '').isNotEmpty ? u!.phoneNumber! : 'Not linked');
             return row('Logged in with', () {}, sub: who, right: 'ID ${Me.shownId}');
