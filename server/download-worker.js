@@ -778,6 +778,7 @@ async function banRoutes(req, env, url) {
     const all = (await get("staff")) || {};
     if (role) all[id] = role; else delete all[id];
     await put("staff", all);
+    if (!role) { const par = (await get("staffby")) || {}; if (par[id]) { delete par[id]; await put("staffby", par); } }
     return Response.json({ ok: true });
   }
   if (url.pathname === "/ban/delreqs") return Response.json({ ok: true, list: (await get("delreq")) || [] });
@@ -849,6 +850,8 @@ async function banRoutes(req, env, url) {
     return Response.json({ ok: true, list: all });
   }
   if (url.pathname === "/ban/staff") return Response.json({ ok: true, staff: (await get("staff")) || {} });
+  // owner: who gave which power to whom (staff team chain), newest first
+  if (url.pathname === "/ban/teamlog") return Response.json({ ok: true, log: (await get("teamlog")) || [], by: (await get("staffby")) || {} });
   if (url.pathname === "/ban/vip") {        // owner gives VIP / SVIP to an ID for some days (0 = remove)
     const id = String(b.id || "");
     if (!id) return Response.json({ ok: false, error: "No ID" });

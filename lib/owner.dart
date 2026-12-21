@@ -456,11 +456,13 @@ class _RolesPageState extends State<RolesPage> {
 
   Future<void> _load() async {
     try {
-      final q = await Owner.post('/requests', {'pass': Owner.pass});
-      if (q['ok'] == true) reqs = (q['requests'] as List?) ?? [];
-      final r = await Owner.post('/staff', {'pass': Owner.pass});
+      // same server as Owner Panel (shutup): roles given here reach the phone within a minute
+      final q = await Guard.post('/ban/teamlog', {'pass': Owner.pass});
+      if (q['ok'] == true) reqs = (q['log'] as List?) ?? [];
+      final r = await Guard.post('/ban/staff', {'pass': Owner.pass});
       if (r['ok'] == true) {
-        staff = (r['staff'] as List?) ?? [];
+        final m = (r['staff'] as Map?) ?? {};
+        staff = [for (final e in m.entries) {'id': e.key, 'role': e.value}];
       } else {
         note = (r['error'] ?? '').toString();
       }
@@ -477,7 +479,7 @@ class _RolesPageState extends State<RolesPage> {
       return;
     }
     try {
-      final r = await Owner.post('/set_role', {'pass': Owner.pass, 'id': id, 'role': role});
+      final r = await Guard.post('/ban/role', {'pass': Owner.pass, 'id': id, 'role': role});
       note = r['ok'] == true ? 'ID $id is now ${role.isEmpty ? 'a normal user' : role}' : (r['error'] ?? 'error').toString();
     } catch (e) {
       note = 'Server: $e';
@@ -511,29 +513,15 @@ class _RolesPageState extends State<RolesPage> {
         const SizedBox(height: 10),
         Text(note, style: const TextStyle(color: kGold)),
         const SizedBox(height: 16),
-        Text('Approvals (${reqs.length})', style: const TextStyle(color: kText, fontSize: 16, fontWeight: FontWeight.w800)),
-        for (final q in reqs)
-          Card(
-            color: kCard2,
-            child: ListTile(
-              dense: true,
-              title: Text('${q['byRole']} ${q['by']} wants ID ${q['id']} as ${q['role']}',
-                  style: const TextStyle(color: kText)),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(
-                    icon: const Icon(Icons.check_circle_rounded, color: Colors.greenAccent),
-                    onPressed: () async {
-                      await Owner.post('/approve', {'pass': Owner.pass, 'rid': q['rid'], 'ok': true});
-                      await _load();
-                    }),
-                IconButton(
-                    icon: const Icon(Icons.cancel_rounded, color: Colors.redAccent),
-                    onPressed: () async {
-                      await Owner.post('/approve', {'pass': Owner.pass, 'rid': q['rid'], 'ok': false});
-                      await _load();
-                    }),
-              ]),
-            ),
+        Text('Team log - who gave whom (${reqs.length})', style: const TextStyle(color: kText, fontSize: 16, fontWeight: FontWeight.w800)),
+        for (final q in reqs.take(100))
+          ListTile(
+            dense: true,
+            title: Text('${q['byRole']} ${q['by']} -> ID ${q['id']}: ${(q['role'] ?? '').toString().isEmpty ? 'removed' : q['role']}',
+                style: const TextStyle(color: kText)),
+            subtitle: Text(DateTime.fromMillisecondsSinceEpoch((q['at'] as num?)?.toInt() ?? 0).toString().substring(0, 16),
+                style: const TextStyle(color: kSub, fontSize: 11)),
+            onTap: () => idCtl.text = '${q['id']}',
           ),
         const SizedBox(height: 16),
         const Text('Staff', style: TextStyle(color: kText, fontSize: 16, fontWeight: FontWeight.w800)),
