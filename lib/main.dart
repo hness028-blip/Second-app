@@ -156,6 +156,10 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     }
     unawaited(refreshMyRole());
     if (!mounted) return;
+    if (ok && Cloud.needProfile && Owner.pass.isEmpty) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const RedoProfilePage()));
+      return;
+    }
     Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => ok ? const HomePage() : const LoginPage()));
   }
@@ -257,6 +261,11 @@ class _LoginPageState extends State<LoginPage> {
         Me.birthday = info['birthday'] ?? '';
         await Me.save();
         unawaited(Cloud.saveProfile());
+      } else if (Cloud.needProfile && Owner.pass.isEmpty && (g?.email ?? '').toLowerCase() != 'hness028@gmail.com') {
+        if (mounted) {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const RedoProfilePage()));
+          return;
+        }
       }
       if (mounted) _goHome();
     } catch (e) {
@@ -1830,16 +1839,20 @@ class ChatTab extends StatelessWidget {
 class NewProfilePage extends StatefulWidget {
   final String suggest;
   final bool owner;
-  const NewProfilePage({super.key, required this.suggest, this.owner = false});
+  final String gender, country, birthday;
+  final bool redo;
+  final void Function(Map<String, String>)? onSaved;
+  const NewProfilePage({super.key, required this.suggest, this.owner = false, this.gender = '', this.country = '',
+      this.birthday = '', this.redo = false, this.onSaved});
   @override
   State<NewProfilePage> createState() => _NewProfilePageState();
 }
 
 class _NewProfilePageState extends State<NewProfilePage> {
   late final name = TextEditingController(text: widget.suggest == 'User' ? '' : widget.suggest);
-  String gender = '';
-  String? country;
-  DateTime? bday;
+  late String gender = widget.gender == 'Male' || widget.gender == 'Female' ? widget.gender : '';
+  late String? country = ep.kCountries.contains(widget.country) ? widget.country : null;
+  late DateTime? bday = DateTime.tryParse(widget.birthday);
 
   void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
@@ -1849,12 +1862,14 @@ class _NewProfilePageState extends State<NewProfilePage> {
     if (n.length > 20) return _say('Name: 20 letters at most');
     if (!widget.owner && n.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '').contains('shutup')) return _say('This name is reserved');
     if (gender.isEmpty) return _say('Please choose Male or Female');
-    Navigator.of(context).pop(<String, String>{
+    final out = <String, String>{
       'name': n,
       'gender': gender,
       'country': country ?? '',
       'birthday': bday == null ? '' : '${bday!.year}-${bday!.month.toString().padLeft(2, '0')}-${bday!.day.toString().padLeft(2, '0')}',
-    });
+    };
+    if (widget.onSaved != null) return widget.onSaved!(out);
+    Navigator.of(context).pop(out);
   }
 
   Widget _g(String g, IconData ic) => Expanded(
@@ -1876,9 +1891,10 @@ class _NewProfilePageState extends State<NewProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Make your profile')),
+      appBar: AppBar(title: const Text('Make your profile'), automaticallyImplyLeading: !widget.redo),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('Your new ID is almost ready. Tell us about you:', style: TextStyle(color: kSub)),
+        Text(widget.redo ? 'Please make your profile again. Your ID, gold, VIP, level and everything else stay the same.'
+            : 'Your new ID is almost ready. Tell us about you:', style: const TextStyle(color: kSub)),
         const SizedBox(height: 16),
         TextField(controller: name, maxLength: 20, decoration: const InputDecoration(labelText: 'Your name', prefixIcon: Icon(Icons.person))),
         const SizedBox(height: 10),
@@ -1902,8 +1918,34 @@ class _NewProfilePageState extends State<NewProfilePage> {
           },
         ),
         const SizedBox(height: 24),
-        FilledButton(onPressed: _done, child: const Padding(padding: EdgeInsets.all(14), child: Text('Make my ID'))),
+        FilledButton(onPressed: _done, child: Padding(padding: const EdgeInsets.all(14), child: Text(widget.redo ? 'Save my profile' : 'Make my ID'))),
       ]),
+    );
+  }
+}
+
+
+/// Old IDs (everyone but the owner) fill their profile once more; everything else of theirs stays.
+class RedoProfilePage extends StatelessWidget {
+  const RedoProfilePage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: NewProfilePage(
+        suggest: Me.name, gender: Me.gender, country: Me.country, birthday: Me.birthday, redo: true,
+        onSaved: (info) async {
+          Me.name = info['name']!;
+          Me.gender = info['gender'] ?? '';
+          Me.country = info['country'] ?? '';
+          Me.birthday = info['birthday'] ?? '';
+          await Me.save();
+          await Cloud.profileDone();
+          if (context.mounted) {
+            Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
+          }
+        },
+      ),
     );
   }
 }

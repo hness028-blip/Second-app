@@ -121,6 +121,20 @@ class Cloud {
     } catch (_) {}
   }
 
+  /// true when this old ID still has to make its profile again (see loadOrCreate)
+  static bool needProfile = false;
+
+  /// the profile page was filled: save it on the account, never ask again
+  static Future<void> profileDone() async {
+    needProfile = false;
+    final u = user;
+    if (u == null) return;
+    try {
+      await db.collection('users').doc(u.uid).update({'name': Me.name, 'gender': Me.gender, 'country': Me.country,
+        'birthday': Me.birthday, 'profileDone': true});
+    } catch (_) {}
+  }
+
   static Future<bool> loadOrCreate({String name = ''}) async {
     final u = auth.currentUser!;
     hookWallet();
@@ -162,6 +176,8 @@ class Cloud {
       Me.birthday = (d['birthday'] ?? Me.birthday).toString();
       // the owner stays the owner on every phone / reinstall (saved on the account, not only on the phone)
       if (d['owner'] == true) Me.prettyId = '143';
+      // owner 20 Dec: every old ID (not the owner) makes its profile again once; all its things stay
+      needProfile = d['profileDone'] != true && d['owner'] != true && Me.prettyId != '143';
       await Me.save();
       return true;
     }
@@ -180,6 +196,7 @@ class Cloud {
       'name': name.trim(),
       'shortId': id,
       'phone': u.phoneNumber ?? '',
+      'profileDone': true,
       'createdAt': FieldValue.serverTimestamp(),
     });
     Me.name = name.trim();
