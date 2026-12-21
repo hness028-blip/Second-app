@@ -3074,6 +3074,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       }
     }
     if (Me.family.isNotEmpty) addTop('family', Me.family, Me.family, '', spent);
+    // charm board (Leaderboard > Charm): what each receiver got
+    for (final e in to) {
+      final other = (e['uid'] ?? '').toString();
+      if (other.isEmpty) continue;
+      addTop('charm', other, (e['name'] ?? '').toString(), (e['sid'] ?? '').toString(), spent ~/ n, pic: (e['pic'] ?? '').toString());
+    }
     // big expensive gifts are shown to everyone in the whole app
     // big gifts and every rocket go worldwide (the rocket launches on everyone's screen)
     if (g.price >= kWorldGiftPrice || g.pic.contains('rocket')) {

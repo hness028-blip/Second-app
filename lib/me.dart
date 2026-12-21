@@ -1290,8 +1290,18 @@ class _WalletPageState extends State<WalletPage> {
           builder: (c) => AlertDialog(
                 backgroundColor: kCard,
                 title: const Text('Recharge'),
-                content: const Text('Online payment is coming soon.\nTo buy gold now, contact the official agent or the app owner (ID 143).'),
-                actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+                content: const Text('Buy gold from the official team on WhatsApp (app owner ID 143 or an official reseller).'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+                  FilledButton(
+                      onPressed: () async {
+                        Navigator.pop(c);
+                        final ok = await launchUrl(Uri.parse('https://wa.me/12269712554'), mode: LaunchMode.externalApplication)
+                            .catchError((_) => false);
+                        if (!ok) await Clipboard.setData(const ClipboardData(text: '+1 226 971 2554'));
+                      },
+                      child: const Text('WhatsApp')),
+                ],
               ));
       return;
     }

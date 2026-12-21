@@ -744,14 +744,16 @@ class _LiveTabState extends State<LiveTab> {
                 : Cloud.db.collection('lives').orderBy('startedAt', descending: true).limit(30).snapshots(),
             builder: (_, snap) {
               final real = snap.data?.docs ?? const [];
+              if (real.isEmpty) {
+                return const Center(child: Text('No one is live right now', style: TextStyle(color: kSub)));
+              }
               return GridView.builder(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.78),
-                itemCount: real.length + 12,
-                itemBuilder: (_, i) => i < real.length
-                    ? RealLiveCard(data: real[i].data(), id: real[i].id)
-                    : LiveCard(index: i - real.length + sel * 3, pk: sel == 3),
+                // only real lives (the made-up demo lives were removed before users come)
+                itemCount: real.length,
+                itemBuilder: (_, i) => RealLiveCard(data: real[i].data(), id: real[i].id),
               );
             },
           ),

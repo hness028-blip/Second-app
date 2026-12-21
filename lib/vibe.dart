@@ -654,11 +654,16 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   int tab = 0;
   @override
   Widget build(BuildContext context) {
-    final r = Random(tab * 7 + DateTime.now().day);
+    // real users only (tops/wealth = gifts sent, tops/charm = gifts received), no made-up names
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: Cloud.user == null ? null : Cloud.db.collection('tops').doc(tab == 0 ? 'wealth' : 'charm').snapshots(),
+        builder: (context, snap) {
+    final m = (snap.data?.data()?['u'] ?? {}) as Map;
     final rows = <List<Object>>[
-      for (var i = 0; i < 12; i++) [kNames[(i * 5 + tab) % kNames.length], 900000 ~/ (i + 1) + r.nextInt(9000)],
-      [Me.name.isEmpty ? 'Me' : Me.name, tab == 0 ? Me.sent : Me.received],
+      for (final e in m.values)
+        if (e is Map) [(e['name'] ?? '').toString(), ((e['v'] ?? 0) as num).toInt(), (e['pic'] ?? '').toString(), (e['sid'] ?? '').toString()],
     ]..sort((a, b) => (b[1] as int).compareTo(a[1] as int));
+    if (rows.length > 50) rows.removeRange(50, rows.length);
     return VPage('Leaderboard', [
       Row(children: [
         for (final t in const ['Wealth', 'Charm'])
@@ -692,13 +697,20 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                 child: Text('${i + 1}',
                     style: TextStyle(
                         fontWeight: FontWeight.w900, fontSize: 16, color: i < 3 ? kGold : kSub))),
-            Avatar(rows[i][0] as String, size: 38, ring: i < 3),
+            Avatar(rows[i][0] as String, size: 38, ring: i < 3, pic: rows[i][2] as String),
             const SizedBox(width: 10),
-            Expanded(child: Text(rows[i][0] as String, style: const TextStyle(fontWeight: FontWeight.w800))),
+            Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(rows[i][0] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+              if ((rows[i][3] as String).isNotEmpty) Text('ID ${rows[i][3]}', style: const TextStyle(color: kSub, fontSize: 11)),
+            ])),
             Text(fmt(rows[i][1] as int), style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
           ]),
         ),
+      if (rows.isEmpty)
+        const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No one yet - send gifts to get on the board', style: TextStyle(color: kSub)))),
     ]);
+        });
   }
 }
 
