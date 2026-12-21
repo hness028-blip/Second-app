@@ -262,7 +262,20 @@ class _LoginPageState extends State<LoginPage> {
           return;
         }
         if (mounted) setState(() => busy = true);
-        await Cloud.loadOrCreate(name: info['name']!).timeout(const Duration(seconds: 35));
+        // make the ID: tries again by itself (up to 3 times) so a slow moment never sends them back to the start
+        Object? err;
+        for (var t = 0; t < 3; t++) {
+          try {
+            await Cloud.loadOrCreate(name: info['name']!, fresh: true).timeout(const Duration(seconds: 45));
+            err = null;
+            break;
+          } catch (e) {
+            err = e;
+            if ('$e'.contains('daily limit')) break; // server full for now: no use trying again at once
+            await Future.delayed(const Duration(seconds: 2));
+          }
+        }
+        if (err != null) throw err;
         Me.gender = info['gender'] ?? '';
         Me.country = info['country'] ?? '';
         Me.birthday = info['birthday'] ?? '';
@@ -281,7 +294,9 @@ class _LoginPageState extends State<LoginPage> {
           ? 'Google sign-in is not switched on yet.'
           : t.contains('TimeoutException')
               ? 'Internet is slow - Google login took too long. Please tap Google again.'
-              : 'Google sign-in failed: $t');
+              : t.startsWith('Exception: ')
+                  ? t.substring(11) // our own clear message (server busy / slow internet)
+                  : 'Google sign-in failed: $t');
     }
     if (mounted) setState(() => busy = false);
   }

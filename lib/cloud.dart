@@ -135,22 +135,23 @@ class Cloud {
     } catch (_) {}
   }
 
-  static Future<bool> loadOrCreate({String name = ''}) async {
+  static Future<bool> loadOrCreate({String name = '', bool fresh = false}) async {
     final u = auth.currentUser!;
     hookWallet();
     final ref = db.collection('users').doc(u.uid);
     // ask the SERVER (not the phone's cache): a slow / cached answer must never look like "no account"
     // and make a NEW ID for someone who already has one
     DocumentSnapshot<Map<String, dynamic>>? snap;
-    for (var i = 0; i < 3 && snap == null; i++) {
+    // fresh = we just checked a moment ago that this Gmail has no ID yet: go straight to making it
+    for (var i = 0; i < 3 && snap == null && !fresh; i++) {
       try {
         snap = await ref.get(i < 2 ? const GetOptions(source: Source.server) : const GetOptions()).timeout(const Duration(seconds: 8));
       } catch (_) {
         await Future.delayed(const Duration(seconds: 1));
       }
     }
-    if (snap == null) throw Exception('No internet - could not load your ID. Please try again.');
-    if (snap.exists) {
+    if (snap == null && !fresh) throw Exception('No internet - could not load your ID. Please try again.');
+    if (snap != null && snap.exists) {
       final d = snap.data() ?? {};
       // this phone was holding ANOTHER account's things (gold, VIP, items): clear them and bring THIS
       // account's own from the cloud. Same account (or a phone from before this change): keep as it is.
@@ -188,17 +189,23 @@ class Cloud {
     // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
     String? id;
     try {
-      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server));
+      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
       if (had.docs.isNotEmpty) id = had.docs.first.id;
     } catch (_) {}
     id ??= await _claimId(u.uid);
-    await ref.set({
-      'name': name.trim(),
-      'shortId': id,
-      'phone': u.phoneNumber ?? '',
-      'profileDone': true,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    // the number is already ours; the profile write is kept by the phone and sent when the internet
+    // allows - so a slow answer never stops the login (it used to spin and then fail)
+    try {
+      await ref.set({
+        'name': name.trim(),
+        'shortId': id,
+        'phone': u.phoneNumber ?? '',
+        'profileDone': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      }).timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      // still queued on the phone: it reaches the server by itself
+    }
     Me.name = name.trim();
     Me.uid = id;
     await Me.save();
