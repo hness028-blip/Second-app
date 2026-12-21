@@ -408,7 +408,7 @@ async function secondRoutes(env, url) {
     // from SHUT UP Control (config.updateSecond), so phones are not asked again and again
     const cfg = await ownerCfg(env);
     // owner 20 Dec 9:36 pm: every new build goes out to all phones by itself (owner can stop it: config autoSecond = false)
-    const sent = cfg.autoSecond !== false || +(cfg.updateSecond || 0) >= (+build || 0);
+    const sent = cfg.autoSecond === true || +(cfg.updateSecond || 0) >= (+build || 0); // owner 21 Dec: auto-send OFF, he sends updates himself
     return Response.json({ build: +build || 0, age: sent ? age : 0, sent }, { headers: { "cache-control": "no-store" } });
   }
   if (url.pathname === "/second/apk" || url.pathname === "/second/old") {
@@ -633,7 +633,7 @@ async function banRoutes(req, env, url) {
     const cfg = (await get("config")) || {};
     // owner 20 Dec: Second updates go to every phone by themselves. Installed apps only show the update
     // box when config.updateSecond is above their build, so while autoSecond is on, say "every build is sent".
-    if (cfg.autoSecond !== false) cfg.updateSecond = 999999;
+    if (cfg.autoSecond === true) cfg.updateSecond = 999999; // auto-send only if switched on again
     return Response.json({ ok: true, config: cfg });
   }
   // a reseller can be saved under the app's real ID or the ID people see (b.sid); use whichever exists
