@@ -25,6 +25,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/services.dart';
 import 'cloud.dart';
+import 'editprofile.dart' show kCountries;
 import 'fx.dart';
 import 'liveroom.dart';
 import 'livefx.dart';
@@ -239,7 +240,23 @@ class _LoginPageState extends State<LoginPage> {
         final cands = [ctl.text.trim(), (g?.displayName ?? '').trim(), (g?.email ?? '').split('@').first, 'User'];
         var nm = cands.firstWhere((x) => x.length >= 2 && (owner || !reserved(x)), orElse: () => 'User');
         if (nm.length > 20) nm = nm.substring(0, 20);
-        await Cloud.loadOrCreate(name: nm).timeout(const Duration(seconds: 35));
+        // a NEW ID: ask their name, gender, country and birthday first (Gmail name is only the suggestion)
+        if (!mounted) return;
+        setState(() => busy = false);
+        final info = await Navigator.of(context).push<Map<String, String>>(MaterialPageRoute(
+            builder: (_) => NewProfilePage(suggest: nm, owner: owner)));
+        if (info == null) {
+          // they went back: no ID is made, the Gmail is logged out again
+          await Cloud.signOut().catchError((_) {});
+          return;
+        }
+        if (mounted) setState(() => busy = true);
+        await Cloud.loadOrCreate(name: info['name']!).timeout(const Duration(seconds: 35));
+        Me.gender = info['gender'] ?? '';
+        Me.country = info['country'] ?? '';
+        Me.birthday = info['birthday'] ?? '';
+        await Me.save();
+        unawaited(Cloud.saveProfile());
       }
       if (mounted) _goHome();
     } catch (e) {
@@ -1806,4 +1823,87 @@ class ChatTab extends StatelessWidget {
   // the real private chats (no demo people)
   @override
   Widget build(BuildContext context) => const InboxPage();
+}
+
+
+/// Shown once when a NEW Gmail makes its ID: name, gender, country, birthday.
+class NewProfilePage extends StatefulWidget {
+  final String suggest;
+  final bool owner;
+  const NewProfilePage({super.key, required this.suggest, this.owner = false});
+  @override
+  State<NewProfilePage> createState() => _NewProfilePageState();
+}
+
+class _NewProfilePageState extends State<NewProfilePage> {
+  late final name = TextEditingController(text: widget.suggest == 'User' ? '' : widget.suggest);
+  String gender = '';
+  String? country;
+  DateTime? bday;
+
+  void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  void _done() {
+    final n = name.text.trim();
+    if (n.length < 2) return _say('Please write your name');
+    if (n.length > 20) return _say('Name: 20 letters at most');
+    if (!widget.owner && n.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '').contains('shutup')) return _say('This name is reserved');
+    if (gender.isEmpty) return _say('Please choose Male or Female');
+    Navigator.of(context).pop(<String, String>{
+      'name': n,
+      'gender': gender,
+      'country': country ?? '',
+      'birthday': bday == null ? '' : '${bday!.year}-${bday!.month.toString().padLeft(2, '0')}-${bday!.day.toString().padLeft(2, '0')}',
+    });
+  }
+
+  Widget _g(String g, IconData ic) => Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => gender = g),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: gender == g ? kGold.withOpacity(0.25) : Colors.white10,
+              border: Border.all(color: gender == g ? kGold : Colors.white24),
+            ),
+            child: Column(children: [Icon(ic, color: gender == g ? kGold : Colors.white70), const SizedBox(height: 4), Text(g)]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Make your profile')),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('Your new ID is almost ready. Tell us about you:', style: TextStyle(color: kSub)),
+        const SizedBox(height: 16),
+        TextField(controller: name, maxLength: 20, decoration: const InputDecoration(labelText: 'Your name', prefixIcon: Icon(Icons.person))),
+        const SizedBox(height: 10),
+        Row(children: [_g('Male', Icons.male), _g('Female', Icons.female)]),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(
+          value: country,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Country (optional)', prefixIcon: Icon(Icons.public)),
+          items: [for (final c in kCountries) DropdownMenuItem(value: c, child: Text(c))],
+          onChanged: (v) => setState(() => country = v),
+        ),
+        const SizedBox(height: 10),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.cake),
+          title: Text(bday == null ? 'Birthday (optional)' : '${bday!.day}-${bday!.month}-${bday!.year}'),
+          onTap: () async {
+            final d = await showDatePicker(context: context, initialDate: DateTime(2000), firstDate: DateTime(1940), lastDate: DateTime.now());
+            if (d != null) setState(() => bday = d);
+          },
+        ),
+        const SizedBox(height: 24),
+        FilledButton(onPressed: _done, child: const Padding(padding: EdgeInsets.all(14), child: Text('Make my ID'))),
+      ]),
+    );
+  }
 }
