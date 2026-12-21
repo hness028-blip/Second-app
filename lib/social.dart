@@ -743,6 +743,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   }
                 }),
             ]),
+            // my own seat: Leave mic etc. right under the main buttons (not lost at the bottom)
+            ...extra,
             // owner / resellers: send coins straight from this card (no panel to open)
             if (id.isNotEmpty && id != Me.shownId && (Me.isOwner || can('resell')))
               Padding(
@@ -871,7 +873,6 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ),
                 ),
               ),
-            ...extra,
           ]),
         ))),
       )),

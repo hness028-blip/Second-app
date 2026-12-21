@@ -2744,7 +2744,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           padding: const EdgeInsets.only(top: 8),
           child: Row(children: [
             Expanded(
-              child: OutlinedButton.icon(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC62828), foregroundColor: Colors.white),
                 onPressed: () {
                   Navigator.pop(context);
                   _leaveSeat();

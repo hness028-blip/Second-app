@@ -21,6 +21,8 @@ const kEmoStickers = ['zip:bear_cool'];
 const kEmoHis = ['h_happy', 'h_laugh', 'h_wink', 'h_cool', 'h_shy', 'h_wow', 'h_cry', 'h_angry', 'h_sleepy', 'h_fireface',
     'h_heart', 'h_fingerheart', 'h_rose', 'h_teddy', 'h_rings', 'h_tea'];
 
+const kEmoHisFaces = ['h_happy', 'h_laugh', 'h_wink', 'h_cool', 'h_shy', 'h_wow', 'h_cry', 'h_angry', 'h_sleepy', 'h_fireface'];
+
 const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', 'g_laugh', 'g_diamond', 'g_music'];
 
 /// Emojis that have a moving version (assets/emo_<name>.webp, his MP4s keyed out).
@@ -120,9 +122,10 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
       // split into 3D (his 16), 3D Faces, 3D Love and 3D More, plus the Live (moving Noto) tab
       // his order (20 Dec): Faces, Love, 3D, Live, More last
       : {
-          if (_f3dFaces.isNotEmpty) 'Faces': [for (final f in _f3dFaces) 'f:$f'],
+          // his 3D face emojis first (first row), then the other 3D faces
+          'Faces': [...kEmoHisFaces, for (final f in _f3dFaces) 'f:$f'],
           if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
-          '3D': kEmoHis,
+          '3D': [for (final e in kEmoHis) if (!kEmoHisFaces.contains(e)) e],
           if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'],
           if (_f3dMore.isNotEmpty) 'More': [for (final f in _f3dMore) 'f:$f'],
         };
