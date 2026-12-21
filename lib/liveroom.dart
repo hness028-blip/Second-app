@@ -387,6 +387,45 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// app owner takes this room: owner = my account, room ID = my ID (143), my name + DP on it
+  /// app owner: delete this room for ever. The room goes first (everyone inside is sent out at once),
+  /// then its mics, people list and chat are cleaned up in fast batches.
+  Future<void> _deleteRoom() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (x) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('Delete this room for ever?'),
+        content: Text('${info['title'] ?? 'Room'} (ID ${info['sid'] ?? widget.roomId}) - everyone inside is sent out.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('No')),
+          TextButton(onPressed: () => Navigator.pop(x, true), child: const Text('Delete', style: TextStyle(color: Colors.redAccent))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await room.delete().timeout(const Duration(seconds: 15));
+    } catch (e) {
+      if (mounted) toast(context, 'Room NOT deleted: $e');
+      return;
+    }
+    for (final col in ['seats', 'here', 'messages']) {
+      unawaited(() async {
+        for (var round = 0; round < 10; round++) {
+          final q = await room.collection(col).limit(400).get();
+          if (q.docs.isEmpty) return;
+          final b = Cloud.db.batch();
+          for (final d in q.docs) {
+            b.delete(d.reference);
+          }
+          await b.commit();
+          if (q.docs.length < 400) return;
+        }
+      }().catchError((_) {}));
+    }
+    if (mounted) toast(context, 'Room deleted');
+  }
+
   Future<void> _takeRoom() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -1285,6 +1324,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             if (mounted) toast(context, 'Not saved: $e');
           });
         }),
+      // app owner, in ANY room: delete the room for ever (everyone inside is sent out at once)
+      if (Me.isOwner)
+        MenuItem('Delete room', Icons.delete_forever_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], _deleteRoom),
       if (_boss)
         MenuItem('Clear chat', Icons.cleaning_services_rounded, const [Color(0xFF4FC3F7), Color(0xFF1565C0)], _clearChat),
       MenuItem('Share room', Icons.share_rounded, g6, () {
@@ -1314,7 +1356,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     var own = <MenuItem>[];
     if (Me.isOwner) {
       const ownTitles = ['Owner lock', 'My message over my mic', 'Message on top of room', 'Announce to whole app', 'Clear all mics',
-        'Pinned on Home', 'Pin room on Home', 'Gold rain', 'Kick everyone out', 'Edit room (name', 'Remove room picture', 'Reset room name', 'Make me owner'];
+        'Pinned on Home', 'Pin room on Home', 'Gold rain', 'Kick everyone out', 'Edit room (name', 'Remove room picture', 'Reset room name', 'Make me owner', 'Delete room'];
       final picked = manage.where((m) => ownTitles.any(m.title.startsWith)).toList();
       manage.removeWhere((m) => picked.contains(m));
       void hd(String t) => own.add(MenuItem('## $t', Icons.circle, const [Colors.transparent, Colors.transparent], () {}));
