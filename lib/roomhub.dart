@@ -18,7 +18,7 @@ import 'flavor.dart';
 import 'roomlock.dart' show askRoomUnlock;
 import 'fx.dart' show tierOf, tagsOf, ShinyLevelBar;
 import 'social.dart' show ShinyName, freshPublic, showUserCard, myPublic;
-import 'roomhome.dart' show RoomPic, RoomLvBadge, roomLevel, editRoom;
+import 'roomhome.dart' show RoomPic, RoomLvBadge, roomLevel, roomAllGifts, editRoom;
 
 const kRocketNames = ['blue', 'green', 'red', 'purple', 'gold'];
 /// Monday of this week (UTC) as a key, e.g. 2026-12-14
@@ -303,7 +303,7 @@ class _RoomProfileState extends State<_RoomProfile> {
 
   Widget _info(Map<String, dynamic> d) {
     final lv = roomLevel(d);
-    final week = roomWeekGifts(d);
+    final week = roomAllGifts(d);
     final step = 50000 * kCoinX;
     final into = lv >= 100 ? step : week - lv * step;
     final notice = (d['notice'] ?? '').toString();

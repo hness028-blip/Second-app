@@ -41,9 +41,17 @@ String flagOf(String code) {
   return '\u{1F1F5}\u{1F1F0}';
 }
 
-/// Room level from its gifts this week.
+/// All gifts the room ever got (never resets). Old rooms without 'giftsAll' use their last week total.
+int roomAllGifts(Map<String, dynamic> d) {
+  final a = d['giftsAll'] is num ? (d['giftsAll'] as num).toInt() : 0;
+  final w = d['weekGifts'] is num ? (d['weekGifts'] as num).toInt() : 0;
+  return a > w ? a : w;
+}
+
+/// Room level from ALL its gifts (owner 20 Dec: level must never drop to 0 on Monday -
+/// only the weekly rewards / rocket start again each week).
 int roomLevel(Map<String, dynamic> d) {
-  final w = roomWeekGifts(d);
+  final w = roomAllGifts(d);
   return (w ~/ (50000 * kCoinX)).clamp(0, 100); // level 0 up to 100
 }
 
@@ -358,10 +366,10 @@ class _RoomsHomeState extends State<RoomsHome> {
                 ),
               ]),
               const SizedBox(height: 5),
-              // room level progress (gifts this week towards the next level)
+              // room level progress (all gifts towards the next level)
               Builder(builder: (_) {
                 final unit = 50000 * kCoinX;
-                final f = lv >= 100 ? 1.0 : (roomWeekGifts(d) % unit) / unit;
+                final f = lv >= 100 ? 1.0 : (roomAllGifts(d) % unit) / unit;
                 return Row(children: [
                   Expanded(
                     child: ClipRRect(
