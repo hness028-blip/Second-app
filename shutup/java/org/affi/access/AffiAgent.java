@@ -305,7 +305,7 @@ public class AffiAgent {
         status = "starting: " + task;
         new Thread(new Runnable() { public void run() {
             String r;
-            try { r = run(task, key, pass); }
+            try { r = runJob(task, key, pass); }
             catch (Throwable e) { r = "Engineer stopped with an error: " + e.getMessage(); }
             lastResult = r.length() > 1200 ? r.substring(0, 1200) : r;
             append("agent_log.txt", new java.util.Date() + " JOB: " + task + " => " + lastResult);
@@ -371,7 +371,7 @@ public class AffiAgent {
         return f;
     }
 
-    static String run(String task, String key, String pass) throws Exception {
+    static String runJob(String task, String key, String pass) throws Exception {
         JSONArray contents = new JSONArray();
         String mem = tail(readFile(new File(dir(), "forever_memory.txt")), 2000);
         contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text",
