@@ -737,7 +737,7 @@ List<Map<String, dynamic>> _sitting(QuerySnapshot<Map<String, dynamic>>? q) {
   return (q?.docs ?? const []).map((d) => d.data()).where((v) {
     if (v['uid'] == null || v['ghost'] == true) return false;
     final hb = v['hb'];
-    return hb is! Timestamp || now.difference(hb.toDate()).inSeconds < 150; // seats beat every 60 s now (60 hid people who were sitting)
+    return hb is! Timestamp || now.difference(hb.toDate()).inSeconds < 300; // seats beat every 60 s now (60 hid people who were sitting)
   }).toList();
 }
 

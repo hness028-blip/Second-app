@@ -783,7 +783,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               if (prev == null || prev.$1 != mark) {
                 _hbSeen[key] = (mark, now);
               } else {
-                stale = now.difference(prev.$2).inSeconds > 150; // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
+                stale = now.difference(prev.$2).inSeconds > 300; // 5 missed beats (150 hid people whose phone was slow / in the background) // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
             // a leftover copy of MY ID on a mic I am not sitting on now (an old session, or one made while
@@ -1084,7 +1084,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final u = v?['uid'];
       if (v == null || u == null || u == myUid || v['ghost'] == true) continue;
       final prev = _hbSeen['$i|$u'];
-      if (prev != null && now.difference(prev.$2).inSeconds > 150) {
+      if (prev != null && now.difference(prev.$2).inSeconds > 300) {
         seatsCol.doc('$i').delete().catchError((_) {});
         seats[i] = null;
         changed = true;
@@ -1851,7 +1851,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (at is Timestamp && now.difference(at.toDate()).inMinutes.abs() > 10) continue;
         } else if (prev.$1 != mark) {
           _hereSeen[e.key] = (mark, now);
-        } else if (now.difference(prev.$2).inSeconds > 200) {
+        } else if (now.difference(prev.$2).inSeconds > 330) {
           continue;
         }
       }
