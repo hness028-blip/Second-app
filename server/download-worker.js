@@ -589,7 +589,13 @@ async function banRoutes(req, env, url) {
   }
   // ---- public routes the apps call (config, reseller sends) - these must live here, in banRoutes
   // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
-  if (url.pathname === "/ban/config") return Response.json({ ok: true, config: (await get("config")) || {} });
+  if (url.pathname === "/ban/config") {
+    const cfg = (await get("config")) || {};
+    // owner 20 Dec: Second updates go to every phone by themselves. Installed apps only show the update
+    // box when config.updateSecond is above their build, so while autoSecond is on, say "every build is sent".
+    if (cfg.autoSecond !== false) cfg.updateSecond = 999999;
+    return Response.json({ ok: true, config: cfg });
+  }
   // a reseller can be saved under the app's real ID or the ID people see (b.sid); use whichever exists
   if (["/ban/rsend", "/ban/rvsend", "/ban/rme", "/ban/rgive"].includes(url.pathname) && b.sid && !(await get("rs:" + String(b.rid || "")))) {
     if (await get("rs:" + String(b.sid))) b.rid = String(b.sid);
