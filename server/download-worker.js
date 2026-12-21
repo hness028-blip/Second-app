@@ -587,6 +587,46 @@ async function banRoutes(req, env, url) {
     }
     return Response.json({ blocked: false, grant: grant || null, role, gold });
   }
+  // ---- staff pass powers down their chain (owner 20 Dec: "powers aage transfer nahi ho rahi").
+  // The phone proves its ID by its device (seen in /ban/seen). Role goes straight on; the owner
+  // sees everyone in his staff list and can remove anyone, and every give/remove is logged (teamlog).
+  if (url.pathname === "/ban/team") {
+    const TEAM = {
+      "CEO": ["Co-Owner", "Super Admin", "Super Manager", "Manager", "Admin", "Moderator", "CS", "Official", "Super Reseller", "Reseller", "Super BD", "BD", "Super Agency", "Agency", "Agent", "Super Host", "Host"],
+      "Co-Owner": ["Super Admin", "Super Manager", "Manager", "Admin", "Moderator", "CS", "Super Reseller", "Reseller", "Super BD", "BD", "Super Agency", "Agency", "Agent", "Super Host", "Host"],
+      "Super Admin": ["Manager", "Admin", "Moderator", "CS", "Reseller", "Super BD", "BD", "Agency", "Agent", "Host"],
+      "Super Manager": ["Manager", "Reseller"],
+      "Super Reseller": ["Reseller", "Sub Reseller"],
+      "Super Agency": ["Agency", "Host"],
+      "Manager": ["Reseller"], "Reseller": ["Super BD"], "Super BD": ["BD"], "BD": ["Agency", "Agent"], "Agency": ["Host"],
+    };
+    const dev = String(b.dev || "").slice(0, 80), uid = String(b.id || "").slice(0, 40), sid = String(b.sid || "").slice(0, 20);
+    if (!dev || !uid) return Response.json({ ok: false, error: "Open the app once more, then try again" });
+    const devs = (await get("id:" + uid)) || [], dd = (await get("dev:" + dev)) || { ids: [] };
+    if (!devs.includes(dev) && !(dd.ids || []).includes(uid)) return Response.json({ ok: false, error: "This phone is not checked yet - wait 1 minute and try again" });
+    let role = "";
+    for (const k of [sid, uid]) if (k && !role) role = (await env.KV.get(K("role:" + k))) || "";
+    const by = sid || uid, can = TEAM[role] || [];
+    const all = (await get("staff")) || {}, par = (await get("staffby")) || {};
+    if (b.give !== undefined) {
+      const id = String(b.give || "").replace(/\D/g, "").slice(0, 12), nr = String(b.role || "").slice(0, 20);
+      if (!id || id === "143" || id === by) return Response.json({ ok: false, error: "Wrong ID" });
+      const cur = all[id] || (await env.KV.get(K("role:" + id))) || "";
+      if (nr) {
+        if (!can.includes(nr)) return Response.json({ ok: false, error: (role || "Your ID") + " cannot give " + nr });
+        if (cur && par[id] !== by && !can.includes(cur)) return Response.json({ ok: false, error: "ID " + id + " already has " + cur + " (higher power)" });
+        await env.KV.put(K("role:" + id), nr); all[id] = nr; par[id] = by;
+      } else {
+        if (par[id] !== by) return Response.json({ ok: false, error: "You can only remove your own team" });
+        await env.KV.delete(K("role:" + id)); delete all[id]; delete par[id];
+      }
+      await put("staff", all); await put("staffby", par);
+      const log = (await get("teamlog")) || [];
+      await put("teamlog", [{ by, byRole: role, id, role: nr, at: Date.now() }, ...log].slice(0, 500));
+    }
+    const team = Object.keys(par).filter(k => par[k] === by).map(k => ({ id: k, role: all[k] || "" }));
+    return Response.json({ ok: true, role, can, team });
+  }
   // ---- public routes the apps call (config, reseller sends) - these must live here, in banRoutes
   // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
   if (url.pathname === "/ban/config") {

@@ -288,7 +288,8 @@ Future<void> refreshMyRole() async {
     if (Me.isOwner) return;
     final r = await Owner.post('/role', {'id': Me.shownId, 'sec': await staffSec()});
     final role = (r['role'] ?? '').toString();
-    if (role != Me.role) {
+    // the shutup server (Owner Panel / team) is the real source; an empty answer here must not wipe it
+    if (role.isNotEmpty && role != Me.role) {
       Me.role = role;
       await Me.save();
     }
@@ -301,6 +302,7 @@ const kStaffRoles = ['Co-Owner', 'CEO', 'Super Admin', 'Admin', 'Supervisor', 'S
 
 /// Who can give which role (the chain). Every grant waits for the owner's approval.
 const kChain = {
+  'CEO': ['Co-Owner', 'Super Admin', 'Super Manager', 'Manager', 'Admin', 'Moderator', 'CS', 'Official', 'Super Reseller', 'Reseller', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Super Host', 'Host'],
   'Co-Owner': ['Super Admin', 'Super Manager', 'Manager', 'Admin', 'Moderator', 'CS', 'Super Reseller', 'Reseller', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Super Host', 'Host'],
   'Super Admin': ['Manager', 'Admin', 'Moderator', 'CS', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host'],
   'Super Manager': ['Manager', 'Reseller'],
@@ -345,10 +347,15 @@ class _MyTeamPageState extends State<MyTeamPage> {
 
   Future<void> _load() async {
     try {
-      final r = await Owner.post('/my_team', {'by': Me.shownId, 'sec': await staffSec()});
+      final r = await Guard.post('/ban/team', _who());
       if (r['ok'] == true) {
         team = (r['team'] as List?) ?? [];
-        pending = (r['pending'] as List?) ?? [];
+        pending = [];
+        final role = (r['role'] ?? '').toString();
+        if (role.isNotEmpty && role != Me.role) {
+          Me.role = role;
+          await Me.save();
+        }
       } else {
         note = (r['error'] ?? '').toString();
       }
@@ -358,6 +365,18 @@ class _MyTeamPageState extends State<MyTeamPage> {
     if (mounted) setState(() {});
   }
 
+  Map<String, dynamic> _who() => {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId};
+
+  Future<void> _remove(String id) async {
+    try {
+      final r = await Guard.post('/ban/team', {..._who(), 'give': id, 'role': ''});
+      note = r['ok'] == true ? 'Power removed from ID $id' : (r['error'] ?? 'error').toString();
+    } catch (e) {
+      note = 'Server: $e';
+    }
+    await _load();
+  }
+
   Future<void> _give(String role) async {
     final id = idCtl.text.trim();
     if (id.isEmpty) {
@@ -365,8 +384,8 @@ class _MyTeamPageState extends State<MyTeamPage> {
       return;
     }
     try {
-      final r = await Owner.post('/request_role', {'by': Me.shownId, 'sec': await staffSec(), 'id': id, 'role': role});
-      note = r['ok'] == true ? 'ID $id -> $role: sent to the owner for approval' : (r['error'] ?? 'error').toString();
+      final r = await Guard.post('/ban/team', {..._who(), 'give': id, 'role': role});
+      note = r['ok'] == true ? 'ID $id is now $role (reaches their phone within 1 minute)' : (r['error'] ?? 'error').toString();
     } catch (e) {
       note = 'Server: $e';
     }
@@ -379,7 +398,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${Me.role})')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can give: ${can.join(', ')}  (no limit, owner approves)',
+        Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can give: ${can.join(', ')}  (no limit)',
             style: const TextStyle(color: kSub)),
         const SizedBox(height: 10),
         TextField(
@@ -409,7 +428,8 @@ class _MyTeamPageState extends State<MyTeamPage> {
         Text('My team (${team.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
         for (final x in team)
           ListTile(dense: true, title: Text('ID ${x['id']}', style: const TextStyle(color: kText)),
-              trailing: Text('${x['role']}', style: const TextStyle(color: kGold))),
+              subtitle: Text('${x['role']}', style: const TextStyle(color: kGold)),
+              trailing: TextButton(onPressed: () => _remove('${x['id']}'), child: const Text('Remove', style: TextStyle(color: Colors.redAccent)))),
       ]),
     );
   }
