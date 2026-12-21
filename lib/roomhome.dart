@@ -2,6 +2,7 @@ import 'flavor.dart';
 // Home: the rooms list like the big apps - warm light theme, My / Popular / New / Video tabs,
 // gift banner, Wealth / CP / Family TOP cards, country chips, framed room rows with flag,
 // room level, Room:ID, notice line and a fire count.
+import 'launchhue.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'fx.dart' show ShinyLevelBar;
@@ -135,7 +136,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                 stops: [0, 0.75, 1],
               ).createShader(r),
               blendMode: BlendMode.dstIn,
-              child: Image.asset('assets/home_header_bg.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true),
+              child: launchTint(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true)),
             ),
           ),
         SafeArea(

@@ -1,4 +1,5 @@
 // Second - live video, audio rooms, gifts.  Stage 1: look + screens (demo data).
+import 'launchhue.dart';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
@@ -573,7 +574,7 @@ class _HomePageState extends State<HomePage> {
               // a little smaller than before (he liked the curve, wanted it slimmer)
               height: 64 + MediaQuery.of(context).padding.bottom,
               child: Stack(children: [
-                Positioned.fill(child: Image.asset('assets/home_bar.png', fit: BoxFit.fill, gaplessPlayback: true)),
+                Positioned.fill(child: launchTint(Image.asset('assets/home_bar.png', fit: BoxFit.fill, gaplessPlayback: true))),
                 Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom, height: 56, child: _navRow()),
               ]),
             )

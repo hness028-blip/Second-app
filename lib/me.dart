@@ -1,5 +1,6 @@
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
+import 'launchhue.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -855,8 +856,8 @@ class _MeTabState extends State<MeTab> {
     }
     // clean: a soft blue-gold silk picture behind, darkened so the text stays easy to read
     return Container(
-      decoration: const BoxDecoration(
-        image: DecorationImage(image: AssetImage('assets/bg_couple_blue.jpg'), fit: BoxFit.cover),
+      decoration: BoxDecoration(
+        image: DecorationImage(image: const AssetImage('assets/bg_couple_blue.jpg'), fit: BoxFit.cover, colorFilter: launchHueFilter()),
       ),
 
       child: Container(
