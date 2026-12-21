@@ -25,7 +25,7 @@ import java.net.URLEncoder;
 public class AffiAgent {
     static final String SERVER = "https://shutup.hness028.workers.dev";
     static final String REPO = "/repos/hness028-blip/Second-app";
-    static final String[] MODELS = {"gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash"};
+    static final String[] MODELS = {"gemini-flash-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"};
     static volatile String goodModel = null;
 
     public static volatile String status = "idle";
@@ -198,7 +198,7 @@ public class AffiAgent {
     static String http(String method, String url, String body, int timeoutSec) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method);
-        c.setConnectTimeout(20000);
+        c.setConnectTimeout(10000);
         c.setReadTimeout(timeoutSec * 1000);
         c.setRequestProperty("User-Agent", "ShutUp");
         if (body != null) {
@@ -291,6 +291,10 @@ public class AffiAgent {
     }
 
     static JSONObject gemini1(String key, JSONObject req) throws Exception {
+        if (goodModel == null) {                      // the model that worked last time (saved), so no searching
+            String m = readFile(new File(dir(), "agent_model.txt")).trim();
+            if (m.length() > 0) goodModel = m;
+        }
         Exception last = null;
         String[] order = goodModel != null ? new String[]{goodModel} : MODELS;
         for (int round = 0; round < 2; round++) {
@@ -298,12 +302,15 @@ public class AffiAgent {
                 try {
                     String r = http("POST", "https://generativelanguage.googleapis.com/v1beta/models/" + m
                             + ":generateContent?key=" + key, req.toString(), 180);
+                    if (!m.equals(goodModel)) {
+                        try { FileWriter fw = new FileWriter(new File(dir(), "agent_model.txt"), false); fw.write(m); fw.close(); } catch (Throwable ignored) { }
+                    }
                     goodModel = m;
                     return new JSONObject(r);
                 } catch (Exception e) {
                     last = e;
                     String t = String.valueOf(e.getMessage());
-                    if (t.contains("http 429") || t.contains("http 503")) { Thread.sleep(4000); }
+                    if (t.contains("http 429") || t.contains("http 503")) { Thread.sleep(1500); }
                 }
             }
             order = MODELS;
@@ -449,6 +456,7 @@ public class AffiAgent {
                     "OWNER (typed chat; answer questions about how his apps work by reading the code, explain clearly in Roman Urdu; "
                     + "do changes only when he asks for a change): " + text))));
             busy = true;
+            status = "soch raha hai...";
             String r = loop(chatHist, key, pass);
             lastResult = r.length() > 1200 ? r.substring(0, 1200) : r;
             return r;
@@ -483,7 +491,7 @@ public class AffiAgent {
                 String name = fc.optString("name");
                 JSONObject args = fc.optJSONObject("args");
                 if (args == null) args = new JSONObject();
-                status = "step " + (step + 1) + ": " + name + " " + args.optString("path", args.optString("app", args.optString("text", "")));
+                status = "kaam: " + (step + 1) + " - " + name + " " + args.optString("path", args.optString("app", args.optString("text", "")));
                 String res;
                 try { res = tool(name, args, pass); }
                 catch (Throwable e) { res = "ERROR: " + e.getMessage(); }
