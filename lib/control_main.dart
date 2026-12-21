@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'gmailids.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -632,6 +633,8 @@ class ControlHome extends StatelessWidget {
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModLogPage()))),
               tile(Icons.people_alt_rounded, const Color(0xFF3B82F6), 'Users', 'Sab IDs: naam, gold, VIP, login type - search bhi',
                   () => open('Users', const _UsersPage())),
+              tile(Icons.alternate_email_rounded, const Color(0xFFEA4335), 'Gmail & IDs', 'Har Gmail par kitni IDs bani - ID, naam, phone, city + Send email (sirf aap ko)',
+                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GmailIdsPage()))),
               tile(Icons.no_photography_rounded, const Color(0xFFE04848), 'Dirty pictures', 'Kis ID ne gandi picture bhejni chahi',
                   () => open('Dirty pictures', const PicReportsPage())),
               tile(Icons.forum_rounded, const Color(0xFF0EA5E9), 'Check chats', 'Complaint wali ID ke PM parho',
