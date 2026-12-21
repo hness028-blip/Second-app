@@ -34,6 +34,18 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
                 return@setMethodCallHandler
             }
+            if (call.method == "screenOn") {
+                // inside a room the screen never goes dark by itself (owner 21 Dec: screen-off muted people)
+                val on = call.argument<Boolean>("on") ?: false
+                runOnUiThread {
+                    try {
+                        if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } catch (e: Exception) { }
+                }
+                result.success(true)
+                return@setMethodCallHandler
+            }
             if (call.method == "callState") {
                 // a phone (SIM) call ringing / on, or another app (WhatsApp ...) recording a call?
                 val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager

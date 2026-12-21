@@ -1716,6 +1716,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _exitFromNotification() {
     final s = mySeat;
     if (s != null) seatsCol.doc('$s').delete().catchError((_) {});
+    _outOfRoom(); // out of the people list too (app cleared from recents / Exit on the notification)
     if (mounted) Navigator.of(context).maybePop();
   }
 

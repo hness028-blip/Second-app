@@ -653,6 +653,8 @@ class Rtc {
       });
     }
     _keep.invokeMethod(on ? 'start' : 'stop', {'mic': mic}).catchError((_) => false);
+    // in a room = screen stays on (no auto mute after the light goes off); out of the room = normal again
+    _keep.invokeMethod('screenOn', {'on': on}).catchError((_) => false);
   }
 
   /// Makes a safe Agora channel name.

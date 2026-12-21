@@ -69,8 +69,13 @@ class KeepAliveService : Service() {
 
     // app swiped away from recent apps: the room is gone, so let go of the mic too
     override fun onTaskRemoved(rootIntent: Intent?) {
-        try { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true) } catch (e: Exception) { }
-        stopSelf()
+        // tell the app first: it takes my ID off the mic and out of the room list at once (owner 21 Dec:
+        // IDs stayed on the mics after the app was cleared), then the service stops a moment later
+        try { MainActivity.exitRoom() } catch (e: Exception) { }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true) } catch (e: Exception) { }
+            stopSelf()
+        }, 2500)
         super.onTaskRemoved(rootIntent)
     }
 
