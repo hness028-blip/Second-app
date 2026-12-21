@@ -947,10 +947,17 @@ class _RoomsPage extends StatelessWidget {
 void _roomActions(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) {
   final r = d.reference;
   void done(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  // fast: deletes in batches of up to 400 (one by one took minutes on a busy room and looked like nothing happened)
   Future<void> wipe(String col) async {
-    final q = await r.collection(col).limit(500).get();
-    for (final x in q.docs) {
-      await x.reference.delete().catchError((_) {});
+    for (var round = 0; round < 10; round++) {
+      final q = await r.collection(col).limit(400).get().catchError((_) => null);
+      if (q == null || q.docs.isEmpty) return;
+      final b = Cloud.db.batch();
+      for (final x in q.docs) {
+        b.delete(x.reference);
+      }
+      await b.commit().catchError((_) {});
+      if (q.docs.length < 400) return;
     }
   }
 
@@ -996,10 +1003,17 @@ void _roomActions(BuildContext context, QueryDocumentSnapshot<Map<String, dynami
               ),
             );
             if (ok != true) return;
-            for (final col in ['seats', 'here', 'messages']) {
-              await wipe(col);
+            // the room goes first (gone for everyone at once), then its mics / people / chat are cleaned up
+            try {
+              await r.delete().timeout(const Duration(seconds: 15));
+              done('Room deleted');
+            } catch (e) {
+              done('Room NOT deleted: $e');
+              return;
             }
-            await r.delete().then((_) => done('Room deleted')).catchError((e) => done('$e'));
+            for (final col in ['seats', 'here', 'messages']) {
+              unawaited(wipe(col));
+            }
           },
         ),
       ]),
