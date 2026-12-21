@@ -492,6 +492,43 @@ async function controlRoutes(env, url) {
 //   POST /ban/seen {app,dev,id,name,model}  -> app reports itself; answer {blocked, why}
 //   POST /ban/set  {pass,app,dev|id,on,devices}  -> owner bans/unbans a phone or an ID
 //   POST /ban/list {pass,app,id?}  -> devices of an ID, or the newest phones
+// ---- ShutUp agent: GitHub access for the owner's own repo, so ShutUp can read / change / build his apps ----
+//   POST /agent/gh      {pass, method, path, body}  -> GitHub API (only repos/hness028-blip/..., search/code)
+//   POST /agent/joblog  {pass, job}                 -> error lines of a failed build job
+async function agentRoutes(req, env, url) {
+  const b = await req.json().catch(() => ({}));
+  if (!env.ADMIN_PASS || b.pass !== env.ADMIN_PASS) return Response.json({ ok: false, error: "wrong owner password" }, { status: 403 });
+  if (!env.GH_TOKEN) return Response.json({ ok: false, error: "GH_TOKEN secret missing" });
+  const H = { "Authorization": "Bearer " + env.GH_TOKEN, "User-Agent": "ShutUp-agent",
+              "Accept": b.raw ? "application/vnd.github.raw" : "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28" };
+  if (url.pathname === "/agent/gh") {
+    const path = String(b.path || "");
+    if (!/^\/(repos\/hness028-blip\/|search\/code\?)/.test(path)) return Response.json({ ok: false, error: "path not allowed" });
+    const method = String(b.method || "GET").toUpperCase();
+    if (!["GET", "PUT", "POST", "PATCH"].includes(method)) return Response.json({ ok: false, error: "method not allowed" });
+    const init = { method, headers: H };
+    if (b.body !== undefined && method !== "GET") { init.body = JSON.stringify(b.body); H["content-type"] = "application/json"; }
+    const r = await fetch("https://api.github.com" + path, init);
+    return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") || "text/plain" } });
+  }
+  if (url.pathname === "/agent/joblog") {
+    const job = String(b.job || "").replace(/\D/g, "");
+    const r = await fetch("https://api.github.com/repos/hness028-blip/Second-app/actions/jobs/" + job + "/logs", { headers: H });
+    const t = await r.text();
+    const lines = t.split("\n");
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (/error|Error:|FAILURE|Exception|e: |\bfailed\b/.test(lines[i])) {
+        out.push(lines[i].replace(/^\S+Z /, "").slice(0, 300));
+        if (out.length > 60) break;
+      }
+    }
+    return Response.json({ ok: r.ok, status: r.status, errors: out.join("\n").slice(0, 9000) });
+  }
+  return Response.json({ ok: false, error: "unknown" });
+}
+
 async function banRoutes(req, env, url) {
   const j = async () => { try { return await req.json(); } catch (e) { return {}; } };
   const b = await j();
@@ -847,6 +884,10 @@ export default {
         if (env.KEY_OFF || !env.GEMINI_KEY || (id && block.includes(id)))
           return new Response("", { status: 403 });
         return new Response(env.GEMINI_KEY, { headers: { "cache-control": "no-store" } });
+      }
+      if (url.pathname.startsWith("/agent/") && req.method === "POST") {   // ShutUp's owner agent (owner password only)
+        try { return await agentRoutes(req, env, url); }
+        catch (e) { return Response.json({ ok: false, error: String(e && e.message || e) }); }
       }
       if (url.pathname.startsWith("/ban/") && req.method === "POST") {
         if (!env.KV) return Response.json({ blocked: false, error: "KV missing" });
