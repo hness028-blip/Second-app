@@ -25,7 +25,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/services.dart';
 import 'cloud.dart';
-import 'editprofile.dart' show kCountries;
+import 'editprofile.dart' as ep show kCountries;
 import 'fx.dart';
 import 'liveroom.dart';
 import 'livefx.dart';
@@ -1888,7 +1888,7 @@ class _NewProfilePageState extends State<NewProfilePage> {
           value: country,
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Country (optional)', prefixIcon: Icon(Icons.public)),
-          items: [for (final c in kCountries) DropdownMenuItem(value: c, child: Text(c))],
+          items: [for (final c in ep.kCountries) DropdownMenuItem(value: c, child: Text(c))],
           onChanged: (v) => setState(() => country = v),
         ),
         const SizedBox(height: 10),
