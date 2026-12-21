@@ -117,7 +117,7 @@ public class AffiAgent {
     /** added to Live's instructions on every (re)connect, so she never forgets */
     public static String memoryBlock() {
         StringBuilder b = new StringBuilder();
-        b.append(" YOUR ENGINEER POWERS: he owns the voice-chat app Second, the owner app SHUT UP Control, the server, "
+        if (ownerPass().length() > 0) b.append(" YOUR ENGINEER POWERS: he owns the voice-chat app Second, the owner app SHUT UP Control, the server, "
                 + "and you (ShutUp). With the tool shutup_agent you can look at and change any of them, fix bugs (also your "
                 + "own), build new versions, check builds, and do owner jobs in Second (VIP, gold, roles, settings). "
                 + "Whenever he asks for any job about his apps or code, or about your own errors, call shutup_agent with the full "
@@ -138,13 +138,15 @@ public class AffiAgent {
     public static JSONArray liveTools() {
         JSONArray a = new JSONArray();
         try {
-            a.put(fn("shutup_agent", "Your engineer. Give it ANY job about his apps (Second, SHUT UP Control, ShutUp itself, "
+            if (ownerPass().length() > 0) a.put(fn("shutup_agent", "Your engineer. Give it ANY job about his apps (Second, SHUT UP Control, ShutUp itself, "
                     + "the server): add or change a feature, fix a bug or crash (also your own), build a new version, check a "
                     + "build, give VIP / gold / a role to an ID, change app settings, explain what the code does. It works in "
                     + "the background and reports back.", "task", "the full job in his words, with every detail"));
-            a.put(fn("agent_status", "What the engineer is doing now and its last result.", null, null));
+            if (ownerPass().length() > 0) a.put(fn("agent_status", "What the engineer is doing now and its last result.", null, null));
             a.put(fn("remember_forever", "Save a fact about him (name, people, plans, likes, wishes) forever.", "fact",
                     "the fact, one short line"));
+            a.put(fn("find_file", "Find a file on his phone (photos, videos, documents, downloads, APKs) by part of its name; "
+                    + "for files of his apps' code use shutup_agent.", "name", "part of the file name"));
             a.put(fn("weather", "Weather now and today for a place.", "place", "city name"));
             a.put(fn("web_answer", "Live answer from Google search for anything current or anything you are unsure of. "
                     + "Opens nothing on the phone.", "question", "the full question"));
@@ -164,13 +166,13 @@ public class AffiAgent {
 
     public static boolean isMine(String name) {
         return "shutup_agent".equals(name) || "agent_status".equals(name) || "remember_forever".equals(name)
-                || "weather".equals(name) || "web_answer".equals(name);
+                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name);
     }
 
     /** a Live tool call: answered at once (slow work answers when ready) */
     public static void liveCall(final String id, final String name, final JSONObject args, final String key) {
         final String a0 = args == null ? "" : args.optString(
-                "task", args.optString("fact", args.optString("place", args.optString("question", ""))));
+                "task", args.optString("fact", args.optString("place", args.optString("question", args.optString("name", "")))));
         if ("remember_forever".equals(name)) { remember(a0); AffiLive.sendToolResult(id, name, "saved forever"); return; }
         if ("agent_status".equals(name)) {
             AffiLive.sendToolResult(id, name, "now: " + status + (lastResult.length() > 0 ? " | last result: " + lastResult : ""));
@@ -183,7 +185,7 @@ public class AffiAgent {
         }
         new Thread(new Runnable() { public void run() {
             String r;
-            try { r = "weather".equals(name) ? weather(a0) : webAnswer(a0, key); }
+            try { r = "find_file".equals(name) ? phoneFind(a0) : "weather".equals(name) ? weather(a0) : webAnswer(a0, key); }
             catch (Throwable e) { r = "could not get it: " + e.getMessage(); }
             AffiLive.sendToolResult(id, name, r);
         } }).start();
@@ -290,9 +292,11 @@ public class AffiAgent {
     }
 
     // ------------------------------------------------------------------ the engineer
+    /** owner mode only: password saved AND owner mode switched on in ShutUp */
     static String ownerPass() {
         try {
             JSONObject s = new JSONObject(readFile(find("affi_settings.json")));
+            if (!s.optBoolean("owner_ok", false)) return "";
             return s.optString("owner_pass", "");
         } catch (Throwable e) { return ""; }
     }
@@ -300,7 +304,7 @@ public class AffiAgent {
     public static synchronized String start(final String task, final String key) {
         if (busy) return "The engineer is still busy with: " + status + ". Tell him it will start his new job after this one.";
         final String pass = ownerPass();
-        if (pass.length() == 0) return "Not started: owner password is not saved in ShutUp. Ask him to open owner mode in ShutUp once and enter his password.";
+        if (pass.length() == 0) return "Not started: this works only in owner mode.";
         busy = true;
         status = "starting: " + task;
         new Thread(new Runnable() { public void run() {
@@ -335,6 +339,10 @@ public class AffiAgent {
         + "start_build for each app you changed (second / shutup / control / server), then build_status until it is completed; "
         + "if it failed read the errors, fix them and build again (up to 3 tries). Owner jobs in Second (VIP, gold, roles, "
         + "settings, kick) go through app_admin, not code. For ShutUp's own crashes read phone_errors first. "
+        + "For a question about how something works (coins, gifts, VIP, levels, login, rooms...), first find_file / find_in_code "
+        + "the right files, read them, and explain exactly from the real code: which screen, which button, what happens step by step, "
+        + "which server route or Firestore collection. For 'where is file X' use find_file (repo) or phone_find_file (phone). "
+        + "Use repo_map when you need the whole picture. "
         + "Do the job fully yourself, never ask questions. At the end answer in 2-4 short lines of Roman Urdu: what you changed, "
         + "build number / status, and anything he must do.";
 
@@ -354,6 +362,10 @@ public class AffiAgent {
                 + "'gold' {\"id\":\"123\",\"amount\":1000}, 'role' {\"id\":\"123\",\"role\":\"Admin\"}, 'setconfig' {\"config\":{...}}, "
                 + "'list' {}, 'staff' {}. Read server/download-worker.js banRoutes to see the exact fields first if unsure.",
                 new String[]{"route", "route name after /ban/", "body_json", "JSON object as text"}));
+        d.put(t("repo_map", "Every file path in the repo (the whole map of all apps).", new String[]{}));
+        d.put(t("find_file", "Find files in the repo whose name or path contains a word.", new String[]{"name", "part of the file name or path"}));
+        d.put(t("phone_find_file", "Find a file on the owner's phone storage (Downloads, DCIM, Documents...) by part of its name.",
+                new String[]{"name", "part of the file name"}));
         d.put(t("phone_errors", "ShutUp's own latest crash / error log on this phone.", new String[]{}));
         d.put(t("remember", "Save something about the owner forever.", new String[]{"fact", "the fact"}));
         return new JSONArray().put(new JSONObject().put("functionDeclarations", d));
@@ -383,7 +395,7 @@ public class AffiAgent {
     private static JSONArray chatHist = new JSONArray();
     public static synchronized String chat(String text, String key) {
         String pass = ownerPass();
-        if (pass.length() == 0) return "Owner password ShutUp mein save nahi hai. Ek dafa owner mode khol kar password daal do.";
+        if (pass.length() == 0) return "Engineer sirf owner mode mein chalta hai.";
         if (key == null || key.length() == 0) key = AffiLive.key();
         if (key == null || key.length() == 0) return "Gemini key nahi mili.";
         try {
@@ -543,6 +555,24 @@ public class AffiAgent {
             body.put("pass", pass);
             return http("POST", SERVER + "/ban/" + route, body.toString(), 60);
         }
+        if ("repo_map".equals(name) || "find_file".equals(name)) {
+            JSONObject tr = new JSONObject(gh(pass, "GET", REPO + "/git/trees/main?recursive=1", null, false));
+            JSONArray l = tr.optJSONArray("tree");
+            String q = a.optString("name", "").toLowerCase();
+            StringBuilder b = new StringBuilder();
+            int n = 0;
+            if (l != null) for (int i = 0; i < l.length(); i++) {
+                JSONObject f = l.getJSONObject(i);
+                if (!"blob".equals(f.optString("type"))) continue;
+                String pth = f.optString("path");
+                if (pth.contains(".buildozer") || pth.startsWith("assets/") && q.length() == 0) continue;
+                if (q.length() > 0 && !pth.toLowerCase().contains(q)) continue;
+                b.append(pth).append("  ").append(f.optInt("size")).append("\n");
+                if (++n > 1500) break;
+            }
+            return n == 0 ? "no file matches" : b.toString();
+        }
+        if ("phone_find_file".equals(name)) return phoneFind(a.optString("name"));
         if ("phone_errors".equals(name)) {
             String c = readFile(find("affi_crash.txt"));
             String live = AffiLive.lastError();
@@ -550,6 +580,35 @@ public class AffiAgent {
         }
         if ("remember".equals(name)) { remember(a.optString("fact")); return "saved"; }
         return "unknown tool " + name;
+    }
+
+    /** walks the phone's shared storage (Downloads, DCIM, Documents, WhatsApp...) for a name */
+    public static String phoneFind(String q) {
+        if (q == null || q.trim().length() == 0) return "which file?";
+        final String w = q.trim().toLowerCase();
+        StringBuilder b = new StringBuilder();
+        int[] seen = {0};
+        java.util.ArrayDeque<File> todo = new java.util.ArrayDeque<File>();
+        todo.add(android.os.Environment.getExternalStorageDirectory());
+        int hits = 0;
+        while (!todo.isEmpty() && seen[0] < 60000 && hits < 40) {
+            File d = todo.poll();
+            File[] kids = d.listFiles();
+            if (kids == null) continue;
+            for (File k : kids) {
+                seen[0]++;
+                String nm = k.getName();
+                if (k.isDirectory()) { if (!nm.startsWith(".") && !nm.equals("Android")) todo.add(k); }
+                if (nm.toLowerCase().contains(w)) {
+                    b.append(k.getAbsolutePath().replace("/storage/emulated/0", "Phone")).append(k.isDirectory() ? " (folder)" : "  "
+                            + (k.length() / 1024) + " KB, " + new java.text.SimpleDateFormat("dd MMM yyyy").format(new java.util.Date(k.lastModified()))).append("\n");
+                    hits++;
+                }
+            }
+        }
+        if (hits == 0) return "No file with '" + q + "' found on the phone (" + seen[0] + " looked at). If ShutUp has no 'All files' permission, "
+                + "allow it in Settings > Apps > ShutUp > Permissions > Files.";
+        return b.toString();
     }
 
     static int parseInt(String s, int d) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return d; } }

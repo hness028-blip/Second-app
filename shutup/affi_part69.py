@@ -22,7 +22,7 @@ class AppPart69:
 
     def run_command(self, text, original=None):
         t = " ".join((original or text or "").lower().strip(" .!?").split())
-        if t in OPEN_WORDS:
+        if t in OPEN_WORDS and self._p69_owner():
             Clock.schedule_once(lambda dt: self.engineer_chat(), 0)
             return None
         return super().run_command(text, original)
@@ -33,20 +33,37 @@ class AppPart69:
             r = super().on_start()
         except AttributeError:
             pass
-        Clock.schedule_once(lambda dt: self._p69_button(), 3)
+        Clock.schedule_interval(lambda dt: self._p69_button(), 3)
         return r
 
+    def _p69_owner(self):
+        try:
+            return bool(self.is_owner()) and bool(self.settings.get("owner_pass"))
+        except Exception:
+            return False
+
     def _p69_button(self):
+        # only the owner sees it, only in owner mode (comes and goes with owner mode)
+        b = getattr(self, "_p69_btn", None)
+        if not self._p69_owner():
+            if b is not None and b.parent is not None:
+                b.parent.remove_widget(b)
+            return
+        if b is not None and b.parent is not None:
+            return
         try:
             b = Button(text="Engineer", size_hint=(None, None), size=(dp(110), dp(42)),
                        pos_hint={"right": 0.99, "top": 0.86}, background_normal="",
                        background_color=(0.36, 0.2, 0.75, 0.92), bold=True)
             b.bind(on_release=lambda *_: self.engineer_chat())
+            self._p69_btn = b
             self.root.add_widget(b)
         except Exception as e:
             write_crash("p69 button: %s" % e)
 
     def engineer_chat(self):
+        if not self._p69_owner():
+            return
         try:
             mv = ModalView(size_hint=(0.98, 0.94), auto_dismiss=True)
             box = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
