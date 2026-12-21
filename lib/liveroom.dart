@@ -4039,10 +4039,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       ),
                   ]),
                 ),
+                // entry strips sit just under the All / Chat / Gifts tabs (they used to cover the tabs)
                 Positioned(
                   left: 8,
                   right: 8,
-                  top: 4,
+                  top: 30,
                   child: IgnorePointer(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: banners)),
                 ),
                 // effects never catch taps (a stuck animation used to block every button in the room)
