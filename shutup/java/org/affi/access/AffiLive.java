@@ -111,6 +111,7 @@ public class AffiLive {
         final String id = c.optString("id", "");
         final String name = c.optString("name", "phone_action");
         final boolean pyHere = System.currentTimeMillis() - pyPoll < 1500;
+        if (AffiAgent.isMine(name)) { AffiAgent.liveCall(id, name, c.optJSONObject("args"), cKey); return; }
         if ("phone_action".equals(name)) {
             JSONObject ar = c.optJSONObject("args");
             String act = ar == null ? "" : ar.optString("a", "").toLowerCase(java.util.Locale.ROOT);
@@ -742,6 +743,7 @@ public class AffiLive {
                     + "Never open Google or a web search unless he clearly says search / dhoondo / talash: "
                     + "for questions, answer from your own knowledge. When he says to open an app, ShutUp opens it "
                     + "itself - do not call a tool for it and do not open a browser instead.";
+            try { sys = sys + AffiAgent.memoryBlock(); } catch (Throwable ignored) { }
             setup.put("systemInstruction", new JSONObject().put("parts",
                     new JSONArray().put(new JSONObject().put("text", sys))));
             if (advanced) {
@@ -764,7 +766,19 @@ public class AffiLive {
             }
             setup.put("inputAudioTranscription", new JSONObject());
             setup.put("outputAudioTranscription", new JSONObject());
-            if (toolsJson != null && toolsJson.length() > 2) setup.put("tools", new JSONArray(toolsJson));
+            JSONArray tools = (toolsJson != null && toolsJson.length() > 2) ? new JSONArray(toolsJson) : new JSONArray();
+            try {
+                JSONObject holder = null;
+                for (int i = 0; i < tools.length(); i++)
+                    if (tools.optJSONObject(i) != null && tools.getJSONObject(i).has("functionDeclarations")) { holder = tools.getJSONObject(i); break; }
+                if (holder == null) { holder = new JSONObject().put("functionDeclarations", new JSONArray()); tools.put(holder); }
+                JSONArray fd = holder.getJSONArray("functionDeclarations");
+                java.util.Set<String> have = new java.util.HashSet<String>();
+                for (int i = 0; i < fd.length(); i++) have.add(fd.getJSONObject(i).optString("name"));
+                JSONArray mine = AffiAgent.liveTools();
+                for (int i = 0; i < mine.length(); i++) if (!have.contains(mine.getJSONObject(i).optString("name"))) fd.put(mine.getJSONObject(i));
+            } catch (Throwable ignored) { }
+            if (tools.length() > 0) setup.put("tools", tools);
             return new JSONObject().put("setup", setup).toString();
         } catch (Exception e) {
             return "{}";
@@ -818,6 +832,9 @@ public class AffiLive {
                 if (out != null) { try { out.pause(); out.flush(); out.play(); } catch (Exception ignored) { } }
             }
             if (sc.optBoolean("turnComplete") && hushUntil > 0) hushUntil = Math.min(hushUntil, System.currentTimeMillis() + 300);
+            if (it != null) AffiAgent.diaryHim(clean(it.optString("text")));
+            if (sc.optJSONObject("outputTranscription") != null) AffiAgent.diaryHer(clean(sc.optJSONObject("outputTranscription").optString("text")));
+            if (sc.optBoolean("turnComplete")) AffiAgent.diaryTurn();
             if (it != null) { String ht = clean(it.optString("text")); if (ht.trim().length() > 0) { lastHim = System.currentTimeMillis(); nudges = 0; heardPiece(ht); } synchronized (AffiLive.class) { heard.append(ht); } }
             JSONObject ot = sc.optJSONObject("outputTranscription");
             if (ot != null) synchronized (AffiLive.class) { said.append(clean(ot.optString("text"))); }
@@ -939,6 +956,8 @@ public class AffiLive {
 
     /** Text that makes her speak by herself (sent as live input, not as a chat turn). */
     public static void nudge(String text) { sendNudge(text); }
+    public static String lastError() { return error; }
+    public static String key() { return cKey; }
 
     private static void sendNudge(String text) {
         try {
