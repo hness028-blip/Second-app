@@ -181,8 +181,9 @@ class _RoomsHomeState extends State<RoomsHome> {
                       var docs = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).toList();
                       // closed rooms are hidden from everyone except their owner
                       docs = docs.where((d) => d.data()['closed'] != true || d.data()['ownerId'] == Cloud.user?.uid || Me.isOwner).toList(); // the app owner sees closed rooms too
+                      // rank by ALL gifts ever (room level), so a top room stays on top after the weekly reset
                       int wk(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
-                          roomWeekGifts(d.data());
+                          roomAllGifts(d.data());
                       if (tab == 1) docs.sort((a, b) => wk(b).compareTo(wk(a)));
                       // rooms the app owner pinned always sit on top
                       if (tab != 0) {
