@@ -407,7 +407,8 @@ async function secondRoutes(env, url) {
     // older app builds show the update box when age >= 8: only let them when the owner SENT this build
     // from SHUT UP Control (config.updateSecond), so phones are not asked again and again
     const cfg = await ownerCfg(env);
-    const sent = +(cfg.updateSecond || 0) >= (+build || 0);
+    // owner 20 Dec 9:36 pm: every new build goes out to all phones by itself (owner can stop it: config autoSecond = false)
+    const sent = cfg.autoSecond !== false || +(cfg.updateSecond || 0) >= (+build || 0);
     return Response.json({ build: +build || 0, age: sent ? age : 0, sent }, { headers: { "cache-control": "no-store" } });
   }
   if (url.pathname === "/second/apk" || url.pathname === "/second/old") {
