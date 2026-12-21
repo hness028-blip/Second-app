@@ -1841,7 +1841,7 @@ class NewProfilePage extends StatefulWidget {
   final bool owner;
   final String gender, country, birthday;
   final bool redo;
-  final void Function(Map<String, String>)? onSaved;
+  final Future<void> Function(Map<String, String>)? onSaved;
   const NewProfilePage({super.key, required this.suggest, this.owner = false, this.gender = '', this.country = '',
       this.birthday = '', this.redo = false, this.onSaved});
   @override
@@ -1854,9 +1854,18 @@ class _NewProfilePageState extends State<NewProfilePage> {
   late String? country = ep.kCountries.contains(widget.country) ? widget.country : null;
   late DateTime? bday = DateTime.tryParse(widget.birthday);
 
-  void _say(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  // the reason shows in red right above the button (a snackbar was easy to miss / hidden by the keyboard)
+  String err = '';
+  bool busy = false;
+  void _say(String t) {
+    setState(() => err = t);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
 
-  void _done() {
+  Future<void> _done() async {
+    if (busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => err = '');
     final n = name.text.trim();
     if (n.length < 2) return _say('Please write your name');
     if (n.length > 20) return _say('Name: 20 letters at most');
@@ -1868,7 +1877,16 @@ class _NewProfilePageState extends State<NewProfilePage> {
       'country': country ?? '',
       'birthday': bday == null ? '' : '${bday!.year}-${bday!.month.toString().padLeft(2, '0')}-${bday!.day.toString().padLeft(2, '0')}',
     };
-    if (widget.onSaved != null) return widget.onSaved!(out);
+    if (widget.onSaved != null) {
+      setState(() => busy = true);
+      try {
+        await widget.onSaved!(out).timeout(const Duration(seconds: 25));
+      } catch (_) {
+        if (mounted) _say('Slow internet - your profile is saved on the phone. Tap again if it does not open.');
+      }
+      if (mounted) setState(() => busy = false);
+      return;
+    }
     Navigator.of(context).pop(out);
   }
 
@@ -1918,7 +1936,23 @@ class _NewProfilePageState extends State<NewProfilePage> {
           },
         ),
         const SizedBox(height: 24),
-        FilledButton(onPressed: _done, child: Padding(padding: const EdgeInsets.all(14), child: Text(widget.redo ? 'Save my profile' : 'Make my ID'))),
+        if (gender.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text('Choose Male or Female above', style: TextStyle(color: Colors.white54)),
+          ),
+        if (err.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(err, style: const TextStyle(color: Color(0xFFFF6B6B), fontWeight: FontWeight.w700, fontSize: 15)),
+          ),
+        FilledButton(
+            onPressed: busy ? null : _done,
+            child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: busy
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : Text(widget.redo ? 'Save my profile' : 'Make my ID'))),
       ]),
     );
   }
@@ -1939,8 +1973,8 @@ class RedoProfilePage extends StatelessWidget {
           Me.gender = info['gender'] ?? '';
           Me.country = info['country'] ?? '';
           Me.birthday = info['birthday'] ?? '';
-          await Me.save();
-          await Cloud.profileDone();
+          await Me.save().timeout(const Duration(seconds: 8)).catchError((_) {});
+          await Cloud.profileDone().timeout(const Duration(seconds: 8)).catchError((_) {});
           if (context.mounted) {
             Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
           }

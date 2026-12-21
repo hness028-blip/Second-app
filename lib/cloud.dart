@@ -131,7 +131,7 @@ class Cloud {
     if (u == null) return;
     try {
       await db.collection('users').doc(u.uid).update({'name': Me.name, 'gender': Me.gender, 'country': Me.country,
-        'birthday': Me.birthday, 'profileDone': true});
+        'birthday': Me.birthday, 'profileDone': true}).timeout(const Duration(seconds: 8));
     } catch (_) {}
   }
 
