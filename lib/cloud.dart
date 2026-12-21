@@ -69,18 +69,15 @@ class Cloud {
     return u != null && !u.isAnonymous;
   }
 
-  /// Log in with Google / phone. If this phone had an old quick account, link it so
-  /// its ID, coins and level stay; if that Google/phone already has an account, use that one.
+  /// Log in with Google: that Gmail's own account (a new Gmail gets a new ID).
   static Future<void> signInWith(AuthCredential cred) async {
+    // every Gmail is its OWN ID (owner 20 Dec): never join a new Gmail onto an old quick (guest) login
+    // that was still on this phone - that gave a new Gmail the old ID instead of a new one
     final u = auth.currentUser;
-    if (u != null && u.isAnonymous) {
+    if (u != null) {
       try {
-        await u.linkWithCredential(cred);
-        return;
-      } on FirebaseAuthException catch (e) {
-        if (e.code != 'credential-already-in-use' && e.code != 'email-already-in-use' &&
-            e.code != 'provider-already-linked') rethrow;
-      }
+        await auth.signOut();
+      } catch (_) {}
     }
     await auth.signInWithCredential(cred);
   }
