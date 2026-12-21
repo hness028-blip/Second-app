@@ -250,7 +250,32 @@ public class AffiAgent {
     }
 
     /** Gemini call that tries the newest model first and remembers the one that works */
+    private static volatile String serverKey = null;
     static JSONObject gemini(String key, JSONObject req) throws Exception {
+        // Live's own key works; a bad / empty key falls back to the owner's server key
+        String lk = AffiLive.key();
+        if (lk != null && lk.length() > 20) key = lk;
+        if ((key == null || key.length() < 20) && serverKey != null) key = serverKey;
+        if (key == null || key.length() < 20) key = fetchServerKey();
+        try { return gemini1(key, req); }
+        catch (Exception e) {
+            if (String.valueOf(e.getMessage()).contains("API_KEY_INVALID") || String.valueOf(e.getMessage()).contains("API key not valid")) {
+                String k2 = fetchServerKey();
+                if (k2.length() > 20 && !k2.equals(key)) return gemini1(k2, req);
+            }
+            throw e;
+        }
+    }
+
+    static String fetchServerKey() {
+        try {
+            String k = http("GET", SERVER + "/key", null, 20).trim();
+            if (k.length() > 20 && !k.contains(" ")) serverKey = k;
+        } catch (Exception ignored) { }
+        return serverKey == null ? "" : serverKey;
+    }
+
+    static JSONObject gemini1(String key, JSONObject req) throws Exception {
         Exception last = null;
         String[] order = goodModel != null ? new String[]{goodModel} : MODELS;
         for (int round = 0; round < 2; round++) {
@@ -414,7 +439,9 @@ public class AffiAgent {
             return r;
         } catch (Throwable e) {
             chatHist = new JSONArray();
-            return "Error: " + e.getMessage();
+            String m = String.valueOf(e.getMessage());
+            if (m.contains("API key not valid") || m.contains("API_KEY_INVALID")) return "Gemini ki chaabi kaam nahi kar rahi. ShutUp mein apni Gemini key dobara daalo.";
+            return "Error: " + (m.length() > 400 ? m.substring(0, 400) : m);
         } finally { busy = false; status = "idle"; }
     }
 

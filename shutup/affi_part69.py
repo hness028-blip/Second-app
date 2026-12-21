@@ -120,7 +120,7 @@ class AppPart69:
                 Clock.schedule_interval(tick, 1)
                 key = ""
                 try:
-                    key = self.get_key()
+                    key = self._voice_key()      # the same working key the live voice uses
                 except Exception:
                     pass
 
