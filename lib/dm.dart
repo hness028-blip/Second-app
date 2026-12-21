@@ -17,9 +17,13 @@ import 'ui.dart';
 import 'me.dart' show toast;
 import 'worldgift.dart' show WorldGifts;
 import 'bubbles.dart' show VipBubble;
+import 'roomplus.dart' show navKey;
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
 CollectionReference<Map<String, dynamic>> get _chats => Cloud.db.collection('chats');
+
+/// the private chat open on screen right now (no popup for it)
+String openChatId = '';
 
 /// Sends a private message without opening the chat (room invites etc.). true = sent.
 Future<bool> sendPmTo(String id, String name, String pic, String type, String body, [Map<String, dynamic> extra = const {}]) async {
@@ -160,11 +164,13 @@ class _DmPageState extends State<DmPage> {
   @override
   void initState() {
     super.initState();
+    openChatId = widget.id;
     _markRead();
   }
 
   @override
   void dispose() {
+    if (openChatId == widget.id) openChatId = '';
     text.dispose();
     super.dispose();
   }
@@ -560,10 +566,25 @@ class _PmPopupState extends State<PmPopup> {
   Map<String, String>? now; // {id, name, pic, text}
   Timer? hide;
 
+  Timer? watch;
+  String subId = '';
+
+  // shown on every screen (app-wide, not only inside rooms). Login can finish after this box is built,
+  // and the ID can change (special ID): keep checking and listen with the current ID.
   @override
   void initState() {
     super.initState();
+    _listen();
+    watch = Timer.periodic(const Duration(seconds: 4), (_) => _listen());
+  }
+
+  void _listen() {
     if (Cloud.user == null || Me.shownId.isEmpty) return;
+    if (sub != null && subId == Me.shownId) return;
+    sub?.cancel();
+    subId = Me.shownId;
+    first = true;
+    seen.clear();
     sub = _chats.where('ids', arrayContains: Me.shownId).snapshots().listen((q) {
       for (final d in q.docs) {
         final v = d.data();
@@ -576,6 +597,7 @@ class _PmPopupState extends State<PmPopup> {
         final unread = (v['unread'] as Map?)?[Me.shownId];
         if (from == Me.shownId || !(unread is int && unread > 0)) continue;
         final other = ((v['ids'] as List?) ?? const []).map((e) => e.toString()).firstWhere((e) => e != Me.shownId, orElse: () => '');
+        if (other.isEmpty || other == openChatId) continue; // already reading that chat
         _show({
           'id': other,
           'name': ((v['names'] as Map?)?[other] ?? other).toString(),
@@ -599,6 +621,7 @@ class _PmPopupState extends State<PmPopup> {
   @override
   void dispose() {
     sub?.cancel();
+    watch?.cancel();
     hide?.cancel();
     super.dispose();
   }
@@ -615,7 +638,8 @@ class _PmPopupState extends State<PmPopup> {
               key: ValueKey('${m['id']}${m['text']}'),
               onTap: () {
                 setState(() => now = null);
-                openDm(context, id: m['id']!, name: m['name']!, pic: m['pic']!);
+                final c = navKey.currentContext;
+                if (c != null) openDm(c, id: m['id']!, name: m['name']!, pic: m['pic']!);
               },
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 300),

@@ -31,7 +31,7 @@ import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean
 import 'roomhub.dart';
 import 'roommenu.dart';
 import 'roommusic.dart';
-import 'dm.dart' show PmBell, PmPopup;
+import 'dm.dart' show PmBell;
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
@@ -4152,7 +4152,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           ]),
           // Treasure Rocket: low on the right side, above the chat bar (like the reference app)
           // someone sent me a private message: a small box pops up above the bar (tap = open that chat)
-          Positioned(left: kVibe ? null : 10, right: kVibe ? 10 : null, bottom: 70, child: const PmPopup()),
+          // PmPopup now lives app-wide (main.dart builder), shown on every screen
           // Games box right under the rocket, same size: Ludo, Carrom, Chess, Snake, Domino, Colour Cards
           // Second (owner 20 Dec): games are already in the bottom bar + menu, so this spot is the Music
           // button now - and it floats: anyone can drag it anywhere on the screen

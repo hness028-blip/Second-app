@@ -5,7 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
 import 'roomhome.dart';
 import 'dart:async';
-import 'dm.dart' show InboxPage;
+import 'dm.dart' show InboxPage, PmPopup;
 import 'search.dart';
 import 'follow.dart' show Follow;
 
@@ -91,7 +91,13 @@ class SecondApp extends StatelessWidget {
               // accessibleNavigation off: with an assistant / accessibility app on the phone, Flutter keeps
               // every small message (like '+140K gold') on screen for ever; now they go away by themselves
               data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.12), accessibleNavigation: false),
-              child: Stack(children: [child ?? const SizedBox.shrink(), const MiniBubble(), const BroadcastBanner()]),
+              child: Stack(children: [
+                child ?? const SizedBox.shrink(),
+                const MiniBubble(),
+                const BroadcastBanner(),
+                // new private message box on every screen (home, Me, rooms ...), tap = open that chat
+                const Positioned(left: 10, bottom: 90, child: Material(type: MaterialType.transparency, child: PmPopup())),
+              ]),
             ),
         home: const SplashPage(),
       ),
