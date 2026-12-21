@@ -136,7 +136,10 @@ class _RoomsHomeState extends State<RoomsHome> {
                 stops: [0, 0.75, 1],
               ).createShader(r),
               blendMode: BlendMode.dstIn,
-              child: launchTint(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true)),
+              child: Stack(children: [
+                launchTint(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true)),
+                Positioned.fill(child: DecoratedBox(decoration: launchWash(alpha: 0.10))),
+              ]),
             ),
           ),
         SafeArea(

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 /// picked once per app start: a small hue turn, never (almost) zero so the change is visible
 final double kLaunchHue = () {
   final r = math.Random();
-  final a = 0.12 + r.nextDouble() * 0.28; // 7..23 degrees
+  final a = 0.10 + r.nextDouble() * 0.20; // 6..17 degrees - a light change only
   return r.nextBool() ? a : -a;
 }();
 
@@ -24,3 +24,24 @@ ColorFilter launchHueFilter() {
 }
 
 Widget launchTint(Widget child) => ColorFiltered(colorFilter: launchHueFilter(), child: child);
+
+/// a soft multi-colour wash, also picked once per app start (very see-through, only the
+/// background's look changes - nothing moves, every button stays in its place)
+const _kWash = [
+  Color(0xFFFF6FB5), Color(0xFF7C5CFF), Color(0xFF34D6C8), Color(0xFFFFB347),
+  Color(0xFF5AA9FF), Color(0xFFB0FF6A), Color(0xFFFF5E5E), Color(0xFFE0A8FF),
+];
+final List<Color> kLaunchWash = () {
+  final r = math.Random();
+  final l = [..._kWash]..shuffle(r);
+  return l.take(3).toList();
+}();
+final Alignment kLaunchWashFrom = [Alignment.topLeft, Alignment.topRight, Alignment.topCenter, Alignment.centerLeft][math.Random().nextInt(4)];
+
+BoxDecoration launchWash({double alpha = 0.12}) => BoxDecoration(
+      gradient: LinearGradient(
+        begin: kLaunchWashFrom,
+        end: -kLaunchWashFrom,
+        colors: [for (final c in kLaunchWash) c.withOpacity(alpha)],
+      ),
+    );

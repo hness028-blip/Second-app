@@ -859,7 +859,6 @@ class _MeTabState extends State<MeTab> {
       decoration: BoxDecoration(
         image: DecorationImage(image: const AssetImage('assets/bg_couple_blue.jpg'), fit: BoxFit.cover, colorFilter: launchHueFilter()),
       ),
-
       child: Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -867,7 +866,10 @@ class _MeTabState extends State<MeTab> {
             end: Alignment.bottomCenter,
             colors: kVibe
                 ? [const Color(0xFF4A0F26).withValues(alpha: 0.90), const Color(0xFF240B18).withValues(alpha: 0.93), const Color(0xFF0D0609).withValues(alpha: 0.97)] // Mehfil: royal wine + black
-                : [const Color(0xFF0D1B33).withValues(alpha: 0.62), const Color(0xFF13284A).withValues(alpha: 0.80), const Color(0xFF0A1528).withValues(alpha: 0.93)]),
+                : [ // a light multi-colour wash that changes every app open (kLaunchWash)
+                    Color.lerp(const Color(0xFF0D1B33), kLaunchWash[0], 0.14)!.withValues(alpha: 0.62),
+                    Color.lerp(const Color(0xFF13284A), kLaunchWash[1], 0.12)!.withValues(alpha: 0.80),
+                    Color.lerp(const Color(0xFF0A1528), kLaunchWash[2], 0.10)!.withValues(alpha: 0.93)]),
       ),
       child: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 90), children: [
