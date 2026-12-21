@@ -225,8 +225,8 @@ class _RatesPage extends StatefulWidget {
 
 class _RatesPageState extends State<_RatesPage> {
   static const coinsPerUsd = 1400;
-  double pkr = 185; // his own fixed rupee rate for US$1 (market was ~277.6 on 19 Dec 2026); saved, Coins page uses it too
-  final ctl = TextEditingController(text: '185');
+  double pkr = 285; // his rupee rate for US$1 (owner 21 Dec: Rs 285, was 185); saved, Coins page uses it too
+  final ctl = TextEditingController(text: '285');
 
   @override
   void initState() {
@@ -240,9 +240,9 @@ class _RatesPageState extends State<_RatesPage> {
     });
   }
   // level: gift target (coins), salary US$ ; every level = 4 hours a day on mic, every day
-  // AYOME-style small targets (19 Dec): coins -> salary in Rs (28% of the coins' worth at Rs 185 = US\$1)
-  static const second = [[20000, 700], [50000, 1800], [100000, 3600], [200000, 7200], [500000, 18000], [1000000, 36000], [2000000, 72000], [5000000, 180000], [10000000, 360000], [20000000, 720000]];
-  static const mehfil = [[10000, 350], [30000, 1100], [60000, 2200], [120000, 4400], [300000, 11000], [600000, 22000], [1200000, 44000], [3000000, 110000], [6000000, 220000], [12000000, 440000]];
+  // AYOME-style small targets: coins -> salary in Rs (28% of the coins' worth at Rs 285 = US\$1, owner 21 Dec)
+  static const second = [[20000, 1150], [50000, 2850], [100000, 5700], [200000, 11400], [500000, 28500], [1000000, 57000], [2000000, 114000], [5000000, 285000], [10000000, 570000], [20000000, 1140000]];
+  static const mehfil = [[10000, 550], [30000, 1700], [60000, 3400], [120000, 6800], [300000, 17100], [600000, 34200], [1200000, 68000], [3000000, 171000], [6000000, 342000], [12000000, 684000]];
   static const packs = [[1, 1400], [5, 7000], [10, 14000], [25, 35000], [50, 70000], [100, 140000]];
   static const resell = [[100, 10], [300, 15], [500, 20], [1000, 25]];
 
@@ -283,7 +283,7 @@ class _RatesPageState extends State<_RatesPage> {
       final rev = l[i][0] / coinsPerUsd; // US$ the gifts are worth
       final salRs = l[i][1].toDouble(); // salary as fixed in Rs
       final keepRs = rev * pkr - salRs - rev * 0.05 * pkr;
-      rows.add(['LV ${i + 1}', n(l[i][0]), 'Rs ${n(salRs)}', usd(salRs / 185), 'Rs ${n(keepRs)}']);
+      rows.add(['LV ${i + 1}', n(l[i][0]), 'Rs ${n(salRs)}', usd(salRs / pkr), 'Rs ${n(keepRs)}']);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       head('$app - WEEKLY host target (roz 4 ghante mic, salary har hafte)'),
@@ -1035,7 +1035,7 @@ class _HisaabPage extends StatefulWidget {
 class _HisaabPageState extends State<_HisaabPage> {
   List log = [], goldlog = [], rs = [];
   String note = 'Loading...', filter = '';
-  double pkr = 185; // his rupee rate (Salary & coin rates page)
+  double pkr = 285; // his rupee rate (Salary & coin rates page)
 
   @override
   void initState() {
