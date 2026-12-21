@@ -1852,10 +1852,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final prev = _hereSeen[e.key];
         // last "I'm here" older than 10 min (marks come every 2 min) = left long ago: never listed, and the
         // leftover is cleaned up (owner 21 Dec: IDs from 2 days ago were still in the members list)
-        if (at is Timestamp && now.difference(at.toDate()).inSeconds > 300) {
-          room.collection('here').doc(e.key).delete().catchError((_) {});
-          continue;
-        }
+        // very old marks only (15 min): hidden here, never deleted from this phone (a phone with a wrong
+        // clock must not wipe people who are really in the room)
+        if (at is Timestamp && now.difference(at.toDate()).inMinutes > 15) continue;
         if (prev == null) {
           _hereSeen[e.key] = (mark, now);
         } else if (prev.$1 != mark) {

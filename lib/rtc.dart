@@ -386,7 +386,7 @@ class Rtc {
       // talking = chat-room (call) mode; muted / only listening = media mode, so the phone is NOT in a call
       // and other apps (Muse, WhatsApp calls) can use the mic (owner 21 Dec). Never switched on minimize /
       // return - only when the person mutes or unmutes.
-      await e.setAudioScenario(talk ? AudioScenarioType.audioScenarioChatroom : AudioScenarioType.audioScenarioGameStreaming);
+      await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom); // switching scenario mid-room is risky on some phones (owner 21 Dec: app closing) - one scenario only
     } catch (_) {}
   }
 
