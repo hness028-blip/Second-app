@@ -20,6 +20,7 @@ import 'roomplus.dart' show navKey, MiniBubble, MiniRoom;
 import 'sheetfx.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/services.dart';
@@ -133,6 +134,16 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     }
     await Skin.load();
     await Cloud.init();
+    // owner 20 Dec: everyone except the owner logs in again ONE time with their own Gmail
+    // (their gold / VIP / level are saved to their account first and come back after login)
+    try {
+      final sp = await SharedPreferences.getInstance();
+      if (sp.getBool('relogin_20dec') != true) {
+        await sp.setBool('relogin_20dec', true);
+        final owner = Owner.pass.isNotEmpty || Me.prettyId == '143';
+        if (!owner && Cloud.user != null) await Cloud.logoutFully().timeout(const Duration(seconds: 15));
+      }
+    } catch (_) {}
     var ok = false;
     // no ID without Google / phone login (owner phone with owner password is allowed)
     if (Cloud.user != null && (Cloud.realAccount || Owner.pass.isNotEmpty)) {
