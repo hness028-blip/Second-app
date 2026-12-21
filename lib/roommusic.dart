@@ -11,6 +11,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'rtc.dart';
 import 'ui.dart';
 
+/// File picker gives a copy in the app cache, which Android clears - keep our own copy
+/// in the app's files/music folder so the song stays in the list for ever.
+Future<String> keepSong(String path, String name) async {
+  try {
+    final i = path.indexOf('/cache/');
+    if (i < 0) return path;
+    final dir = Directory('${path.substring(0, i)}/files/music');
+    await dir.create(recursive: true);
+    final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
+    final out = File('${dir.path}/$safe');
+    if (!await out.exists()) await File(path).copy(out.path);
+    return out.path;
+  } catch (_) {
+    return path;
+  }
+}
+
 class RoomMusic {
   static final List<Map<String, String>> list = []; // {name, path}
   static int at = -1;
@@ -38,6 +55,7 @@ class RoomMusic {
   }
 
   static Future<void> saveList() async {
+    if (!_loaded) await load();
     try {
       final p = await SharedPreferences.getInstance();
       await p.setStringList('music_names', [for (final e in list) e['name']!]);
@@ -408,7 +426,7 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
                     if (r == null) return;
                     final first = RoomMusic.list.length;
                     for (final f in r.files) {
-                      if (f.path != null) RoomMusic.list.add({'name': f.name, 'path': f.path!});
+                      if (f.path != null) RoomMusic.list.add({'name': f.name, 'path': await keepSong(f.path!, f.name)});
                     }
                     if (!RoomMusic.playing && RoomMusic.list.length > first) await RoomMusic.play(first);
                     RoomMusic.tick.value++;
