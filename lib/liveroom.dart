@@ -782,7 +782,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               if (prev == null || prev.$1 != mark) {
                 _hbSeen[key] = (mark, now);
               } else {
-                stale = now.difference(prev.$2).inSeconds > 150; // phones in the room (also minimized / in the background) beat every 15 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
+                stale = now.difference(prev.$2).inSeconds > 240; // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
             // a leftover copy of MY ID on a mic I am not sitting on now (an old session, or one made while
@@ -944,13 +944,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniHb = null;
     var hbN = 0;
     _hb = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (++hbN % 4 == 0) here();
+      // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
+      if (++hbN % 16 == 0) here(); // pub 'in room' mark: every 4 min
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
-      if (hbN % 2 == 0) _inRoomMark();
+      if (hbN % 8 == 0) _inRoomMark(); // members list: every 2 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
-      if (m != null) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags()}).catchError((_) {});
+      if (m != null && hbN % 4 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags()}).catchError((_) {}); // every 60 s
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);
@@ -990,7 +991,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     MiniRoom.roomId = id;
     // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
     _miniHb?.cancel();
-    _miniHb = Timer.periodic(const Duration(seconds: 15), (_) {
+    _miniHb = Timer.periodic(const Duration(seconds: 60), (_) {
       seatRef?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
     });
@@ -1077,7 +1078,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final i = int.tryParse(d.id) ?? -1;
         if (_mySeatIdx != null && i == _mySeatIdx) continue;
         final hb = d.data()['hb'];
-        if (hb is Timestamp && DateTime.now().difference(hb.toDate()).inSeconds < 40 && _mySeatIdx != null) continue;
+        if (hb is Timestamp && DateTime.now().difference(hb.toDate()).inSeconds < 120 && _mySeatIdx != null) continue;
         await _freeSeatDoc(i);
       }
     } catch (_) {}

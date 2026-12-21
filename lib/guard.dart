@@ -61,6 +61,7 @@ class Guard {
     _t = Timer.periodic(const Duration(minutes: 1), (_) => check());
   }
 
+  static int _n = 0;
   static bool _checking = false; // never two checks at once (sent gold must be counted only once)
   static Future<void> check() async {
     CpReq.start(); // CP card requests reach me anywhere in the app
@@ -75,8 +76,11 @@ class Guard {
         }
       }
       await AppCfg.pull(); // owner's switches: games, gifts, notice, maintenance
-      await Cloud.pullEarn(); // gift gold people sent me -> my exchange
-      await Restrict.pull(); // what the app owner stopped for me
+      // Firebase free limit: these two Firestore reads every 3 min (not every minute); first check always
+      if (_n++ % 3 == 0) {
+        await Cloud.pullEarn(); // gift gold people sent me -> my exchange
+        await Restrict.pull(); // what the app owner stopped for me
+      }
       unawaited(UserInfo.tick()); // owner-only user info (Gmail, phone, city if allowed)
       final warn = takeWarning();
       final wctx = navKey.currentContext;
