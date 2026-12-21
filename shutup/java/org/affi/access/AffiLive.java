@@ -112,6 +112,19 @@ public class AffiLive {
         final String name = c.optString("name", "phone_action");
         final boolean pyHere = System.currentTimeMillis() - pyPoll < 1500;
         if (AffiAgent.isMine(name)) { AffiAgent.liveCall(id, name, c.optJSONObject("args"), cKey); return; }
+        // weather asked through the old affi_tool: answer it here (works with the app in the background too)
+        if ("affi_tool".equals(name)) {
+            JSONObject ar = c.optJSONObject("args");
+            String cmd = ar == null ? "" : ar.optString("command", "").trim();
+            String lc = cmd.toLowerCase(java.util.Locale.ROOT);
+            if (lc.startsWith("mausam") || lc.startsWith("mosam") || lc.startsWith("weather") || lc.contains("मौसम") || lc.contains("موسم")) {
+                String place = cmd.replaceAll("(?i)^(mausam|mosam|weather)\\s*(in|of|ka|kaisa hai)?\\s*", "").replaceAll("(?i)\\b(ka|kaisa|hai|batao|aaj)\\b", "").trim();
+                try {
+                    AffiAgent.liveCall(id, "weather", new JSONObject().put("place", place), cKey);
+                    return;
+                } catch (Exception ignored) { }
+            }
+        }
         if ("phone_action".equals(name)) {
             JSONObject ar = c.optJSONObject("args");
             String act = ar == null ? "" : ar.optString("a", "").toLowerCase(java.util.Locale.ROOT);

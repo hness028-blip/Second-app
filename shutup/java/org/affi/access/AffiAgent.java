@@ -125,6 +125,8 @@ public class AffiAgent {
                 + "it is doing. Use weather for weather and web_answer for anything current (news, prices, scores, facts "
                 + "you are not sure of) - these do not open any app. When he tells you something about himself, his people, "
                 + "plans or wishes, call remember_forever. ");
+        b.append(" WEATHER: for every weather / mausam question call the weather tool (not affi_tool, not a browser); "
+                + "with no city named send an empty place. For news / prices / anything current call web_answer. ");
         String mem = tail(readFile(new File(dir(), "forever_memory.txt")), 6000);
         if (mem.length() > 0) b.append(" THINGS YOU REMEMBER FOREVER (from him, newest last): ").append(mem.replace("\n", " | "));
         String diary = tail(readFile(new File(dir(), "live_diary.txt")), 7000);
@@ -147,7 +149,8 @@ public class AffiAgent {
                     "the fact, one short line"));
             a.put(fn("find_file", "Find a file on his phone (photos, videos, documents, downloads, APKs) by part of its name; "
                     + "for files of his apps' code use shutup_agent.", "name", "part of the file name"));
-            a.put(fn("weather", "Weather now and today for a place.", "place", "city name"));
+            a.put(fn("weather", "ALWAYS use this for weather / mausam (never affi_tool, never a browser): now, today and tomorrow. "
+                    + "If he names no city, send an empty place - his own city is used.", "place", "city name, or empty for his city"));
             a.put(fn("web_answer", "Live answer from Google search for anything current or anything you are unsure of. "
                     + "Opens nothing on the phone.", "question", "the full question"));
         } catch (Exception ignored) { }
@@ -217,11 +220,13 @@ public class AffiAgent {
     static String enc(String s) { try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; } }
 
     static String weather(String place) throws Exception {
+        if (place == null || place.trim().isEmpty()) place = myCity();
         if (place == null || place.trim().isEmpty()) return "Ask him which city.";
         JSONObject g = new JSONObject(http("GET", "https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + enc(place.trim()), null, 20));
         JSONArray rs = g.optJSONArray("results");
         if (rs == null || rs.length() == 0) return "City not found: " + place;
         JSONObject p = rs.getJSONObject(0);
+        try { FileWriter fw = new FileWriter(new File(dir(), "weather_city.txt"), false); fw.write(place.trim()); fw.close(); } catch (Throwable ignored) { }
         String u = "https://api.open-meteo.com/v1/forecast?latitude=" + p.optDouble("latitude") + "&longitude=" + p.optDouble("longitude")
                 + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
                 + "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=2&timezone=auto";
@@ -235,6 +240,16 @@ public class AffiAgent {
                 + "C, rain chance " + d.getJSONArray("precipitation_probability_max").optInt(0) + "%. Tomorrow "
                 + d.getJSONArray("temperature_2m_min").optDouble(1) + " to " + d.getJSONArray("temperature_2m_max").optDouble(1)
                 + "C, " + wcode(d.getJSONArray("weather_code").optInt(1)) + ".";
+    }
+
+    /** his city from the last weather he asked, else from his internet connection */
+    static String myCity() {
+        String last = readFile(new File(dir(), "weather_city.txt")).trim();
+        if (last.length() > 0) return last;
+        try {
+            JSONObject j = new JSONObject(http("GET", "https://ipwho.is/", null, 15));
+            return j.optString("city", "");
+        } catch (Exception e) { return ""; }
     }
 
     static String wcode(int c) {
