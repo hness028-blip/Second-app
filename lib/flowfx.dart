@@ -1,11 +1,13 @@
 import 'flavor.dart';
+import 'mega.dart';
 // Real moving looks for frames and mic waves (no more still pictures that only shake).
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 /// Mic wave styles: key -> [style, main colour, second colour]
-const kWaveStyles = <String, List<Object>>{
+final kWaveStyles = <String, List<Object>>{
+  ...megaWaveStyleMap(), // 60 new waves (lib/mega.dart)
   'wave_gold': ['ripple', Color(0xFFFFD54A), Color(0xFFFF8F00)],
   'wave_purple': ['orbit', Color(0xFFA07BFF), Color(0xFFFF6EC7)],
   'wave_peach': ['ripple', Color(0xFFFF9E6B), Color(0xFFFFE0B2)],
@@ -111,6 +113,7 @@ class _WaveP extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final o = s.center(Offset.zero);
+    if (paintMegaWave(c, o, r, t, style, c1, c2)) return; // the 60 new waves
     final p = Paint()..style = PaintingStyle.stroke;
     switch (style) {
       case 'bars':
@@ -245,6 +248,7 @@ class _FlowFrameState extends State<FlowFrame> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
+    if (isMegaFrame(widget.pic)) return MegaFrame(widget.pic, size: s); // the 60 new frames, drawn in code
     final img = Image.asset(widget.pic, width: s, height: s, fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => SizedBox(width: s, height: s));
     return AnimatedBuilder(

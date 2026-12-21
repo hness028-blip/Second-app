@@ -45,6 +45,9 @@ class Me {
   static String badge = ''; // bought official badge (key)
   static String plate = ''; // bought nameplate (key)
   static String bubble = ''; // chat bubble skin I use (bubbles.dart kBubbleSkins id)
+  static String nameColor = ''; // colour name bought in the Store (mega.dart kNameColors id)
+  /// my name font + my colour name, the way others receive it ('font|nc_xxx')
+  static String get nameFontPub => nameColor.isNotEmpty && owned(nameColor) ? '$nameFont|$nameColor' : nameFont;
   static String thumb = ''; // small copy of my picture others see
   static String photo = ''; // my picture (a GIF moves only for VIP6+ / SVIP6+)
   static String cover = ''; // my profile background picture
@@ -147,6 +150,7 @@ class Me {
       bio = d['bio'] ?? '';
       ownerName = (d['oname'] ?? '').toString();
       nameFont = (d['nf'] ?? '').toString();
+      nameColor = (d['nc'] ?? '').toString();
       ownerTags = ((d['otags'] as List?) ?? const []).map((e) => e.toString()).toList();
       ownerHide = ((d['ohide'] as List?) ?? const []).map((e) => e.toString()).toSet();
       gender = (d['gender'] ?? '').toString();
@@ -245,6 +249,7 @@ class Me {
           'bio': bio,
           'oname': ownerName,
           'nf': nameFont,
+          'nc': nameColor,
           'otags': ownerTags,
           'ohide': ownerHide.toList(),
           'gender': gender,
@@ -311,7 +316,7 @@ class Me {
     gold = 20000;
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = 0;
     firstBonusUsed = false;
-    prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = '';
+    prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
     roomGifts = 0;
     roomClaimed = [];
     bag = {};

@@ -78,7 +78,7 @@ class _EntriesPageState extends State<EntriesPage> {
         const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('ENTRY EFFECT', style: TextStyle(color: kSub, fontWeight: FontWeight.w900))),
         pick('', 'Automatic (comes with my VIP / SVIP)', auto == null ? 'Unlocks at VIP4 or SVIP1' : 'Your VIP / SVIP entry plays by itself', Icons.auto_awesome_rounded),
         pick('none', 'Off - no entry effect', 'Nothing plays when you come in', Icons.block_rounded),
-        for (final it in owned) pick(it.key, it.name, kFxCars.containsKey(it.key) ? 'Your own entry' : 'Your own entry (banner)', Icons.directions_car_rounded),
+        for (final it in owned) pick(it.key, it.name, (kFxCars.containsKey(it.key) || it.key.contains('~')) ? 'Your own entry' : 'Your own entry (banner)', Icons.directions_car_rounded),
         if (owned.isEmpty)
           const Padding(padding: EdgeInsets.all(16), child: Text('Buy more entries in Store > Car - they show here to use or turn off.', style: TextStyle(color: kSub))),
       ]),

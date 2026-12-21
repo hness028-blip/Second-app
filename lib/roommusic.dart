@@ -98,6 +98,34 @@ class RoomMusic {
     tick.value++;
   }
 
+  // seek strip (owner 20 Dec): where the song is now, how long it is; drag to jump anywhere
+  static final pos = ValueNotifier<int>(0), dur = ValueNotifier<int>(0);
+  static Timer? _posT;
+  static void watchPos(bool on) {
+    _posT?.cancel();
+    _posT = null;
+    if (!on) return;
+    _posT = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      final e = Rtc.engine;
+      if (e == null || !playing) return;
+      try {
+        pos.value = await e.getAudioMixingCurrentPosition();
+        dur.value = await e.getAudioMixingDuration();
+      } catch (_) {}
+    });
+  }
+
+  static Future<void> seek(int ms) async {
+    final e = Rtc.engine;
+    if (e == null || !playing) return;
+    final d = dur.value;
+    final to = ms.clamp(0, d > 0 ? d - 500 : ms);
+    try {
+      await e.setAudioMixingPosition(to);
+      pos.value = to;
+    } catch (_) {}
+  }
+
   // when a song ends, the next one starts by itself
   static Timer? _watch;
   static void _watchEnd() {
@@ -314,6 +342,33 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
                 },
               ),
             ]),
+            // the song's strip: drag anywhere, or jump 10 s back / forward
+            Builder(builder: (_) {
+              RoomMusic.watchPos(true);
+              String mmss(int ms) => '${ms ~/ 60000}:${((ms ~/ 1000) % 60).toString().padLeft(2, '0')}';
+              return ValueListenableBuilder<int>(
+                valueListenable: RoomMusic.pos,
+                builder: (_, p, __) {
+                  final d = RoomMusic.dur.value;
+                  return Row(children: [
+                    IconButton(icon: const Icon(Icons.replay_10_rounded), onPressed: () => RoomMusic.seek(p - 10000)),
+                    Text(mmss(p), style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                    Expanded(
+                      child: Slider(
+                        value: d > 0 ? p.clamp(0, d).toDouble() : 0,
+                        min: 0,
+                        max: d > 0 ? d.toDouble() : 1,
+                        activeColor: kGold,
+                        onChanged: d > 0 ? (v) => RoomMusic.pos.value = v.round() : null,
+                        onChangeEnd: d > 0 ? (v) => RoomMusic.seek(v.round()) : null,
+                      ),
+                    ),
+                    Text(mmss(d), style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                    IconButton(icon: const Icon(Icons.forward_10_rounded), onPressed: () => RoomMusic.seek(p + 10000)),
+                  ]);
+                },
+              );
+            }),
             Row(children: [
               const SizedBox(width: 16),
               const Icon(Icons.volume_down_rounded, color: Colors.white54),

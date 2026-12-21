@@ -54,7 +54,29 @@ class BubbleSkin {
   const BubbleSkin(this.id, this.name, this.colors, this.edge, {this.price = 0, this.vip = 0, this.svip = 0, this.shine = false, this.fx = ''});
 }
 
-const kBubbleSkins = <BubbleSkin>[
+/// 100 more bubbles (owner 20 Dec 9 pm): 20 colours x 5 looks (shine, hearts, stars, snow, neon)
+List<BubbleSkin> _megaBubbles() {
+  const names = ['Ruby', 'Coral', 'Amber', 'Honey', 'Lemon', 'Lime', 'Jade', 'Mint', 'Teal', 'Aqua',
+    'Sky', 'Cobalt', 'Indigo', 'Violet', 'Orchid', 'Magenta', 'Berry', 'Wine', 'Cocoa', 'Steel'];
+  const looks = [['', 'Shine'], ['hearts', 'Hearts'], ['stars', 'Stars'], ['snow', 'Frost'], ['neon', 'Neon']];
+  final out = <BubbleSkin>[];
+  for (var i = 0; i < names.length; i++) {
+    final hue = i == 18 ? 20.0 : (i == 19 ? 210.0 : i * 360 / 18);
+    final sat = i == 19 ? 0.25 : (i == 18 ? 0.55 : 0.85);
+    final a = HSVColor.fromAHSV(0.9, hue, sat, 0.72).toColor();
+    final b = HSVColor.fromAHSV(0.9, (hue + 25) % 360, sat, 0.28).toColor();
+    final edge = HSVColor.fromAHSV(1, hue, 0.35, 1).toColor();
+    for (var k = 0; k < looks.length; k++) {
+      out.add(BubbleSkin('m_${i}_$k', '${names[i]} ${looks[k][1]}', [a, b], edge,
+          price: 3000 + k * 2500 + i * 150, shine: true, fx: looks[k][0]));
+    }
+  }
+  return out;
+}
+
+final kBubbleSkins = <BubbleSkin>[..._kBubbleSkins0, ..._megaBubbles()];
+
+const _kBubbleSkins0 = <BubbleSkin>[
   // free
   BubbleSkin('mint', 'Mint', [Color(0xCC0E6B5A), Color(0xCC0A3B33)], Color(0xFF5FE0C0)),
   BubbleSkin('sky', 'Sky', [Color(0xCC1E5AA8), Color(0xCC0D2A55)], Color(0xFF7FC4FF)),

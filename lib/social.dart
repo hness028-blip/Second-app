@@ -5,6 +5,7 @@ import 'dm.dart' show openDm;
 import 'liveroom.dart' show LiveRoomPage;
 // Who-is-who: my public data for rooms/lives, the small bottom user card, ID copy.
 import 'package:flutter/material.dart';
+import 'mega.dart' show splitNameFont;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -132,11 +133,20 @@ class ShinyName extends StatefulWidget {
 
 class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMixin {
   late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  // the font field may carry a bought colour name too ('font|nc_xxx')
+  String get _font => splitNameFont(widget.font).$1;
+  List<Color>? get _paid => splitNameFont(widget.font).$2;
 
   @override
   void initState() {
     super.initState();
-    if (shineColors(widget.tier) != null || widget.special || widget.roleCols != null || isOwnerName(widget.text)) a.repeat();
+    if (shineColors(widget.tier) != null || widget.special || widget.roleCols != null || isOwnerName(widget.text) || _paid != null) a.repeat();
+  }
+
+  @override
+  void didUpdateWidget(ShinyName o) {
+    super.didUpdateWidget(o);
+    if (_paid != null && !a.isAnimating) a.repeat();
   }
 
   @override
@@ -163,8 +173,8 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
                 // one clean steady word (the letter-by-letter shake looked broken under the mic)
                 child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: st),
               );
-          final base = widget.font.isNotEmpty
-              ? TextStyle(fontFamily: widget.font, fontSize: widget.size * 1.2, letterSpacing: 0.8, fontWeight: FontWeight.w900)
+          final base = _font.isNotEmpty
+              ? TextStyle(fontFamily: _font, fontSize: widget.size * 1.2, letterSpacing: 0.8, fontWeight: FontWeight.w900)
               : widget.royal
               ? TextStyle(fontFamily: 'Royal', fontSize: widget.size * 1.25, letterSpacing: 1.2, fontWeight: FontWeight.w900)
               : TextStyle(fontSize: widget.size * 1.1, letterSpacing: 0.6, fontWeight: FontWeight.w900);
@@ -204,9 +214,9 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
         },
       );
     }
-    var cols = widget.roleCols ?? shineColors(widget.tier);
+    var cols = _paid ?? widget.roleCols ?? shineColors(widget.tier); // a bought colour name wins
     // special-ID names: many colours flowing through the name
-    if (widget.special) {
+    if (widget.special && _paid == null) {
       // dark 'hacker' shine: deep black-green with a neon green / white flash
       cols = const [Color(0xFF00290F), Color(0xFF00A33C), Color(0xFF39FF7A), Color(0xFFEFFFF4), Color(0xFF39FF7A), Color(0xFF006B27), Color(0xFF00290F)];
     }
@@ -214,7 +224,7 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
     final t = Text(widget.text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontFamily: widget.font.isEmpty ? null : widget.font, fontSize: widget.font.isEmpty ? widget.size : widget.size * 1.1, fontWeight: FontWeight.w900, color: cols == null ? widget.color : Colors.white));
+        style: TextStyle(fontFamily: _font.isEmpty ? null : _font, fontSize: _font.isEmpty ? widget.size : widget.size * 1.1, fontWeight: FontWeight.w900, color: cols == null ? widget.color : Colors.white));
     if (cols == null) return t;
     final cc = cols;
     return AnimatedBuilder(

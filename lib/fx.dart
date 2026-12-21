@@ -355,7 +355,7 @@ Map<String, dynamic> myTags() => {
       'sv': (Me.isOwner && Me.ownerHide.contains('sv')) || Me.opts['hideSvip'] == true ? 0 : Me.svipNow, // 'Hide SVIP badge in room'
       'wl': Me.isOwner && Me.ownerHide.contains('wl') ? -1 : levelOf(Me.sent),
       'cl': Me.isOwner && Me.ownerHide.contains('cl') ? -1 : levelOf(Me.received),
-      'nf': Me.nameFont, // my name font
+      'nf': Me.nameFontPub, // my name font (+ colour name)
       'sent': Me.sent, // total gold sent / received (shown on the full profile)
       'recv': Me.received,
       'fam': Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.family,

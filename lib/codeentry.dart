@@ -80,7 +80,35 @@ class _CodeEntryState extends State<CodeEntry> with SingleTickerProviderStateMix
       );
 }
 
-Color _col(String type) => switch (type) {
+/// 100 entries (owner 20 Dec): every style in 10 colour sets. type = 'style' or 'style~N' (N = colour set)
+const kEntryPalette = <Color>[
+  Color(0xFFFFB300), Color(0xFFFF4FA3), Color(0xFF7FE3FF), Color(0xFFB04CFF), Color(0xFF3DDC97),
+  Color(0xFFFF5252), Color(0xFF40C4FF), Color(0xFFFFFFFF), Color(0xFFFF6E40), Color(0xFFEEFF41),
+];
+const kEntryPaletteNames = ['Gold', 'Pink', 'Ice', 'Violet', 'Emerald', 'Ruby', 'Ocean', 'Platinum', 'Sunset', 'Neon'];
+const kEntryStyles = [
+  ['comet', 'Comet'], ['wings', 'Wings'], ['portal', 'Portal'], ['thunder', 'Thunder'], ['carpet', 'Carpet'],
+  ['galaxy', 'Galaxy'], ['hearts', 'Heart Storm'], ['fireworks', 'Fireworks'], ['coins', 'Gold Rain'], ['rings', 'Neon Rings'],
+];
+/// [key, store name, price per day] for all 100
+List<List<Object>> megaEntries() => [
+      for (var si = 0; si < kEntryStyles.length; si++)
+        for (var pi = 0; pi < kEntryPalette.length; pi++)
+          ['xe_${kEntryStyles[si][0]}~$pi', '${kEntryPaletteNames[pi]} ${kEntryStyles[si][1]} Entry', 3999 + si * 900 + pi * 333],
+    ];
+
+String _base(String type) => type.split('~').first;
+
+Color _col(String type) {
+  final parts = type.split('~');
+  if (parts.length > 1) {
+    final i = int.tryParse(parts[1]) ?? 0;
+    return kEntryPalette[i % kEntryPalette.length];
+  }
+  return _col0(type);
+}
+
+Color _col0(String type) => switch (type) {
       'comet' => const Color(0xFFFFB300),
       'wings' => const Color(0xFF7FE3FF),
       'portal' => const Color(0xFFB04CFF),
@@ -105,7 +133,55 @@ class _EntryPainter extends CustomPainter {
     final w = s.width, h = s.height;
     final mid = Offset(w / 2, h / 2);
     final col = _col(type);
-    switch (type) {
+    switch (_base(type)) {
+      case 'hearts':
+        // hearts rise from the bottom and swirl round the name
+        for (var i = 0; i < 34; i++) {
+          final x = _rnd[i] * w + sin(t * 6 + i) * 18;
+          final y = h - ((t * 1.3 + _rnd[i + 34]) % 1) * h * 1.1;
+          final sz = (8 + 14 * _rnd[(i + 9) % 80]) * (w / 360);
+          _heart(c, Offset(x, y), sz, Color.lerp(col, Colors.white, _rnd[(i + 5) % 80] * 0.5)!.withValues(alpha: 0.9));
+        }
+        c.drawCircle(mid, w * 0.3, Paint()..shader = RadialGradient(colors: [col.withValues(alpha: 0.35), Colors.transparent])
+            .createShader(Rect.fromCircle(center: mid, radius: w * 0.3)));
+      case 'fireworks':
+        // three rockets go up and burst in the entry colour
+        for (var k = 0; k < 3; k++) {
+          final ph = ((t * 1.5) + k * 0.33) % 1;
+          final o = Offset(w * (0.25 + 0.25 * k), h * (0.25 + 0.08 * k));
+          if (ph < 0.35) {
+            final y = h - (h - o.dy) * (ph / 0.35);
+            c.drawCircle(Offset(o.dx, y), 3, Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.solid, 4));
+          } else {
+            _burst(c, o, (ph - 0.35) / 0.65, w * 0.8, [col, Colors.white, Color.lerp(col, const Color(0xFFFFD45E), 0.5)!]);
+          }
+        }
+        _sparkles(c, s, t, col);
+      case 'coins':
+        // gold coins / gems rain down and bounce, glow in the middle
+        for (var i = 0; i < 40; i++) {
+          final x = _rnd[i] * w;
+          final y = ((t * 1.1 + _rnd[i + 40]) % 1) * h;
+          c.save();
+          c.translate(x, y);
+          c.scale(cos(t * 10 + i).abs() + 0.15, 1);
+          c.drawCircle(Offset.zero, 7 * (w / 360) + 3, Paint()..color = col);
+          c.drawCircle(Offset.zero, 4 * (w / 360) + 2, Paint()..color = Colors.white.withValues(alpha: 0.55));
+          c.restore();
+        }
+        c.drawCircle(mid, w * 0.35, Paint()..shader = RadialGradient(colors: [col.withValues(alpha: 0.4), Colors.transparent])
+            .createShader(Rect.fromCircle(center: mid, radius: w * 0.35)));
+      case 'rings':
+        // neon rings pulse out from the middle again and again
+        for (var k = 0; k < 6; k++) {
+          final ph = (t * 1.8 + k / 6) % 1;
+          c.drawCircle(mid, w * 0.55 * ph, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4 * (1 - ph) + 1
+            ..color = (k.isEven ? col : Colors.white).withValues(alpha: 1 - ph)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 5));
+        }
+        _sparkles(c, s, t, col);
       case 'comet':
         // a golden comet sweeps in from the top-left with a long sparkling tail, then bursts
         final p = Curves.easeOut.transform((t / 0.55).clamp(0.0, 1.0));
@@ -216,6 +292,14 @@ class _EntryPainter extends CustomPainter {
               Paint()..color = Colors.white.withValues(alpha: d)..strokeWidth = 1 + 2 * d);
         }
     }
+  }
+
+  void _heart(Canvas c, Offset o, double sz, Color col) {
+    final p = Path()
+      ..moveTo(o.dx, o.dy + sz * 0.35)
+      ..cubicTo(o.dx - sz, o.dy - sz * 0.3, o.dx - sz * 0.4, o.dy - sz, o.dx, o.dy - sz * 0.4)
+      ..cubicTo(o.dx + sz * 0.4, o.dy - sz, o.dx + sz, o.dy - sz * 0.3, o.dx, o.dy + sz * 0.35);
+    c.drawPath(p, Paint()..color = col);
   }
 
   void _burst(Canvas c, Offset o, double p, double w, List<Color> cols) {

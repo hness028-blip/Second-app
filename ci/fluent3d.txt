@@ -208,3 +208,630 @@ Bubbles
 Bell
 Cat face
 Teapot
+Monkey face
+Monkey
+Gorilla
+Orangutan
+Dog face
+Dog
+Guide dog
+Poodle
+Wolf
+Raccoon
+Cat
+Black cat
+Tiger
+Leopard
+Horse face
+Horse
+Zebra
+Deer
+Bison
+Cow face
+Ox
+Water buffalo
+Cow
+Pig face
+Pig
+Boar
+Ram
+Ewe
+Goat
+Camel
+Two-hump camel
+Llama
+Giraffe
+Elephant
+Mammoth
+Rhinoceros
+Hippopotamus
+Mouse face
+Mouse
+Rat
+Hamster
+Rabbit
+Chipmunk
+Beaver
+Hedgehog
+Bat
+Polar bear
+Otter
+Skunk
+Kangaroo
+Badger
+Paw prints
+Turkey
+Chicken
+Rooster
+Baby chick
+Front-facing baby chick
+Bird
+Eagle
+Duck
+Flamingo
+Parrot
+Frog
+Crocodile
+Turtle
+Lizard
+Snake
+Dragon face
+Sauropod
+T-Rex
+Fish
+Tropical fish
+Blowfish
+Shark
+Octopus
+Spiral shell
+Coral
+Jellyfish
+Snail
+Bug
+Ant
+Honeybee
+Beetle
+Lady beetle
+Cricket
+Spider
+Scorpion
+Moose
+Donkey
+Goose
+Seal
+Crab
+Lobster
+Shrimp
+Squid
+Oyster
+Feather
+Dodo
+Black bird
+Phoenix
+Wing
+Whale
+Lion face
+Grapes
+Melon
+Tangerine
+Lemon
+Banana
+Pineapple
+Mango
+Red apple
+Green apple
+Pear
+Peach
+Blueberries
+Kiwi fruit
+Tomato
+Olive
+Coconut
+Avocado
+Eggplant
+Potato
+Carrot
+Ear of corn
+Hot pepper
+Bell pepper
+Cucumber
+Broccoli
+Garlic
+Onion
+Peanuts
+Chestnut
+Bread
+Croissant
+Baguette bread
+Pretzel
+Bagel
+Pancakes
+Waffle
+Cheese wedge
+Meat on bone
+Poultry leg
+Cut of meat
+Bacon
+Hamburger
+French fries
+Hot dog
+Sandwich
+Taco
+Burrito
+Tamale
+Stuffed flatbread
+Falafel
+Egg
+Cooking
+Shallow pan of food
+Pot of food
+Fondue
+Bowl with spoon
+Green salad
+Popcorn
+Butter
+Salt
+Canned food
+Bento box
+Rice cracker
+Rice ball
+Cooked rice
+Curry rice
+Steaming bowl
+Spaghetti
+Roasted sweet potato
+Oden
+Sushi
+Fried shrimp
+Fish cake with swirl
+Moon cake
+Dango
+Dumpling
+Fortune cookie
+Takeout box
+Soft ice cream
+Shaved ice
+Pie
+Custard
+Honey pot
+Baby bottle
+Glass of milk
+Teacup without handle
+Wine glass
+Cocktail glass
+Beer mug
+Clinking beer mugs
+Tumbler glass
+Cup with straw
+Bubble tea
+Beverage box
+Mate
+Ice
+Chopsticks
+Fork and knife with plate
+Spoon
+Locomotive
+Railway car
+High-speed train
+Bullet train
+Train
+Metro
+Light rail
+Station
+Tram
+Monorail
+Mountain railway
+Tram car
+Bus
+Oncoming bus
+Trolleybus
+Minibus
+Ambulance
+Fire engine
+Police car
+Oncoming police car
+Taxi
+Oncoming taxi
+Automobile
+Oncoming automobile
+Sport utility vehicle
+Pickup truck
+Delivery truck
+Articulated lorry
+Tractor
+Motorcycle
+Motor scooter
+Bicycle
+Kick scooter
+Skateboard
+Roller skate
+Sailboat
+Canoe
+Passenger ship
+Ferry
+Motor boat
+Ship
+Anchor
+Small airplane
+Airplane departure
+Airplane arrival
+Parachute
+Suspension railway
+Mountain cableway
+Aerial tramway
+Satellite
+Ringed planet
+Fuel pump
+Police car light
+Construction
+House
+House with garden
+Office building
+Hospital
+Bank
+Hotel
+Love hotel
+Convenience store
+School
+Department store
+Factory
+Japanese castle
+Wedding
+Tokyo tower
+Statue of Liberty
+Church
+Mosque
+Hindu temple
+Synagogue
+Kaaba
+Fountain
+Tent
+Foggy
+Night with stars
+Cityscape
+Sunrise over mountains
+Sunrise
+Cityscape at dusk
+Sunset
+Bridge at night
+Milky way
+Roller coaster
+Circus tent
+Mount fuji
+Volcano
+Camping
+Beach with umbrella
+Desert island
+Classical building
+Stadium
+Snow-capped mountain
+Mountain
+Globe showing Asia-Australia
+Globe showing Europe-Africa
+Globe showing Americas
+World map
+Compass
+White flower
+Rosette
+Wilted flower
+Blossom
+Seedling
+Potted plant
+Evergreen tree
+Deciduous tree
+Palm tree
+Cactus
+Sheaf of rice
+Herb
+Shamrock
+Maple leaf
+Fallen leaf
+Leaf fluttering in wind
+Lotus
+Hyacinth
+Full moon
+New moon
+First quarter moon face
+Sun with face
+Full moon face
+Cloud
+Cloud with lightning and rain
+Snowflake
+Snowman
+Droplet
+Water wave
+Umbrella with rain drops
+High voltage
+Tornado
+Cyclone
+Thermometer
+Sun behind cloud
+Jack-o-lantern
+Christmas tree
+Firecracker
+Confetti ball
+Tanabata tree
+Pine decoration
+Japanese dolls
+Carp streamer
+Wind chime
+Moon viewing ceremony
+Reminder ribbon
+Admission tickets
+Ticket
+Military medal
+2nd place medal
+3rd place medal
+Soccer ball
+Baseball
+Softball
+Basketball
+Volleyball
+American football
+Rugby football
+Tennis
+Flying disc
+Bowling
+Cricket game
+Field hockey
+Ice hockey
+Ping pong
+Badminton
+Boxing glove
+Martial arts uniform
+Goal net
+Flag in hole
+Ice skate
+Fishing pole
+Diving mask
+Running shirt
+Skis
+Sled
+Curling stone
+Direct hit
+Yo-yo
+Kite
+Pool 8 ball
+Video game
+Joystick
+Slot machine
+Game die
+Puzzle piece
+Pinata
+Nesting dolls
+Spade suit
+Diamond suit
+Club suit
+Chess pawn
+Joker
+Mahjong red dragon
+Flower playing cards
+Performing arts
+Framed picture
+Artist palette
+Thread
+Yarn
+Knot
+Musical score
+Musical note
+Musical notes
+Studio microphone
+Microphone
+Headphone
+Radio
+Saxophone
+Accordion
+Guitar
+Musical keyboard
+Trumpet
+Violin
+Banjo
+Drum
+Long drum
+Loudspeaker
+Megaphone
+Postal horn
+Moai
+Placard
+Dollar banknote
+Euro banknote
+Pound banknote
+Yen banknote
+Credit card
+Glasses
+Sunglasses
+Goggles
+Necktie
+T-shirt
+Jeans
+Scarf
+Gloves
+Coat
+Socks
+Dress
+Kimono
+Sari
+Bikini
+Purse
+Handbag
+Clutch bag
+Shopping bags
+Backpack
+Thong sandal
+Running shoe
+Hiking boot
+Flat shoe
+High-heeled shoe
+Ballet shoes
+Top hat
+Graduation cap
+Military helmet
+Prayer beads
+Lipstick
+Watch
+Alarm clock
+Stopwatch
+Mantelpiece clock
+Hourglass done
+Mobile phone
+Telephone
+Battery
+Laptop
+Desktop computer
+Printer
+Keyboard
+Computer mouse
+Camera
+Camera with flash
+Video camera
+Movie camera
+Film projector
+Television
+Light bulb
+Flashlight
+Candle
+Diya lamp
+Notebook
+Books
+Newspaper
+Bookmark
+Label
+Receipt
+Chart increasing
+Envelope
+Incoming envelope
+Package
+Mailbox
+Pencil
+Fountain pen
+Paintbrush
+Crayon
+Memo
+Briefcase
+Calendar
+Pushpin
+Paperclip
+Scissors
+Card file box
+Locked
+Key
+Old key
+Hammer
+Axe
+Pick
+Shield
+Wrench
+Magnet
+Toolbox
+Ladder
+Alembic
+Test tube
+Petri dish
+DNA
+Microscope
+Telescope
+Satellite antenna
+Door
+Mirror
+Window
+Bed
+Couch and lamp
+Chair
+Bathtub
+Lotion bottle
+Broom
+Basket
+Soap
+Sponge
+Shopping cart
+Nazar amulet
+Hamsa
+Zipper-mouth face
+Unamused face
+Sleepy face
+Slightly frowning face
+Frowning face
+Anguished face
+Confounded face
+Persevering face
+Downcast face with sweat
+Weary face
+Tired face
+Smiling face with horns
+Angry face with horns
+Skull
+Clown face
+Ogre
+Goblin
+Alien
+Alien monster
+Robot
+Grinning cat with smiling eyes
+Cat with wry smile
+Weary cat
+Crying cat
+Pouting cat
+See-no-evil monkey
+Hear-no-evil monkey
+Speak-no-evil monkey
+Pile of poo
+Face with open eyes and hand over mouth
+Dotted line face
+Face with diagonal mouth
+Shaking face
+Face exhaling
+Nauseated face
+Face vomiting
+Face with thermometer
+Face with head-bandage
+Frowning face with open mouth
+OK hand
+Victory hand
+Crossed fingers
+Sign of the horns
+Call me hand
+Backhand index pointing up
+Index pointing up
+Raised fist
+Oncoming fist
+Raising hands
+Open hands
+Palms up together
+Handshake
+Writing hand
+Nail polish
+Selfie
+Raised hand
+Vulcan salute
+Pinched fingers
+Pinching hand
+Thumbs down
+Left-facing fist
+Right-facing fist
+Hand with index finger and thumb crossed
+Index pointing at the viewer
+Ear
+Nose
+Eyes
+Eye
+Tongue
+Mouth
+Brain
+Anatomical heart
+Footprints
+Peace symbol
+Yin yang
+Infinity
+Check mark button
+Sparkle
+Eight-pointed star
+Speech balloon
+Thought balloon
+Zzz
+Collision
+Sweat droplets
+Dashing away
+Hole
+Anger symbol
+Red exclamation mark
+Red question mark

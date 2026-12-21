@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'f3d_list.dart';
+import 'gifts_more.dart';
 import 'ui.dart' show Gift;
 
 /// cheap -> expensive. [slug, name]
@@ -80,6 +81,15 @@ final List<Gift> kMoreGifts = () {
     kGift3dLook[slug] = (i % 14, (i ~/ 14 + i * 3) % 10, i / (_kOrder.length - 1));
     if (have.isNotEmpty && !have.contains(slug)) continue;
     out.add(Gift(_title(price, _kOrder[i][1]), 'f3d/$slug', price, _tabFor(price)));
+  }
+  // 500+ more 3D gifts in their own tabs (lib/gifts_more.dart), each with its own show
+  for (var i = 0; i < kGiftsMore2.length; i++) {
+    final g = kGiftsMore2[i];
+    final slug = g[0] as String;
+    final price = g[2] as int;
+    kGift3dLook[slug] = ((i * 5) % 14, (i * 3 + 1) % 10, (log(price + 1) / log(1000000)).clamp(0.0, 1.0));
+    if (have.isNotEmpty && !have.contains(slug)) continue;
+    out.add(Gift(g[1] as String, 'f3d/$slug', price, g[3] as String));
   }
   // lucky 3D gifts like his reference panel, all shining gold: may win back 2x ... 500x
   // HIS moving golden lucky gifts (green-screen MP4s -> assets/lk_*.webp): these come first

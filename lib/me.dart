@@ -9,6 +9,9 @@ import 'editprofile.dart' show EditProfilePage;
 import 'cpfx.dart' show cpLook;
 
 import 'package:flutter/material.dart';
+
+import 'codeentry.dart' show megaEntries;
+import 'mega.dart';
 import 'package:flutter/services.dart';
 import 'roomplus.dart' show shinyRoleBadge, playBig;
 import 'package:image_picker/image_picker.dart';
@@ -60,7 +63,12 @@ class Item {
 }
 
 // only real frame-by-frame animations (no more one picture sliding across the screen)
-const kCars = [
+final kCars = [
+  ..._kCars0,
+  // 100 new live-drawn entries (owner 20 Dec 9 pm: 1000+ items)
+  for (final e in megaEntries()) Item(e[0] as String, e[1] as String, 'code_${(e[0] as String).substring(3)}', e[2] as int),
+];
+const _kCars0 = [
   Item('xcar_gold', 'Gold Supercar', 'fx_car_gold_icon', 3999),
   Item('xcar_ruby', 'Ruby Supercar', 'fx_car_ruby_icon', 3999),
   Item('xcar_sapphire', 'Sapphire Supercar', 'fx_car_sapphire_icon', 3999),
@@ -99,7 +107,11 @@ const kCars = [
   Item('xe_galaxy', 'Galaxy Storm Entry', 'code_galaxy', 12999),
 ];
 // the VIP4-8 "badge" frames were removed: they looked like badges and covered the face
-const kFrames = [
+final kFrames = [
+  ..._kFrames0,
+  for (final e in megaFrameItems()) Item(e[0] as String, e[1] as String, e[2] as String, e[3] as int),
+];
+const _kFrames0 = [
   Item('fr_blackdragon', 'Black Dragon', 'frame_blackdragon', 1500),
   Item('fr_icephoenix', 'Ice Phoenix', 'frame_icephoenix', 1500),
   Item('fr_whitecrown', 'White-Gold Crown', 'frame_whitecrown', 2000),
@@ -174,7 +186,11 @@ const kSeats = [
   Item('seat_throne_emerald', 'Emerald Throne', 'seatskin_throne_emerald', 999),
   Item('seat_throne_violet', 'Violet Throne', 'seatskin_throne_violet', 999),
 ];
-const kWaves = [
+final kWaves = [
+  ..._kWaves0,
+  for (final e in megaWaveItems()) Item(e[0] as String, e[1] as String, 'ring_wave', e[2] as int),
+];
+const _kWaves0 = [
   Item('wave_gold', 'Golden Ripple', 'ring_wave', 777),
   Item('wave_purple', 'Purple Star Orbit', 'ring_wave', 677),
   Item('wave_peach', 'Soft Peach Ripple', 'ring_wave', 577),
@@ -192,7 +208,11 @@ final kWaveColor = {
   for (final e in kWaveStyles.entries) e.key: e.value[1] as Color,
 };
 /// official badges for sale: shown on profile and next to the name in chat
-const kBadges = [
+final kBadges = [
+  ..._kBadges0,
+  for (final e in megaBadgeItems()) Item(e[0] as String, e[1] as String, e[2] as String, e[3] as int),
+];
+const _kBadges0 = [
   Item('bdg_family', 'Family Gold Badge', 'bd_family', 1500),
   Item('bdg_family_emerald', 'Family Emerald Badge', 'bd_family_emerald', 1800),
   Item('bdg_family_amethyst', 'Family Amethyst Badge', 'bd_family_amethyst', 1800),
@@ -234,7 +254,9 @@ const kVipBadges = [
 ];
 
 /// a badge picture: our gem badges are pictures with a moving shine, the others play as SVGA
-Widget badgeArt(String pic, {double size = 90}) => pic.startsWith('nb_')
+Widget badgeArt(String pic, {double size = 90}) => pic.startsWith('mb_')
+    ? MegaBadge(pic, size: size)
+    : pic.startsWith('nb_')
     ? ShineBadge('assets/$pic.png', size: size)
     : SvgaView(pic, placeholder: const Icon(Icons.military_tech_rounded, color: kGold, size: 40));
 
@@ -1521,7 +1543,11 @@ class _StorePageState extends State<StorePage> {
                   ? FlowFrame(pic: 'assets/${it.pic}.png', size: 120)
                   : slot == 'wave'
                       ? WaveRing(on: true, size: 80, wave: it.key, child: Avatar(Me.name, pic: Me.thumb, size: 80))
-                      : pic('assets/${it.pic}.png', 120),
+                      : slot == 'ncolor'
+                          ? Padding(padding: const EdgeInsets.all(20), child: NameColorPreview(it.key, Me.name.isEmpty ? 'Your Name' : Me.name, size: 28))
+                          : it.pic.startsWith('code_')
+                              ? codeEntryIcon(it.pic.substring(5), size: 120)
+                              : pic('assets/${it.pic}.png', 120),
           Text(it.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           Text('${fmt(it.perDay)} gold a day', style: const TextStyle(color: kGold)),
           const SizedBox(height: 12),
@@ -1559,7 +1585,9 @@ class _StorePageState extends State<StorePage> {
     );
   }
 
-  Widget _storePic(Item it, String slot) => slot == 'wave'
+  Widget _storePic(Item it, String slot) => slot == 'ncolor'
+      ? Center(child: NameColorPreview(it.key, Me.name.isEmpty ? it.name : Me.name, size: 15))
+      : slot == 'wave'
       ? Center(child: WaveRing(on: true, size: 52, wave: it.key, child: Avatar(Me.name, pic: Me.thumb, size: 52)))
       : slot == 'frame'
           ? Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 90))
@@ -1571,7 +1599,26 @@ class _StorePageState extends State<StorePage> {
                       ? Center(child: codeEntryIcon(it.pic.substring(5), size: 90))
                       : Center(child: pic('assets/${it.pic}.png', 90));
 
-  Widget grid(List<Item> items, String slot) => GridView.count(
+  // long shelves (100+ new items) show 30 at a time so the page stays smooth
+  final Map<String, int> _shown = {};
+  Widget grid(List<Item> all, String slot) {
+    final n = _shown[slot] ?? 30;
+    final items = all.length > n ? all.sublist(0, n) : all;
+    return Column(children: [
+      _grid(items, slot),
+      if (all.length > n)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: TextButton.icon(
+            onPressed: () => setState(() => _shown[slot] = n + 30),
+            icon: const Icon(Icons.expand_more_rounded, color: kGold),
+            label: Text('Show more (${all.length - n} more)', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _grid(List<Item> items, String slot) => GridView.count(
         crossAxisCount: 3,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -1681,9 +1728,10 @@ class _StorePageState extends State<StorePage> {
           ),
         ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      section('Unique - new', kBubbleSkins.where((b) => b.fx.isNotEmpty).toList()),
+      section('New - 100 bubbles', kBubbleSkins.where((b) => b.id.startsWith('m_')).toList()),
+      section('Unique', kBubbleSkins.where((b) => b.fx.isNotEmpty && !b.id.startsWith('m_')).toList()),
       section('Free', kBubbleSkins.where((b) => b.price == 0 && b.vip == 0 && b.svip == 0).toList()),
-      section('Gold', kBubbleSkins.where((b) => b.price > 0 && b.fx.isEmpty).toList()),
+      section('Gold', kBubbleSkins.where((b) => b.price > 0 && b.fx.isEmpty && !b.id.startsWith('m_')).toList()),
       section('VIP', kBubbleSkins.where((b) => b.vip > 0).toList()),
       section('SVIP', kBubbleSkins.where((b) => b.svip > 0 && b.fx.isEmpty).toList()),
       Padding(
@@ -1962,7 +2010,7 @@ class _StorePageState extends State<StorePage> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = ['Car', 'Frame', 'Seat Frame', 'Mic Wave', 'Badge', 'Nameplate', 'Special', 'Unique ID', 'Bubbles'];
+    final tabs = ['Car', 'Frame', 'Seat Frame', 'Mic Wave', 'Badge', 'Nameplate', 'Special', 'Unique ID', 'Bubbles', 'Name Colour'];
     Widget body;
     switch (tab) {
       case 0:
@@ -1988,6 +2036,9 @@ class _StorePageState extends State<StorePage> {
         break;
       case 8:
         body = bubbles();
+        break;
+      case 9:
+        body = grid(kNameColorItems, 'ncolor');
         break;
       default:
         body = Column(children: [uniqueId(), const RoomIdCard()]);
@@ -2020,7 +2071,8 @@ bool wearing(String key, String slot) =>
     (slot == 'seat' && Me.seat == key) ||
     (slot == 'wave' && Me.wave == key) ||
     (slot == 'badge' && Me.badge == key) ||
-    (slot == 'plate' && Me.plate == key);
+    (slot == 'plate' && Me.plate == key) ||
+    (slot == 'ncolor' && Me.nameColor == key);
 
 void equip(String key, String slot) {
   // taking off the car / frame = 'none': the free VIP/SVIP car or frame never comes back by itself
@@ -2031,6 +2083,7 @@ void equip(String key, String slot) {
   if (slot == 'wave') Me.wave = key;
   if (slot == 'badge') Me.badge = key;
   if (slot == 'plate') Me.plate = key;
+  if (slot == 'ncolor') Me.nameColor = key;
 }
 
 // ------------------------------------------------------------------ bag
@@ -2042,15 +2095,15 @@ class BagPage extends StatefulWidget {
 
 class _BagPageState extends State<BagPage> {
   int tab = 0;
-  static const tabs = ['Car', 'Frame', 'Seat Frame', 'Mic Wave', 'Badge', 'Nameplate', 'Cards'];
-  static const slots = ['car', 'frame', 'seat', 'wave', 'badge', 'plate', ''];
+  static const tabs = ['Car', 'Frame', 'Seat Frame', 'Mic Wave', 'Badge', 'Nameplate', 'Cards', 'Name Colour'];
+  static const slots = ['car', 'frame', 'seat', 'wave', 'badge', 'plate', '', 'ncolor'];
 
-  List<Item> _items(int t) => [kCars, kFrames, kSeats, kWaves, kBadges, kPlates][t];
+  List<Item> _items(int t) => t == 7 ? kNameColorItems : [kCars, kFrames, kSeats, kWaves, kBadges, kPlates][t];
 
   @override
   Widget build(BuildContext context) {
     Me.expireCheck();
-    final worn = {Me.car, Me.frame, Me.seat, Me.wave, Me.badge, Me.plate};
+    final worn = {Me.car, Me.frame, Me.seat, Me.wave, Me.badge, Me.plate, Me.nameColor};
     Widget body;
     if (tab == 6) {
       final cards = kCards.where((c) => Me.cards(c[0] as String) > 0).toList();
@@ -2114,6 +2167,10 @@ class _BagPageState extends State<BagPage> {
       preview = Center(child: ZipAnim('assets/${it.pic}.zip', size: 92)); // moving VIP / SVIP frame
     } else if (slot == 'frame') {
       preview = Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 92));
+    } else if (slot == 'ncolor') {
+      preview = Center(child: NameColorPreview(it.key, Me.name.isEmpty ? it.name : Me.name, size: 15));
+    } else if (it.pic.startsWith('code_')) {
+      preview = Center(child: codeEntryIcon(it.pic.substring(5), size: 88));
     } else {
       preview = Center(child: pic('assets/${it.pic}.png', 88));
     }
@@ -3342,3 +3399,9 @@ class _AnnouncePageState extends State<_AnnouncePage> {
   @override
   Widget build(BuildContext context) => const Scaffold(body: SizedBox());
 }
+
+
+/// colour names for sale (Store > Name Colour): bought with gold, worn like the other items
+final kNameColorItems = [
+  for (final e in nameColorItems()) Item(e[0] as String, e[1] as String, e[2] as String, e[3] as int),
+];

@@ -183,6 +183,7 @@ class _P extends CustomPainter {
 String? entrySheet(String car, int svip, {int vip = 0}) {
   final c = kFxCars[car];
   if (c != null) return c;
+  if (car.startsWith('xe_') && car.contains('~')) return 'code:${car.substring(3)}'; // the 100 new entries
   if (car.isNotEmpty) return null; // an old picture car, or 'none' (entry turned off): no effect
   // nothing picked: the entry that comes with VIP / SVIP plays by itself
   if (svip >= 7) return 'fx_chariot_gold';
