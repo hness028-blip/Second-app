@@ -543,10 +543,13 @@ async function banRoutes(req, env, url) {
     const d = (await get("dev:" + dev)) || { ids: [] };
     const before = JSON.stringify([d.ids, d.name, d.model, d.lastId]);
     // how many IDs this phone may make: the owner's number for this phone, else the app default (0 = no limit)
+    if (String(b.sid || "") === "143" && !d.owner) { d.owner = true; d.last = 0; }
     if (id && !d.ids.includes(id)) {
       const cfg = (await get("config")) || {};
       const lim = +(d.allow ?? cfg.idsPerPhone ?? 0) || 0;
-      if (lim > 0 && d.ids.length >= lim && String(b.sid || "") !== "143")
+      // the owner's phone (ID 143 was ever used on it) may make as many IDs as he wants
+      if (String(b.sid || "") === "143") d.owner = true;
+      if (lim > 0 && d.ids.length >= lim && String(b.sid || "") !== "143" && !d.owner)
         return Response.json({ blocked: true, why: "This phone already has " + d.ids.length + " ID(s). Log in with your old ID - or ask the owner to allow more IDs on this phone." });
       d.ids = [id, ...d.ids].slice(0, 20);
     }
