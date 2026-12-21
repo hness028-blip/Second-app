@@ -69,10 +69,16 @@ class Rtc {
         _bgTimer?.cancel();
         // owner 21 Dec: minimized / another app = the phone's mic is let go almost at once (WhatsApp etc.
         // can use it); the ID stays on the seat, muted. 2 s so a screenshot or a pull-down doesn't restart it.
-        _bgTimer = Timer(const Duration(seconds: 2), () {
+        _bgTimer = Timer(const Duration(seconds: 2), () async {
+          // owner 21 Dec: even with the mic switched off, other apps (Muse, WhatsApp calls) still said
+          // "end your other voice call first" - the phone stays in call mode while we are in the voice
+          // channel. So the voice channel is left completely; the ID stays on the seat (muted) and the
+          // room joins again by itself when the app is opened.
           _released = true;
-          _e?.enableLocalAudio(false).catchError((_) {});
-          if (channel != null) keepAlive(true, mic: false); // background service no longer holds the microphone
+          try {
+            await leave();
+          } catch (_) {}
+          keepAlive(true, mic: false); // keep the app alive (seat beats go on) without holding the mic
         });
       }
     } catch (_) {}
@@ -276,6 +282,8 @@ class Rtc {
 
   /// Audio room: everyone listens; people on a seat also talk.
   static Future<String?> joinVoice(String ch, {required bool onSeat}) async {
+    _bgTimer?.cancel(); // back in the app before the 2 s: never leave the voice after this join
+    _released = false;
     try {
       if (!(await Permission.microphone.request()).isGranted) return 'Mic permission is needed';
       Permission.notification.request().catchError((_) => PermissionStatus.denied);

@@ -1975,11 +1975,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _back() {
     _inRoomMark();
     // still in the room: nothing to rejoin; the mic stays muted until the person taps it
-    if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice();
+    if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice(onSeat: mySeat != null);
   }
 
-  Future<void> _voice() async {
-    final err = await Rtc.joinVoice('room_${widget.roomId}', onSeat: false);
+  Future<void> _voice({bool onSeat = false}) async {
+    // back from another app on my seat: join again as a speaker (still muted - I tap the mic to talk)
+    final err = await Rtc.joinVoice('room_${widget.roomId}', onSeat: onSeat);
     if (mounted) setState(() => voiceNote = err ?? '');
   }
 
