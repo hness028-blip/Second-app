@@ -65,21 +65,12 @@ class Rtc {
       if (mixing) {
         await e?.muteRecordingSignal(true); // music keeps going to the room, my voice is off
       } else {
+        // owner 21 Dec: muted = the phone's mic is let go AT ONCE (other apps can talk); the room sound keeps
+        // playing; the ID stays on the seat. Only unmuting takes the mic again.
         await e?.muteLocalAudioStream(true);
-        _bgTimer?.cancel();
-        // owner 21 Dec: minimized / another app = the phone's mic is let go almost at once (WhatsApp etc.
-        // can use it); the ID stays on the seat, muted. 2 s so a screenshot or a pull-down doesn't restart it.
-        _bgTimer = Timer(const Duration(seconds: 2), () async {
-          // owner 21 Dec: even with the mic switched off, other apps (Muse, WhatsApp calls) still said
-          // "end your other voice call first" - the phone stays in call mode while we are in the voice
-          // channel. So the voice channel is left completely; the ID stays on the seat (muted) and the
-          // room joins again by itself when the app is opened.
-          _released = true;
-          try {
-            await leave();
-          } catch (_) {}
-          keepAlive(true, mic: false); // keep the app alive (seat beats go on) without holding the mic
-        });
+        await e?.enableLocalAudio(false);
+        await _scenario(false); // no "call mode" while muted, so other apps don't see a voice call
+        if (channel != null) keepAlive(true, mic: false);
       }
     } catch (_) {}
     wentAway.value++;
@@ -392,9 +383,10 @@ class Rtc {
     _talkMode = talk;
     if (mixing) return; // music playing: stay in music mode
     try {
-      // always the chat-room scenario: the 'music' mode for listeners stopped the room sound after the app was
-      // minimized and opened again (the phone mic is kept off separately, so listening never uses it)
-      await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom);
+      // talking = chat-room (call) mode; muted / only listening = media mode, so the phone is NOT in a call
+      // and other apps (Muse, WhatsApp calls) can use the mic (owner 21 Dec). Never switched on minimize /
+      // return - only when the person mutes or unmutes.
+      await e.setAudioScenario(talk ? AudioScenarioType.audioScenarioChatroom : AudioScenarioType.audioScenarioGameStreaming);
     } catch (_) {}
   }
 
@@ -466,13 +458,17 @@ class Rtc {
     if (m) {
       _micRetry?.cancel();
       await e.muteLocalAudioStream(true);
-      await e.enableLocalAudio(false);
+      await e.enableLocalAudio(false); // mic let go at once
+      await _scenario(false);
+      if (channel != null) keepAlive(true, mic: false);
     } else {
       try {
         await e.muteRecordingSignal(false);
       } catch (_) {}
-      await e.enableLocalAudio(true);
+      await _scenario(true);
+      await e.enableLocalAudio(true); // mic taken only now
       await e.muteLocalAudioStream(false);
+      if (channel != null) keepAlive(true, mic: true);
     }
   }
 

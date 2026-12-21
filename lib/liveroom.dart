@@ -72,6 +72,9 @@ const kSeats = 30; // most seats a room can have (owner picks 10 / 15 / 20 / 25 
 const kSeatChoices = [10, 15, 20, 25, 30];
 // rooms I am in right now (so the join line is sent once, not again from the bubble)
 final _inRooms = <String>{};
+/// room pages open right now, newest last: only the newest one may say "I'm here" / beat a seat
+/// (owner 21 Dec: an ID showed in the old room AND the new one - the old page under the new one kept beating)
+final _roomStack = <String>[];
 /// a minimized room keeps its chat: when I entered + what was already there (cleared on a real exit)
 final _keptChat = <String, (DateTime, Set<String>)>{};
 
@@ -947,7 +950,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniHb?.cancel(); // back in the room: the page's own heartbeat takes over
     _miniHb = null;
     var hbN = 0;
+    _roomStack..remove(widget.roomId)..add(widget.roomId);
     _hb = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_roomStack.isNotEmpty && _roomStack.last != widget.roomId) return; // another room is open on top: this one is left
       // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
       if (++hbN % 16 == 0) here(); // pub 'in room' mark: every 4 min
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
@@ -1847,7 +1852,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final prev = _hereSeen[e.key];
         // last "I'm here" older than 10 min (marks come every 2 min) = left long ago: never listed, and the
         // leftover is cleaned up (owner 21 Dec: IDs from 2 days ago were still in the members list)
-        if (at is Timestamp && now.difference(at.toDate()).inMinutes > 10) {
+        if (at is Timestamp && now.difference(at.toDate()).inSeconds > 300) {
           room.collection('here').doc(e.key).delete().catchError((_) {});
           continue;
         }
@@ -3472,6 +3477,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.wentAway.removeListener(_away);
     Rtc.cameBack.removeListener(_back);
     _hb?.cancel();
+    _roomStack.removeWhere((r) => r == widget.roomId); // page gone (minimized rooms beat from the bubble)
     for (final s in subs) {
       s.cancel();
     }
