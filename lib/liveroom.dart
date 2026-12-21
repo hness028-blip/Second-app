@@ -10,6 +10,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'vipentry.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -2235,13 +2236,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     // from level 18: the straight level strip (DP inside, darker and fiercer every 10 levels)
     final showSlide = m['nostrip'] != true && (entryTierFor(wl) > 0 || tierOf(m) > 0); // under level 18 only VIPs get a slide; the person can turn theirs off
-    w = entryTierFor(wl) > 0
+    // VIP / SVIP: their own banner from his art (comes with the VIP / SVIP level)
+    final vt = vipEntryArt(tierOf(m));
+    w = vt > 0
+        ? VipEntryStrip(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), pic: _picOf(m), tier: tierOf(m), onDone: done)
+        : entryTierFor(wl) > 0
         ? EntryStrip(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), pic: _picOf(m), level: wl, vip: tierOf(m), onDone: done)
         : EntryBanner(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), tier: tierOf(m), onDone: done);
     if (showSlide) {
       setState(() {
         // one entry strip at a time: the new one replaces the old (no pile of "joined" strips over the chat)
-        banners.removeWhere((b) => b is EntryStrip || b is EntryBanner);
+        banners.removeWhere((b) => b is EntryStrip || b is EntryBanner || b is VipEntryStrip);
         banners.add(w);
       });
     }

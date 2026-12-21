@@ -561,6 +561,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
   final roles = rolesOf(d);
   final wl = ii(d['wl'], 1);
   final cl = ii(d['cl'], 1);
+  // users' card has no Follow bar any more: opening it still counts as a visit
+  if (!Me.isOwner && id.isNotEmpty && id != Me.shownId) Follow.visit({'sid': id, 'name': name});
   // the ID is copied only when you tap the ID itself (not on every tap on a user)
   // 1st tap on a user = this small card; 2nd tap (picture, name or a double tap) = full profile
   void openFull(BuildContext c) {
@@ -580,7 +582,10 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
       child: SingleChildScrollView(child: Container(
         margin: const EdgeInsets.all(10),
         child: _creatureBehind(d, (Glossy(
-          colors: _cardCreature(d) == null
+          colors: !Me.isOwner
+              // users: the bright pink card like his reference (owner 21 Dec); the owner keeps his own card
+              ? const [Color(0xFFE7559F), Color(0xFF9C3FB8)]
+              : _cardCreature(d) == null
               ? [Skin.s.grad.first, Skin.s.card]
               : [Skin.s.grad.first.withValues(alpha: 0.62), Skin.s.card.withValues(alpha: 0.72)],
           border: Skin.s.accent.withValues(alpha: 0.5),
@@ -645,7 +650,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Column(crossAxisAlignment: Me.isOwner ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
                   GestureDetector(
                     onTap: () => openFull(c),
                     child: ShinyName(name.isEmpty ? 'SHUT UP' : name, font: (d['nf'] ?? '').toString(),
@@ -653,7 +658,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ),
                   GestureDetector(
                     onTap: () => copyId(c, id),
-                    child: Row(children: [
+                    child: Row(mainAxisSize: Me.isOwner ? MainAxisSize.max : MainAxisSize.min, children: [
                       (id == '143' || isSpecialId(d)) // special ID only for those who take one, not for VIP
                           ? SpecialIdPill(id, special: true, level: id == '143' ? 99 : wl) // crisp, like the Me page
                           : ShinyId(id, level: wl, size: 14),
@@ -664,7 +669,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     ]),
                   ),
                   const SizedBox(height: 6),
-                  Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Wrap(spacing: 4, runSpacing: 4, alignment: Me.isOwner ? WrapAlignment.start : WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     for (final r in sortRoles(roles)) roleTag(r),
                     // his order: roles, sending level, receiving level, SVIP, VIP, then family + medal
                     levelPill(wl),
@@ -683,11 +688,43 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               ),
             ]),
             const SizedBox(height: 12),
-            if (id != Me.shownId) ...[
+            if (!Me.isOwner)
+              Row(children: [
+                if (id != Me.shownId)
+                  Expanded(
+                    child: StreamBuilder<bool>(
+                      stream: Follow.iFollow(id),
+                      builder: (_, fs) => _btn2(c, fs.data == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          fs.data == true ? 'Following' : 'Follow', const Color(0xFFFF4F8B), () => Follow.toggle({'sid': id, 'name': name})),
+                    ),
+                  ),
+                if (id != Me.shownId && cardMentionHook != null)
+                  Expanded(
+                      child: _btn2(c, Icons.alternate_email_rounded, 'Mention', const Color(0xFF26D7AE), () {
+                    Navigator.pop(c);
+                    cardMentionHook?.call({'name': name.isEmpty ? 'SHUT UP' : name, 'sid': id});
+                  })),
+                if (id != Me.shownId)
+                  Expanded(
+                      child: _btn2(c, Icons.chat_rounded, 'Chat', const Color(0xFF2BD15A), () {
+                    Navigator.pop(c);
+                    openDm(context, id: id, name: name.isEmpty ? 'SHUT UP' : name, pic: (d['pic'] ?? '').toString());
+                  })),
+                Expanded(
+                    child: _btn2(c, Icons.assignment_ind_rounded, 'Profile', const Color(0xFF3FA9F5), () {
+                  Navigator.pop(c);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => FullProfilePage(data: d)));
+                })),
+                Expanded(
+                    child: _btn2(c, Icons.card_giftcard_rounded, 'Gift', const Color(0xFFFF7A3D),
+                        onGift ?? () => toast(c, 'Open a room or live to send gifts'))),
+              ]),
+            if (!Me.isOwner) ...extra,
+            if (Me.isOwner && id != Me.shownId) ...[
               CardFollow(id: id, name: name),
               const SizedBox(height: 8),
             ],
-            Row(children: [
+            if (Me.isOwner) Row(children: [
               _btn(c, Icons.card_giftcard_rounded, 'Gift', onGift ?? () => toast(c, 'Open a room or live to send gifts')),
               _btn(c, Icons.chat_bubble_rounded, 'Message', () {
                 Navigator.pop(c);
@@ -744,7 +781,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 }),
             ]),
             // my own seat: Leave mic etc. right under the main buttons (not lost at the bottom)
-            ...extra,
+            if (Me.isOwner) ...extra,
             // owner / resellers: send coins straight from this card (no panel to open)
             if (id.isNotEmpty && id != Me.shownId && (Me.isOwner || can('resell')))
               Padding(
@@ -902,6 +939,20 @@ class _CardFollowState extends State<CardFollow> {
   Widget build(BuildContext context) =>
       SizedBox(width: double.infinity, child: FollowButton(data: {'sid': widget.id, 'name': widget.name}));
 }
+
+/// users' card buttons: big coloured icon + label (like his reference card)
+Widget _btn2(BuildContext c, IconData i, String t, Color col, VoidCallback f) => InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: f,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, color: col, size: 34, shadows: const [Shadow(color: Colors.black38, blurRadius: 6)]),
+          const SizedBox(height: 4),
+          Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+        ]),
+      ),
+    );
 
 Widget _btn(BuildContext c, IconData i, String t, VoidCallback f) => Expanded(
       child: InkWell(
