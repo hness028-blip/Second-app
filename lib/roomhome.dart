@@ -403,8 +403,124 @@ class _RoomsHomeState extends State<RoomsHome> {
               ]),
             ]),
           ),
+          // owner (ID 143) only: three dots on every room card - delete and other room powers from Home
+          if (Me.isOwner) _OwnerRoomDots(id: id, d: d),
         ]),
       ),
+    );
+  }
+}
+
+/// owner's three-dot menu on a Home room card (owner 21 Dec: delete any room right from the list)
+class _OwnerRoomDots extends StatelessWidget {
+  final String id;
+  final Map<String, dynamic> d;
+  const _OwnerRoomDots({required this.id, required this.d});
+
+  Future<bool> _sure(BuildContext c, String q) async =>
+      await showDialog<bool>(
+        context: c,
+        builder: (x) => AlertDialog(
+          title: Text(q),
+          content: Text('${d['title'] ?? 'Room'} (ID ${d['sid'] ?? id})'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('No')),
+            TextButton(onPressed: () => Navigator.pop(x, true), child: const Text('Yes', style: TextStyle(color: Colors.redAccent))),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _delete(BuildContext c) async {
+    if (!await _sure(c, 'Delete this room for ever?')) return;
+    final room = roomsCol.doc(id);
+    try {
+      await room.delete().timeout(const Duration(seconds: 15));
+    } catch (e) {
+      if (c.mounted) toast(c, 'Room NOT deleted: $e');
+      return;
+    }
+    for (final col in ['seats', 'here', 'messages']) {
+      () async {
+        for (var round = 0; round < 10; round++) {
+          final q = await room.collection(col).limit(400).get();
+          if (q.docs.isEmpty) return;
+          final b = Cloud.db.batch();
+          for (final x in q.docs) {
+            b.delete(x.reference);
+          }
+          await b.commit();
+          if (q.docs.length < 400) return;
+        }
+      }().catchError((_) {});
+    }
+    if (c.mounted) toast(c, 'Room deleted');
+  }
+
+  Future<void> _set(BuildContext c, Map<String, dynamic> v, String done) async {
+    try {
+      await roomsCol.doc(id).update(v).timeout(const Duration(seconds: 12));
+      if (c.mounted) toast(c, done);
+    } catch (e) {
+      if (c.mounted) toast(c, 'Not saved: $e');
+    }
+  }
+
+  Future<void> _clearMics(BuildContext c) async {
+    if (!await _sure(c, 'Take everyone off the mics?')) return;
+    try {
+      final q = await roomsCol.doc(id).collection('seats').get();
+      final b = Cloud.db.batch();
+      for (final x in q.docs) {
+        b.delete(x.reference);
+      }
+      await b.commit();
+      if (c.mounted) toast(c, 'All mics cleared');
+    } catch (e) {
+      if (c.mounted) toast(c, 'Not done: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pinned = d['pinned'] == true;
+    final locked = d['ownerLock'] == true;
+    return PopupMenuButton<String>(
+      icon: Icon(Icons.more_vert_rounded, color: kVibe ? Colors.white70 : Colors.black54),
+      tooltip: 'Room powers',
+      onSelected: (k) {
+        switch (k) {
+          case 'open':
+            Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id)));
+          case 'delete':
+            _delete(context);
+          case 'pin':
+            _set(context, {'pinned': !pinned}, pinned ? 'Unpinned from Home' : 'Pinned on top of Home');
+          case 'lock':
+            _set(context, {'ownerLock': !locked}, locked ? 'Owner lock off - everyone can enter' : 'Owner lock on - only you can enter');
+          case 'kick':
+            _set(context, {'kickAll': FieldValue.serverTimestamp()}, 'Everyone is sent out of the room');
+          case 'mics':
+            _clearMics(context);
+          case 'name':
+            _set(context, {'title': 'Room ${d['sid'] ?? ''}'}, 'Room name reset');
+          case 'pic':
+            _set(context, {'rpic': ''}, 'Room picture removed');
+          case 'chat':
+            _set(context, {'chatClear': FieldValue.serverTimestamp()}, 'Room chat cleared');
+        }
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'open', child: Text('Open room')),
+        PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin from Home' : 'Pin on top of Home')),
+        PopupMenuItem(value: 'lock', child: Text(locked ? 'Owner lock: OFF' : 'Owner lock: ON (only me)')),
+        const PopupMenuItem(value: 'kick', child: Text('Kick everyone out')),
+        const PopupMenuItem(value: 'mics', child: Text('Clear all mics')),
+        const PopupMenuItem(value: 'chat', child: Text('Clear room chat')),
+        const PopupMenuItem(value: 'name', child: Text('Reset room name')),
+        const PopupMenuItem(value: 'pic', child: Text('Remove room picture')),
+        const PopupMenuItem(value: 'delete', child: Text('Delete room', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w800))),
+      ],
     );
   }
 }
