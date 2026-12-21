@@ -30,6 +30,7 @@ import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
+import 'userinfo.dart' show showUserInfo;
 import 'cpfx.dart' show cpTag, CpHeart, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
@@ -754,6 +755,21 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     label: Text(Me.isOwner ? 'Send coins to $name' : 'Send coins (reseller)',
                         style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
                     onPressed: () => _sendCoinsFromCard(context, id, name),
+                  ),
+                ),
+              ),
+            // owner: everything about this ID (Gmail, IDs on same Gmail/phone, city, phone...)
+            if (id.isNotEmpty && Me.isOwner && (d['uid'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D47A1)),
+                    icon: const Icon(Icons.info_rounded, color: Colors.white),
+                    label: const Text('User info (Gmail, city, IDs, phone)',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () => showUserInfo(context, d),
                   ),
                 ),
               ),

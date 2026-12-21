@@ -18,6 +18,7 @@ import 'state.dart';
 import 'cloud.dart';
 import 'ownertools.dart' show Restrict, takeWarning;
 import 'rewards.dart' show Rw;
+import 'userinfo.dart' show UserInfo;
 import 'ui.dart';
 
 const kBanServer = 'https://shutup.hness028.workers.dev';
@@ -76,6 +77,7 @@ class Guard {
       await AppCfg.pull(); // owner's switches: games, gifts, notice, maintenance
       await Cloud.pullEarn(); // gift gold people sent me -> my exchange
       await Restrict.pull(); // what the app owner stopped for me
+      unawaited(UserInfo.tick()); // owner-only user info (Gmail, phone, city if allowed)
       final warn = takeWarning();
       final wctx = navKey.currentContext;
       if (warn != null && wctx != null) {

@@ -57,3 +57,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Music: wave runs while playing (soft ring if none), music mode while music plays, call mode when only talking; no audio restart on screenshot / minimize / return
 - Room video volume slider; Music button home low on the right next to Rocket
 - Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows
+
+- Owner-only "User info" on every user card (ID 143): name, shown + inner ID, Gmail, IDs on same Gmail and same phone, city/area (only if the user allowed location once), country, gender, birthday, phone, app build, first login, last seen, Send email button. Data in uinfo/<uid> (lib/userinfo.dart).
