@@ -542,6 +542,21 @@ async function banRoutes(req, env, url) {
   const K = (k) => "ban:" + app + ":" + k;
   const get = async (k) => { try { return JSON.parse(await env.KV.get(K(k)) || "null"); } catch (e) { return null; } };
   const put = (k, v) => env.KV.put(K(k), JSON.stringify(v));
+  // an ID can hold SEVERAL powers (owner 21 Dec): roles:<id> = full list, role:<id> = the highest one (older apps read this)
+  const RANK = ["CEO", "Co-Owner", "Super Admin", "Super Manager", "Manager", "Admin", "Supervisor", "Moderator", "Official", "CS", "Super Reseller", "Reseller", "VIP Reseller", "Sub Reseller", "Super BD", "BD", "Super Agency", "Agency", "Agent", "Super Host", "Host"];
+  const rk = (r) => { const i = RANK.indexOf(r); return i < 0 ? 99 : i; };
+  const rolesFor = async (id) => {
+    const l = await get("roles:" + id);
+    if (Array.isArray(l) && l.length) return l;
+    const one = (await env.KV.get(K("role:" + id))) || "";
+    return one ? [one] : [];
+  };
+  const saveRoles = async (id, list) => {
+    const l = [...new Set(list.map(r => String(r || "").slice(0, 20)).filter(Boolean))].sort((a, c) => rk(a) - rk(c)).slice(0, 21);
+    if (l.length) { await put("roles:" + id, l); await env.KV.put(K("role:" + id), l[0]); }
+    else { await env.KV.delete(K("roles:" + id)); await env.KV.delete(K("role:" + id)); }
+    return l;
+  };
   if (url.pathname === "/ban/seen") {
     const dev = String(b.dev || "").slice(0, 80), id = String(b.id || "").slice(0, 20);
     if (!dev) return Response.json({ blocked: false });
@@ -578,14 +593,14 @@ async function banRoutes(req, env, url) {
     // may have typed either one
     const sid = String(b.sid || "").slice(0, 20);
     const keys = [...new Set([id, sid].filter(Boolean))];
-    let grant = null, role = "", gold = 0;
+    let grant = null, roles = [], gold = 0;
     for (const k of keys) {
       if (!grant) grant = await get("vip:" + k);           // VIP / SVIP the owner gave this ID
-      if (!role) role = (await env.KV.get(K("role:" + k))) || "";   // staff power the owner gave
+      if (!roles.length) roles = await rolesFor(k);        // staff powers the owner gave
       const g = +((await env.KV.get(K("gold:" + k))) || 0); // gold sent; handed over once
       if (g !== 0) { gold += g; await env.KV.delete(K("gold:" + k)).catch(() => {}); }
     }
-    return Response.json({ blocked: false, grant: grant || null, role, gold });
+    return Response.json({ blocked: false, grant: grant || null, role: roles[0] || "", roles, gold });
   }
   // ---- staff pass powers down their chain (owner 20 Dec: "powers aage transfer nahi ho rahi").
   // The phone proves its ID by its device (seen in /ban/seen). Role goes straight on; the owner
@@ -604,28 +619,31 @@ async function banRoutes(req, env, url) {
     if (!dev || !uid) return Response.json({ ok: false, error: "Open the app once more, then try again" });
     const devs = (await get("id:" + uid)) || [], dd = (await get("dev:" + dev)) || { ids: [] };
     if (!devs.includes(dev) && !(dd.ids || []).includes(uid)) return Response.json({ ok: false, error: "This phone is not checked yet - wait 1 minute and try again" });
-    let role = "";
-    for (const k of [sid, uid]) if (k && !role) role = (await env.KV.get(K("role:" + k))) || "";
-    const by = sid || uid, can = TEAM[role] || [];
+    let roles = [];
+    for (const k of [sid, uid]) if (k && !roles.length) roles = await rolesFor(k);
+    const role = roles[0] || "";
+    const by = sid || uid, can = [...new Set(roles.flatMap(r => TEAM[r] || []))];
     const all = (await get("staff")) || {}, par = (await get("staffby")) || {};
     if (b.give !== undefined) {
       const id = String(b.give || "").replace(/\D/g, "").slice(0, 12), nr = String(b.role || "").slice(0, 20);
       if (!id || id === "143" || id === by) return Response.json({ ok: false, error: "Wrong ID" });
-      const cur = all[id] || (await env.KV.get(K("role:" + id))) || "";
+      const cur = await rolesFor(id);
       if (nr) {
         if (!can.includes(nr)) return Response.json({ ok: false, error: (role || "Your ID") + " cannot give " + nr });
-        if (cur && par[id] !== by && !can.includes(cur)) return Response.json({ ok: false, error: "ID " + id + " already has " + cur + " (higher power)" });
-        await env.KV.put(K("role:" + id), nr); all[id] = nr; par[id] = by;
+        if (cur.length && par[id] !== by && !cur.every(r => can.includes(r))) return Response.json({ ok: false, error: "ID " + id + " already has " + cur.join(", ") + " (higher power)" });
+        all[id] = (await saveRoles(id, [...cur, nr])).join(", "); par[id] = by;
       } else {
         if (par[id] !== by) return Response.json({ ok: false, error: "You can only remove your own team" });
-        await env.KV.delete(K("role:" + id)); delete all[id]; delete par[id];
+        const left = await saveRoles(id, cur.filter(r => !can.includes(r)));   // powers the owner gave himself stay
+        if (left.length) all[id] = left.join(", "); else delete all[id];
+        delete par[id];
       }
       await put("staff", all); await put("staffby", par);
       const log = (await get("teamlog")) || [];
       await put("teamlog", [{ by, byRole: role, id, role: nr, at: Date.now() }, ...log].slice(0, 500));
     }
     const team = Object.keys(par).filter(k => par[k] === by).map(k => ({ id: k, role: all[k] || "" }));
-    return Response.json({ ok: true, role, can, team });
+    return Response.json({ ok: true, role, roles, can, team });
   }
   // ---- public routes the apps call (config, reseller sends) - these must live here, in banRoutes
   // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
@@ -774,12 +792,13 @@ async function banRoutes(req, env, url) {
   if (url.pathname === "/ban/role") {       // owner gives a staff power to an ID ("" = remove)
     const id = String(b.id || ""), role = String(b.role || "").slice(0, 20);
     if (!id) return Response.json({ ok: false, error: "No ID" });
-    if (role) await env.KV.put(K("role:" + id), role); else await env.KV.delete(K("role:" + id));
+    // b.roles = the full list (ticks on the card); b.role adds one power to the ones already there; "" removes all
+    const list = await saveRoles(id, Array.isArray(b.roles) ? b.roles : (role ? [...(await rolesFor(id)), role] : []));
     const all = (await get("staff")) || {};
-    if (role) all[id] = role; else delete all[id];
+    if (list.length) all[id] = list.join(", "); else delete all[id];
     await put("staff", all);
-    if (!role) { const par = (await get("staffby")) || {}; if (par[id]) { delete par[id]; await put("staffby", par); } }
-    return Response.json({ ok: true });
+    if (!list.length) { const par = (await get("staffby")) || {}; if (par[id]) { delete par[id]; await put("staffby", par); } }
+    return Response.json({ ok: true, roles: list });
   }
   if (url.pathname === "/ban/delreqs") return Response.json({ ok: true, list: (await get("delreq")) || [] });
   if (url.pathname === "/ban/payouts") {    // owner: every host's salary account
