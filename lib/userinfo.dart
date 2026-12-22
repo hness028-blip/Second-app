@@ -20,6 +20,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'cloud.dart';
 import 'guard.dart' show Guard;
+import 'owner.dart' show Owner;
+import 'privinfo.dart' show PrivInfo;
 import 'roomplus.dart' show navKey;
 import 'state.dart';
 import 'updater.dart' show kMyBuild;
@@ -41,7 +43,6 @@ class UserInfo {
           'uid': Me.uid,
           'sid': Me.shownId,
           'name': Me.name,
-          'email': u.email ?? '',
           'gender': Me.gender,
           'country': Me.country,
           'birthday': Me.birthday,
@@ -51,6 +52,8 @@ class UserInfo {
           'first': u.metadata.creationTime?.millisecondsSinceEpoch ?? 0,
           'seen': now.millisecondsSinceEpoch,
         }, SetOptions(merge: true));
+        await PrivInfo.sendMine(u.email ?? '');
+        if (Me.isOwner) unawaited(PrivInfo.sweep(Owner.pass));
       }
       await _city();
     } catch (_) {}
@@ -105,14 +108,15 @@ class UserInfo {
       if (marks.isEmpty) return;
       final m = marks.first;
       String s(String? x) => (x ?? '').trim();
-      await Cloud.db.collection('uinfo').doc(Me.uid).set({
+      final sent = await PrivInfo.sendMine(Cloud.auth.currentUser?.email ?? '', {
         'area': s(m.subLocality),
         'city': s(m.locality).isNotEmpty ? s(m.locality) : s(m.subAdministrativeArea),
         'district': s(m.subAdministrativeArea),
         'province': s(m.administrativeArea),
         'locCountry': s(m.country),
         'cityAt': DateTime.now().millisecondsSinceEpoch,
-      }, SetOptions(merge: true));
+      });
+      if (!sent) return;
       await p.setInt('cityAt', DateTime.now().millisecondsSinceEpoch);
     } catch (_) {}
   }
@@ -133,6 +137,18 @@ Future<void> showUserInfo(BuildContext context, Map<String, dynamic> card) async
   Map<String, dynamic> u = {};
   try {
     i = (await Cloud.db.collection('uinfo').doc(uid).get()).data() ?? {};
+    // the card knows the login ID, the info is kept under the inner ID: find it by the shown ID
+    final sid = (card['sid'] ?? '').toString();
+    if (i.isEmpty && sid.isNotEmpty) {
+      final q = await Cloud.db.collection('uinfo').where('sid', isEqualTo: sid).limit(1).get();
+      if (q.docs.isNotEmpty) i = q.docs.first.data();
+    }
+  } catch (_) {}
+  // Gmail + city come from the server (owner password)
+  Map<String, Map<String, dynamic>> priv = {};
+  try {
+    priv = await PrivInfo.all(Owner.pass);
+    i = {...i, ...?priv[(i['uid'] ?? uid).toString()]};
   } catch (_) {}
   try {
     u = (await Cloud.db.collection('users').doc(uid).get()).data() ?? {};
@@ -142,8 +158,7 @@ Future<void> showUserInfo(BuildContext context, Map<String, dynamic> card) async
   try {
     final em = (i['email'] ?? '').toString();
     if (em.isNotEmpty) {
-      sameMail = (await Cloud.db.collection('uinfo').where('email', isEqualTo: em).limit(50).get())
-          .docs.map((d) => d.data()).toList();
+      sameMail = [for (final x in priv.values) if ('${x['email'] ?? ''}'.toLowerCase() == em.toLowerCase()) x];
     }
     final dv = (i['dev'] ?? '').toString();
     if (dv.isNotEmpty) {
@@ -168,7 +183,7 @@ Future<void> showUserInfo(BuildContext context, Map<String, dynamic> card) async
     ['IDs on this Gmail', ids(sameMail)],
     ['IDs on this phone', ids(samePhone)],
     ['City / area', place.isEmpty ? 'Not shared yet' : place],
-    ['City updated', _when((i['cityAt'] ?? 0) as int)],
+    ['City updated', _when(((i['cityAt'] ?? 0) as num).toInt())],
     ['Country (profile)', v(i['country'] ?? u['country'])],
     ['Gender', v(i['gender'] ?? u['gender'])],
     ['Birthday', v(i['birthday'] ?? u['birthday'])],

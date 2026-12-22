@@ -8,6 +8,7 @@ import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show Owner, kStaffRoles;
 import 'powers.dart' show PowerPicker;
+import 'privinfo.dart' show PrivInfo;
 import 'ui.dart';
 
 class StaffPowersPage extends StatefulWidget {
@@ -61,7 +62,11 @@ class _StaffPowersPageState extends State<StaffPowersPage> {
         return i < 0 ? 99 : i;
       }
       out.sort((x, y) => rank(x).compareTo(rank(y)));
-      // names + Gmail: 30 IDs per question
+      Map<String, Map<String, dynamic>> priv = const {};
+      try {
+        priv = await PrivInfo.all(pass);
+      } catch (_) {}
+      // names + phones: 30 IDs per question
       for (var i = 0; i < out.length; i += 30) {
         final part = out.sublist(i, i + 30 > out.length ? out.length : i + 30);
         final ids = [for (final r in part) r.id];
@@ -71,10 +76,10 @@ class _StaffPowersPageState extends State<StaffPowersPage> {
             for (final d in s.docs) {
               final m = d.data();
               for (final r in part) {
-                if (r.id != '${m[field]}' || r.mail.isNotEmpty) continue;
+                if (r.id != '${m[field]}' || r.uid.isNotEmpty) continue;
                 r.name = '${m['name'] ?? ''}';
-                r.mail = '${m['email'] ?? ''}';
-                r.uid = '${m['uid'] ?? ''}';
+                r.uid = '${m['uid'] ?? d.id}';
+                r.mail = '${priv[r.uid]?['email'] ?? m['email'] ?? ''}';
                 r.dev = '${m['dev'] ?? ''}';
                 r.model = '${m['model'] ?? ''}';
                 final t = m['seen'];

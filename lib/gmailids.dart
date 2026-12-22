@@ -2,7 +2,10 @@
 // Data: uinfo/<uid> (each Second phone sends name, shown ID, Gmail, phone model, last seen).
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'privinfo.dart' show PrivInfo;
 
 class GmailIdsPage extends StatefulWidget {
   const GmailIdsPage({super.key});
@@ -27,10 +30,14 @@ class _GmailIdsPageState extends State<GmailIdsPage> {
       err = '';
     });
     try {
+      // Gmail + city: on the server, behind the owner password
+      final pass = (await SharedPreferences.getInstance()).getString('banPass') ?? '';
+      await PrivInfo.sweep(pass, again: true);
+      final priv = await PrivInfo.all(pass);
       final s = await FirebaseFirestore.instance.collection('uinfo').limit(5000).get().timeout(const Duration(seconds: 25));
       final m = <String, List<Map<String, dynamic>>>{};
       for (final d in s.docs) {
-        final v = d.data();
+        final v = {...d.data(), ...?priv[d.id]};
         final mail = (v['email'] ?? '').toString().trim().toLowerCase();
         m.putIfAbsent(mail.isEmpty ? '(no Gmail)' : mail, () => []).add(v);
       }
