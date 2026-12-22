@@ -639,18 +639,22 @@ async function banRoutes(req, env, url) {
     // luck: chance = 1 / x^a (a = 1 normal). The owner's change counts from a later round, so finished rounds never change.
     const lk = ((await env.KV.get("game:luck", { type: "json", cacheTtl: 60 })) || {})[b.g] || [];
     const aOf = (r) => { let a = 1; for (const e of lk) if (e.from <= r) a = e.a; return a; };
+    // wins: in how many of 100 rounds a sign wins at all (100 = always). The rest are 'no win' rounds (-1), shown in the app under "?".
+    const wOf = (r) => { let w = 100; for (const e of lk) if (e.from <= r) w = e.w ?? 100; return w; };
     const pick = async (r) => {
       const h = new DataView(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(b.g + ":" + r)));
+      if (h.getUint32(8) / 4294967296 * 100 >= wOf(r)) return -1;
       const W = X.map(x => Math.pow(x, -aOf(r))), sum = W.reduce((s, x) => s + x, 0);
       let u = (h.getUint32(0) * 2097152 + (h.getUint32(4) >>> 11)) / 9007199254740992 * sum;
       for (let i = 0; i < X.length; i++) { u -= W[i]; if (u < 0) return i; }
       return 0;
     };
     const now = Date.now(), cur = Math.floor(now / 45000), done = (r) => now >= r * 45000 + 30500;
+    if (+b.v !== 2 && lk.some(e => (e.w ?? 100) < 100)) return Response.json({ ok: false, error: "Please update the app to play" });
     const res = {};
     for (const q of (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 20)) { const r = Math.floor(+q); if (r > 0 && r <= cur && done(r)) res[r] = await pick(r); }
     const hist = await Promise.all([...Array(12)].map((_, i) => pick(cur - 1 - i)));
-    return Response.json({ ok: true, now: Date.now(), res, hist, luck: aOf(cur) });
+    return Response.json({ ok: true, now: Date.now(), res, hist, luck: aOf(cur), wins: wOf(cur) });
   }
   // optional phone number a person writes in Edit profile; only the owner (password) can read it: /ban/phones
   if (url.pathname === "/ban/myphone") {
@@ -945,16 +949,20 @@ async function banRoutes(req, env, url) {
   // owner: luck of a wheel game, one of three fixed settings, for every player alike
   if (url.pathname === "/ban/luck") {
     const all = (await env.KV.get("game:luck", { type: "json" })) || {};
-    const g = String(b.g || ""), a = +b.a;
+    const g = String(b.g || ""), G = ["bf", "lc", "sr", "gk", "lk"];
     if (g) {
-      if (!["bf", "lc", "sr", "gk", "lk"].includes(g) || ![1.05, 1, 0.96].includes(a)) return Response.json({ ok: false, error: "Not possible" });
+      const a = b.a === undefined ? null : +b.a, w = b.w === undefined ? null : Math.round(+b.w);
+      if ((g !== "all" && !G.includes(g)) || (a === null && w === null) || (a !== null && ![1.05, 1, 0.96].includes(a)) || (w !== null && !(w >= 10 && w <= 100))) return Response.json({ ok: false, error: "Not possible" });
       const from = Math.floor(Date.now() / 45000) + 4; // about 3 minutes later: by then every server knows it
-      all[g] = [...(all[g] || []).filter(e => e.from < from), { from, a }].slice(-60);
+      for (const k of g === "all" ? G : [g]) {
+        const l = all[k] || [], was = l[l.length - 1] || {};
+        all[k] = [...l.filter(e => e.from < from), { from, a: a ?? was.a ?? 1, w: w ?? was.w ?? 100 }].slice(-60);
+      }
       await env.KV.put("game:luck", JSON.stringify(all));
     }
-    const luck = {};
-    for (const k in all) luck[k] = all[k].length ? all[k][all[k].length - 1].a : 1;
-    return Response.json({ ok: true, luck });
+    const luck = {}, wins = {};
+    for (const k in all) { const e = all[k][all[k].length - 1] || {}; luck[k] = e.a ?? 1; wins[k] = e.w ?? 100; }
+    return Response.json({ ok: true, luck, wins });
   }
   if (url.pathname === "/ban/phones") {
     const out = {};
