@@ -12,7 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart' show Guard;
-import 'me.dart' show fmt, toast;
+import 'codeentry.dart' show codeEntryIcon;
+import 'flowfx.dart' show FlowFrame, WaveRing;
+import 'me.dart' show Item, fmt, kCars, kFrames, kWaves, toast;
 import 'ownerplus.dart' show AppCfg;
 import 'state.dart';
 import 'ui.dart' show Avatar;
@@ -132,7 +134,7 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
       builder: (c) => AlertDialog(
         title: const Text('Only for 18 and older'),
         content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. You win Beans: play again with them in the games. '
-            'Beans can not be changed into gold, gifts, diamonds or money.'),
+            'Beans also get you frames, rides and mic waves for some days. They can not be changed into gold, gifts, diamonds or money.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Leave')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('I am 18 or older')),
@@ -650,6 +652,9 @@ class _WheelSheetState extends State<WheelSheet> {
                     ),
                   ),
                 ),
+                _round(Icons.storefront_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BeansShopPage())).then((_) {
+                      if (mounted) setState(() {});
+                    })),
                 _round(Icons.question_mark_rounded, _rules),
                 Container(
                   width: 46,
@@ -700,6 +705,104 @@ class _WheelSheetState extends State<WheelSheet> {
           ),
           if (result != null && t >= _stop + 0.7) _resultBox(sz.height * 0.3),
         ]),
+      ),
+    );
+  }
+}
+
+/// Beans shop: frames, entry rides and mic waves for some days. Only for the person who won them - nothing here can
+/// be sent, sold or changed back.
+class BeansShopPage extends StatefulWidget {
+  const BeansShopPage({super.key});
+  @override
+  State<BeansShopPage> createState() => _BeansShopPageState();
+}
+
+class _BeansShopPageState extends State<BeansShopPage> {
+  Widget _pic(Item it, int kind, double s) {
+    if (kind == 0) return FlowFrame(pic: 'assets/${it.pic}.png', size: s);
+    if (kind == 2) return WaveRing(on: true, size: s * 0.6, wave: it.key, child: Avatar(Me.name, pic: Me.thumb, size: s * 0.6));
+    if (it.pic.startsWith('code_')) return codeEntryIcon(it.pic.substring(5), size: s);
+    return Image.asset('assets/${it.pic}.png', width: s, height: s, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.directions_car_filled_rounded, size: s * 0.6, color: Colors.white54));
+  }
+
+  void _get(Item it, int kind) => showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF1C1826),
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(height: 120, child: Center(child: _pic(it, kind, 110))),
+              Text(it.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+              const SizedBox(height: 12),
+              Row(children: [
+                for (final d in const [1, 3, 7])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(c);
+                          final cost = it.perDay * d;
+                          if (Me.beans < cost) {
+                            toast(context, 'Not enough Beans');
+                            return;
+                          }
+                          final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+                          final cur = Me.bag[it.key] ?? 0;
+                          setState(() {
+                            Me.beans -= cost;
+                            Me.bag[it.key] = (cur > now ? cur : now) + d * 86400;
+                          });
+                          Me.save();
+                          toast(context, '${it.name} for $d day${d == 1 ? '' : 's'} - put it on in Me > Bag');
+                        },
+                        child: Text('$d day${d == 1 ? '' : 's'}\n${fmt(it.perDay * d)}', textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    Widget shelf(List<Item> l, int kind) => GridView.builder(
+          padding: const EdgeInsets.all(12),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.75),
+          itemCount: l.length,
+          itemBuilder: (_, i) {
+            final it = l[i];
+            return InkWell(
+              onTap: () => _get(it, kind),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A2236), Color(0xFF16131D)]),
+                  border: Border.all(color: (Me.bag[it.key] ?? 0) > now ? const Color(0xFF26D7AE) : Colors.white12),
+                ),
+                child: Column(children: [
+                  Expanded(child: Center(child: FittedBox(child: _pic(it, kind, 84)))),
+                  Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                  Text('${fmt(it.perDay)} / day', style: const TextStyle(color: Color(0xFFFF9A5A), fontSize: 12, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            );
+          },
+        );
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Beans shop  -  ${fmt(Me.beans)}'),
+          bottom: const TabBar(tabs: [Tab(text: 'Frames'), Tab(text: 'Rides'), Tab(text: 'Mic waves')]),
+        ),
+        body: TabBarView(children: [shelf(kFrames, 0), shelf(kCars, 1), shelf(kWaves, 2)]),
       ),
     );
   }
