@@ -5,11 +5,13 @@ import 'dart:math';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show SetOptions;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
+import 'powers.dart' show PowerPicker;
 import 'state.dart';
 import 'ui.dart';
 import 'ownerhub.dart' show OwnerHubPage;
@@ -385,7 +387,16 @@ class _MyTeamPageState extends State<MyTeamPage> {
     }
     try {
       final r = await Guard.post('/ban/team', {..._who(), 'give': id, 'role': role});
-      note = r['ok'] == true ? 'ID $id is now $role (reaches their phone within 1 minute)' : (r['error'] ?? 'error').toString();
+      note = r['ok'] == true ? 'ID $id is now $role (reaches their phone in a few seconds)' : (r['error'] ?? 'error').toString();
+      // the badge shows to everyone at once, also when that person's app is closed
+      if (r['ok'] == true) {
+        for (final t in (r['team'] as List?) ?? const []) {
+          if (t is Map && '${t['id']}' == id) {
+            final all = '${t['role'] ?? ''}'.split(', ').where((e) => e.isNotEmpty).toList();
+            if (all.isNotEmpty) Cloud.db.collection('pub').doc(id).set({'roles': all}, SetOptions(merge: true)).catchError((_) {});
+          }
+        }
+      }
     } catch (e) {
       note = 'Server: $e';
     }
@@ -473,21 +484,6 @@ class _RolesPageState extends State<RolesPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _set(String role) async {
-    final id = idCtl.text.trim();
-    if (id.isEmpty) {
-      setState(() => note = 'Enter a user ID');
-      return;
-    }
-    try {
-      final r = await Guard.post('/ban/role', {'pass': Owner.pass, 'id': id, 'role': role});
-      note = r['ok'] == true ? 'ID $id is now ${role.isEmpty ? 'a normal user' : ((r['roles'] as List?) ?? [role]).join(', ')}' : (r['error'] ?? 'error').toString();
-    } catch (e) {
-      note = 'Server: $e';
-    }
-    await _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -506,11 +502,7 @@ class _RolesPageState extends State<RolesPage> {
           ),
         ),
         const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final r in kStaffRoles)
-            ActionChip(label: Text(r), onPressed: () => _set(r)),
-          ActionChip(label: const Text('Remove role'), onPressed: () => _set('')),
-        ]),
+        PowerPicker(idCtl: idCtl, pass: () => Owner.pass, onSaved: _load),
         const SizedBox(height: 10),
         Text(note, style: const TextStyle(color: kGold)),
         const SizedBox(height: 16),

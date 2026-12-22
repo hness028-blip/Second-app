@@ -6,8 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
-import 'owner.dart' show Owner, kStaffRoles;
+import 'owner.dart' show Owner;
 import 'ownerplus.dart';
+import 'powers.dart' show PowerPicker;
 import 'picguard.dart' show PicReportsPage;
 import 'chatcheck.dart' show ChatCheckPage;
 import 'state.dart';
@@ -174,7 +175,7 @@ abstract class _IdBoxState<T extends StatefulWidget> extends State<T> {
     if (!mounted) return;
     setState(() {
       busy = false;
-      note = r['ok'] == true ? '✅ $okText (2 minute ke andar us ke phone pe)' : '❌ ${r['error'] ?? 'Error'}';
+      note = r['ok'] == true ? '✅ $okText (us ke phone pe chand second mein, app khuli ho to)' : '❌ ${r['error'] ?? 'Error'}';
     });
   }
 
@@ -313,28 +314,7 @@ class _PowerBoxState extends _IdBoxState<_PowerBox> {
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
         ...head(),
-        const Text('Which power to give? (all powers below it turn on automatically)', style: TextStyle(color: kSub)),
-        const SizedBox(height: 10),
-        // every power in one place, in groups
-        for (final g in const [
-          ['TOP STAFF', 'Co-Owner', 'CEO', 'Super Admin', 'Admin', 'Supervisor', 'Super Manager', 'Manager', 'Moderator', 'CS', 'Official'],
-          ['SELLERS', 'Super Reseller', 'Reseller', 'VIP Reseller', 'Sub Reseller'],
-          ['BD / AGENCY', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent'],
-          ['HOSTS', 'Super Host', 'Host'],
-        ]) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(2, 12, 2, 6), child: Text(g[0], style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, letterSpacing: 1))),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final r in g.skip(1))
-              FilledButton.tonal(onPressed: () => run('/ban/role', {'role': r}, 'ID ${id.text.trim()} is now $r'), child: Text(r)),
-          ]),
-        ],
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => run('/ban/role', {'role': ''}, 'Power hata di'),
-          icon: const Icon(Icons.person_remove_rounded, color: Color(0xFFFF6B6B)),
-          label: const Text('Remove power'),
-        ),
-        foot(),
+        PowerPicker(idCtl: id, pass: () => pass),
       ]);
 }
 

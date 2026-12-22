@@ -4,6 +4,7 @@
 import 'cpreq.dart' show CpReq;
 import 'dart:async';
 import 'errlog.dart';
+import 'powers.dart' show PowerPicker;
 import 'dart:convert';
 import 'dart:io';
 
@@ -281,7 +282,7 @@ class _BansPageState extends State<BansPage> {
       return;
     }
     final r = await Guard.post('/ban/gold', {'pass': passCtl.text, 'id': id, 'gold': n});
-    setState(() => note = r['ok'] == true ? '$n gold sent to ID $id (arrives within 2 minutes)' : (r['error'] ?? 'error').toString());
+    setState(() => note = r['ok'] == true ? '$n gold sent to ID $id (arrives in a few seconds)' : (r['error'] ?? 'error').toString());
     if (r['ok'] == true) goldCtl.clear();
   }
 
@@ -326,7 +327,7 @@ class _BansPageState extends State<BansPage> {
   Future<void> _role(String id, String role) async {
     final r = await Guard.post('/ban/role', {'pass': passCtl.text, 'id': id, 'role': role});
     setState(() => note = r['ok'] == true
-        ? (role.isEmpty ? 'Power removed from $id' : 'ID $id is now $role (shows within 2 minutes)')
+        ? (role.isEmpty ? 'Power removed from $id' : 'ID $id is now $role (shows in a few seconds)')
         : (r['error'] ?? 'error').toString());
     await _loadStaff();
   }
@@ -340,7 +341,7 @@ class _BansPageState extends State<BansPage> {
   Future<void> _vip(String id, int vip, int svip) async {
     final r = await Guard.post('/ban/vip', {'pass': passCtl.text, 'id': id, 'vip': vip, 'svip': svip, 'days': 30});
     setState(() => note = r['ok'] == true
-        ? (vip + svip == 0 ? 'VIP removed from $id' : 'ID $id now has ${vip > 0 ? 'VIP$vip' : 'SVIP$svip'} for 30 days (shows within 2 minutes)')
+        ? (vip + svip == 0 ? 'VIP removed from $id' : 'ID $id now has ${vip > 0 ? 'VIP$vip' : 'SVIP$svip'} for 30 days (shows in a few seconds)')
         : (r['error'] ?? 'error').toString());
   }
 
@@ -390,11 +391,7 @@ class _BansPageState extends State<BansPage> {
           const Padding(
               padding: EdgeInsets.only(top: 6, bottom: 2),
               child: Text('Give power', style: TextStyle(color: kGold, fontWeight: FontWeight.w800))),
-          Wrap(spacing: 6, runSpacing: 4, children: [
-            for (final r in const ['Super Admin', 'Manager', 'Admin', 'Official', 'CS', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host'])
-              ActionChip(label: Text(r), onPressed: () => _role(id, r)),
-            ActionChip(label: const Text('Remove power'), onPressed: () => _role(id, '')),
-          ]),
+          PowerPicker(idCtl: idCtl, pass: () => passCtl.text, onSaved: _loadStaff),
           const Padding(
               padding: EdgeInsets.only(top: 6, bottom: 2),
               child: Text('VIP / SVIP', style: TextStyle(color: kGold, fontWeight: FontWeight.w800))),
