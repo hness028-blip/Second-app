@@ -1373,6 +1373,11 @@ class _WalletPageState extends State<WalletPage> {
     toast(context, '+${fmt(gold + extra)} gold${extra > 0 ? ' (bonus +${fmt(extra)})' : ''}');
   }
 
+  /// owner 21 Dec: diamonds give back only a part as gold (30%), else two people can send the same coins round for ever.
+  /// config 'exchPct' on the server can change it without a new build.
+  int get exchPct => ((AppCfg.c['exchPct'] as num?) ?? 30).toInt().clamp(1, 100);
+  int exchGold(int n) => n * exchPct ~/ 100;
+
   void exchange(int n) {
     if (Me.diamonds < n) {
       toast(context, 'Not enough diamonds');
@@ -1380,10 +1385,10 @@ class _WalletPageState extends State<WalletPage> {
     }
     setState(() {
       Me.diaUsed += n;
-      Me.gold += n;
+      Me.gold += exchGold(n);
     });
     Me.save();
-    toast(context, '+${fmt(n)} gold');
+    toast(context, '+${fmt(exchGold(n))} gold');
   }
 
   // premium wallet card: Second = black + molten gold, Mehfil = royal wine + champagne (own look)
@@ -1557,10 +1562,10 @@ class _WalletPageState extends State<WalletPage> {
           ] else ...[
             head('Diamond balance', fmt(Me.diamonds), 'assets/dia_big.png',
                 const [Color(0xFF6FA8FF), Color(0xFF2F5FD0)]),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14),
-              child: Text('Diamonds come from gifts people send you. Change them into gold:',
-                  style: TextStyle(color: kSub)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text('Diamonds come from gifts people send you. Change them into gold ($exchPct%):',
+                  style: const TextStyle(color: kSub)),
             ),
             for (final n in const [50, 100, 500, 1000, 10000, 50000])
               Container(
@@ -1574,7 +1579,7 @@ class _WalletPageState extends State<WalletPage> {
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: Me.diamonds >= n ? const Color(0xFF3D7BFF) : kCard2),
                     onPressed: () => exchange(n),
-                    child: Text('${fmt(n)} gold'),
+                    child: Text('${fmt(exchGold(n))} gold'),
                   ),
                 ]),
               ),

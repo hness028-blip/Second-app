@@ -36,7 +36,7 @@ class Guard {
   static const _orders = {'/ban/role', '/ban/vip', '/ban/gold', '/ban/set', '/ban/team', '/ban/rsend', '/ban/rvsend', '/ban/rgive'};
   static void _signal(String path, Map<String, dynamic> body) {
     if (!_orders.contains(path) || Cloud.user == null) return;
-    final to = (path == '/ban/team' ? body['give'] : (path == '/ban/rgive' ? body['sub'] : body['id']))?.toString() ?? '';
+    final to = (path == '/ban/team' ? body['give'] : (path == '/ban/rgive' ? body['sub'] : (body['to'] ?? body['id'])))?.toString() ?? '';
     if (to.isEmpty || to.contains('/')) return;
     Cloud.db.collection('ping').doc(to).set({'at': FieldValue.serverTimestamp()}).catchError((_) {});
   }
