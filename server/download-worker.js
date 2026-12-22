@@ -627,7 +627,7 @@ async function banRoutes(req, env, url) {
   // secret random key + the round number, by fixed chances (1/x shared out to 100%, shown in the app under "?").
   // It depends on nothing else - not on who plays or how much - and is told only after the 30 s to play are over.
   if (url.pathname === "/ban/wheel") {
-    const X = { bf: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], lc: [2, 5, 7, 12, 19, 31, 50, 69, 88, 157], sr: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], gk: [5, 5, 5, 5, 10, 15, 25, 45], lk: [2, 8, 2] }[String(b.g || "")];
+    const X = { bf: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], lc: [2, 5, 7, 12, 19, 31, 50, 69, 88, 157], sr: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], gk: [5, 5, 5, 5, 10, 15, 25, 45], lk: [2, 8, 2], dt: [2, 45, 2], s7: [2, 8, 2] }[String(b.g || "")];
     if (!X) return Response.json({ ok: false, error: "No such game" });
     let hex = await env.KV.get("game:wheelkey", { cacheTtl: 3600 });
     if (!hex) {
@@ -949,7 +949,7 @@ async function banRoutes(req, env, url) {
   // owner: luck of a wheel game, one of three fixed settings, for every player alike
   if (url.pathname === "/ban/luck") {
     const all = (await env.KV.get("game:luck", { type: "json" })) || {};
-    const g = String(b.g || ""), G = ["bf", "lc", "sr", "gk", "lk"];
+    const g = String(b.g || ""), G = ["bf", "lc", "sr", "gk", "lk", "dt", "s7"];
     if (g) {
       const a = b.a === undefined ? null : +b.a, w = b.w === undefined ? null : Math.round(+b.w);
       if ((g !== "all" && !G.includes(g)) || (a === null && w === null) || (a !== null && ![1.05, 1, 0.96].includes(a)) || (w !== null && !(w >= 10 && w <= 100))) return Response.json({ ok: false, error: "Not possible" });
