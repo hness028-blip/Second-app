@@ -3,7 +3,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
+import 'guard.dart' show Guard;
 import 'me.dart' show MyAvatar;
 import 'social.dart' show isOwnerName, picOptions, myCovers;
 import 'state.dart';
@@ -28,6 +30,8 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   late final name = TextEditingController(text: Me.name);
   late final bio = TextEditingController(text: Me.bio);
+  final phone = TextEditingController(); // optional; only the app team sees it
+  String _phoneWas = '';
   late String gender = Me.gender;
   late String country = Me.country;
   late String birthday = Me.birthday;
@@ -36,9 +40,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      _phoneWas = p.getString('myPhone_${Me.uid}') ?? '';
+      phone.text = _phoneWas;
+    });
+  }
+
+  @override
   void dispose() {
     name.dispose();
     bio.dispose();
+    phone.dispose();
     super.dispose();
   }
 
@@ -64,6 +79,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
     Me.birthday = birthday;
     Me.nameFont = font;
     await Me.save();
+    final no = phone.text.trim();
+    if (no != _phoneWas) {
+      try {
+        final r = await Guard.post('/ban/myphone', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId, 'phone': no});
+        if (r['ok'] == true) {
+          _phoneWas = no;
+          await (await SharedPreferences.getInstance()).setString('myPhone_${Me.uid}', no);
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Phone number not saved: ${r['error'] ?? 'error'}')));
+        }
+      } catch (_) {}
+    }
     await Cloud.saveProfile();
     if (!mounted) return;
     setState(() => saving = false);
@@ -198,6 +225,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ),
         _label('About me'),
         TextField(controller: bio, maxLength: 80, maxLines: 2, decoration: _dec('About me')),
+        _label('Phone number (optional - only the app team sees it)'),
+        TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 18, decoration: _dec('Phone number')),
         if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: const TextStyle(color: kPink))),
         const SizedBox(height: 14),
         FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving...' : 'Save')),

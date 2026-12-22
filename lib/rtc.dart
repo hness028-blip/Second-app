@@ -85,6 +85,14 @@ class Rtc {
   static bool inPhoneCall = false;
   static final phoneCall = ValueNotifier<bool>(false);
   static int _callHits = 0, _endHits = 0;
+  // owner 21 Dec: entering a room was silent until the mic was tapped on and off. While the voice connects (or the
+  // mic switches) the phone counts OUR OWN recorder as "someone is recording" and that was taken for a call, so the
+  // room was muted. What appears in the first seconds after our own switch is ours; a call that was already on
+  // before entering still counts as a call.
+  static int _own = 0;
+  static bool _preCall = false;
+  static DateTime _settle = DateTime(2000);
+  static void _ourSwitch() => _settle = DateTime.now().add(const Duration(seconds: 7));
 
   static void _watchCalls() {
     _callTimer ??= Timer.periodic(const Duration(milliseconds: 1500), (_) async {
@@ -98,9 +106,19 @@ class Rtc {
         final r = await _keep.invokeMethod('callState');
         final mode = (r is Map ? r['mode'] as int? : null) ?? 0;
         final rec = (r is Map ? r['rec'] as int? : null) ?? 0;
-        final mine = (micOpen || mixing) && !_released ? 1 : 0;
+        final mine = (micOpen || mixing || video) && !_released ? 1 : 0; // a video live holds the mic itself
+        final sim = mode == 1 || mode == 2;
+        if (rec <= mine) {
+          _own = 0;
+          _preCall = false;
+        } else if (!sim && !_preCall && !inPhoneCall && DateTime.now().isBefore(_settle)) {
+          if (rec > _own) _own = rec;
+          _callHits = 0;
+          if (mine == 0 && !video) await _e?.enableLocalAudio(false); // let our own recorder go: we only listen
+          return;
+        }
         // 1 ringing, 2 SIM call; another app recording = a WhatsApp / internet call
-        final call = mode == 1 || mode == 2 || rec > mine;
+        final call = sim || rec > (mine > _own ? mine : _own);
         if (call) {
           _endHits = 0;
           if (!inPhoneCall && ++_callHits >= 2) _callStarted();
@@ -284,10 +302,27 @@ class Rtc {
         return null;
       }
       await _btOk();
+      // is a call (phone, WhatsApp ...) on already, before our own voice starts?
+      if (_e == null) {
+        try {
+          final r = await _keep.invokeMethod('callState');
+          final m = (r is Map ? r['mode'] as int? : null) ?? 0;
+          _preCall = m == 1 || m == 2 || ((r is Map ? r['rec'] as int? : null) ?? 0) > 0;
+        } catch (_) {
+          _preCall = false;
+        }
+      } else {
+        _preCall = inPhoneCall;
+      }
+      _own = 0;
+      _callHits = _endHits = 0;
+      inPhoneCall = false; // looked at again from the start for this room
+      phoneCall.value = false;
       await leave(); // frees the old engine first
       final e = await _engine();
       final uid = myUid;
       final token = await _token(ch, uid);
+      _ourSwitch();
       await e.disableVideo();
       await e.enableAudio();
       // the phone's mic is held ONLY while I'm on a seat AND unmuted - a new seat starts muted, so
@@ -318,6 +353,8 @@ class Rtc {
           await e.muteLocalAudioStream(true);
         } catch (_) {}
       }
+      _ourSwitch();
+      if (!_preCall) await e.muteAllRemoteAudioStreams(false); // the room is heard right away
       keepAlive(true, mic: onSeat); // the room keeps playing in the background (mic gets muted when the app is left)
       return null;
     } catch (e) {
@@ -343,6 +380,7 @@ class Rtc {
   static Future<void> setSpeaker(bool onSeat, {bool muted = true}) async {
     final e = _e;
     if (e == null || channel == null) return;
+    _ourSwitch();
     if (onSeat) {
       // mute is set FIRST - the mic never sends anything by itself; only the person's own tap unmutes
       await e.muteLocalAudioStream(muted);
@@ -444,6 +482,7 @@ class Rtc {
   static Future<void> mute(bool m) async {
     final e = _e;
     if (e == null) return;
+    _ourSwitch();
     micOpen = !m;
     micMuted = m;
     if (mixing) {
@@ -480,6 +519,7 @@ class Rtc {
     final e = _e;
     mixing = on;
     if (e == null) return;
+    _ourSwitch();
     try {
       // owner 20 Dec: while music plays -> MUSIC mode everywhere (full sound, bass, stereo);
       // only talking, no music -> normal call mode (clear voice, echo cancel)
