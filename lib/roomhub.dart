@@ -75,6 +75,15 @@ Future<bool> payJoinFee(BuildContext context, String roomId, Map<String, dynamic
   final me = Cloud.user?.uid;
   // the app owner (ID 143) goes into every room: no lock, no fee, no blacklist
   if (Me.isOwner || d['ownerId'] == me) return true;
+  // looks kicked / blocked: this copy of the room can be an old one (the lists on Home load once), so ask the
+  // server before saying no - a kick that was removed must open the room right away
+  if (((d['black'] as List?) ?? const []).contains(me) || kickedUntil(d, me) != null) {
+    try {
+      final s = await Cloud.db.collection('rooms').doc(roomId).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+      if (s.data() != null) d = s.data()!;
+    } catch (_) {}
+    if (!context.mounted) return false;
+  }
   if (((d['black'] as List?) ?? const []).contains(me)) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are blocked from this room')));
     return false;
@@ -85,19 +94,7 @@ Future<bool> payJoinFee(BuildContext context, String roomId, Map<String, dynamic
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('You were kicked from this room (${kickText(ku)})')));
     return false;
   }
-  try {
-    final k = await Guard.post('/ban/rcheck', {'room': roomId, 'uid': me});
-    if (k['kicked'] == true) {
-      final until = (k['until'] is num) ? (k['until'] as num).toInt() : 0;
-      final when = until == 0
-          ? 'forever'
-          : 'until ${DateTime.fromMillisecondsSinceEpoch(until).toString().substring(0, 16)}';
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('You were kicked from this room ($when)')));
-      }
-      return false;
-    }
-  } catch (_) {}
+  // the room's own kick list (above) decides; the server's second copy kept people out after an unblock
   if (!context.mounted) return false;
   // the app owner's lock: only he can come in, nobody else (room owner and staff included)
   if (d['ownerLock'] == true && !Me.isOwner) {

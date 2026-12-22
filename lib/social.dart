@@ -476,6 +476,15 @@ final Map<String, Map<String, dynamic>> _pubCache = {};
 Timer? _pubTimer;
 String _pubLast = '';
 
+/// my public card goes up now (new powers) instead of waiting for the next minute
+Future<void> publishNow() async {
+  if (Cloud.user == null || Me.shownId.isEmpty) return;
+  try {
+    await Cloud.db.collection('pub').doc(Me.shownId).set(
+        {...Map<String, dynamic>.from(myPublic())..remove('ghost'), 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+  } catch (_) {}
+}
+
 void startPublishing() {
   _pubTimer?.cancel();
   Future<void> push() async {
@@ -1980,10 +1989,36 @@ Future<void> _giveRoleFromCard(BuildContext context, String id, String name) asy
     return;
   }
   if (!context.mounted) return;
-  Future<void> give(String role) async {
-    final r = await Guard.post('/ban/role', {'pass': pass, 'id': id, 'role': role});
+  // the powers this ID has now (server list), shown ticked; Save sends the whole list at once
+  final sel = <String>{};
+  try {
+    final r = await Guard.post('/ban/staff', {'pass': pass}).timeout(const Duration(seconds: 10));
+    if (r['ok'] != true) {
+      if (context.mounted) toast(context, 'Not opened: ${r['error'] ?? 'error'}');
+      return;
+    }
+    final now = ((r['staff'] as Map?) ?? const {})[id]?.toString() ?? '';
+    sel.addAll(now.split(', ').where((e) => e.isNotEmpty));
+  } catch (_) {
+    if (context.mounted) toast(context, 'Server not answering - try again');
+    return;
+  }
+  if (!context.mounted) return;
+  Future<void> save(List<String> roles) async {
+    Map<String, dynamic> r;
+    try {
+      r = await Guard.post('/ban/role', {'pass': pass, 'id': id, 'roles': roles});
+    } catch (_) {
+      r = {'error': 'no internet'};
+    }
+    if (r['ok'] == true) {
+      // the public card changes at once, also when that person's app is closed
+      try {
+        await Cloud.db.collection('pub').doc(id).set({'roles': roles}, SetOptions(merge: true));
+      } catch (_) {}
+    }
     if (context.mounted) {
-      toast(context, r['ok'] == true ? (role.isEmpty ? 'Badge removed from $name' : '$name is now $role') : 'Not done: ${r['error'] ?? 'error'}');
+      toast(context, r['ok'] == true ? (roles.isEmpty ? 'All powers removed from $name' : '$name is now ${roles.join(', ')}') : 'Not done: ${r['error'] ?? 'error'}');
     }
   }
   showModalBottomSheet(
@@ -1991,29 +2026,41 @@ Future<void> _giveRoleFromCard(BuildContext context, String id, String name) asy
     backgroundColor: kCard,
     isScrollControlled: true,
     builder: (c) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(padding: const EdgeInsets.all(12), child: Text('Badge / power for $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
-          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-            for (final r in kStaffRoles)
-              GestureDetector(
-                onTap: () {
-                  Navigator.pop(c);
-                  give(r);
-                },
-                child: roleTag(r),
+      child: StatefulBuilder(
+        builder: (c, set) => SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(padding: const EdgeInsets.all(12), child: Text('Powers for $name (tick as many as you want)', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+            Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
+              for (final r in kStaffRoles)
+                FilterChip(
+                  label: Text(r),
+                  selected: sel.contains(r),
+                  onSelected: (v) => set(() => v ? sel.add(r) : sel.remove(r)),
+                ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    save(sel.toList());
+                  },
+                  child: const Text('Save powers'),
+                ),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_remove_rounded, color: Color(0xFFFF6B6B)),
+              title: const Text('Remove all powers'),
+              onTap: () {
+                Navigator.pop(c);
+                save(const []);
+              },
+            ),
           ]),
-          const SizedBox(height: 10),
-          ListTile(
-            leading: const Icon(Icons.person_remove_rounded, color: Color(0xFFFF6B6B)),
-            title: const Text('Remove badge / power'),
-            onTap: () {
-              Navigator.pop(c);
-              give('');
-            },
-          ),
-        ]),
+        ),
       ),
     ),
   );

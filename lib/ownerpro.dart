@@ -510,7 +510,10 @@ class _BlockFinderPageState extends State<BlockFinderPage> {
     final ref = Cloud.db.collection(kVibe ? 'v_rooms' : 'rooms').doc(x.$1);
     try {
       if (x.$4 == 'black') await ref.update({'black': FieldValue.arrayRemove([uid]), 'blackAt.$uid': FieldValue.delete()});
-      if (x.$4 == 'kick') await ref.update({'kicks.$uid': FieldValue.delete(), 'kickNames.$uid': FieldValue.delete()});
+      if (x.$4 == 'kick') {
+        await ref.update({'kicks.$uid': FieldValue.delete(), 'kickNames.$uid': FieldValue.delete()});
+        await Guard.post('/ban/rkick', {'room': x.$1, 'uid': uid, 'remove': true}).catchError((_) => <String, dynamic>{});
+      }
       if (x.$4 == 'mute') await ref.update({'mutes.$uid': FieldValue.delete()});
       logMod('owner removed ${x.$4} in room ${x.$3}', {'name': name, 'sid': idCtl.text.trim()}, room: x.$3);
     } catch (_) {}

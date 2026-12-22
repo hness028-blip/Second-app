@@ -44,7 +44,7 @@ import 'snake.dart' show openSnake;
 import 'rocketbox.dart' show rocketLaunch;
 import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
-import 'roomplus.dart' show MiniRoom, MiniInfo;
+import 'roomplus.dart' show MiniRoom, MiniInfo, navKey;
 import 'svga.dart' show SvgaView, familyBadge;
 import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames, kCars, kWaves;
 import 'me.dart' as shop show kSeats;
@@ -300,6 +300,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   late final bool _restored = _inRooms.contains(widget.roomId) && _keptChat.containsKey(widget.roomId);
   late final DateTime _cameIn = _restored ? _keptChat[widget.roomId]!.$1 : DateTime.now();
   late final Set<String> _oldIds = _restored ? _keptChat[widget.roomId]!.$2 : <String>{};
+  static StreamSubscription? _miniWatch; // minimized: kicks and blocks still reach me
   static Timer? _miniHb; // heartbeat while the room is minimized
   String _chatTab = 'All'; // room chat shows All / Chat / Gifts
   final _hbSeen = <String, (int, DateTime)>{}; // seat heartbeat last seen changing (local clock) // messages that were already there when I came in
@@ -664,6 +665,36 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return null;
   }
 
+  /// Room data that keeps coming: when the connection to the server breaks, it starts again by itself
+  /// (before, it stopped for good: empty room, "?" picture, kicks that never arrived).
+  void _live<T>(Stream<T> Function() make, void Function(T) on) {
+    if (!mounted) return;
+    late final StreamSubscription<T> sub;
+    sub = make().listen(on, onError: (_) {
+      sub.cancel();
+      subs.remove(sub);
+      Future.delayed(const Duration(seconds: 4), () => _live(make, on));
+    });
+    subs.add(sub);
+  }
+
+  /// the room is still empty after some seconds: ask the server directly until it answers
+  void _roomRetry([int n = 0]) {
+    Future.delayed(const Duration(seconds: 5), () async {
+      if (!mounted || _left || info.isNotEmpty) return;
+      if (n == 0) toast(context, 'Room is loading - slow internet...');
+      try {
+        final s = await room.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+        if (mounted && info.isEmpty && s.data() != null) setState(() => info = s.data()!);
+      } catch (e) {
+        // say WHY the room stays empty (login refused / no answer), so it can be told apart from a kick
+        final why = e is FirebaseException ? e.code : (e is TimeoutException ? 'no answer from server' : 'connection');
+        if (mounted && info.isEmpty && n % 3 == 0) toast(context, 'Room not loaded: $why');
+      }
+      if (n < 20) _roomRetry(n + 1);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -696,11 +727,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }).catchError((_) {});
       }
     }).catchError((_) {});
-    subs.add(room.snapshots().listen((s) {
-      if (!mounted) return;
+    _live(() => room.snapshots(), (s) {
+      if (!mounted || _left) return;
       if (!s.exists) {
+        if (s.metadata.isFromCache) return; // no answer from the server yet - that is not a closed room
         toast(context, 'This room was closed');
-        Navigator.pop(context);
+        _exit();
         return;
       }
       // the app owner locked this room: everyone else has to leave
@@ -741,6 +773,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (!Me.isOwner && ((info['black'] as List?) ?? const []).contains(myUid)) {
         toast(context, 'You are blocked from this room');
         _exit();
+        return;
       }
       // kicked people can't come back in (any way: list, search, invite, link) until the time is over
       if (!Me.isOwner && kickedUntil(info, myUid) != null) {
@@ -748,7 +781,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         _exit();
         return;
       }
-    }));
+    });
+    _roomRetry();
     // tell everyone when my music starts / stops (my mic blinks for them while it plays)
     void musicMark() {
       final m = mySeat;
@@ -764,7 +798,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           {'target': (req['from'] ?? '').toString(), 'targetName': (req['fromName'] ?? '').toString(), 'cpType': (req['type'] ?? 'Couple').toString(), 'cpWith': Me.name});
     };
     _musicMarkOff = () => RoomMusic.tick.removeListener(musicMark);
-    subs.add(seatsCol.snapshots().listen((q) {
+    _live(() => seatsCol.snapshots(), (q) {
       if (!mounted) return;
       setState(() {
         for (var i = 0; i < kSeats; i++) {
@@ -868,9 +902,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           }
         }
       });
-    }));
+      _checkTakenOff();
+    });
     // the owner gets a long history (every message is kept on the server); others only need the newest
-    subs.add(msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots().listen(_onMsgs));
+    _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots(), _onMsgs);
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
     var gFirst = true;
@@ -947,6 +982,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _hereDocs = {for (final d in q.docs) d.id: d.data()};
       _rebuildMembers();
     }, onError: (_) {}));
+    _miniWatch?.cancel();
+    _miniWatch = null;
     _miniHb?.cancel(); // back in the room: the page's own heartbeat takes over
     _miniHb = null;
     var hbN = 0;
@@ -1006,7 +1043,26 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       (s == null ? seatRef : seatsCol.doc('$s'))?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
     });
+    // kicked / blocked / room closed while the room is only a bubble: out at once, voice off
+    final since = _cameIn, me = myUid;
+    _miniWatch?.cancel();
+    _miniWatch = Me.isOwner
+        ? null
+        : room.snapshots().listen((s) {
+            final d = s.data();
+            if (d == null || MiniRoom.roomId != id) return;
+            final ka = d['kickAll'];
+            final out = kickedUntil(d, me) != null || ((d['black'] as List?) ?? const []).contains(me) || d['ownerLock'] == true ||
+                (ka is Timestamp && ka.toDate().isAfter(since));
+            if (!out) return;
+            MiniRoom.close();
+            MiniRoom.roomId = '';
+            final c = navKey.currentContext;
+            if (c != null) toast(c, 'You were taken out of the room');
+          }, onError: (_) {});
     MiniRoom.onClose = () {
+      _miniWatch?.cancel();
+      _miniWatch = null;
       _miniHb?.cancel();
       _miniHb = null;
       _inRooms.remove(id);
@@ -1020,11 +1076,45 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Navigator.pop(context);
   }
 
+  bool _seatSeen = false; // the server showed me on a mic
+  /// a boss took me off the mic: my voice stops right away on this phone too
+  void _checkTakenOff() {
+    bool on() => seats.any((v) => v != null && v['uid'] == myUid);
+    if (on()) {
+      _seatSeen = true;
+      return;
+    }
+    if (!_seatSeen || _mySeatIdx == null) return;
+    // moving to another mic is empty for a moment: look again before switching off
+    Future.delayed(const Duration(milliseconds: 1500), () async {
+      if (!mounted || _left || on() || _mySeatIdx == null || !_seatSeen) return;
+      _seatSeen = false;
+      setState(() {
+        _mySeatIdx = null;
+        muted = true;
+      });
+      await Rtc.mute(true);
+      await Rtc.setSpeaker(false);
+      if (mounted) toast(context, 'You were taken off the mic');
+    });
+  }
+
+  bool _left = false;
   void _exit() {
+    if (_left) return; // kick arrives by two ways: leave only once
+    _left = true;
     minimizing = false;
     _removeMe();
     if (Me.shownId.isNotEmpty) Cloud.db.collection('pub').doc(Me.shownId).set({'room': ''}, SetOptions(merge: true)).catchError((_) {});
-    Navigator.pop(context);
+    // an open menu / card / gift panel is closed too (before, only that closed and the kicked person stayed inside)
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (route != null && route.isActive && _roomStack.isNotEmpty && _roomStack.last != widget.roomId) {
+      nav.removeRoute(route); // another room is open on top: only this old one goes
+      return;
+    }
+    if (route != null && route.isActive) nav.popUntil((r) => r == route || r.isFirst);
+    nav.pop();
   }
 
   /// take me off every seat in this room (also seats left over from an old session / other phone)
@@ -1673,11 +1763,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               title: Text((kn[e.key] ?? e.key).toString()),
               subtitle: Text(kickText((e.value as num).toInt()), style: const TextStyle(color: kSub, fontSize: 12)),
               trailing: TextButton(
-                onPressed: () {
+                onPressed: () async {
                   Navigator.pop(context);
-                  room.update({'kicks.${e.key}': FieldValue.delete(), 'kickNames.${e.key}': FieldValue.delete()}).catchError((_) {});
                   Guard.post('/ban/rkick', {'room': widget.roomId, 'uid': e.key, 'remove': true}).catchError((_) => <String, dynamic>{});
-                  toast(context, 'Kick removed');
+                  // say "removed" only when the server really saved it (it said so even when saving failed)
+                  String? bad;
+                  try {
+                    await room.update({'kicks.${e.key}': FieldValue.delete(), 'kickNames.${e.key}': FieldValue.delete()}).timeout(const Duration(seconds: 12));
+                  } catch (x) {
+                    bad = x is FirebaseException ? x.code : 'no answer from server';
+                  }
+                  if (mounted) toast(this.context, bad == null ? 'Kick removed' : 'Kick NOT removed: $bad');
                 },
                 child: const Text('Remove'),
               ),
@@ -2004,7 +2100,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final oldOne = !_restored && fat is Timestamp && fat.toDate().isBefore(_cameIn.subtract(const Duration(seconds: 5)));
         if (oldOne) _oldIds.add(d.id);
         if (!firstMsgs && !oldOne) {
-          fresh.add(d.data());
+          fresh.add({...d.data(), 'pic': _picOf(d.data())});
           final sm = d.data();
           // what someone on a mic writes shows in a small bubble over their mic for 8 seconds
           if (sm['type'] == 'text' && sm['uid'] != null && (sm['text'] ?? '').toString().isNotEmpty && (kMicChatBubble || sm['bub'] == true)) {
@@ -2334,6 +2430,23 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     );
   }
 
+  // Chat lines carry a SMALL picture (owner 21 Dec: rooms opened empty on slow internet - every line had the full
+  // moving DP inside, 60 lines = many MB before the room showed). The full DP comes from the seat / members list.
+  static String _miniOf = '', _mini = '';
+  static Future<String> _smallPic() async {
+    final t = Me.thumb;
+    if (t.length < 14000) return t;
+    if (_miniOf == t) return _mini;
+    try {
+      final m = await makeThumb(base64Decode(t), px: 72);
+      if (m.isEmpty || m.length >= t.length) return t;
+      _miniOf = t;
+      return _mini = m;
+    } catch (_) {
+      return t;
+    }
+  }
+
   Future<void> _say(String type, String text, [Map<String, dynamic> extra = const {}]) async {
     if (Cloud.user == null) return;
     // hidden owner: nothing at all goes out (no join, chat, gift, admin or kick messages)
@@ -2344,6 +2457,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     missionStep(type == 'text' ? 'chat' : type); // daily missions (join / gift / chat)
     final m = {
       ...myPublic(),
+      'pic': await _smallPic(),
       // owner's switch: his typed message also shows over his mic for 8 s
       if (type == 'text' && Me.isOwner && Me.opts['micBubble'] == true) 'bub': true,
       'type': type,
@@ -3025,7 +3139,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 }
                 room.collection('here').doc('${d['uid']}').delete().catchError((_) {});
                 // saved on the room itself too (the server list can be full for the day): kicks.<uid> = until (0 = forever)
-                room.update({'kicks.${d['uid']}': until, 'kickNames.${d['uid']}': (d['name'] ?? '').toString()}).catchError((_) {});
+                room.update({'kicks.${d['uid']}': until, 'kickNames.${d['uid']}': (d['name'] ?? '').toString()}).catchError((x) {
+                  if (mounted) toast(context, 'Kick NOT saved: ${x is FirebaseException ? x.code : 'server'}');
+                });
                 Guard.post('/ban/rkick', {'room': widget.roomId, 'uid': d['uid'], 'until': until, 'by': Me.name})
                     .catchError((_) => <String, dynamic>{});
                 logMod('kicked out (${o[0]})', d, room: widget.roomId);
@@ -3692,9 +3808,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// picture for a chat line: the one in the message, else mine (my own lines), else from that person's seat
   String _picOf(Map<String, dynamic> m) {
+    if (m['uid'] == myUid) return Me.thumb;
+    // the person's full (moving) DP when still in the room, else the small one in the line
+    final live = (_hereDocs[(m['uid'] ?? '').toString()]?['pic'] ?? '').toString();
+    if (live.isNotEmpty) return live;
     final p = (m['pic'] ?? '').toString();
     if (p.isNotEmpty) return p;
-    if (m['uid'] == myUid) return Me.thumb;
     for (final x in seats) {
       if (x != null && x['uid'] == m['uid'] && (x['pic'] ?? '').toString().isNotEmpty) return x['pic'].toString();
     }

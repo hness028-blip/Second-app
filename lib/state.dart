@@ -54,6 +54,7 @@ class Me {
   static Map<String, int> bag = {}; // item -> expiry time (sec) or count for cards
   static Map<String, String> cps = {}; // person -> cp type
   static String family = '';
+  static List<String> roles = []; // every power this ID has (role = the highest one)
   static String role = ''; // CS, Manager, Reseller, Agent, BD, Admin, Host (given by the owner)
   static int roomGifts = 0; // gifts received in my room this week
   static String roomWeek = '';
@@ -182,6 +183,7 @@ class Me {
       cover = d['cover'] ?? '';
       family = d['family'] ?? '';
       role = d['role'] ?? '';
+      roles = [for (final r in (d['roles'] as List?) ?? const []) r.toString()];
       roomGifts = d['roomGifts'] ?? 0;
       roomWeek = d['roomWeek'] ?? '';
       roomClaimed = List<int>.from((d['roomClaimed'] ?? []) as List);
@@ -282,6 +284,7 @@ class Me {
           'cover': cover,
           'family': family,
           'role': role,
+          'roles': roles,
           'roomGifts': roomGifts,
           'roomWeek': roomWeek,
           'roomClaimed': roomClaimed,
@@ -321,6 +324,7 @@ class Me {
     roomClaimed = [];
     bag = {};
     cps = {};
+    roles = [];
     badge = '';
     earnSeen = 0;
     demoWiped = true;

@@ -51,6 +51,10 @@ class Cloud {
           storageBucket: 'second-641ea.firebasestorage.app',
         ),
       );
+      // bigger store on the phone: rooms seen before show at once on opening (40 MB was too small with all the pictures)
+      try {
+        FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true, cacheSizeBytes: 200 * 1024 * 1024);
+      } catch (_) {}
       ready = true;
     } catch (e) {
       error = '$e';

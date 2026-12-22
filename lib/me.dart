@@ -418,6 +418,7 @@ const kRoleCol = {
 /// Tags shown with my name: the owner (ID 143) gets OWNER, CEO and Official.
 List<String> myRoles() {
   if (Me.isOwner) return Me.ownerTags.isEmpty ? ['OWNER', 'CEO', 'Official'] : List<String>.from(Me.ownerTags);
+  if (Me.roles.isNotEmpty) return List<String>.from(Me.roles);
   if (Me.role.isNotEmpty) return [Me.role];
   return [];
 }
@@ -784,7 +785,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
       [Icons.shopping_bag_outlined, 'Bag', const BagPage()],
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
-      [Icons.support_agent_rounded, 'BD center', kChain.containsKey(Me.role) ? const MyTeamPage() : const _BdCenterPage()],
+      [Icons.support_agent_rounded, 'BD center', myRoles().any(kChain.containsKey) ? const MyTeamPage() : const _BdCenterPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
       [Icons.account_balance_rounded, 'Salary account (weekly salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
@@ -2867,7 +2868,7 @@ Future<void> _cleanCache(BuildContext context) async {
 }
 
 void _applyHost(BuildContext context) {
-  if (Me.role == 'Host') {
+  if (myRoles().contains('Host')) {
     toast(context, 'You are already a host');
     return;
   }

@@ -31,7 +31,12 @@ const kFeatureLevel = {
 
 int myPower() {
   if (Me.isOwner) return 100;
-  return kRolePower[Me.role] ?? 0;
+  var best = kRolePower[Me.role] ?? 0;
+  for (final r in Me.roles) {
+    final p = kRolePower[r] ?? 0;
+    if (p > best) best = p;
+  }
+  return best;
 }
 
 /// true if my role (or any role above it) has this feature

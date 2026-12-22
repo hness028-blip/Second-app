@@ -289,7 +289,7 @@ Future<void> refreshMyRole() async {
     final r = await Owner.post('/role', {'id': Me.shownId, 'sec': await staffSec()});
     final role = (r['role'] ?? '').toString();
     // the shutup server (Owner Panel / team) is the real source; an empty answer here must not wipe it
-    if (role.isNotEmpty && role != Me.role) {
+    if (role.isNotEmpty && Me.role.isEmpty) {
       Me.role = role;
       await Me.save();
     }
@@ -394,9 +394,10 @@ class _MyTeamPageState extends State<MyTeamPage> {
 
   @override
   Widget build(BuildContext context) {
-    final can = kChain[Me.role] ?? const <String>[];
+    final mine = Me.roles.isNotEmpty ? Me.roles : [Me.role];
+    final can = <String>{for (final r in mine) ...(kChain[r] ?? const <String>[])}.toList();
     return Scaffold(
-      appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${Me.role})')),
+      appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${mine.join(', ')})')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can give: ${can.join(', ')}  (no limit)',
             style: const TextStyle(color: kSub)),
@@ -480,7 +481,7 @@ class _RolesPageState extends State<RolesPage> {
     }
     try {
       final r = await Guard.post('/ban/role', {'pass': Owner.pass, 'id': id, 'role': role});
-      note = r['ok'] == true ? 'ID $id is now ${role.isEmpty ? 'a normal user' : role}' : (r['error'] ?? 'error').toString();
+      note = r['ok'] == true ? 'ID $id is now ${role.isEmpty ? 'a normal user' : ((r['roles'] as List?) ?? [role]).join(', ')}' : (r['error'] ?? 'error').toString();
     } catch (e) {
       note = 'Server: $e';
     }

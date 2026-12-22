@@ -7,12 +7,13 @@ import 'errlog.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'roomplus.dart' show navKey;
 import 'rtc.dart';
-import 'social.dart' show loadBlocked, showUserCard;
+import 'social.dart' show loadBlocked, showUserCard, publishNow;
 import 'ownerplus.dart';
 import 'state.dart';
 import 'cloud.dart';
@@ -30,6 +31,54 @@ class Guard {
   static bool blocked = false;
   static Timer? _t;
 
+  /// Orders (power, VIP, gold, block) reach the other phone at once (owner 21 Dec): the server only answers
+  /// when a phone asks, so after an order went through, that ID gets a small live signal and asks right away.
+  static const _orders = {'/ban/role', '/ban/vip', '/ban/gold', '/ban/set', '/ban/team', '/ban/rsend', '/ban/rvsend', '/ban/rgive'};
+  static void _signal(String path, Map<String, dynamic> body) {
+    if (!_orders.contains(path) || Cloud.user == null) return;
+    final to = (path == '/ban/team' ? body['give'] : (path == '/ban/rgive' ? body['sub'] : body['id']))?.toString() ?? '';
+    if (to.isEmpty || to.contains('/')) return;
+    Cloud.db.collection('ping').doc(to).set({'at': FieldValue.serverTimestamp()}).catchError((_) {});
+  }
+
+  static StreamSubscription? _pingSub, _stopSub;
+  static String _pingFor = '';
+  static void _listenPing() {
+    if (Cloud.user == null || Me.shownId.isEmpty || _pingFor == Me.shownId) return;
+    _pingSub?.cancel();
+    _stopSub?.cancel();
+    _pingFor = Me.shownId;
+    var first = true;
+    _pingSub = Cloud.db.collection('ping').doc(_pingFor).snapshots().listen((s) {
+      if (first) {
+        first = false; // what was already there: the normal check brings it
+        return;
+      }
+      if (s.metadata.hasPendingWrites) return;
+      // the server's store can need up to a minute to show a change everywhere: ask now and twice more
+      for (final sec in const [2, 20, 65]) {
+        Future.delayed(Duration(seconds: sec), () {
+          _n = 0;
+          check();
+        });
+      }
+    }, onError: (_) {
+      _pingFor = ''; // the next check listens again
+    });
+    // stops, warnings, ID closed (Owner tools) are written straight to my own doc: act on them the moment they change
+    var firstStop = true;
+    _stopSub = Cloud.db.collection('restrict').doc(Cloud.user!.uid).snapshots().listen((s) {
+      if (firstStop) {
+        firstStop = false;
+        return;
+      }
+      _n = 0;
+      check();
+    }, onError: (_) {
+      _pingFor = '';
+    });
+  }
+
   static Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) async {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
     try {
@@ -41,6 +90,7 @@ class Guard {
       final txt = await res.transform(utf8.decoder).join();
       try {
         final j = jsonDecode(txt) as Map<String, dynamic>;
+        if (j['ok'] == true) _signal(path, body);
         // a server 'no' gets written to the problem log (Control > System check shows it)
         if (j['ok'] == false && j['error'] != null && path != '/ban/seen') ErrLog.add('server $path', j['error'].toString());
         return j;
@@ -64,6 +114,7 @@ class Guard {
   static int _n = 0;
   static bool _checking = false; // never two checks at once (sent gold must be counted only once)
   static Future<void> check() async {
+    _listenPing();
     CpReq.start(); // CP card requests reach me anywhere in the app
     if (_checking) return;
     _checking = true;
@@ -143,9 +194,12 @@ class Guard {
       // staff power the owner gave this ID (Owner Panel)
       if (r.containsKey('role') && !Me.isOwner) {
         final role = (r['role'] ?? '').toString();
-        if (role != Me.role) {
+        final all = r['roles'] is List ? [for (final x in r['roles'] as List) x.toString()] : <String>[if (role.isNotEmpty) role];
+        if (role != Me.role || all.join('|') != Me.roles.join('|')) {
           Me.role = role;
+          Me.roles = all;
           await Me.save();
+          unawaited(publishNow()); // everyone sees the new badges right away
         }
       }
       if (r['blocked'] == true && !blocked) {

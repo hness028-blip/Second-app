@@ -310,7 +310,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                           Padding(
                             padding: const EdgeInsets.all(30),
                             child: Text(
-                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here', 'Rooms of your family show here'][myTab] : 'No rooms here yet',
+                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here', 'Rooms of your family show here'][myTab] : (snap.data == null || (snap.data!.docs.isEmpty && snap.data!.metadata.isFromCache) ? 'Loading rooms...' : 'No rooms here yet'), // not arrived yet is not "no rooms"
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: _soft)),
                           ),
