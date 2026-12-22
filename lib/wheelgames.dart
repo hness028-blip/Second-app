@@ -668,7 +668,8 @@ class _WheelSheetState extends State<WheelSheet> {
       final left = pos.isEven;
       final my = mine[i] ?? 0, all = max(total[i] ?? 0, my);
       final hit = show && result == i;
-      final sz = d * (pos < 2 || pos > 7 ? 0.083 : 0.098);
+      // Bounty Football: the crests inside the boxes stand bigger, clear like a photo (owner); other games keep their size
+      final sz = d * (g.key == 'bf' ? (pos < 2 || pos > 7 ? 0.1 : 0.12) : (pos < 2 || pos > 7 ? 0.083 : 0.098));
       final shift = pos < 2 ? d * 0.014 : (pos > 7 ? -d * 0.014 : 0.0);
       Widget at(double from, Widget w, double width, double height) => Positioned(
             left: left ? null : from,
