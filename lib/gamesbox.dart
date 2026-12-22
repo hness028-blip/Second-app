@@ -10,6 +10,7 @@ import 'chess.dart' show openChess;
 import 'domino.dart' show openDomino;
 import 'gamekit.dart' show GameDocRef;
 import 'ludo.dart' show openLudo;
+import 'ownerplus.dart' show AppCfg;
 import 'snake.dart' show openSnake;
 import 'wheelgames.dart';
 
@@ -58,9 +59,8 @@ class _GamesTileState extends State<GamesTile> with SingleTickerProviderStateMix
 
 void openGamesBox(BuildContext context, GameDocRef room, {required bool roomOwner}) {
   final games = <(String, Widget, List<Color>, VoidCallback)>[
-    ('Bounty Football', WheelSign(kFootball.items[0], size: 58, shield: true), const [Color(0xFF3FBF63), Color(0xFF0E4A1D)], () => openWheel(context, kFootball)),
-    ('Luxury Car', WheelSign(kLuxuryCar.items[9], size: 58), const [Color(0xFFB06BFF), Color(0xFF3B1180)], () => openWheel(context, kLuxuryCar)),
-    ('Speed Racing', WheelSign(kSpeedRacing.items[5], size: 58), const [Color(0xFFFF7A9A), Color(0xFF7A1230)], () => openWheel(context, kSpeedRacing)),
+    for (final g in kWheelGames)
+      if (AppCfg.gameOn(wheelName(g))) (wheelName(g), WheelIcon(g, size: 62), g.icon, () => openWheel(context, g)),
     ('Ludo', Image.asset('assets/game_ludo.webp', width: 74, height: 74, fit: BoxFit.contain, gaplessPlayback: true), const [Color(0xFFFF6FB0), Color(0xFFB0145A)],
         () => openLudo(context, room, roomOwner: roomOwner)),
     ('Carrom', Image.asset('assets/game_carrom.webp', width: 74, height: 74, fit: BoxFit.contain, gaplessPlayback: true), const [Color(0xFFFFD45E), Color(0xFFB0700A)],
@@ -76,10 +76,11 @@ void openGamesBox(BuildContext context, GameDocRef room, {required bool roomOwne
   ];
   showModalBottomSheet(
     context: context,
+    isScrollControlled: true,
     backgroundColor: const Color(0xF0151425),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (c) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Games', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFFFFC65C))),

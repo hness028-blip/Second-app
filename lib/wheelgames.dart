@@ -20,11 +20,11 @@ import 'state.dart';
 import 'ui.dart' show Avatar;
 
 class WheelItem {
-  final String name, art; // art = a 3D picture in assets/f3d (empty = the drawn sign)
+  final String name, art, base; // art = 3D picture (assets/f3d, or wg_...); base = our own badge behind it
   final IconData icon;
   final Color a, b;
   final int x;
-  const WheelItem(this.name, this.x, this.icon, this.a, this.b, [this.art = '']);
+  const WheelItem(this.name, this.x, this.icon, this.a, this.b, [this.art = '', this.base = '']);
 }
 
 class WheelGame {
@@ -34,23 +34,26 @@ class WheelGame {
   final List<Color> bg;
   final Color rim, board, ringCol;
   final bool shield;
-  const WheelGame(this.key, this.title, this.no, this.items, this.ring, this.bg, this.rim, this.board, this.ringCol, this.shield);
+  final String kind, scene; // which board it has, and the picture behind it
+  final List<Color> icon;
+  const WheelGame(this.key, this.title, this.no, this.items, this.ring, this.bg, this.rim, this.board, this.ringCol, this.shield,
+      {this.kind = 'football', this.scene = 'wg_stadium', this.icon = const [Color(0xFF3FBF63), Color(0xFF0E3A8C)]});
 }
 
 const _ringA = [9, 1, 2, 0, 6, 5, 4, 3, 8, 0, 5, 3, 7, 4, 2, 1];
 
 // order of the items = order on the board (left, right, next line ...)
 const kFootball = WheelGame('bf', 'BOUNTY FOOTBALL', 'football', [
-  WheelItem('Lions', 2, Icons.sports_soccer_rounded, Color(0xFF5AA9FF), Color(0xFF143B8F), 'lion'),
-  WheelItem('Tigers', 5, Icons.sports_soccer_rounded, Color(0xFFFF7A6B), Color(0xFF9B1420), 'tiger_face'),
-  WheelItem('Dragons', 8, Icons.sports_soccer_rounded, Color(0xFFFFD24A), Color(0xFFB02A00), 'dragon'),
-  WheelItem('Bears', 18, Icons.sports_soccer_rounded, Color(0xFFB9C7DA), Color(0xFF33445F), 'bear'),
-  WheelItem('Dolphins', 20, Icons.sports_soccer_rounded, Color(0xFF6FF0E0), Color(0xFF00647A), 'dolphin'),
-  WheelItem('Peacocks', 30, Icons.sports_soccer_rounded, Color(0xFF7CF08A), Color(0xFF0C6B35), 'peacock'),
-  WheelItem('Unicorns', 50, Icons.sports_soccer_rounded, Color(0xFFFFB3EC), Color(0xFF8A1F8F), 'unicorn'),
-  WheelItem('Pandas', 66, Icons.sports_soccer_rounded, Color(0xFFFFFFFF), Color(0xFF4A4A55), 'panda'),
-  WheelItem('Swans', 88, Icons.sports_soccer_rounded, Color(0xFFCDB8FF), Color(0xFF4A22A8), 'swan'),
-  WheelItem('Whales', 100, Icons.sports_soccer_rounded, Color(0xFFFFE79A), Color(0xFFB8860B), 'spouting_whale'),
+  WheelItem('Lions', 2, Icons.sports_soccer_rounded, Color(0xFF5AA9FF), Color(0xFF143B8F), 'lion', 'wg_club0'),
+  WheelItem('Tigers', 5, Icons.sports_soccer_rounded, Color(0xFFFF7A6B), Color(0xFF9B1420), 'tiger_face', 'wg_club1'),
+  WheelItem('Dragons', 8, Icons.sports_soccer_rounded, Color(0xFFFFD24A), Color(0xFFB02A00), 'dragon', 'wg_club2'),
+  WheelItem('Bears', 18, Icons.sports_soccer_rounded, Color(0xFFB9C7DA), Color(0xFF33445F), 'bear', 'wg_club3'),
+  WheelItem('Dolphins', 20, Icons.sports_soccer_rounded, Color(0xFF6FF0E0), Color(0xFF00647A), 'dolphin', 'wg_club4'),
+  WheelItem('Peacocks', 30, Icons.sports_soccer_rounded, Color(0xFF7CF08A), Color(0xFF0C6B35), 'peacock', 'wg_club5'),
+  WheelItem('Unicorns', 50, Icons.sports_soccer_rounded, Color(0xFFFFB3EC), Color(0xFF8A1F8F), 'unicorn', 'wg_club6'),
+  WheelItem('Pandas', 66, Icons.sports_soccer_rounded, Color(0xFFFFFFFF), Color(0xFF4A4A55), 'panda', 'wg_club7'),
+  WheelItem('Swans', 88, Icons.sports_soccer_rounded, Color(0xFFCDB8FF), Color(0xFF4A22A8), 'swan', 'wg_club8'),
+  WheelItem('Whales', 100, Icons.sports_soccer_rounded, Color(0xFFFFE79A), Color(0xFFB8860B), 'spouting_whale', 'wg_club9'),
 ], _ringA, [Color(0xFF0B3A8C), Color(0xFF1E7A34), Color(0xFF0E4A1D)], Color(0xFFFFB52E), Color(0xFF3F9A52), Color(0xFF0F3F1C), true);
 
 const _cars = [
@@ -66,12 +69,37 @@ const _cars = [
   ['Emperor', Icons.diamond_rounded, Color(0xFFFFF0B0), Color(0xFFD00036)],
 ];
 List<WheelItem> _carItems(List<int> x) =>
-    [for (var i = 0; i < 10; i++) WheelItem(_cars[i][0] as String, x[i], _cars[i][1] as IconData, _cars[i][2] as Color, _cars[i][3] as Color)];
+    [for (var i = 0; i < 10; i++) WheelItem(_cars[i][0] as String, x[i], _cars[i][1] as IconData, _cars[i][2] as Color, _cars[i][3] as Color, '', 'wg_car$i')];
 
 final kLuxuryCar = WheelGame('lc', 'LUXURY CAR', 'car', _carItems(const [2, 5, 7, 12, 19, 31, 50, 69, 88, 157]), _ringA,
-    const [Color(0xFF2A0F5E), Color(0xFF5B1FB0), Color(0xFF1B0A44)], const Color(0xFFE6D6FF), const Color(0xFF9A3BEA), const Color(0xFF3B1180), false);
+    const [Color(0xFF2A0F5E), Color(0xFF5B1FB0), Color(0xFF1B0A44)], const Color(0xFFE6D6FF), const Color(0xFFB45CF0), const Color(0xFF5A1FA0), false,
+    kind: 'cars', scene: 'wg_hall', icon: const [Color(0xFFFFB02E), Color(0xFF7A1AE0)]);
 final kSpeedRacing = WheelGame('sr', 'SPEED RACING', 'race', _carItems(const [2, 5, 8, 18, 20, 30, 50, 66, 88, 100]), _ringA,
-    const [Color(0xFF1A1038), Color(0xFF3A1B5E), Color(0xFF120A2A)], const Color(0xFF5FA8FF), const Color(0xFFC9486A), const Color(0xFF7A1230), false);
+    const [Color(0xFF1A1038), Color(0xFF3A1B5E), Color(0xFF120A2A)], const Color(0xFF5FA8FF), const Color(0xFFCB4A66), const Color(0xFF9A1C3C), false,
+    kind: 'cars', scene: 'wg_hall', icon: const [Color(0xFFFF6B8A), Color(0xFF3A1B9E)]);
+
+// eight foods on a big wheel (top first, then clockwise)
+const kGreedy = WheelGame('gk', 'GREEDY KING', 'food', [
+  WheelItem('Tomato', 5, Icons.eco_rounded, Color(0xFFFF6B5A), Color(0xFFB01414), 'tomato'),
+  WheelItem('Broccoli', 5, Icons.eco_rounded, Color(0xFF7FE57A), Color(0xFF0B6B32), 'broccoli'),
+  WheelItem('Corn', 5, Icons.eco_rounded, Color(0xFFFFE76B), Color(0xFFB08400), 'ear_of_corn'),
+  WheelItem('Carrot', 5, Icons.eco_rounded, Color(0xFFFFB05A), Color(0xFFC25400), 'carrot'),
+  WheelItem('Hot dog', 10, Icons.lunch_dining_rounded, Color(0xFFFFC36B), Color(0xFFB53A00), 'hot_dog'),
+  WheelItem('Chicken', 15, Icons.lunch_dining_rounded, Color(0xFFFFC36B), Color(0xFF8A4A10), 'poultry_leg'),
+  WheelItem('Ham', 25, Icons.lunch_dining_rounded, Color(0xFFFFB0A0), Color(0xFF9A3A2A), 'meat_on_bone'),
+  WheelItem('Steak', 45, Icons.lunch_dining_rounded, Color(0xFFFF9AA0), Color(0xFFA01830), 'cut_of_meat'),
+], [4, 5, 6, 7, 0, 2, 1, 3], [Color(0xFFFFE552), Color(0xFFC00B2D)], Color(0xFF3F63D8), Color(0xFFFF3A55), Color(0xFFB01038), false,
+    kind: 'greedy', scene: 'wg_sky', icon: [Color(0xFFFFE552), Color(0xFFFF6B1A)]);
+
+// a turning wheel with nine places: 4 x watermelon, 4 x grapes, one 77
+const kLucky77 = WheelGame('lk', 'LUCKY 77', '77', [
+  WheelItem('Watermelon', 2, Icons.eco_rounded, Color(0xFFFF6B7A), Color(0xFF0B6B32), 'watermelon'),
+  WheelItem('Lucky 77', 8, Icons.star_rounded, Color(0xFFFF6BF0), Color(0xFF8A1FE0), 'wg_77'),
+  WheelItem('Grapes', 2, Icons.eco_rounded, Color(0xFFC7A6FF), Color(0xFF4B1FA8), 'grapes'),
+], [0, 2, 0, 2, 1, 0, 2, 0, 2], [Color(0xFF3A1470), Color(0xFF0B0A5A)], Color(0xFFFFC94A), Color(0xFF7A1290), Color(0xFF4A1080), false,
+    kind: 'lucky', scene: 'wg_hall', icon: [Color(0xFF7A2BE8), Color(0xFF1A0A5E)]);
+
+final kWheelGames = [kFootball, kLuxuryCar, kGreedy, kSpeedRacing, kLucky77];
 
 /// today's winnings in the wheel games: four chests give extra Beans (500 / 50K / 1M / 10M won in a day)
 const _steps = [500, 50000, 1000000, 10000000];
@@ -103,8 +131,9 @@ class _Day {
   }
 }
 
-/// true chance of an item: 1/x shared out to 100% - the same rule the server uses
-double wheelChance(WheelGame g, int i) => (1 / g.items[i].x) / g.items.fold<double>(0, (s, e) => s + 1 / e.x);
+/// true chance of an item, the same rule the server uses: 1 / x^luck shared out to 100%. luck 1 = normal; the owner can set
+/// it a little up (small wins more often) or down (big wins more often) for everyone - the "?" page always shows it.
+double wheelChance(WheelGame g, int i, [double luck = 1]) => pow(g.items[i].x, -luck) / g.items.fold<double>(0, (s, e) => s + pow(e.x, -luck));
 
 /// coins played in rounds whose result is not paid yet (kept on the phone: closing the app never loses a win)
 class _Pend {
@@ -145,7 +174,7 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
     await p.setBool('wheelOk', true);
   }
   if (!context.mounted) return;
-  showModalBottomSheet(
+  await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     enableDrag: false,
@@ -154,7 +183,8 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
   );
 }
 
-String _nameOf(WheelGame g) => const {'bf': 'Bounty Football', 'lc': 'Luxury Car', 'sr': 'Speed Racing'}[g.key] ?? g.title;
+String _nameOf(WheelGame g) => const {'bf': 'Bounty Football', 'lc': 'Luxury Car', 'sr': 'Speed Racing', 'gk': 'Greedy King', 'lk': 'Lucky 77'}[g.key] ?? g.title;
+String wheelName(WheelGame g) => _nameOf(g);
 
 /// the round (or shield) sign of a team / car
 class WheelSign extends StatelessWidget {
@@ -164,25 +194,18 @@ class WheelSign extends StatelessWidget {
   const WheelSign(this.it, {super.key, required this.size, this.shield = false});
   @override
   Widget build(BuildContext context) {
-    final inner = it.art.isEmpty
-        ? Icon(it.icon, size: size * 0.58, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 3, offset: Offset(0, 1))])
-        : Image.asset('assets/f3d/${it.art}.png', width: size * 0.66, height: size * 0.66, fit: BoxFit.contain, gaplessPlayback: true,
-            errorBuilder: (_, __, ___) => Icon(it.icon, size: size * 0.58, color: Colors.white));
+    final art = it.art.isEmpty
+        ? null
+        : Image.asset(it.art.startsWith('wg_') ? 'assets/${it.art}.webp' : 'assets/f3d/${it.art}.png',
+            width: it.base.isEmpty ? size : size * 0.56, height: it.base.isEmpty ? size : size * 0.56, fit: BoxFit.contain, gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => Icon(it.icon, size: size * 0.5, color: it.base.isEmpty ? it.b : Colors.white));
     return SizedBox(
       width: size,
       height: size,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: shield
-              ? BorderRadius.only(
-                  topLeft: Radius.circular(size * 0.2), topRight: Radius.circular(size * 0.2), bottomLeft: Radius.circular(size * 0.5), bottomRight: Radius.circular(size * 0.5))
-              : BorderRadius.circular(size),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [it.a, it.b]),
-          border: Border.all(color: const Color(0xFFFFE9B0), width: max(1.0, size * 0.045)),
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 2))],
-        ),
-        child: Center(child: inner),
-      ),
+      child: Stack(alignment: Alignment.center, children: [
+        if (it.base.isNotEmpty) Image.asset('assets/${it.base}.webp', width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true),
+        if (art != null) Transform.translate(offset: Offset(0, it.base.isEmpty ? 0 : -size * 0.13), child: art),
+      ]),
     );
   }
 }
@@ -195,9 +218,10 @@ class WheelSheet extends StatefulWidget {
 }
 
 const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0; // seconds: play 0-30, lights 31-38, result 38-45
-const _chips = [20, 100, 500, 1000, 5000];
+// the owner chooses in Games control: small or big chips, and the most one person can play in a round
+List<int> get _chips => AppCfg.c['wheelBig'] == true ? const [500, 1000, 5000, 50000, 100000] : const [20, 100, 500, 1000, 5000];
 const _chipCol = [Color(0xFF23A84A), Color(0xFF2476E0), Color(0xFF9333D6), Color(0xFFC98A12), Color(0xFFD42A2A)];
-const _maxRound = 100000;
+int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt().clamp(100, 100000);
 
 class _WheelSheetState extends State<WheelSheet> {
   WheelGame get g => widget.g;
@@ -213,7 +237,8 @@ class _WheelSheetState extends State<WheelSheet> {
   Map<int, int> mine = {}, last = {}, _send = {};
   Map<int, int> total = {};
   List<Map<String, dynamic>> winners = [];
-  int chip = 0, won = 0;
+  int chip = 0, won = 0, _n = 0;
+  double luck = 1;
   bool beans = false, paid = false;
   String err = '';
   final rnd = Random();
@@ -224,7 +249,7 @@ class _WheelSheetState extends State<WheelSheet> {
     beans = Me.beans >= _chips.first && !Me.isOwner;
     _Pend.load().then((_) => _ask());
     _Day.load();
-    _t = Timer.periodic(const Duration(milliseconds: 90), (_) => _tick());
+    _t = Timer.periodic(const Duration(milliseconds: 33), (_) => _tick());
     _flushT = Timer.periodic(const Duration(seconds: 3), (_) => _flush());
   }
 
@@ -252,6 +277,7 @@ class _WheelSheetState extends State<WheelSheet> {
       if (x['ok'] != true) throw x['error'] ?? 'Error';
       _off = (x['now'] as num).toInt() - (a + z) ~/ 2;
       final res = (x['res'] as Map?) ?? const {};
+      luck = ((x['luck'] as num?) ?? 1).toDouble();
       hist = [for (final h in (x['hist'] as List?) ?? const []) (h as num).toInt()];
       if (res['$round'] is num) result = (res['$round'] as num).toInt();
       _pay(res);
@@ -285,6 +311,12 @@ class _WheelSheetState extends State<WheelSheet> {
       Me.beans += got;
       _Day.add(got);
       Me.save();
+      if (!Me.isOwner && Cloud.user != null) {
+        wheelDayDoc(g.key).set({
+          'w': FieldValue.increment(got),
+          'u': {Cloud.user!.uid: {'n': Me.name, 'sid': Me.shownId, 'x': FieldValue.increment(got)}}
+        }, SetOptions(merge: true)).catchError((_) {});
+      }
     }
     if (won > 0 && Cloud.user != null && !Me.hidden) {
       _doc(round).set({
@@ -295,6 +327,8 @@ class _WheelSheetState extends State<WheelSheet> {
 
   void _tick() {
     if (!mounted) return;
+    // smooth only while the lights / wheel run; otherwise ten times a second is enough
+    if (++_n % 3 != 0 && (result == null || t < _open - 0.2 || t > _stop + 0.2)) return;
     if (_off == null) {
       _ask();
       return;
@@ -305,6 +339,7 @@ class _WheelSheetState extends State<WheelSheet> {
     if (r != round) {
       _flush();
       if (mine.isNotEmpty) last = Map.of(mine);
+      if (result != null && r == round + 1) hist = [result!, ...hist.take(11)];
       round = r;
       result = null;
       won = 0;
@@ -332,24 +367,24 @@ class _WheelSheetState extends State<WheelSheet> {
 
   bool get canPlay => _off != null && t < _play;
 
-  void _bet(int i, int n) {
+  bool _bet(int i, int n) {
     if (!canPlay) {
       toast(context, 'Wait for the next round');
-      return;
+      return false;
     }
     if (mine.values.fold<int>(0, (a, b) => a + b) + n > _maxRound) {
       toast(context, 'Most ${fmt(_maxRound)} in one round');
-      return;
+      return false;
     }
     if (beans) {
       if (Me.beans < n) {
         toast(context, 'Not enough beans - tap the balance to play with gold');
-        return;
+        return false;
       }
       Me.beans -= n;
     } else if (!Me.spend(n)) {
       toast(context, 'Not enough gold');
-      return;
+      return false;
     }
     mine[i] = (mine[i] ?? 0) + n;
     _send[i] = (_send[i] ?? 0) + n;
@@ -363,6 +398,7 @@ class _WheelSheetState extends State<WheelSheet> {
     _Pend.save();
     Me.save();
     setState(() {});
+    return true;
   }
 
   void _flush() {
@@ -372,6 +408,9 @@ class _WheelSheetState extends State<WheelSheet> {
     _doc(round).set({
       'b': {for (final e in s.entries) '${e.key}': FieldValue.increment(e.value)}
     }, SetOptions(merge: true)).catchError((_) {});
+    if (!Me.isOwner) {
+      wheelDayDoc(g.key).set({'p': FieldValue.increment(s.values.fold<int>(0, (a, b) => a + b))}, SetOptions(merge: true)).catchError((_) {});
+    }
   }
 
   void _repeat() {
@@ -386,28 +425,37 @@ class _WheelSheetState extends State<WheelSheet> {
       return;
     }
     for (final e in last.entries) {
-      _bet(e.key, e.value);
+      if (!_bet(e.key, e.value)) break;
     }
   }
 
-  /// where the running light is on the ring (null = off)
-  int? get _light {
-    if (result == null || t < _open) return null;
-    final n = g.ring.length;
-    final end = g.ring.indexOf(result!);
-    if (t >= _stop) return end;
-    final f = Curves.easeOutCubic.transform(((t - _open) / (_stop - _open)).clamp(0.0, 1.0));
-    return ((n * 5 + end) * f).floor() % n;
+  /// the place on the ring where the light stops (a sign that stands there more than once takes turns)
+  int _endOf(int item, int r) {
+    final l = [for (var k = 0; k < g.ring.length; k++) if (g.ring[k] == item) k];
+    return l[max(0, r) % l.length];
   }
 
-  void _rules() => showDialog(
+  /// how far the light / wheel has run, in places (null = not running)
+  double? get _spin {
+    if (result == null || t < _open) return null;
+    final n = g.ring.length;
+    final end = _endOf(result!, round);
+    if (t >= _stop) return end.toDouble();
+    return (n * 5 + end) * Curves.easeOutCubic.transform(((t - _open) / (_stop - _open)).clamp(0.0, 1.0));
+  }
+
+  int? get _light => _spin == null ? null : _spin!.floor() % g.ring.length;
+
+  void _rules() {
+    final back = [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, luck) * g.items[i].x];
+    showDialog(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(_nameOf(g)),
           content: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               const Text('Put chips on one or more signs in 30 seconds. The light stops on one sign: chips on it pay its X times in Beans, all other chips are lost.\n\n'
-                  'The server picks the result by these fixed chances. They are the same for everyone and nobody changes them:'),
+                  'The server picks the result by these chances. They are the same for everyone and do not depend on who plays or how much:'),
               const SizedBox(height: 8),
               for (var i = 0; i < g.items.length; i++)
                 Padding(
@@ -416,125 +464,226 @@ class _WheelSheetState extends State<WheelSheet> {
                     WheelSign(g.items[i], size: 24, shield: g.shield),
                     const SizedBox(width: 8),
                     Expanded(child: Text('${g.items[i].name}  x${g.items[i].x}')),
-                    Text('${(wheelChance(g, i) * 100).toStringAsFixed(1)}%'),
+                    Text('${(wheelChance(g, i, luck) * 100).toStringAsFixed(1)}%'),
                   ]),
                 ),
               const SizedBox(height: 8),
-              Text('Over a long time about ${(100 * wheelChance(g, 0) * g.items[0].x).toStringAsFixed(0)} of every 100 played come back as Beans.\n\n'
+              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played come back as Beans, by the sign you choose.\n\n'
                   'Beans stay in the games: no gold, gifts, diamonds or money. Only for 18 and older. Play for fun and stop when it is not fun.'),
             ]),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
         ),
       );
+  }
 
-  Widget _round(IconData i, VoidCallback f) => GestureDetector(
+  // ------------------------------------------------------------ pieces every game uses
+  String _k(int n) => n >= 1000 ? '${n ~/ 1000}K' : '$n';
+  int get _roundNo => round < 0 ? 0 : round % 1920 + 1; // of this day (a new round every 45 s)
+  bool get _known => _off != null;
+
+  Widget _rb(IconData i, VoidCallback f, List<Color> c, {double s = 36, bool square = false}) => GestureDetector(
         onTap: f,
         child: Container(
-          width: 34,
-          height: 34,
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          decoration: BoxDecoration(shape: BoxShape.circle, color: g.board, border: Border.all(color: Colors.white70)),
-          child: Icon(i, size: 19, color: Colors.white),
+          width: s,
+          height: s,
+          margin: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(square ? s * 0.26 : s),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: c),
+            border: Border.all(color: square ? const Color(0xFF3A3205) : Colors.white, width: square ? 2 : 1.6),
+            boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 2))],
+          ),
+          child: Icon(i, size: s * 0.58, color: square ? const Color(0xFF3A3205) : Colors.white),
         ),
       );
 
-  /// Win bar: four chests on a line, a full one can be opened
-  Widget _chests() => Row(children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: Colors.black45, border: Border.all(color: g.rim)),
-          child: Column(children: [
-            const Text('Won today', style: TextStyle(color: Colors.white70, fontSize: 9.5)),
-            Text(fmt(_Day.won), style: const TextStyle(color: Color(0xFFFFE27A), fontWeight: FontWeight.w900, fontSize: 13)),
-          ]),
-        ),
-        for (var i = 0; i < _steps.length; i++) ...[
-          Expanded(
-              child: Container(
-                  height: 4,
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: _Day.won >= _steps[i] ? const Color(0xFFFFD34A) : Colors.white24))),
-          GestureDetector(
-            onTap: () {
-              if (_Day.got.contains(i)) return;
-              if (_Day.won < _steps[i]) {
-                toast(context, 'Win ${fmt(_steps[i])} in one day: this chest gives ${fmt(_gift[i])} Beans');
-                return;
-              }
-              setState(() {
-                _Day.got.add(i);
-                Me.beans += _gift[i];
-              });
-              _Day._save();
-              Me.save();
-              toast(context, '+${fmt(_gift[i])} Beans');
-            },
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(_Day.got.contains(i) ? Icons.check_circle_rounded : Icons.card_giftcard_rounded,
-                  size: 23,
-                  color: _Day.got.contains(i) ? const Color(0xFF7CFF9A) : (_Day.won >= _steps[i] ? const Color(0xFFFFD34A) : Colors.white60)),
-              Text(fmt(_steps[i]), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        ],
+  Widget _money({double size = 15}) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(beans ? Icons.spa_rounded : Icons.monetization_on_rounded, size: size + 4, color: beans ? const Color(0xFFFF7A3A) : const Color(0xFFFFC21A)),
+        const SizedBox(width: 3),
+        Text(fmt(beans ? Me.beans : Me.gold), style: TextStyle(fontSize: size, fontWeight: FontWeight.w900)),
+        Icon(Icons.swap_horiz_rounded, size: size + 2),
       ]);
+
+  void _swap() {
+    setState(() => beans = !beans);
+    toast(context, beans ? 'Playing with Beans' : 'Playing with gold');
+  }
+
+  void _openShop() => Navigator.push(context, MaterialPageRoute(builder: (_) => const BeansShopPage())).then((_) {
+        if (mounted) setState(() {});
+      });
+
+  /// today's winners of this game (real players only) + today's chests
+  void _ranking() => showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF1C1430),
+        isScrollControlled: true,
+        builder: (c) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(c).size.height * 0.6,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(children: [
+                Text('${_nameOf(g)} - today\'s winners', style: const TextStyle(color: Color(0xFFFFE27A), fontSize: 18, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                const WinChests(),
+                const SizedBox(height: 6),
+                Expanded(child: WheelRank(g.key)),
+                TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(c);
+                      _openShop();
+                    },
+                    icon: const Icon(Icons.storefront_rounded, color: Color(0xFFFFC65C)),
+                    label: const Text('Beans shop', style: TextStyle(color: Color(0xFFFFC65C)))),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  /// alarm clock with the seconds left
+  Widget _clock(double s) {
+    final left = canPlay ? (_play - t).ceil() : 0;
+    final hot = canPlay && left <= 5;
+    return SizedBox(
+      width: s,
+      height: s,
+      child: Stack(alignment: Alignment.center, children: [
+        for (final x in const [-0.72, 0.72])
+          Align(
+              alignment: Alignment(x, -0.95),
+              child: Container(width: s * 0.3, height: s * 0.24, decoration: BoxDecoration(borderRadius: BorderRadius.circular(s), color: const Color(0xFFFFB02E)))),
+        Container(
+          width: s * 0.82,
+          height: s * 0.82,
+          margin: EdgeInsets.only(top: s * 0.12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(colors: hot ? const [Color(0xFFFF6B5A), Color(0xFFB01414)] : const [Color(0xFF5BE05B), Color(0xFF0E8A2A)]),
+            border: Border.all(color: const Color(0xFFFFD98A), width: s * 0.07),
+          ),
+          child: Text(!_known ? '..' : (canPlay ? '$left' : '-'), style: TextStyle(color: Colors.white, fontSize: s * 0.36, fontWeight: FontWeight.w900)),
+        ),
+      ]),
+    );
+  }
 
   Widget _chipW(int i, double s) => Container(
         width: s,
         height: s,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: _chipCol[i], border: Border.all(color: Colors.white, width: s * 0.09), boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 3)]),
-        child: Center(
-            child: Text(_chips[i] >= 1000 ? '${_chips[i] ~/ 1000}K' : '${_chips[i]}', style: TextStyle(color: Colors.white, fontSize: s * 0.3, fontWeight: FontWeight.w900))),
+        decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))]),
+        child: CustomPaint(
+          painter: _ChipPaint(_chipCol[i % _chipCol.length]),
+          child: Center(
+              child: Text(_k(_chips[i]),
+                  style: TextStyle(color: Colors.white, fontSize: s * (_chips[i] >= 100000 ? 0.24 : 0.3), fontWeight: FontWeight.w900, shadows: const [Shadow(color: Colors.black54, blurRadius: 2)]))),
+        ),
       );
+
+  Widget _chipRow(double s, {bool tray = false}) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        for (var i = 0; i < _chips.length; i++)
+          GestureDetector(
+            onTap: () => setState(() => chip = i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: EdgeInsets.all(tray ? 7 : 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(tray ? 8 : s),
+                color: tray ? const Color(0xCC1B1730) : null,
+                border: Border.all(color: chip == i ? const Color(0xFFFFE04A) : (tray ? const Color(0xFF2F7A3A) : Colors.transparent), width: 3),
+                boxShadow: chip == i ? const [BoxShadow(color: Color(0xAAFFE04A), blurRadius: 10)] : null,
+              ),
+              child: _chipW(i, s),
+            ),
+          ),
+      ]);
+
+  bool get _canRepeat => canPlay && mine.isEmpty && last.isNotEmpty;
+
+  /// last results, the newest first with a NEW sign
+  Widget _record(double s, {int n = 9}) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        for (var i = 0; i < min(n, hist.length); i++)
+          Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            WheelSign(g.items[hist[i]], size: s, shield: g.shield),
+            if (i == 0)
+              Positioned(
+                bottom: -5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), color: const Color(0xFF1E90FF)),
+                  child: const Text('new', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, height: 1.25)),
+                ),
+              ),
+          ]),
+      ]);
+
+  Widget _white(String a, [Color c = Colors.white, double s = 13]) =>
+      Text(a, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c, fontSize: s, fontWeight: FontWeight.w700, shadows: const [Shadow(color: Colors.black87, blurRadius: 3)]));
+
+  Widget _stopGo(double d) => _known && t >= _play && t < _open + 0.4
+      ? IgnorePointer(
+          child: Text(t < _play + 0.8 ? 'STOP' : 'GO!',
+              style: TextStyle(
+                  fontSize: d * 0.17,
+                  fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
+                  color: const Color(0xFFFFE96B),
+                  shadows: const [Shadow(color: Color(0xFFB85A00), blurRadius: 14)])),
+        )
+      : const SizedBox.shrink();
+
+  // ------------------------------------------------------------ football + cars: the round board
+  static const _lay = [0, 1, 2, 3, 7, 6, 9, 8, 5, 4]; // which box stands where (left, right, next line ...)
 
   Widget _board(double d) {
     final light = _light;
     final show = result != null && t >= _stop;
-    Widget cell(int i) {
+    Widget cell(int pos) {
+      final i = _lay[pos];
       final it = g.items[i];
-      final left = i.isEven;
       final my = mine[i] ?? 0, all = max(total[i] ?? 0, my);
-      final x = Text('X${it.x}', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: d * 0.058, fontWeight: FontWeight.w900));
-      final sign = WheelSign(it, size: d * 0.095, shield: g.shield);
+      final x = Text('X${it.x}',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: d * 0.056, fontWeight: FontWeight.w900, shadows: const [Shadow(color: Colors.black26, blurRadius: 2)]));
+      final sign = Opacity(opacity: canPlay || (show && result == i) ? 1 : 0.6, child: WheelSign(it, size: d * 0.1, shield: g.shield));
       return Expanded(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => _bet(i, _chips[chip]),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding: EdgeInsets.symmetric(horizontal: d * 0.018),
+            padding: EdgeInsets.symmetric(horizontal: d * 0.012),
             decoration: BoxDecoration(
               color: show && result == i ? const Color(0x99FFE04A) : (my > 0 ? const Color(0x33FFFFFF) : null),
-              border: Border.all(color: show && result == i ? const Color(0xFFFFE04A) : Colors.black26, width: show && result == i ? 2.5 : 0.6),
+              border: Border.all(color: show && result == i ? const Color(0xFFFFE04A) : Colors.black26, width: show && result == i ? 2.5 : 0.7),
             ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: left ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-              Row(mainAxisSize: MainAxisSize.min, children: left ? [sign, SizedBox(width: d * 0.015), x] : [x, SizedBox(width: d * 0.015), sign]),
-              Text(my > 0 ? '${fmt(my)} / ${fmt(all)}' : fmt(all),
-                  maxLines: 1, style: TextStyle(color: my > 0 ? const Color(0xFFFFE04A) : Colors.white70, fontSize: d * 0.03, fontWeight: FontWeight.w800)),
-            ]),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: pos.isEven ? Alignment.centerRight : Alignment.centerLeft,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: pos.isEven ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: pos.isEven ? [sign, SizedBox(width: d * 0.02), x] : [x, SizedBox(width: d * 0.02), sign]),
+                if (all > 0)
+                  Text(my > 0 ? '${fmt(my)} / ${fmt(all)}' : fmt(all),
+                      maxLines: 1, style: TextStyle(color: my > 0 ? const Color(0xFFFFE04A) : Colors.white, fontSize: d * 0.03, fontWeight: FontWeight.w800)),
+              ]),
+            ),
           ),
         ),
       );
     }
 
     final n = g.ring.length;
-    final s = d * 0.092;
+    final s = d * 0.09;
     return SizedBox(
       width: d,
       height: d,
       child: Stack(alignment: Alignment.center, children: [
-        Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: g.ringCol,
-            border: Border.all(color: g.rim, width: d * 0.018),
-            boxShadow: [BoxShadow(color: g.rim.withValues(alpha: 0.6), blurRadius: 14)],
-          ),
-        ),
+        Positioned.fill(child: CustomPaint(painter: _RimPaint(g.rim, g.ringCol, g.shield, (t * 2).floor() % 2))),
         SizedBox(
-          width: d * 0.755,
-          height: d * 0.755,
+          width: d * 0.72,
+          height: d * 0.72,
           child: ClipOval(
             child: ColoredBox(
               color: g.board,
@@ -546,22 +695,576 @@ class _WheelSheetState extends State<WheelSheet> {
         ),
         for (var k = 0; k < n; k++)
           Transform.translate(
-            offset: Offset(sin(2 * pi * k / n), -cos(2 * pi * k / n)) * (d * 0.427),
+            offset: Offset(sin(2 * pi * k / n), -cos(2 * pi * k / n)) * (d * 0.41),
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                boxShadow: light == k ? const [BoxShadow(color: Color(0xFFFFE96B), blurRadius: 14, spreadRadius: 5)] : null,
+                // the running light has a tail of three
+                boxShadow: light != null && (light - k) % n < (t >= _stop ? 1 : 4)
+                    ? [BoxShadow(color: Color.fromRGBO(255, 233, 107, 1 - ((light - k) % n) * 0.24), blurRadius: 10, spreadRadius: 4)]
+                    : null,
               ),
               child: WheelSign(g.items[g.ring[k]], size: light == k ? s * 1.15 : s, shield: g.shield),
             ),
           ),
-        if (_off != null && t >= _play && t < _open + 0.4)
-          IgnorePointer(
-            child: Text(t < _play + 0.8 ? 'STOP' : 'GO!',
-                style: TextStyle(fontSize: d * 0.17, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: const Color(0xFFFFE96B), shadows: const [Shadow(color: Color(0xFFB85A00), blurRadius: 14)])),
-          ),
+        _stopGo(d),
       ]),
     );
+  }
+
+  Widget _repeatRound(double s) => GestureDetector(
+        onTap: _canRepeat ? _repeat : null,
+        child: Container(
+          width: s,
+          height: s,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _canRepeat ? const [Color(0xFFFFE27A), Color(0xFFE07A10)] : const [Color(0xFFF2F2F2), Color(0xFF8D8D8D)]),
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3))],
+          ),
+          child: Text('REPEAT', style: TextStyle(fontSize: s * 0.19, fontWeight: FontWeight.w900, color: _canRepeat ? const Color(0xFF5A2600) : const Color(0xFF5E5E5E))),
+        ),
+      );
+
+  Widget _football(Size sz, int all, int my) {
+    final d = min(sz.width * 0.95, sz.height * 0.44);
+    const c = [Color(0xFF7BE86B), Color(0xFF178A2C)];
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        _rb(Icons.reply_rounded, () => Navigator.pop(context), c),
+        _rb(Icons.groups_rounded, _ranking, c),
+        Expanded(
+          child: GestureDetector(
+            onTap: _swap,
+            child: Container(
+              height: 34,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7BE86B), Color(0xFF178A2C)]),
+                border: Border.all(color: const Color(0xFFB8FFC0), width: 1.2),
+              ),
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(color: Colors.white, shadows: [Shadow(color: Colors.black54, blurRadius: 2)]),
+                child: Row(children: [const Text('Balance', style: TextStyle(fontWeight: FontWeight.w700)), const Spacer(), IconTheme.merge(data: const IconThemeData(color: Colors.white), child: _money())]),
+              ),
+            ),
+          ),
+        ),
+        _rb(Icons.question_mark_rounded, _rules, c),
+      ]),
+      const SizedBox(height: 4),
+      SizedBox(
+        width: sz.width,
+        height: d,
+        child: Stack(alignment: Alignment.center, children: [
+          _board(d),
+          Positioned(right: 6, top: 0, child: _clock(sz.width * 0.13)),
+          Positioned(right: 8, bottom: 0, child: _repeatRound(sz.width * 0.135)),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        child: Row(children: [_white(err.isNotEmpty ? err : 'Total bet: ${fmt(all)}'), const Spacer(), _white('My bet: ${fmt(my)}')]),
+      ),
+      Container(
+        height: 46,
+        margin: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF5CC468), Color(0xFF135A20), Color(0xFF3FA04A)]),
+          border: Border.all(color: const Color(0xFFE0A93A), width: 3.5),
+        ),
+        child: _record(30),
+      ),
+      _chipRow(sz.width * 0.115, tray: true),
+      const SizedBox(height: 10),
+    ]);
+  }
+
+  Widget _cars(Size sz, int all, int my) {
+    final d = min(sz.width * 0.95, sz.height * 0.43);
+    const c = [Color(0xFF7B7BFF), Color(0xFF2B2BB0)];
+    final now = DateTime.now();
+    Widget panel(Widget w, VoidCallback f) => Expanded(
+          child: GestureDetector(
+            onTap: f,
+            child: Container(
+              height: 54,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: const Color(0xFF4A2E98), border: Border.all(color: const Color(0xFF6A4CC0))),
+              child: w,
+            ),
+          ),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        _rb(Icons.home_rounded, () => Navigator.pop(context), c),
+        Expanded(
+          child: Container(
+            height: 28,
+            alignment: Alignment.center,
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: const Color(0x661B1440), border: Border.all(color: const Color(0xFF6A55B8))),
+            child: _white('${now.year} / ${now.month} / ${now.day}   Game $_roundNo', const Color(0xFFD9CCFF)),
+          ),
+        ),
+        _rb(Icons.emoji_events_rounded, _ranking, c),
+        _rb(Icons.format_list_bulleted_rounded, _rules, c),
+      ]),
+      SizedBox(
+        width: sz.width,
+        height: d + 14,
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          _board(d),
+          Positioned(left: 6, top: 0, child: _rb(Icons.storefront_rounded, _openShop, const [Color(0xFF5A6BB0), Color(0xFF26306A)], s: 40)),
+          Positioned(right: 6, top: 0, child: _clock(sz.width * 0.14)),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(children: [_white(err.isNotEmpty ? err : 'total bet  ${fmt(all)}'), const Spacer(), _white('my total bet  ${fmt(my)}')]),
+      ),
+      Container(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF5A3BB0), Color(0xFF2A1C60)]),
+        ),
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: _chipRow(sz.width * 0.105)),
+            GestureDetector(
+              onTap: _canRepeat ? _repeat : null,
+              child: Container(
+                height: 38,
+                width: sz.width * 0.21,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  gradient: LinearGradient(colors: _canRepeat ? const [Color(0xFFFF8A2A), Color(0xFFD8451A)] : const [Color(0xFF9A6A4A), Color(0xFF6E4030)]),
+                  border: Border.all(color: const Color(0xFFD5D8E8), width: 2),
+                ),
+                child: _white('Renew', Colors.white, 15),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            panel(
+                Row(children: [
+                  Avatar(Me.name, pic: Me.thumb, size: 40),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      _white(Me.name),
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: DefaultTextStyle.merge(
+                              style: const TextStyle(color: Colors.white), child: IconTheme.merge(data: const IconThemeData(color: Colors.white), child: _money(size: 14)))),
+                    ]),
+                  ),
+                ]),
+                _swap),
+            panel(Row(mainAxisAlignment: MainAxisAlignment.center, children: [_white('Ranking', Colors.white, 15), const Icon(Icons.chevron_right_rounded, color: Colors.white70)]), _ranking),
+          ]),
+          Container(
+            height: 48,
+            margin: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: const Color(0xFF211548), border: Border.all(color: const Color(0xFF3D2C80))),
+            child: Row(children: [_white('record'), Expanded(child: _record(32, n: 8))]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  // ------------------------------------------------------------ Greedy King: food on a big wheel
+  Widget _greedy(Size sz, int all, int my) {
+    final w = sz.width;
+    final h = min(w * 0.94, sz.height * 0.47); // the wheel's place
+    final d = h * 0.245; // one food circle
+    final r = h * 0.372;
+    final light = _light;
+    final show = result != null && t >= _stop;
+    const c = [Color(0xFFFFFFFF), Color(0xFFFFF3B0)];
+    final left = canPlay ? (_play - t).ceil() : 0;
+    Widget food(int k) {
+      final i = g.ring[k];
+      final it = g.items[i];
+      final m = mine[i] ?? 0, a = max(total[i] ?? 0, m);
+      final on = light == k;
+      return Transform.translate(
+        offset: Offset(sin(2 * pi * k / 8), -cos(2 * pi * k / 8)) * r,
+        child: GestureDetector(
+          onTap: () => _bet(i, _chips[chip]),
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 120),
+            scale: on ? 1.1 : 1,
+            child: Container(
+              width: d,
+              height: d,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: on ? const Color(0xFFFF2A2A) : (m > 0 ? const Color(0xFFFF8A00) : const Color(0xFF3F63D8)), width: d * 0.06),
+                boxShadow: [BoxShadow(color: show && on ? const Color(0xFFFFFFFF) : const Color(0x55103080), blurRadius: show && on ? 16 : 3, spreadRadius: show && on ? 5 : 1)],
+              ),
+              child: ClipOval(
+                child: Column(children: [
+                  Expanded(
+                    flex: 11,
+                    child: Container(
+                      width: d,
+                      color: Colors.white,
+                      child: Stack(alignment: Alignment.center, children: [
+                        Transform.translate(offset: Offset(-d * 0.08, d * 0.02), child: WheelSign(it, size: d * 0.46)),
+                        Align(
+                          alignment: const Alignment(0.72, 0.95),
+                          child: Text('${it.x}X',
+                              style: TextStyle(fontSize: d * 0.2, fontWeight: FontWeight.w900, color: const Color(0xFFFFE93A), shadows: const [
+                                Shadow(color: Colors.black, offset: Offset(1, 1)),
+                                Shadow(color: Colors.black, offset: Offset(-1, -1)),
+                                Shadow(color: Colors.black, offset: Offset(1, -1)),
+                                Shadow(color: Colors.black, offset: Offset(-1, 1)),
+                              ])),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 9,
+                    child: Container(
+                      width: d,
+                      decoration: const BoxDecoration(color: Color(0xFF93E6FF), border: Border(top: BorderSide(color: Colors.black, width: 1))),
+                      padding: EdgeInsets.fromLTRB(d * 0.1, 1, d * 0.1, d * 0.06),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text('Total:${fmt(a)}', style: const TextStyle(color: Color(0xFF16324A), fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(m > 0 ? fmt(m) : ' ', style: const TextStyle(color: Color(0xFFD42A2A), fontSize: 13, fontWeight: FontWeight.w900)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // one tap = the same chip on four foods (Salad: the four 5X, Pizza: the four big ones)
+    Widget four(String name, List<int> ids, String art) => GestureDetector(
+          onTap: () {
+            for (final i in ids) {
+              if (!_bet(i, _chips[chip])) break;
+            }
+          },
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            WheelSign(WheelItem(name, 0, Icons.restaurant_rounded, Colors.white, Colors.white, art), size: w * 0.115),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), color: const Color(0xFFFFB800), border: Border.all(color: Colors.black)),
+              child: Text(name, style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+        );
+    Widget box(String a, String b) => Container(
+          width: w * 0.16,
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: Colors.white, border: Border.all(color: Colors.black)),
+          child: Column(children: [
+            Text(a, style: const TextStyle(color: Colors.black87, fontSize: 11)),
+            FittedBox(child: Text(b, style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w700))),
+          ]),
+        );
+    Widget pill(String a, Widget b, [VoidCallback? f]) => Expanded(
+          child: GestureDetector(
+            onTap: f,
+            child: Container(
+              height: 42,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), color: Colors.white, border: Border.all(color: Colors.black)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(children: [
+                  Text(a, style: const TextStyle(color: Colors.black87, fontSize: 12)),
+                  DefaultTextStyle.merge(style: const TextStyle(color: Colors.black), child: IconTheme.merge(data: const IconThemeData(color: Colors.black54), child: b)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        _rb(Icons.home_rounded, () => Navigator.pop(context), c, square: true),
+        _rb(Icons.storefront_rounded, _openShop, c, square: true),
+        const SizedBox(width: 6),
+        Text('Round:$_roundNo', style: const TextStyle(color: Color(0xFF3A3205), fontSize: 13, fontWeight: FontWeight.w600)),
+        const Spacer(),
+        _rb(Icons.emoji_events_rounded, _ranking, c, square: true),
+        _rb(Icons.question_mark_rounded, _rules, c, square: true),
+      ]),
+      SizedBox(
+        width: w,
+        height: h,
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(child: CustomPaint(painter: _FerrisPaint(r, h * 0.185, (t * 2).floor() % 2))),
+          for (var k = 0; k < 8; k++) food(k),
+          IgnorePointer(
+            child: SizedBox(
+              width: h * 0.31,
+              height: h * 0.31,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.restaurant_rounded, color: Colors.white, size: h * 0.095),
+                SizedBox(height: h * 0.035),
+                Text(!_known ? 'Loading' : (canPlay ? 'Select Time' : (show ? 'Result' : 'Good luck')), style: TextStyle(color: Colors.white, fontSize: h * 0.037, fontWeight: FontWeight.w800)),
+                Text(canPlay ? '${left}s' : (show ? '${g.items[result!].x}X' : '...'), style: TextStyle(color: Colors.white, fontSize: h * 0.05, fontWeight: FontWeight.w900)),
+              ]),
+            ),
+          ),
+          Positioned(left: 4, bottom: 0, child: four('Salad', const [0, 1, 2, 3], 'green_salad')),
+          Positioned(right: 4, bottom: 0, child: four('Pizza', const [4, 5, 6, 7], 'pizza')),
+        ]),
+      ),
+      Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+        decoration: BoxDecoration(color: const Color(0xFF2CCBFF), borderRadius: const BorderRadius.vertical(top: Radius.circular(14)), border: Border.all(color: Colors.black, width: 1.4)),
+        child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            for (var i = 0; i < _chips.length; i++)
+              GestureDetector(
+                onTap: () => setState(() => chip = i),
+                child: Container(
+                  width: w * 0.155,
+                  height: w * 0.145,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(9),
+                      color: chip == i ? const Color(0xFFEE1B4A) : Colors.white,
+                      border: Border.all(color: Colors.black, width: 1.2),
+                      boxShadow: const [BoxShadow(color: Colors.black54, offset: Offset(0, 3))]),
+                  child: Container(
+                    width: w * 0.108,
+                    height: w * 0.108,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle, gradient: const RadialGradient(colors: [Color(0xFFFFF27A), Color(0xFFE8C21E)]), border: Border.all(color: const Color(0xFFB08A00), width: 1.5)),
+                    child: Text(_k(_chips[i]), style: TextStyle(color: const Color(0xFF0B4A7A), fontSize: w * 0.034, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 7),
+          Row(children: [
+            box('Total', fmt(all)),
+            Expanded(
+                child: Text(err.isNotEmpty ? err : 'Salad and Pizza put your chip on four foods',
+                    textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(color: Color(0xFF07364A), fontSize: 11.5, fontWeight: FontWeight.w600))),
+            box('Mine', fmt(my)),
+          ]),
+        ]),
+      ),
+      Container(
+        color: const Color(0xFFC00B2D),
+        padding: const EdgeInsets.fromLTRB(6, 7, 6, 10),
+        child: Column(children: [
+          Row(children: [
+            Avatar(Me.name, pic: Me.thumb, size: 38),
+            pill('Balance', _money(size: 14), _swap),
+            pill('Won today', Text(fmt(_Day.won), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)), _ranking),
+            GestureDetector(
+              onTap: _canRepeat ? _repeat : null,
+              child: Container(
+                height: 40,
+                width: w * 0.2,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _canRepeat ? const [Color(0xFFFFC94A), Color(0xFFE07A00)] : const [Color(0xFFE2E2E2), Color(0xFF9C9C9C)])),
+                child: _white('Repeat', Colors.white, 16),
+              ),
+            ),
+          ]),
+          Container(
+            height: 46,
+            margin: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: const Color(0xFFE0405C)),
+            child: Row(children: [_white('result'), Expanded(child: _record(30))]),
+          ),
+          GestureDetector(
+            onTap: _ranking,
+            child: Container(
+              height: 32,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), color: Colors.white, border: Border.all(color: Colors.black)),
+              child: const Row(children: [
+                Text('Big Winner', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600)),
+                Spacer(),
+                Icon(Icons.emoji_events_rounded, color: Color(0xFFFFB02E)),
+                Icon(Icons.chevron_right_rounded, color: Colors.black),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  // ------------------------------------------------------------ Lucky 77: a turning wheel, three boxes
+  Widget _lucky(Size sz, int all, int my) {
+    final w = sz.width;
+    final d = min(w * 0.72, sz.height * 0.35);
+    const c = [Color(0xFFF07BFF), Color(0xFF9A12C8)];
+    final n = g.ring.length;
+    final show = result != null && t >= _stop;
+    final left = canPlay ? (_play - t).ceil() : 0;
+    // the wheel turns until the result stands at the top; before that it rests on the last result
+    final pos = _spin ?? (hist.isEmpty ? 0.0 : _endOf(hist.first, round - 1).toDouble());
+    Widget box(int i) {
+      final it = g.items[i];
+      final m = mine[i] ?? 0, a = max(total[i] ?? 0, m);
+      final win = show && result == i;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _bet(i, _chips[chip]),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(7),
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: win ? const [Color(0xFFFFE04A), Color(0xFFFF7A1A)] : const [Color(0xFF7A1290), Color(0xFFD012B8)]),
+              border: Border.all(color: win ? Colors.white : const Color(0xFF1A0630), width: 2),
+            ),
+            child: Column(children: [
+              Container(width: double.infinity, height: 24, color: const Color(0xAA1A1030), alignment: Alignment.center, child: _white(fmt(a), Colors.white, 15)),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(children: [
+                    WheelSign(it, size: 58),
+                    const SizedBox(width: 6),
+                    Text('x${it.x}', style: const TextStyle(color: Color(0xFFFFB02E), fontSize: 30, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0xFF5A1500), offset: Offset(0, 2), blurRadius: 2)])),
+                  ]),
+                ),
+              ),
+              Padding(padding: const EdgeInsets.only(bottom: 3), child: _white(fmt(m), const Color(0xFFFFF03A), 16)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        _rb(Icons.reply_rounded, () => Navigator.pop(context), c, s: 40),
+        const SizedBox(width: 6),
+        _white('Round:$_roundNo', const Color(0xFFE6DAF5), 16),
+        const Spacer(),
+        _rb(Icons.storefront_rounded, _openShop, c, s: 40),
+        _rb(Icons.question_mark_rounded, _rules, c, s: 40),
+      ]),
+      SizedBox(
+        width: w,
+        height: d * 1.12,
+        child: Stack(alignment: Alignment.topCenter, children: [
+          Positioned.fill(child: CustomPaint(painter: _LuckyBack(d, (t * 3).floor() % 2))),
+          SizedBox(
+            width: d,
+            height: d,
+            child: Stack(alignment: Alignment.center, children: [
+              Transform.rotate(
+                angle: -pos * 2 * pi / n,
+                child: SizedBox(
+                  width: d * 0.89,
+                  height: d * 0.89,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Positioned.fill(child: CustomPaint(painter: _SectorPaint(g.ring))),
+                    for (var k = 0; k < n; k++)
+                      Transform.rotate(
+                        angle: 2 * pi * k / n,
+                        child: Transform.translate(offset: Offset(0, -d * 0.31), child: WheelSign(g.items[g.ring[k]], size: d * 0.155)),
+                      ),
+                  ]),
+                ),
+              ),
+              Positioned.fill(child: CustomPaint(painter: _PointerPaint(n))),
+              _white(canPlay ? '$left' : '0', const Color(0xFFFFE9A0), d * 0.075),
+              _stopGo(d),
+            ]),
+          ),
+          Positioned(left: 4, top: 0, child: _rb(Icons.emoji_events_rounded, _ranking, const [Color(0xFFFFE27A), Color(0xFFD08A10)], s: 46)),
+          Positioned(
+            right: 6,
+            bottom: 0,
+            child: GestureDetector(
+              onTap: _canRepeat ? _repeat : null,
+              child: Container(
+                width: w * 0.17,
+                height: w * 0.12,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _canRepeat ? const [Color(0xFFE06BFF), Color(0xFFFF0A9A)] : const [Color(0xFF9A7AA8), Color(0xFF6E4A70)])),
+                child: _white('Repeat', Colors.white, 15),
+              ),
+            ),
+          ),
+        ]),
+      ),
+      Container(
+        height: 46,
+        margin: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), color: const Color(0x99D9D4F0), border: Border.all(color: const Color(0xFF4A4FC0), width: 2.5)),
+        child: _record(34),
+      ),
+      Container(
+        height: 104,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: const Color(0xFFB8864A)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [box(0), box(1), box(2)]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
+        child: Row(children: [
+          GestureDetector(
+            onTap: _swap,
+            child: Container(
+              width: w * 0.35,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: const Color(0x77101040)),
+              child: Row(children: [
+                Avatar(Me.name, pic: Me.thumb, size: 36),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _white(err.isNotEmpty ? 'No net...' : Me.name, Colors.white, 12),
+                    FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: IconTheme.merge(data: const IconThemeData(color: Colors.white), child: _money(size: 14)))),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          Expanded(child: _chipRow(w * 0.095)),
+        ]),
+      ),
+    ]);
   }
 
   Widget _resultBox(double h) {
@@ -612,102 +1315,412 @@ class _WheelSheetState extends State<WheelSheet> {
   @override
   Widget build(BuildContext context) {
     final sz = MediaQuery.of(context).size;
-    final d = min(sz.width * 0.95, sz.height * 0.46);
-    final left = canPlay ? (_play - t).ceil() : 0;
     final myAll = mine.values.fold<int>(0, (a, b) => a + b);
     final all = max(total.values.fold<int>(0, (a, b) => a + b), myAll);
+    if (chip >= _chips.length) chip = 0;
+    final body = switch (g.kind) {
+      'greedy' => _greedy(sz, all, myAll),
+      'lucky' => _lucky(sz, all, myAll),
+      'cars' => _cars(sz, all, myAll),
+      _ => _football(sz, all, myAll),
+    };
     return SafeArea(
       top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: g.bg),
-          border: Border(top: BorderSide(color: g.rim, width: 2)),
-        ),
-        child: Stack(alignment: Alignment.bottomCenter, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(g.title,
-                  style: const TextStyle(
-                      fontSize: 25, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, letterSpacing: 1.5, color: Color(0xFFFFE27A), shadows: [Shadow(color: Color(0xFF7A2E00), offset: Offset(0, 3), blurRadius: 2)])),
-              const SizedBox(height: 6),
-              Row(children: [
-                _round(Icons.reply_rounded, () => Navigator.pop(context)),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => beans = !beans),
-                    child: Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: Colors.black38, border: Border.all(color: Colors.white38)),
-                      child: Row(children: [
-                        Text(beans ? 'Beans' : 'Gold', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                        const Spacer(),
-                        Icon(beans ? Icons.spa_rounded : Icons.monetization_on_rounded, size: 18, color: beans ? const Color(0xFFFF9A5A) : const Color(0xFFFFD34A)),
-                        const SizedBox(width: 4),
-                        Text(fmt(beans ? Me.beans : Me.gold), style: const TextStyle(color: Color(0xFFFFE27A), fontWeight: FontWeight.w900)),
-                        const Icon(Icons.swap_horiz_rounded, size: 18, color: Colors.white70),
-                      ]),
-                    ),
-                  ),
-                ),
-                _round(Icons.storefront_rounded, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BeansShopPage())).then((_) {
-                      if (mounted) setState(() {});
-                    })),
-                _round(Icons.question_mark_rounded, _rules),
-                Container(
-                  width: 46,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: left > 0 && left <= 5 ? const Color(0xFFD42A2A) : Colors.black54, border: Border.all(color: g.rim)),
-                  child: Text(_off == null ? '..' : (canPlay ? '${left}s' : '-'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-                ),
-              ]),
-              const SizedBox(height: 6),
-              _chests(),
-              const SizedBox(height: 4),
-              _board(d),
-              const SizedBox(height: 4),
-              Row(children: [
-                Expanded(
-                    child: Text(err.isNotEmpty ? err : 'All: ${fmt(all)}    Me: ${fmt(myAll)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13))),
-                FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE06A1A), visualDensity: VisualDensity.compact),
-                    onPressed: canPlay && mine.isEmpty && last.isNotEmpty ? _repeat : null,
-                    child: const Text('REPEAT')),
-              ]),
-              // the last results, newest first
-              Container(
-                height: 34,
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: Colors.black38, border: Border.all(color: g.rim.withValues(alpha: 0.7))),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final h in hist.take(12)) WheelSign(g.items[h], size: 24, shield: g.shield)]),
-              ),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                for (var i = 0; i < _chips.length; i++)
-                  GestureDetector(
-                    onTap: () => setState(() => chip = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        color: Colors.black45,
-                        border: Border.all(color: chip == i ? const Color(0xFFFFE04A) : Colors.white24, width: chip == i ? 2.6 : 1),
-                      ),
-                      child: _chipW(i, sz.width * 0.125),
-                    ),
-                  ),
-              ]),
-            ]),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: Container(
+          decoration: BoxDecoration(
+            color: g.bg.last,
+            image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
           ),
-          if (result != null && t >= _stop + 0.7) _resultBox(sz.height * 0.3),
-        ]),
+          constraints: BoxConstraints(maxHeight: sz.height * 0.94),
+          child: Stack(alignment: Alignment.bottomCenter, children: [
+            // small phones scroll instead of cutting the bottom off
+            SingleChildScrollView(child: Padding(padding: const EdgeInsets.only(top: 8), child: body)),
+            if (result != null && t >= _stop + 1.2) _resultBox(sz.height * 0.3),
+            // first moment: the name of the game + a loading bar, until the server has answered
+            if (!_known)
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: g.bg.last,
+                    image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    WheelIcon(g, size: 130),
+                    const SizedBox(height: 14),
+                    Text(g.title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 38, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white, shadows: [Shadow(color: Color(0xFF12309A), offset: Offset(0, 4), blurRadius: 3)])),
+                    const SizedBox(height: 50),
+                    SizedBox(width: sz.width * 0.66, child: const LinearProgressIndicator(minHeight: 9, color: Color(0xFF4FC3E8), backgroundColor: Color(0x66000000))),
+                    const SizedBox(height: 14),
+                    if (err.isNotEmpty) _white(err, Colors.white, 14),
+                    TextButton(onPressed: () => Navigator.pop(context), child: _white('Close', Colors.white, 15)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
   }
+}
+
+// ------------------------------------------------------------------ the drawings of the boards
+class _ChipPaint extends CustomPainter {
+  final Color c;
+  const _ChipPaint(this.c);
+  @override
+  void paint(Canvas k, Size s) {
+    final o = s.center(Offset.zero), r = s.width / 2;
+    k.drawCircle(o, r, Paint()..color = c);
+    final w = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.24;
+    for (var i = 0; i < 8; i++) {
+      k.drawArc(Rect.fromCircle(center: o, radius: r * 0.87), i * pi / 4, pi / 10, false, w);
+    }
+    k.drawCircle(
+        o,
+        r * 0.7,
+        Paint()
+          ..color = Colors.white70
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.07);
+    k.drawCircle(o, r * 0.64, Paint()..color = Color.lerp(c, Colors.black, 0.18)!);
+  }
+
+  @override
+  bool shouldRepaint(_ChipPaint o) => o.c != c;
+}
+
+class _RimPaint extends CustomPainter {
+  final Color rim, ring;
+  final bool gold;
+  final int blink;
+  const _RimPaint(this.rim, this.ring, this.gold, this.blink);
+  @override
+  void paint(Canvas k, Size s) {
+    final o = s.center(Offset.zero), r = s.width / 2;
+    void ringLine(double rad, double w, List<Color> c) => k.drawCircle(
+        o,
+        rad,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: c).createShader(Rect.fromCircle(center: o, radius: rad)));
+    k.drawCircle(o, r * 0.96, Paint()..color = ring);
+    if (!gold) {
+      ringLine(r * 0.97, r * 0.05, const [Color(0xFF4A5AA8), Color(0xFF232A66)]);
+      ringLine(r * 0.93, r * 0.014, [rim, rim]);
+      ringLine(r * 0.9, r * 0.02, const [Color(0xFF16206A), Color(0xFF2C46C0)]);
+      return;
+    }
+    ringLine(r * 0.975, r * 0.036, const [Color(0xFFFFE04A), Color(0xFFFF9A1A), Color(0xFFC23A00)]);
+    ringLine(r * 0.915, r * 0.026, const [Color(0xFFFFE04A), Color(0xFFFF9A1A), Color(0xFFE0480A)]);
+    // eight groups of three bulbs
+    for (var a = 0; a < 8; a++) {
+      for (var j = -1; j <= 1; j++) {
+        final x = (a + 0.5) * pi / 4 + j * 0.075;
+        final p = o + Offset(sin(x), -cos(x)) * r * 0.945;
+        final on = (a + blink).isEven;
+        if (on) k.drawCircle(p, r * 0.045, Paint()..color = const Color(0x55FFF2A0));
+        k.drawCircle(p, r * 0.026, Paint()..color = on ? const Color(0xFFFFFCE0) : const Color(0xFFFFC94A));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RimPaint o) => o.blink != blink || o.rim != rim;
+}
+
+class _FerrisPaint extends CustomPainter {
+  final double r, hub;
+  final int blink;
+  const _FerrisPaint(this.r, this.hub, this.blink);
+  @override
+  void paint(Canvas k, Size s) {
+    final o = s.center(Offset.zero);
+    final line = Paint()
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    // the two legs
+    for (final m in const [-1.0, 1.0]) {
+      final p = Path()
+        ..moveTo(o.dx + m * hub * 0.35, o.dy + hub * 0.7)
+        ..lineTo(o.dx + m * hub * 0.8, o.dy + hub * 0.6)
+        ..lineTo(o.dx + m * hub * 1.75, s.height)
+        ..lineTo(o.dx + m * hub * 1.15, s.height)
+        ..close();
+      k.drawPath(p, Paint()..color = const Color(0xFF12A6EE));
+      k.drawPath(p, line);
+    }
+    // eight arms
+    for (var i = 0; i < 8; i++) {
+      k.save();
+      k.translate(o.dx, o.dy);
+      k.rotate(i * pi / 4);
+      final b = Rect.fromLTRB(-hub * 0.075, -r, hub * 0.075, 0);
+      k.drawRect(b, Paint()..color = const Color(0xFF12B4FF));
+      k.drawRect(b, line);
+      k.restore();
+    }
+    k.drawCircle(o, hub, Paint()..color = const Color(0xFFFF3A55));
+    k.drawCircle(o, hub, line);
+    k.drawArc(Rect.fromCircle(center: o, radius: hub * 0.87), pi, pi, true, Paint()..color = const Color(0xFFFFB400));
+    for (var i = 0; i < 24; i++) {
+      final a = i * pi / 12;
+      k.drawCircle(o + Offset(cos(a), sin(a)) * hub * 0.935, hub * 0.03, Paint()..color = (i + blink).isEven ? Colors.white : const Color(0xFFFFD0D6));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FerrisPaint o) => o.blink != blink || o.r != r;
+}
+
+class _SectorPaint extends CustomPainter {
+  final List<int> ring;
+  const _SectorPaint(this.ring);
+  @override
+  void paint(Canvas k, Size s) {
+    final n = ring.length, o = s.center(Offset.zero), r = s.width / 2, a = 2 * pi / n;
+    for (var i = 0; i < n; i++) {
+      final c = ring[i] == 1 ? const Color(0xFFFF4AF0) : (ring[i] == 0 ? const Color(0xFF0A93FF) : const Color(0xFF0B66CE));
+      final st = -pi / 2 + (i - 0.5) * a;
+      k.drawArc(Rect.fromCircle(center: o, radius: r), st, a, true, Paint()..color = c);
+      k.drawArc(
+          Rect.fromCircle(center: o, radius: r * 0.92),
+          st + 0.07,
+          a - 0.14,
+          false,
+          Paint()
+            ..color = Colors.white24
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5);
+      k.drawLine(o, o + Offset(cos(st), sin(st)) * r, Paint()..color = const Color(0x66400A70));
+    }
+    k.drawCircle(o, r * 0.36, Paint()..shader = const RadialGradient(colors: [Color(0xEE3A1290), Color(0xAA6A1AB0)]).createShader(Rect.fromCircle(center: o, radius: r * 0.36)));
+  }
+
+  @override
+  bool shouldRepaint(_SectorPaint o) => false;
+}
+
+/// gold frame of the top sector + the middle knob
+class _PointerPaint extends CustomPainter {
+  final int n;
+  const _PointerPaint(this.n);
+  @override
+  void paint(Canvas k, Size s) {
+    final o = s.center(Offset.zero), r = s.width / 2;
+    final g = Paint()
+      ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE27A), Color(0xFFC0700A)]).createShader(Offset.zero & s)
+      ..strokeWidth = r * 0.045
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    for (final m in const [-1, 1]) {
+      final a = m * pi / n;
+      k.drawLine(o + Offset(sin(a), -cos(a)) * r * 0.15, o + Offset(sin(a), -cos(a)) * r * 0.9, g);
+    }
+    k.drawCircle(o, r * 0.15, Paint()..color = const Color(0xFF25104A));
+    k.drawCircle(o, r * 0.15, g);
+    final t = Offset(o.dx, r * 0.09);
+    final d = Path()
+      ..moveTo(t.dx, t.dy - r * 0.12)
+      ..lineTo(t.dx + r * 0.11, t.dy)
+      ..lineTo(t.dx, t.dy + r * 0.13)
+      ..lineTo(t.dx - r * 0.11, t.dy)
+      ..close();
+    k.drawPath(d, Paint()..color = const Color(0xFFB01AF0));
+    k.drawPath(d, g);
+  }
+
+  @override
+  bool shouldRepaint(_PointerPaint o) => false;
+}
+
+/// the wheel's gold rim with bulbs, the side steps and the foot
+class _LuckyBack extends CustomPainter {
+  final double d;
+  final int blink;
+  const _LuckyBack(this.d, this.blink);
+  @override
+  void paint(Canvas k, Size s) {
+    final r = d / 2, o = Offset(s.width / 2, r);
+    final gold = Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFD66A), Color(0xFFB5650F)]).createShader(Offset.zero & s);
+    final dark = Paint()..color = const Color(0xFF3A1560);
+    for (final m in const [-1.0, 1.0]) {
+      for (var i = 0; i < 4; i++) {
+        final y = o.dy - r * 0.28 + i * r * 0.27, x = r * (1.3 - i * 0.06) * m;
+        Path q(double e) => Path()
+          ..moveTo(o.dx + m * r * 0.75, y + r * 0.16 + e)
+          ..lineTo(o.dx + x - m * e, y - r * 0.1 + e)
+          ..lineTo(o.dx + x * 1.03 - m * e, y + r * 0.12 - e)
+          ..lineTo(o.dx + m * r * 0.75, y + r * 0.38 - e)
+          ..close();
+        k.drawPath(q(0), gold);
+        k.drawPath(q(r * 0.035), dark);
+      }
+    }
+    final foot = Path()
+      ..moveTo(o.dx - r * 0.45, o.dy + r * 0.85)
+      ..lineTo(o.dx + r * 0.45, o.dy + r * 0.85)
+      ..lineTo(o.dx + r * 0.8, s.height)
+      ..lineTo(o.dx - r * 0.8, s.height)
+      ..close();
+    k.drawPath(foot, gold);
+    k.drawCircle(o, r, gold);
+    k.drawCircle(o, r * 0.915, dark);
+    for (var i = 0; i < 20; i++) {
+      final a = i * pi / 10 + pi / 20;
+      final on = (i + blink).isEven;
+      final p = o + Offset(sin(a), -cos(a)) * r * 0.957;
+      if (on) k.drawCircle(p, r * 0.05, Paint()..color = const Color(0x66FFF6B0));
+      k.drawCircle(p, r * 0.026, Paint()..color = on ? const Color(0xFFFFFDE0) : const Color(0xFF8A5210));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LuckyBack o) => o.blink != blink || o.d != d;
+}
+
+/// the picture of a game (game center, room menu, loading page)
+class WheelIcon extends StatelessWidget {
+  final WheelGame g;
+  final double size;
+  const WheelIcon(this.g, {super.key, required this.size});
+  @override
+  Widget build(BuildContext context) {
+    final art = const {'bf': 'soccer_ball', 'lc': 'racing_car', 'sr': 'automobile', 'gk': 'hamburger', 'lk': 'wg_77'}[g.key] ?? 'game_die';
+    final word = const {'bf': 'FOOTBALL', 'lc': 'LUXURY', 'sr': 'RACING', 'gk': 'GREEDY', 'lk': 'LUCKY'}[g.key] ?? '';
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.18),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: g.icon),
+        border: Border.all(color: const Color(0xFFFFC94A), width: size * 0.045),
+        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      child: Stack(alignment: Alignment.center, children: [
+        Transform.translate(
+            offset: Offset(0, -size * 0.07),
+            child: Image.asset(art.startsWith('wg_') ? 'assets/$art.webp' : 'assets/f3d/$art.png',
+                width: size * 0.66, height: size * 0.66, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, __, ___) => Icon(Icons.casino_rounded, size: size * 0.5, color: Colors.white))),
+        Positioned(
+          bottom: size * 0.03,
+          child: Text(word,
+              style: TextStyle(
+                  fontSize: size * 0.16,
+                  fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
+                  color: Colors.white,
+                  shadows: const [Shadow(color: Color(0xFF8A2A00), offset: Offset(0, 2), blurRadius: 1), Shadow(color: Colors.black, blurRadius: 4)])),
+        ),
+      ]),
+    );
+  }
+}
+
+/// today's players of a game with the most Beans won (key = game)
+class WheelRank extends StatelessWidget {
+  final String game;
+  const WheelRank(this.game, {super.key});
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: wheelDayDoc(game).snapshots(),
+        builder: (_, s) {
+          final u = ((s.data?.data()?['u'] as Map?) ?? const {}).values.whereType<Map>().toList()..sort((a, b) => ((b['x'] ?? 0) as num).compareTo((a['x'] ?? 0) as num));
+          if (u.isEmpty) return const Center(child: Text('Nobody has won today yet', style: TextStyle(color: Colors.white70)));
+          return ListView.builder(
+            itemCount: min(u.length, 50),
+            itemBuilder: (_, i) => ListTile(
+              dense: true,
+              leading: CircleAvatar(
+                  radius: 15,
+                  backgroundColor: i == 0 ? const Color(0xFFFFC21A) : (i == 1 ? const Color(0xFFB8C4D4) : (i == 2 ? const Color(0xFFCD8A4A) : const Color(0xFF3A2E58))),
+                  child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13))),
+              title: Text('${u[i]['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              subtitle: Text('ID ${u[i]['sid'] ?? ''}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              trailing: Text(fmt(((u[i]['x'] ?? 0) as num).toInt()), style: const TextStyle(color: Color(0xFFFFE27A), fontWeight: FontWeight.w900, fontSize: 15)),
+            ),
+          );
+        },
+      );
+}
+
+/// what was played and won in one game on one day (UTC): {p, w, u: {uid: {n, sid, x}}}
+DocumentReference<Map<String, dynamic>> wheelDayDoc(String game, [int back = 0]) => Cloud.db
+    .collection('wheel')
+    .doc('day_${game}_${DateTime.now().toUtc().subtract(Duration(days: back)).toIso8601String().substring(0, 10)}');
+
+/// 'Win Golds' + four chests on a line; a full one can be opened once a day
+class WinChests extends StatefulWidget {
+  final bool light; // on a light page (game center)
+  const WinChests({super.key, this.light = false});
+  @override
+  State<WinChests> createState() => _WinChestsState();
+}
+
+class _WinChestsState extends State<WinChests> {
+  @override
+  void initState() {
+    super.initState();
+    _Day.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFB03AE0), Color(0xFF6A1290)]),
+              border: Border.all(color: const Color(0xFFFFC94A), width: 2)),
+          child: Column(children: [
+            Text(fmt(_Day.won), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+            const Text('Won today', style: TextStyle(color: Color(0xFFFFE27A), fontSize: 10.5, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+        for (var i = 0; i < _steps.length; i++) ...[
+          Expanded(
+              child: Container(
+                  height: 7,
+                  margin: const EdgeInsets.only(top: 16),
+                  color: _Day.won >= _steps[i] ? const Color(0xFFFFB02E) : (widget.light ? Colors.black26 : Colors.white24))),
+          GestureDetector(
+            onTap: () {
+              if (_Day.got.contains(i)) return;
+              if (_Day.won < _steps[i]) {
+                toast(context, 'Win ${fmt(_steps[i])} in one day: this chest gives ${fmt(_gift[i])} Beans');
+                return;
+              }
+              setState(() {
+                _Day.got.add(i);
+                Me.beans += _gift[i];
+              });
+              _Day._save();
+              Me.save();
+              toast(context, '+${fmt(_gift[i])} Beans');
+            },
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Opacity(
+                opacity: _Day.got.contains(i) ? 0.4 : 1,
+                child: Container(
+                    decoration: BoxDecoration(boxShadow: _Day.won >= _steps[i] && !_Day.got.contains(i) ? const [BoxShadow(color: Color(0xFFFFE04A), blurRadius: 12, spreadRadius: 2)] : null),
+                    child: Image.asset('assets/wg_chest.webp', width: 36, height: 34, gaplessPlayback: true)),
+              ),
+              Text(_Day.got.contains(i) ? 'Done' : fmt(_steps[i]), style: TextStyle(color: widget.light ? const Color(0xFF3A2A10) : Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ],
+      ]);
 }
 
 /// Beans shop: frames, entry rides and mic waves for some days. Only for the person who won them - nothing here can

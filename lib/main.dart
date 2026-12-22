@@ -37,6 +37,7 @@ import 'social.dart';
 import 'rtc.dart';
 import 'room.dart';
 import 'state.dart';
+import 'gamecenter.dart' show GameCenterTab;
 import 'vibe.dart';
 import 'ui.dart';
 import 'broadcast.dart' show BroadcastBanner;
@@ -558,7 +559,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const RoomsHome(), const LiveTab(), const VibeGamesTab(), const ChatTab(), const MeTab()];
+    final pages = [const RoomsHome(), const LiveTab(), kVibe ? const VibeGamesTab() : GameCenterTab(on: tab == 2), const ChatTab(), const MeTab()];
     // Back goes one step at a time: from another tab back to Home first, then a second Back
     // (within 2 s) leaves the app - it never closes in one tap.
     return PopScope(
@@ -656,6 +657,7 @@ class _HomePageState extends State<HomePage> {
                     child: const Icon(Icons.videocam_rounded, size: 20, color: Color(0xFF2A1A00)),
                   ),
                 ),
+              if (!kVibe) _nav(2, Icons.sports_esports_rounded, 'Games'),
               _nav(3, Icons.chat_bubble_rounded, 'Chat'),
               _nav(4, Icons.person_rounded, 'Me'),
             ]);
@@ -673,7 +675,7 @@ class _HomePageState extends State<HomePage> {
       onTap: () => setState(() => tab = i),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
-        width: 68,
+        width: kVibe ? 68 : 58, // Second has five places + the camera button
         padding: const EdgeInsets.symmetric(vertical: 5),
         decoration: on && !kVibe
             // Second: soft golden glow behind the chosen icon (no dark box)
@@ -693,7 +695,7 @@ class _HomePageState extends State<HomePage> {
             // his gold icons: the chosen one bigger and bright, the others a bit smaller and softer
             Opacity(
               opacity: on ? 1 : 0.75,
-              child: Image.asset('assets/${const {0: 'nav_home', 1: 'nav_live', 3: 'nav_msg', 4: 'nav_me'}[i] ?? 'nav_games'}.png',
+              child: Image.asset('assets/${const {0: 'nav_home', 1: 'nav_live', 2: 'nav_games', 3: 'nav_msg', 4: 'nav_me'}[i] ?? 'nav_games'}.png',
                   width: on ? 30 : 25, height: on ? 30 : 25, gaplessPlayback: true),
             )
           else

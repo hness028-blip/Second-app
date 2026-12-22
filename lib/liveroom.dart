@@ -30,7 +30,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
-import 'wheelgames.dart' show openWheel, kFootball, kLuxuryCar, kSpeedRacing;
+import 'wheelgames.dart' show openWheel, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -282,6 +282,7 @@ class RealRoomsList extends StatelessWidget {
 
 class LiveRoomPage extends StatefulWidget {
   final String roomId;
+  static String wantGame = ''; // game to open as soon as my room is loaded (Games > Game room)
   const LiveRoomPage({super.key, required this.roomId});
   @override
   State<LiveRoomPage> createState() => _LiveRoomPageState();
@@ -679,6 +680,29 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     subs.add(sub);
   }
 
+  void _openWanted(String game, int tries) {
+    Future.delayed(const Duration(milliseconds: 500), () {
+        if (!mounted || _left || tries <= 0) return;
+        if (info.isEmpty) {
+          _openWanted(game, tries - 1);
+          return;
+        }
+        if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+        switch (game) {
+          case 'Ludo':
+            openLudo(context, room, roomOwner: iOwn);
+          case 'Carrom':
+            openCarrom(context, room, roomOwner: iOwn);
+          case 'Chess':
+            openChess(context, room, roomOwner: iOwn);
+          case 'Domino':
+            openDomino(context, room, roomOwner: iOwn);
+          case 'Cards':
+            openCards(context, room, roomOwner: iOwn);
+        }
+      });
+  }
+
   /// the room is still empty after some seconds: ask the server directly until it answers
   void _roomRetry([int n = 0]) {
     Future.delayed(const Duration(seconds: 5), () async {
@@ -784,6 +808,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       }
     });
     _roomRetry();
+    final want = LiveRoomPage.wantGame;
+    LiveRoomPage.wantGame = '';
+    if (want.isNotEmpty) _openWanted(want, 20);
     // tell everyone when my music starts / stops (my mic blinks for them while it plays)
     void musicMark() {
       final m = mySeat;
@@ -1341,6 +1368,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (AppCfg.gameOn('Bounty Football')) MenuItem('Bounty Football', Icons.sports_soccer_rounded, g5, () => openWheel(context, kFootball)),
       if (AppCfg.gameOn('Luxury Car')) MenuItem('Luxury Car', Icons.directions_car_filled_rounded, g3, () => openWheel(context, kLuxuryCar)),
       if (AppCfg.gameOn('Speed Racing')) MenuItem('Speed Racing', Icons.sports_score_rounded, g1, () => openWheel(context, kSpeedRacing)),
+      if (AppCfg.gameOn('Greedy King')) MenuItem('Greedy King', Icons.lunch_dining_rounded, g6, () => openWheel(context, kGreedy)),
+      if (AppCfg.gameOn('Lucky 77')) MenuItem('Lucky 77', Icons.star_rounded, g4, () => openWheel(context, kLucky77)),
       MenuItem('Ludo', Icons.casino_rounded, g4, () => openLudo(context, room, roomOwner: iOwn), pic: 'game_ludo'),
       MenuItem('Carrom', Icons.adjust_rounded, g6, () => openCarrom(context, room, roomOwner: iOwn), pic: 'game_carrom'),
       MenuItem('Domino', Icons.view_agenda_rounded, g5, () => openDomino(context, room, roomOwner: iOwn)),

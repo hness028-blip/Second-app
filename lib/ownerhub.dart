@@ -10,6 +10,7 @@ import 'owner.dart' show Owner;
 import 'ownerplus.dart';
 import 'powers.dart' show PowerPicker;
 import 'staffpage.dart' show StaffPowersPage;
+import 'gamescontrol.dart' show GamesControlPage;
 import 'picguard.dart' show PicReportsPage;
 import 'chatcheck.dart' show ChatCheckPage;
 import 'state.dart';
@@ -125,6 +126,8 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
         ),
         section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'Enter an ID, send or take back coins',
             () => _open('Send coins', _CoinsBox(pass: p))),
+        section(Icons.sports_esports_rounded, const Color(0xFFE0602A), 'Games control', 'Luck, on/off, chips, played and won, leaderboard',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => GamesControlPage(pass: p)))),
         section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'Enter an ID, then pick Reseller, Admin, BD...',
             () => _open('Give power', _PowerBox(pass: p))),
         section(Icons.badge_rounded, const Color(0xFF0F9D8A), 'People with powers', 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end',
