@@ -1379,7 +1379,7 @@ class _YumiProfileState extends State<YumiProfile> {
                   ),
                   child: mine && Me.cover.isNotEmpty
                       ? CoverSlider(myCovers())
-                      : Opacity(opacity: 0.25, child: Center(child: Avatar(name, size: w * 0.7, ring: false))),
+                      : Opacity(opacity: 0.25, child: Center(child: Avatar(name, size: w * 0.7, ring: false, pic: (d['pic'] ?? '').toString()))),
                 ),
               ),
             ),
@@ -1441,8 +1441,8 @@ class _YumiProfileState extends State<YumiProfile> {
                         ]),
                       )
                     : (sv > 0
-                        ? AnimFrame(size: 118, colors: svipFrameColors(sv), child: Avatar(name, size: 96, ring: false))
-                        : Avatar(name, size: 110)),
+                        ? AnimFrame(size: 118, colors: svipFrameColors(sv), child: Avatar(name, size: 96, ring: false, pic: (d['pic'] ?? '').toString()))
+                        : Avatar(name, size: 110, pic: (d['pic'] ?? '').toString())),
                 if (fam.isNotEmpty)
                   Container(
                     margin: const EdgeInsets.only(top: 2),

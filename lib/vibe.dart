@@ -283,7 +283,7 @@ class _FamilyPageState extends State<FamilyPage> {
               decoration: const BoxDecoration(shape: BoxShape.circle, gradient: goldGrad),
               child: (VStore.d['famPic'] ?? '').toString().isNotEmpty
                   ? Image.memory(base64Decode(VStore.d['famPic'].toString()), width: 64, height: 64, fit: BoxFit.cover)
-                  : Text(Me.family[0].toUpperCase(),
+                  : Text(Me.family.characters.first.toUpperCase(),
                       style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF2A1A00))),
             ),
           ),

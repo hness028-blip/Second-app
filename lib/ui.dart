@@ -97,7 +97,7 @@ class Avatar extends StatelessWidget {
         shape: BoxShape.circle,
         gradient: LinearGradient(colors: [c.shade300, c.shade800]),
       ),
-      child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
           style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: Colors.white)),
     );
     if (!ring) return inner;

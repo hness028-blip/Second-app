@@ -1116,7 +1116,9 @@ class _MeTabState extends State<MeTab> {
                         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           dot(partner.isEmpty ? const Icon(Icons.add_rounded, size: 18, color: Color(0xFFE0B354)) : Avatar(Me.name, pic: Me.thumb, size: 28, ring: false)),
                           const SizedBox(width: 2),
-                          dot(partner.isEmpty ? const Icon(Icons.add_rounded, size: 18, color: Color(0xFFE0B354)) : Avatar(partner, size: 28, ring: false)),
+                          dot(partner.isEmpty ? const Icon(Icons.add_rounded, size: 18, color: Color(0xFFE0B354)) : FutureBuilder<String>(
+                              future: _partnerPics[partner] ??= _loadPartnerPic(partner),
+                              builder: (_, s) => Avatar(partner, size: 28, ring: false, pic: s.data ?? ''))),
                         ]),
                         const SizedBox(height: 4),
                         FittedBox(child: Text(t[1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
@@ -1146,6 +1148,17 @@ class _MeTabState extends State<MeTab> {
       ),
       ),
     );
+  }
+
+  /// CP partners' pictures for the small slots (read once each, not on every redraw)
+  static final Map<String, Future<String>> _partnerPics = {};
+  static Future<String> _loadPartnerPic(String name) async {
+    try {
+      final q = await Cloud.db.collection('pub').where('name', isEqualTo: name).limit(1).get();
+      return q.docs.isEmpty ? '' : (q.docs.first.data()['pic'] ?? '').toString();
+    } catch (_) {
+      return '';
+    }
   }
 
   /// SVIP or VIP card on the Me page: your own moving badge (or a locked one), tap to open its page

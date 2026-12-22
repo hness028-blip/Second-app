@@ -589,7 +589,7 @@ class RoomPic extends StatelessWidget {
                   height: inner,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(gradient: LinearGradient(colors: [c.shade300, c.shade800])),
-                  child: Text(title.isEmpty ? '?' : title[0].toUpperCase(),
+                  child: Text(title.isEmpty ? '?' : title.characters.first.toUpperCase(),
                       style: TextStyle(fontSize: inner * 0.45, fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
         ),
