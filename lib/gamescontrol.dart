@@ -187,7 +187,7 @@ class _GamesControlPageState extends State<GamesControlPage> {
             _slide(
                 'all',
                 'All games',
-                'Winning rounds in all five games at once. Below, every game also has its own slider.',
+                'Winning rounds in all coin games at once. Below, every game also has its own slider.',
                 [for (final g in kWheelGames) wins[g.key] ?? 100].reduce((a, b) => a + b) / kWheelGames.length,
                 (x) => _luck({'g': 'all', 'w': x})),
             const [Color(0xFF2A1A6E), Color(0xFF1A1230)]),

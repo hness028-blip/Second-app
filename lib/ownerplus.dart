@@ -64,7 +64,7 @@ class AppCfg {
   }
 }
 
-const kGameNames = ['Tic Tac Toe', 'Quiz Battle', 'Word Challenge', 'Daily Spin', 'Lucky Box', 'Bounty Football', 'Luxury Car', 'Speed Racing', 'Greedy King', 'Lucky 77'];
+const kGameNames = ['Tic Tac Toe', 'Quiz Battle', 'Word Challenge', 'Daily Spin', 'Lucky Box', 'Bounty Football', 'Luxury Car', 'Speed Racing', 'Greedy King', 'Lucky 77', 'Dragon Tiger', 'Super Lucky 777'];
 
 // ------------------------------------------------------------------ owner center pages
 InputDecoration _dec(String h) => InputDecoration(

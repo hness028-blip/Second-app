@@ -30,7 +30,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
-import 'wheelgames.dart' show openWheel, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing;
+import 'wheelgames.dart' show openWheel, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -1370,6 +1370,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (AppCfg.gameOn('Speed Racing')) MenuItem('Speed Racing', Icons.sports_score_rounded, g1, () => openWheel(context, kSpeedRacing)),
       if (AppCfg.gameOn('Greedy King')) MenuItem('Greedy King', Icons.lunch_dining_rounded, g6, () => openWheel(context, kGreedy)),
       if (AppCfg.gameOn('Lucky 77')) MenuItem('Lucky 77', Icons.star_rounded, g4, () => openWheel(context, kLucky77)),
+      if (AppCfg.gameOn('Dragon Tiger')) MenuItem('Dragon Tiger', Icons.local_fire_department_rounded, g1, () => openWheel(context, kDragonTiger)),
+      if (AppCfg.gameOn('Super Lucky 777')) MenuItem('Super Lucky 777', Icons.auto_awesome_rounded, g3, () => openWheel(context, kSuper777)),
       MenuItem('Ludo', Icons.casino_rounded, g4, () => openLudo(context, room, roomOwner: iOwn), pic: 'game_ludo'),
       MenuItem('Carrom', Icons.adjust_rounded, g6, () => openCarrom(context, room, roomOwner: iOwn), pic: 'game_carrom'),
       MenuItem('Domino', Icons.view_agenda_rounded, g5, () => openDomino(context, room, roomOwner: iOwn)),
