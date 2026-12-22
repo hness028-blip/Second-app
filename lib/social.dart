@@ -545,6 +545,8 @@ Future<Map<String, dynamic>> freshPublic(Map<String, dynamic> d) async {
     if (v is List && v.isEmpty) return;
     out[k] = v;
   });
+  // powers: the public card is the newest (a seat keeps the ones from when the person sat down)
+  if (p['roles'] is List) out['roles'] = p['roles'];
   for (final k in const ['vip', 'sv', 'wl', 'cl', 'flv']) {
     final a = (d[k] as num?)?.toInt() ?? 0, b = (p[k] as num?)?.toInt() ?? 0;
     out[k] = a > b ? a : b;
@@ -591,10 +593,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
       child: SingleChildScrollView(child: Container(
         margin: const EdgeInsets.all(10),
         child: _creatureBehind(d, (Glossy(
-          colors: !Me.isOwner
-              // users: the bright pink card like his reference (owner 21 Dec); the owner keeps his own card
-              ? const [Color(0xFFE7559F), Color(0xFF9C3FB8)]
-              : _cardCreature(d) == null
+          // the app's own colours for everyone (owner 21 Dec evening: no pink card)
+          colors: _cardCreature(d) == null
               ? [Skin.s.grad.first, Skin.s.card]
               : [Skin.s.grad.first.withValues(alpha: 0.62), Skin.s.card.withValues(alpha: 0.72)],
           border: Skin.s.accent.withValues(alpha: 0.5),
@@ -704,7 +704,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     child: StreamBuilder<bool>(
                       stream: Follow.iFollow(id),
                       builder: (_, fs) => _btn2(c, fs.data == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                          fs.data == true ? 'Following' : 'Follow', const Color(0xFFFF4F8B), () => Follow.toggle({'sid': id, 'name': name})),
+                          fs.data == true ? 'Following' : 'Follow', const Color(0xFFF5C04A), () => Follow.toggle({'sid': id, 'name': name})),
                     ),
                   ),
                 if (id != Me.shownId && cardMentionHook != null)

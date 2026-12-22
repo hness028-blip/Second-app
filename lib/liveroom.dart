@@ -998,7 +998,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
-      if (m != null && hbN % 4 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags()}).catchError((_) {}); // every 60 s
+      if (m != null && hbN % 4 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']}).catchError((_) {}); // every 60 s
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);

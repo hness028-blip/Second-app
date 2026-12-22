@@ -192,6 +192,41 @@ class MenuItem {
   const MenuItem(this.title, this.icon, this.colors, this.onTap, {this.dot = false, this.pic = '', this.state = ''});
 }
 
+/// Owner's 3D menu art (21 Dec), by the button's title; no picture = the same blue 3D look drawn from the icon.
+const _menu3d = {
+  'Lucky Box': 'gift', 'PK': 'bolt', 'Room Theme': 'palette', 'Treasure Rocket': 'rocket', 'On-mic list': 'onmic',
+  'Sound': 'sound', 'Mute all mics': 'mutemic', 'Animation': 'anim', 'Chat freeze': 'freeze', 'Clear chat': 'broom',
+  'Share room': 'share', 'Invite': 'invite', 'Edit room': 'edit', 'Administrator': 'admin', 'Seats': 'seat',
+  'Seat style': 'sofa', 'Room': 'lock',
+};
+
+/// An icon as a shiny blue 3D piece: dark edge below, light-to-royal blue body, a light on top, soft glow.
+class Icon3d extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  const Icon3d(this.icon, {super.key, this.size = 52});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          for (final dy in const [3.0, 2.0, 1.0])
+            Transform.translate(offset: Offset(0, dy), child: Icon(icon, size: size * 0.9, color: const Color(0xFF0B2F8F))),
+          Icon(icon, size: size * 0.9, color: const Color(0xFF2F7BFF), shadows: const [Shadow(color: Color(0x883F7BFF), blurRadius: 12)]),
+          ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (r) => const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFBDEBFF), Color(0xFF4DB4FF), Color(0xFF2468F2), Color(0xFF3A3FD6)],
+              stops: [0, 0.3, 0.7, 1],
+            ).createShader(r),
+            child: Icon(icon, size: size * 0.9, color: Colors.white),
+          ),
+        ]),
+      );
+}
+
 /// The room Menu: two sections of round, shiny icons.
 void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem> manage, {List<MenuItem> owner = const []}) {
   Widget section(String t) => Padding(
@@ -210,13 +245,14 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(kVibe ? 26 : 20),
-          border: Border.all(color: iconCol.withValues(alpha: 0.35), width: 1.2),
+          border: Border.all(color: kVibe ? iconCol.withValues(alpha: 0.35) : const Color(0xFF6F8BFF).withValues(alpha: 0.75), width: 1.4),
+          boxShadow: kVibe ? null : const [BoxShadow(color: Color(0x334A5BFF), blurRadius: 16)],
         ),
         child: GridView.count(
-          crossAxisCount: kVibe ? 3 : 4, // Mehfil: bigger buttons, 3 in a row
+          crossAxisCount: 3, // big buttons, 3 in a row (like the owner's picture)
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: kVibe ? 1.1 : 0.95,
+          childAspectRatio: kVibe ? 1.1 : 0.98,
           children: [
             for (final m in items)
               InkWell(
@@ -229,22 +265,26 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
                   Stack(clipBehavior: Clip.none, children: [
                     // his 3D game boards stay as small pictures; everything else a clean line icon
                     if (m.pic.startsWith('game_'))
-                      SizedBox(width: 40, height: 40, child: Image.asset('assets/${m.pic}.webp', gaplessPlayback: true))
+                      SizedBox(width: kVibe ? 40 : 54, height: kVibe ? 40 : 54, child: Image.asset('assets/${m.pic}.webp', gaplessPlayback: true))
+                    else if (!kVibe && _menu3d[m.title.split(':').first] != null)
+                      Image.asset('assets/m3_${_menu3d[m.title.split(':').first]}.webp', width: 54, height: 54, filterQuality: FilterQuality.high, gaplessPlayback: true)
+                    else if (!kVibe)
+                      Icon3d(m.icon)
                     else
                       Icon(m.icon, color: iconCol, size: kVibe ? 34 : 32),
                     if (m.dot)
                       const Positioned(right: -2, top: -2, child: CircleAvatar(radius: 5, backgroundColor: Color(0xFFFF3D7F))),
                     if (m.state.isNotEmpty)
                       Positioned(
-                        right: -14,
-                        bottom: -4,
+                        right: kVibe ? -14 : -8,
+                        bottom: kVibe ? -4 : 0,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          padding: kVibe ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1) : const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: m.state == 'ON' ? const Color(0xFF1DB954) : const Color(0xFFE04848),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text(m.state, style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Colors.white)),
+                          child: Text(m.state, style: const TextStyle(fontSize: kVibe ? 8 : 10, fontWeight: FontWeight.w900, color: Colors.white)),
                         ),
                       ),
                   ]),
@@ -252,7 +292,7 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
                   Text(m.title,
                       textAlign: TextAlign.center,
                       maxLines: 2,
-                      style: const TextStyle(fontSize: 12.5, color: Colors.white, fontWeight: FontWeight.w500)),
+                      style: const TextStyle(fontSize: kVibe ? 12.5 : 14, height: 1.15, color: Colors.white, fontWeight: kVibe ? FontWeight.w500 : FontWeight.w800)),
                 ]),
               ),
           ],
