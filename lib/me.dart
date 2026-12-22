@@ -1126,7 +1126,6 @@ class _MeTabState extends State<MeTab> {
                 })),
             ]),
           ),
-            ),
           const SizedBox(height: 8),
           for (final it in items)
             InkWell(
