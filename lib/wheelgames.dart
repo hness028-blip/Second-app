@@ -719,7 +719,8 @@ class _WheelSheetState extends State<WheelSheet> {
       width: d,
       height: d,
       child: Stack(alignment: Alignment.center, children: [
-        Positioned.fill(child: CustomPaint(painter: _RimPaint(g.rim, g.ringCol, g.shield, (t * 2).floor() % 2))),
+        // Bounty Football: rim bulbs stay steady (owner: the running lights were too much); other games keep the blink
+        Positioned.fill(child: CustomPaint(painter: _RimPaint(g.rim, g.ringCol, g.shield, g.key == 'bf' ? 0 : (t * 2).floor() % 2))),
         SizedBox(
           width: pane,
           height: pane,
