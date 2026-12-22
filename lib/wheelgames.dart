@@ -1748,23 +1748,25 @@ class _WinChestsState extends State<WinChests> {
 
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-              boxShadow: const [BoxShadow(color: Color(0x88FFB02E), blurRadius: 8)],
-              borderRadius: BorderRadius.circular(12),
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFB03AE0), Color(0xFF6A1290)]),
-              border: Border.all(color: const Color(0xFFFFC94A), width: 2)),
-          child: Column(children: [
-            Text(fmt(_Day.won), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-            const Text('Win Golds', style: TextStyle(color: Color(0xFFFFE27A), fontSize: 10.5, fontWeight: FontWeight.w800)),
+        SizedBox(
+          width: 82,
+          height: 60,
+          child: Stack(alignment: Alignment.center, children: [
+            Positioned.fill(child: Image.asset('assets/wg_win.webp', fit: BoxFit.contain, gaplessPlayback: true)),
+            Positioned(
+                top: 13,
+                width: 32,
+                height: 20,
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(_Day.won), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)))),
+            const Positioned(
+                bottom: 5, child: Text('Win Golds', style: TextStyle(color: Color(0xFF7A3000), fontSize: 11, height: 1.2, fontWeight: FontWeight.w900))),
           ]),
         ),
         for (var i = 0; i < _steps.length; i++) ...[
           Expanded(
               child: Container(
                   height: 7,
-                  margin: const EdgeInsets.only(top: 16),
+                  margin: const EdgeInsets.only(top: 17),
                   color: _Day.won >= _steps[i] ? const Color(0xFFFFB02E) : (widget.light ? Colors.black26 : Colors.white24))),
           GestureDetector(
             onTap: () {
@@ -1786,9 +1788,14 @@ class _WinChestsState extends State<WinChests> {
                 opacity: _Day.got.contains(i) ? 0.4 : 1,
                 child: Container(
                     decoration: BoxDecoration(boxShadow: _Day.won >= _steps[i] && !_Day.got.contains(i) ? const [BoxShadow(color: Color(0xFFFFE04A), blurRadius: 12, spreadRadius: 2)] : null),
-                    child: Image.asset('assets/wg_chest.webp', width: 40, height: 37, fit: BoxFit.contain, gaplessPlayback: true)),
+                    child: Image.asset('assets/wg_chest.webp', width: 42, height: 38, fit: BoxFit.contain, gaplessPlayback: true)),
               ),
-              Text(_Day.got.contains(i) ? 'Done' : fmt(_steps[i]), style: TextStyle(color: widget.light ? const Color(0xFF3A2A10) : Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const BeanCoin(beans: false, size: 14),
+                const SizedBox(width: 2),
+                Text(_Day.got.contains(i) ? 'Done' : fmt(_steps[i]), style: TextStyle(color: widget.light ? const Color(0xFF3A2A10) : Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+              ]),
             ]),
           ),
         ],

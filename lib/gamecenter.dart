@@ -112,8 +112,13 @@ class _GameCenterTabState extends State<GameCenterTab> {
       _card(3, 'Domino', 'do', () => _room('Domino')),
       _card(4, 'Colour Cards', 'cc', () => _room('Cards')),
     ];
-    return ColoredBox(
-      color: const Color(0xFFF5F7FB),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFF6FBF8), Color(0xFFDDF8E2), Color(0xFFF8FCF9), Color(0xFFD6F7DC), Color(0xFFF2FBF4)],
+              stops: [0, 0.35, 0.55, 0.8, 1])),
       child: Stack(children: [
         CustomScrollView(slivers: [
         SliverToBoxAdapter(
@@ -124,11 +129,6 @@ class _GameCenterTabState extends State<GameCenterTab> {
                 blendMode: BlendMode.dstIn,
                 child: launchTint(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true)),
               ),
-            ),
-            const Positioned.fill(
-              child: DecoratedBox(
-                  decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66FF8A2A), Color(0x99FFC070), Color(0xE6FFE9CC), Color(0xFFF5F7FB)], stops: [0, 0.4, 0.75, 1]))),
             ),
             SafeArea(
               bottom: false,
@@ -147,9 +147,12 @@ class _GameCenterTabState extends State<GameCenterTab> {
                             child: const Text('Beans shop', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)))),
                   ]),
                   const SizedBox(height: 12),
-                  const Text('Play daily, claim rich rewards', style: TextStyle(color: Color(0xFF24160A), fontSize: 20, fontWeight: FontWeight.w900)),
+                  const Text('Play daily, claim rich rewards', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 6)])),
                   const SizedBox(height: 12),
-                  WinChests(key: ValueKey(Me.beans), light: true),
+                  Container(
+                      padding: const EdgeInsets.fromLTRB(4, 5, 10, 5),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xE6FFFFFF)),
+                      child: WinChests(key: ValueKey(Me.beans), light: true)),
                 ]),
               ),
             ),
@@ -167,9 +170,19 @@ class _GameCenterTabState extends State<GameCenterTab> {
                     decoration: tab == e.key
                         ? const BoxDecoration(
                             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-                            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFDB5A), Color(0xFFFFEFA8), Color(0xFFF5F7FB)]))
+                            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFDF5E), Color(0xFFFFEE9E), Color(0x00FFF6D0)]))
                         : null,
-                    child: Text(e.value, style: TextStyle(fontSize: tab == e.key ? 20 : 17, fontWeight: FontWeight.w900, color: tab == e.key ? const Color(0xFF241A10) : const Color(0xFF9AA0AA))),
+                    child: Stack(alignment: Alignment.center, children: [
+                      if (tab == e.key)
+                        Positioned(left: 0, top: 0, bottom: 0, child: Image.asset('assets/wg_tab.webp', fit: BoxFit.contain, gaplessPlayback: true)),
+                      Padding(
+                        padding: EdgeInsets.only(left: tab == e.key ? 44 : 0),
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(e.value,
+                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: tab == e.key ? const Color(0xFF241A10) : const Color(0xFF9AA0AA)))),
+                      ),
+                    ]),
                   ),
                 ),
               ),
