@@ -28,6 +28,7 @@ import 'ownerpro.dart' show reportUser, logMod;
 import 'salary.dart' show MicTimePage, SendSalaryPage;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
+import 'powers.dart' show tickPower;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
@@ -452,7 +453,7 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
       // Owner big, CEO a bit smaller, Official small; SVIP big, VIP a bit smaller;
       // sending level (100) as big as the green receiving level
       for (final e in <(double, Widget)>[
-        for (final r in sortRoles(rolesOf(d))) (_roleH(r), shinyRoleBadge(r, h: 18)),
+        for (final r in sortRoles(rolesOf(d)).take(3)) (_roleH(r), shinyRoleBadge(r, h: 18)), // chat lines: the 3 highest (the card shows all)
         // his order everywhere: roles, sending level, receiving level, SVIP, VIP, then family
         // sending level always BIGGER than the receiving one (owner 20 Dec: in chat they looked the other way round)
         (27.0, levelPill(wl)),
@@ -2029,13 +2030,13 @@ Future<void> _giveRoleFromCard(BuildContext context, String id, String name) asy
       child: StatefulBuilder(
         builder: (c, set) => SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(padding: const EdgeInsets.all(12), child: Text('Powers for $name (tick as many as you want)', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+            Padding(padding: const EdgeInsets.all(12), child: Text('Powers for $name (untick what you do not want to give)', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
             Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
               for (final r in kStaffRoles)
                 FilterChip(
                   label: Text(r),
                   selected: sel.contains(r),
-                  onSelected: (v) => set(() => v ? sel.add(r) : sel.remove(r)),
+                  onSelected: (v) => set(() => tickPower(sel, r, v)),
                 ),
             ]),
             Padding(

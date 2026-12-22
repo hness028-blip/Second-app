@@ -17,6 +17,32 @@ const _groups = [
   ['HOSTS', 'Super Host', 'Host'],
 ];
 
+/// one press on a power ticks everything under it too (owner 21 Dec); any of them can be unticked before Save
+const _top = ['Super Admin', 'Super Manager', 'Manager', 'Admin', 'Supervisor', 'Moderator', 'CS', 'Super Reseller', 'Reseller',
+  'VIP Reseller', 'Sub Reseller', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Super Host', 'Host'];
+const kPowersBelow = <String, List<String>>{
+  'CEO': ['Co-Owner', 'Official', ..._top],
+  'Co-Owner': _top,
+  'Super Admin': ['Manager', 'Admin', 'Supervisor', 'Moderator', 'CS', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host'],
+  'Super Manager': ['Manager', 'Reseller'],
+  'Super Reseller': ['Reseller', 'Sub Reseller'],
+  'Super BD': ['BD', 'Agency', 'Agent', 'Host'],
+  'BD': ['Agency', 'Agent', 'Host'],
+  'Super Agency': ['Agency', 'Host'],
+  'Agency': ['Host'],
+  'Super Host': ['Host'],
+};
+
+void tickPower(Set<String> sel, String r, bool on) {
+  if (!on) {
+    sel.remove(r); // only this one: the others stay as they are
+    return;
+  }
+  sel
+    ..add(r)
+    ..addAll(kPowersBelow[r] ?? const <String>[]);
+}
+
 class PowerPicker extends StatefulWidget {
   final TextEditingController idCtl;
   final String Function() pass;
@@ -115,7 +141,7 @@ class _PowerPickerState extends State<PowerPicker> {
     final ready = loaded.isNotEmpty && loaded == _id;
     final changed = ready && (sel.length != had.length || !sel.containsAll(had));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(ready ? 'Tick as many powers as you want, then Save' : 'Write the ID - its powers load by themselves', style: const TextStyle(color: kSub)),
+      Text(ready ? 'Tick a power: everything under it is ticked too. Untick what you don\'t want to give, then Save' : 'Write the ID - its powers load by themselves', style: const TextStyle(color: kSub)),
       for (final g in _groups) ...[
         Padding(
             padding: const EdgeInsets.fromLTRB(2, 12, 2, 6),
@@ -125,7 +151,7 @@ class _PowerPickerState extends State<PowerPicker> {
             FilterChip(
               label: Text(r),
               selected: sel.contains(r),
-              onSelected: ready && !busy ? (v) => setState(() => v ? sel.add(r) : sel.remove(r)) : null,
+              onSelected: ready && !busy ? (v) => setState(() => tickPower(sel, r, v)) : null,
             ),
         ]),
       ],

@@ -16,8 +16,8 @@ import 'ui.dart';
 // ------------------------------------------------------------------ shiny role badges
 /// Order on a profile: Owner tags first, then the staff roles.
 const kRoleOrder = [
-  'OWNER', 'CEO', 'Official', 'Super Admin', 'Manager', 'Admin', 'CS',
-  'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Supervisor', 'Host',
+  'OWNER', 'CEO', 'Co-Owner', 'Official', 'Super Admin', 'Super Manager', 'Manager', 'Admin', 'Supervisor', 'Moderator', 'CS',
+  'Super Reseller', 'Reseller', 'VIP Reseller', 'Sub Reseller', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Super Host', 'Host',
 ];
 
 const kRoleLook = <String, List<Object>>{
@@ -35,6 +35,15 @@ const kRoleLook = <String, List<Object>>{
   'Agent': [Color(0xFFFF8AC2), Color(0xFF7B1648), Icons.badge_rounded],
   'Supervisor': [Color(0xFFA5B4FF), Color(0xFF283593), Icons.visibility_rounded],
   'Host': [Color(0xFFFF8FB1), Color(0xFFC2185B), Icons.mic_rounded],
+  // every power its own colour (owner 21 Dec: these had none and all came out black)
+  'Co-Owner': [Color(0xFFFF9E57), Color(0xFFC62800), Icons.handshake_rounded],
+  'Super Manager': [Color(0xFFE59BFF), Color(0xFF7B00C8), Icons.manage_accounts_rounded],
+  'Moderator': [Color(0xFF8DF07A), Color(0xFF1B7F1F), Icons.gavel_rounded],
+  'Super Reseller': [Color(0xFFFFE45C), Color(0xFFE06A00), Icons.store_rounded],
+  'VIP Reseller': [Color(0xFF7FE9FF), Color(0xFF0068C9), Icons.diamond_rounded],
+  'Sub Reseller': [Color(0xFFC9E265), Color(0xFF5F7A00), Icons.shopping_bag_rounded],
+  'Super Agency': [Color(0xFF66F2DC), Color(0xFF00867A), Icons.domain_rounded],
+  'Super Host': [Color(0xFFFF7A7A), Color(0xFFD0004F), Icons.mic_external_on_rounded],
 };
 
 List<String> sortRoles(List<String> roles) {
