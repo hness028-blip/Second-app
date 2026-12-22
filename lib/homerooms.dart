@@ -1,0 +1,202 @@
+// The Home room list (owner 22 Dec: rooms did not show for everybody).
+// Before: ONE listener on the newest 80 rooms. If it broke once (login not ready, weak net) it was dead until the app
+// was opened again, and with more than 80 rooms the older ones - also the big ones - were never in the list.
+// Now: a small quick list of the top rooms first, then pinned, my own, top and newest rooms; every part starts again
+// by itself after an error, and a watchdog asks the server directly when nothing has arrived.
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/widgets.dart';
+
+import 'cloud.dart';
+import 'state.dart';
+
+typedef RoomDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
+
+class HomeRooms with WidgetsBindingObserver {
+  HomeRooms._();
+  static final HomeRooms _me = HomeRooms._();
+
+  /// goes up whenever the list changed
+  static final tick = ValueNotifier<int>(0);
+  static bool loaded = false; // the server has answered at least once
+  static String err = ''; // why nothing shows (empty = fine)
+  static int _newest = 80;
+  static bool get canMore => (_parts['new']?.length ?? 0) >= _newest;
+
+  static final _parts = <String, List<RoomDoc>>{};
+  static final _subs = <String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>{};
+  static final _wait = <String, int>{}; // seconds until the next try of a part
+  static String? _uid;
+  static bool _watching = false;
+  static int _run = 0; // a new start makes older timers useless
+  static DateTime _last = DateTime(2020);
+  static final _cleaned = <String>{};
+
+  static Query<Map<String, dynamic>> _q(String k) {
+    final c = Cloud.db.collection('rooms');
+    return switch (k) {
+      'top' => c.orderBy('giftsAll', descending: true).limit(12),
+      'top2' => c.orderBy('giftsAll', descending: true).limit(50),
+      'pin' => c.where('pinned', isEqualTo: true).limit(20),
+      'mine' => c.where('ownerId', isEqualTo: _uid ?? '-').limit(1),
+      _ => c.orderBy('createdAt', descending: true).limit(_newest),
+    };
+  }
+
+  /// every room once, the newest first
+  static List<RoomDoc> get all {
+    final m = <String, RoomDoc>{};
+    for (final k in const ['top', 'top2', 'pin', 'mine', 'new']) {
+      for (final d in _parts[k] ?? const <RoomDoc>[]) {
+        m[d.id] = d;
+      }
+    }
+    int at(RoomDoc d) {
+      final t = d.data()['createdAt'];
+      return t is Timestamp ? t.millisecondsSinceEpoch : 0;
+    }
+
+    return m.values.toList()..sort((a, b) => at(b).compareTo(at(a)));
+  }
+
+  /// safe to call on every redraw
+  static void start() {
+    if (!_watching) {
+      _watching = true;
+      WidgetsBinding.instance.addObserver(_me);
+      // another login on this phone: the old listeners are refused, begin again
+      Cloud.auth.authStateChanges().listen((u) {
+        if (u != null && u.uid != _uid) restart();
+      });
+    }
+    final u = Cloud.user?.uid;
+    if (u != null && u != _uid) restart();
+  }
+
+  static void restart() {
+    _uid = Cloud.user?.uid;
+    if (_uid == null) return;
+    _run++;
+    for (final s in _subs.values) {
+      s.cancel();
+    }
+    _subs.clear();
+    _wait.clear();
+    _listen('top');
+    _listen('pin');
+    _listen('mine');
+    // the big parts a moment later, so the first rooms are on the screen quickly on a slow net
+    final run = _run;
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (run != _run) return;
+      _listen('new');
+      _listen('top2');
+    });
+    _watchdog(run, 0);
+  }
+
+  static void more() {
+    _newest += 80;
+    _subs.remove('new')?.cancel();
+    _listen('new');
+  }
+
+  static void _take(String k, QuerySnapshot<Map<String, dynamic>> q) {
+    final fresh = !q.metadata.isFromCache;
+    // an empty answer from the phone's own store is not an answer
+    if (q.docs.isEmpty && !fresh) return;
+    _parts[k] = q.docs;
+    _last = DateTime.now();
+    if (fresh) {
+      loaded = true;
+      err = '';
+      _wait.remove(k);
+      if (Me.isOwner) _slim(q.docs);
+    }
+    if (k == 'top2') {
+      _subs.remove('top')?.cancel(); // the longer list holds these too
+      _parts.remove('top');
+    }
+    tick.value++;
+  }
+
+  static void _listen(String k) {
+    final run = _run;
+    _subs[k]?.cancel();
+    _subs[k] = _q(k).snapshots().listen((q) {
+      if (run == _run) _take(k, q);
+    }, onError: (Object e) {
+      if (run != _run) return;
+      _subs.remove(k)?.cancel();
+      _why(e);
+      final s = _wait[k] = ((_wait[k] ?? 1) * 2).clamp(2, 30);
+      Future.delayed(Duration(seconds: s), () {
+        if (run == _run && !_subs.containsKey(k)) _listen(k);
+      });
+    });
+  }
+
+  static void _why(Object e) {
+    final w = e is FirebaseException ? e.code : (e is TimeoutException ? 'no answer from the server' : 'no connection');
+    if (err != w) {
+      err = w;
+      tick.value++;
+    }
+  }
+
+  /// nothing from the server yet: ask it directly, then open the connection anew
+  static void _watchdog(int run, int n) {
+    Future.delayed(Duration(seconds: n == 0 ? 6 : 10), () async {
+      if (run != _run || loaded || n > 30) return;
+      try {
+        final q = await _q('top').get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15));
+        if (run != _run) return;
+        _take('top', q);
+        loaded = true;
+      } catch (e) {
+        if (run != _run) return;
+        _why(e);
+        if (n % 3 == 1) {
+          try {
+            await FirebaseFirestore.instance.disableNetwork();
+          } catch (_) {}
+          try {
+            await FirebaseFirestore.instance.enableNetwork();
+          } catch (_) {}
+        }
+      }
+      if (run == _run && !loaded) _watchdog(run, n + 1);
+    });
+  }
+
+  /// back in the app after a while with an old list: refresh it
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s != AppLifecycleState.resumed || _uid == null) return;
+    if (!loaded || _parts.isEmpty || DateTime.now().difference(_last).inMinutes >= 10) restart();
+  }
+
+  /// Rooms got very heavy because every member's picture was saved inside the room. The pictures come from the
+  /// person's own profile now; the owner's phone takes the old copies out (once per room and app start).
+  static Future<void> _slim(List<RoomDoc> docs) async {
+    for (final d in docs) {
+      if (!_cleaned.add(d.id)) continue;
+      await slimRoom(d.reference, d.data());
+    }
+  }
+
+  static Future<void> slimRoom(DocumentReference<Map<String, dynamic>> ref, Map<String, dynamic> d) async {
+    final keys = <String>[
+      for (final f in const ['memInfo', 'mutes'])
+        for (final e in ((d[f] as Map?) ?? const {}).entries)
+          if (e.value is Map && ((e.value as Map)['pic'] ?? '').toString().isNotEmpty) '$f.${e.key}.pic'
+    ];
+    for (var i = 0; i < keys.length; i += 200) {
+      final part = keys.sublist(i, i + 200 > keys.length ? keys.length : i + 200);
+      try {
+        await ref.update({for (final k in part) k: FieldValue.delete()});
+      } catch (_) {}
+    }
+  }
+}

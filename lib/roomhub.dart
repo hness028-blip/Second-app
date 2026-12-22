@@ -369,7 +369,7 @@ class _RoomProfileState extends State<_RoomProfile> {
                 final pub = myPublic();
                 await widget.room.update({
                   'members': FieldValue.arrayUnion([myU]),
-                  'memInfo.$myU': {'name': pub['name'] ?? '', 'pic': pub['pic'] ?? '', 'sid': pub['sid'] ?? '', 'at': DateTime.now().millisecondsSinceEpoch},
+                  'memInfo.$myU': {'name': pub['name'] ?? '', 'sid': pub['sid'] ?? '', 'at': DateTime.now().millisecondsSinceEpoch},
                 });
               }
             } catch (e) {
@@ -495,7 +495,7 @@ class _RoomProfileState extends State<_RoomProfile> {
     final rows = <Widget>[];
     Widget row(Map m, bool on, bool member) => ListTile(
           leading: Stack(clipBehavior: Clip.none, children: [
-            Avatar((m['name'] ?? '?').toString(), pic: (m['pic'] ?? '').toString(), size: 44),
+            MemberPic(m, size: 44),
             if (on)
               Positioned(
                   right: 0,
@@ -509,7 +509,11 @@ class _RoomProfileState extends State<_RoomProfile> {
     if (joined.isNotEmpty) {
       rows.add(Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Members (${joined.length})', style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900))));
       for (final u in joined) {
-        final m = (infoMap[u] as Map?) ?? {'name': u};
+        final m = {...((infoMap[u] as Map?) ?? {'name': u}), 'uid': u};
+        // here now: the newest picture is already with us
+        for (final x in mem) {
+          if ((x['uid'] ?? '').toString() == u && (x['pic'] ?? '').toString().isNotEmpty) m['pic'] = x['pic'];
+        }
         rows.add(row(m, online.contains(u), true));
       }
     }
@@ -536,6 +540,23 @@ class _RoomProfileState extends State<_RoomProfile> {
           ]),
         ),
       );
+}
+
+/// picture of a room member: from the person's own profile (it is not saved inside the room any more)
+class MemberPic extends StatelessWidget {
+  final Map m;
+  final double size;
+  const MemberPic(this.m, {super.key, this.size = 44});
+  static final _got = <String, Future<Map<String, dynamic>>>{};
+  @override
+  Widget build(BuildContext context) {
+    final name = (m['name'] ?? '?').toString(), pic = (m['pic'] ?? '').toString(), sid = (m['sid'] ?? '').toString();
+    if (pic.isNotEmpty || sid.isEmpty) return Avatar(name, pic: pic, size: size);
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _got[sid] ??= freshPublic(Map<String, dynamic>.from(m)),
+      builder: (_, s) => Avatar(name, pic: (s.data?['pic'] ?? '').toString(), size: size),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- Treasure Rocket

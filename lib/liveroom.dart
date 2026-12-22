@@ -19,6 +19,7 @@ import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
 import 'cloud.dart';
+import 'homerooms.dart' show HomeRooms;
 import 'fx.dart';
 import 'flowfx.dart';
 import 'bubbles.dart';
@@ -741,6 +742,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     };
     addRecentRoom(widget.roomId); // Home > My > Recently
     room.get().then((d) {
+      if (d.data() != null && (Me.isOwner || d.data()!['ownerId'] == myUid)) HomeRooms.slimRoom(room, d.data()!); // old member pictures out
       if (d.data()?['ownerId'] == myUid && myUid.isNotEmpty) {
         room.update({
           'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent), // room name shine
@@ -3041,7 +3043,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           final mins = o[1] as int;
                           final until = mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000;
                           seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _myRank, 'muteUntil': until}).catchError((_) {});
-                          room.update({'mutes.$u': {'until': until, 'by': _myRank, 'name': (d['name'] ?? '').toString(), 'pic': (d['pic'] ?? '').toString()}}).catchError((_) {});
+                          room.update({'mutes.$u': {'until': until, 'by': _myRank, 'name': (d['name'] ?? '').toString()}}).catchError((_) {});
                           _say('text', 'turned ${d['name']}\'s mic off ${mins == 0 ? 'permanently' : 'for ${o[0]}'}');
                           logMod('mic off (${o[0]})', d, room: widget.roomId);
                         },

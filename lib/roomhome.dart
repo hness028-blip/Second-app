@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'fx.dart' show ShinyLevelBar;
 
 import 'cloud.dart';
+import 'homerooms.dart' show HomeRooms;
 import 'search.dart' show SearchPage;
 import 'liveroom.dart';
 import 'me.dart' show toast;
@@ -85,6 +86,7 @@ class _RoomsHomeState extends State<RoomsHome> {
   @override
   void initState() {
     super.initState();
+    HomeRooms.start();
     followedRooms().then((f) {
       if (mounted) setState(() => follow = f);
     });
@@ -179,16 +181,12 @@ class _RoomsHomeState extends State<RoomsHome> {
           Expanded(
             child: tab == 3
                 ? const _VideoNote()
-                : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    initialData: homeRoomsLast,
-                    stream: homeRoomsStream, // ONE listener for the Home list (it was made again on every redraw = 80 reads each time)
-                    builder: (_, snap) {
-                      if (snap.hasError && snap.data == null) {
-                        return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
-                            'Rooms could not load right now (server busy or no internet).\nPull down or open again in a moment.',
-                            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))));
-                      }
-                      var docs = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).toList();
+                : ValueListenableBuilder<int>(
+                    valueListenable: HomeRooms.tick, // shared list that repairs itself (homerooms.dart)
+                    builder: (_, __, ___) {
+                      HomeRooms.start();
+                      final got = HomeRooms.all;
+                      var docs = got.toList();
                       // closed rooms are hidden from everyone except their owner
                       docs = docs.where((d) => d.data()['closed'] != true || d.data()['ownerId'] == Cloud.user?.uid || Me.isOwner).toList(); // the app owner sees closed rooms too
                       // rank by ALL gifts ever (room level), so a top room stays on top after the weekly reset
@@ -229,7 +227,12 @@ class _RoomsHomeState extends State<RoomsHome> {
                       if (code.isNotEmpty) {
                         docs = docs.where((d) => (d.data()['country'] ?? 'PK') == code).toList();
                       }
-                      return ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 90), children: [
+                      return RefreshIndicator(
+                        onRefresh: () async {
+                          HomeRooms.restart();
+                          await Future.delayed(const Duration(seconds: 1));
+                        },
+                        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(12, 6, 12, 90), children: [
                         if (AppCfg.notice.isNotEmpty)
                           Container(
                             margin: const EdgeInsets.only(bottom: 6),
@@ -310,7 +313,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                           Padding(
                             padding: const EdgeInsets.all(30),
                             child: Text(
-                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here', 'Rooms of your family show here'][myTab] : (snap.data == null || (snap.data!.docs.isEmpty && snap.data!.metadata.isFromCache) ? 'Loading rooms...' : 'No rooms here yet'), // not arrived yet is not "no rooms"
+                                tab == 0 ? const ['Rooms you follow show here', 'Rooms you went into show here', 'Rooms where you are admin show here', 'Rooms of your family show here'][myTab] : (got.isEmpty && !HomeRooms.loaded ? (HomeRooms.err.isEmpty ? 'Loading rooms...' : 'Rooms are not loading yet (${HomeRooms.err}).\nTrying again by itself...') : 'No rooms here yet'), // not arrived yet is not "no rooms"
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: _soft)),
                           ),
@@ -321,7 +324,8 @@ class _RoomsHomeState extends State<RoomsHome> {
                             row: _row,
                           ),
                         if (!(tab == 0 && myTab == 0 && followSub == 1)) for (final d in docs) _row(d.id, d.data()),
-                      ]);
+                        if (tab != 0 && HomeRooms.canMore) Center(child: TextButton(onPressed: HomeRooms.more, child: const Text('More rooms'))),
+                      ]));
                     },
                   ),
           ),
@@ -1069,12 +1073,6 @@ class _RoomsById extends StatelessWidget {
         builder: (_, s) => Column(children: [for (final d in s.data ?? const []) row(d.id, d.data())]),
       );
 }
-
-/// the Home room list: one shared live listener for the whole app run; the newest list is kept so a
-/// redraw / tab change shows it at once instead of starting a new listener (80 reads each time)
-QuerySnapshot<Map<String, dynamic>>? homeRoomsLast;
-final Stream<QuerySnapshot<Map<String, dynamic>>> homeRoomsStream =
-    roomsCol.orderBy('createdAt', descending: true).limit(80).snapshots().map((q) => homeRoomsLast = q).asBroadcastStream();
 
 /// one shared seat listener per room card (picture row + heat used two, made again on every redraw)
 final _seatLast = <String, QuerySnapshot<Map<String, dynamic>>>{};
