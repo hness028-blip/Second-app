@@ -48,6 +48,7 @@ import 'cropper.dart';
 import 'codeentry.dart' show codeEntryIcon;
 import 'lvplates.dart';
 import 'badgewall.dart';
+import 'staffpage.dart' show StaffPowersPage;
 import 'ownerplus.dart' show can, ResellerPage, AppCfg;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -2505,6 +2506,8 @@ class _SettingsPageState extends State<SettingsPage> {
             head('  GIVE: VIP, COINS, BADGES, POWERS'),
             row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
+            row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
+                sub: 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end'),
             row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
             head('  AGENCIES, BDs, SALARY'),

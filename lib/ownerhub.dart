@@ -9,6 +9,7 @@ import 'guard.dart';
 import 'owner.dart' show Owner;
 import 'ownerplus.dart';
 import 'powers.dart' show PowerPicker;
+import 'staffpage.dart' show StaffPowersPage;
 import 'picguard.dart' show PicReportsPage;
 import 'chatcheck.dart' show ChatCheckPage;
 import 'state.dart';
@@ -126,6 +127,8 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
             () => _open('Send coins', _CoinsBox(pass: p))),
         section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'Enter an ID, then pick Reseller, Admin, BD...',
             () => _open('Give power', _PowerBox(pass: p))),
+        section(Icons.badge_rounded, const Color(0xFF0F9D8A), 'People with powers', 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => StaffPowersPage(pass: p)))),
         section(Icons.diamond_rounded, const Color(0xFFE2408A), 'VIP / SVIP', 'Enter an ID, give VIP1-8 or SVIP1-8 (30 days) or remove',
             () => _open('VIP / SVIP', _VipBox(pass: p))),
         section(Icons.block_rounded, const Color(0xFFD9443B), 'Block / Unblock', 'Block an ID or its phones',
