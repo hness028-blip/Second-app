@@ -770,11 +770,45 @@ class _WheelSheetState extends State<WheelSheet> {
         ),
       );
 
+  /// Bounty Football only (added like the owner's videos): the full banner over the board -
+  /// START SELECTION while a new round opens, STOP SELECTION once the time to play is over.
+  Widget _bfBanner(double d) {
+    if (!_known) return const SizedBox.shrink();
+    final start = canPlay && t < 2.5;
+    final stop = !canPlay && result == null;
+    if (!start && !stop) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: Center(
+        child: Container(
+          width: d * 0.94,
+          padding: EdgeInsets.symmetric(vertical: d * 0.02),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF8A3BE0), Color(0xFF4A10B0), Color(0xFF8A3BE0)]),
+            border: Border.all(color: const Color(0xFFFFD98A), width: 1.4),
+            boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 3))],
+          ),
+          child: Text(stop ? 'STOP SELECTION' : 'START SELECTION',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: d * 0.052,
+                  fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
+                  shadows: const [Shadow(color: Colors.black54, blurRadius: 3)])),
+        ),
+      ),
+    );
+  }
+
   Widget _football(Size sz, int all, int my) {
     final d = min(sz.width * 0.95, sz.height * 0.45);
     const c = [Color(0xFF8CEB7A), Color(0xFF1F9A34), Color(0xFF0F6A22)];
     return Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(height: 8),
+      Text(g.title,
+          style: const TextStyle(
+              fontSize: 25, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white, shadows: [Shadow(color: Color(0xFF12309A), offset: Offset(0, 3), blurRadius: 3)])),
+      const SizedBox(height: 6),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(children: [
@@ -814,6 +848,7 @@ class _WheelSheetState extends State<WheelSheet> {
         height: d,
         child: Stack(alignment: Alignment.center, children: [
           _board(d),
+          Positioned(left: 0, right: 0, top: d * 0.4, child: _bfBanner(d)),
           Positioned(right: 4, top: 0, child: _clock(sz.width * 0.12)),
           Positioned(right: 14, bottom: 0, child: _repeatRound(sz.width * 0.118)),
         ]),
