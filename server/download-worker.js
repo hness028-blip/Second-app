@@ -605,6 +605,24 @@ async function banRoutes(req, env, url) {
   // ---- staff pass powers down their chain (owner 20 Dec: "powers aage transfer nahi ho rahi").
   // The phone proves its ID by its device (seen in /ban/seen). Role goes straight on; the owner
   // sees everyone in his staff list and can remove anyone, and every give/remove is logged (teamlog).
+  // Gmail + city of users: kept here (as KV metadata, so one list call reads everyone), read only with the owner password
+  const PI = { sid: 20, name: 40, email: 100, area: 60, city: 60, district: 60, province: 60, locCountry: 40 };
+  const piSave = async (uid, x) => {
+    const key = K("pi:" + uid);
+    const cur = (await env.KV.getWithMetadata(key)).metadata || {};
+    const next = { ...cur };
+    for (const f in PI) { const v = String(x[f] ?? "").trim().slice(0, PI[f]); if (v) next[f] = v; }
+    // the time alone is no reason to write again within a day (free write limit)
+    if (+x.cityAt && (JSON.stringify(next) !== JSON.stringify(cur) || +x.cityAt - (cur.cityAt || 0) > 86400000)) next.cityAt = +x.cityAt;
+    if (JSON.stringify(next) !== JSON.stringify(cur)) await env.KV.put(key, "1", { metadata: next });
+  };
+  if (url.pathname === "/ban/myinfo") {
+    const dev = String(b.dev || "").slice(0, 80), uid = String(b.id || "").slice(0, 40);
+    const devs = (await get("id:" + uid)) || [], dd = (await get("dev:" + dev)) || { ids: [] };
+    if (!dev || !uid || (!devs.includes(dev) && !(dd.ids || []).includes(uid))) return Response.json({ ok: false, error: "This phone is not checked yet" });
+    await piSave(uid, b);
+    return Response.json({ ok: true });
+  }
   // optional phone number a person writes in Edit profile; only the owner (password) can read it: /ban/phones
   if (url.pathname === "/ban/myphone") {
     const dev = String(b.dev || "").slice(0, 80), uid = String(b.id || "").slice(0, 40), sid = String(b.sid || "").slice(0, 20);
@@ -876,6 +894,24 @@ async function banRoutes(req, env, url) {
       await put("salary", all.slice(0, 1000));
     }
     return Response.json({ ok: true, list: all });
+  }
+  if (url.pathname === "/ban/pinfo") {
+    const list = {}, pre = K("pi:"); let cursor;
+    do {
+      const r = await env.KV.list({ prefix: pre, cursor });
+      for (const k of r.keys) list[k.name.slice(pre.length)] = k.metadata || {};
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    return Response.json({ ok: true, list });
+  }
+  if (url.pathname === "/ban/pimport") {
+    const saved = [];
+    for (const x of (Array.isArray(b.rows) ? b.rows : []).slice(0, 25)) {
+      const uid = String(x.id || "").slice(0, 40);
+      if (!uid) continue;
+      try { await piSave(uid, x); saved.push(uid); } catch (e) { break; }   // daily write limit reached: the rest next time
+    }
+    return Response.json({ ok: true, saved });
   }
   if (url.pathname === "/ban/phones") {
     const out = {};
