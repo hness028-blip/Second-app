@@ -1043,17 +1043,6 @@ class _MeTabState extends State<MeTab> {
             final np = wornNameplate(context, myPublic(), height: 46);
             return np == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 8), child: Center(child: np));
           }),
-          // my CPs: a BIG card for EVERY CP (love, best friend, brother ...), not only the first one
-          for (final e in (Me.cps.isEmpty ? <MapEntry<String, String>>[const MapEntry('', '')] : Me.cps.entries))
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: BigCpCard(
-                myName: Me.name,
-                myPic: Me.thumb,
-                cp: e.key.isEmpty ? '' : '${e.key}|${e.value}',
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
-              ),
-            ),
           const SizedBox(height: 12),
           // SVIP + VIP cards: Second side by side, Mehfil one above the other (each app its own look)
           if (kVibe) ...[
@@ -1082,9 +1071,62 @@ class _MeTabState extends State<MeTab> {
                     shortcut(Icons.account_balance_wallet_rounded, 'Wallet', const WalletPage()),
                     shortcut(Icons.verified_rounded, 'Badges', const BadgesPage()),
                     shortcut(Icons.storefront_rounded, 'Store', const StorePage()),
-                    shortcut(Icons.workspace_premium_rounded, 'VIP', const VipPage()),
+                    shortcut(Icons.diamond_rounded, 'Level', const LevelsPage()),
                   ]),
           ),
+          // then my CP card(s) with Best Friend / Sister / Brother / Cousins / Relatives under it
+          // my Love CP: one big card, then Best Friend / Sister / Brother / Cousin / Relative slots under it
+          // (owner 21 Dec: like his screenshot of the old Me page)
+          Builder(builder: (_) {
+            final love = Me.cps.entries.where((e) => e.value == 'Couple').toList();
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: BigCpCard(
+                myName: Me.name,
+                myPic: Me.thumb,
+                cp: love.isEmpty ? '' : '${love.first.key}|Couple',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
+              ),
+            );
+          }),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              for (final t in const [['Best Friend', 'Best Friend'], ['Sister', 'Sister'], ['Brother', 'Brother'], ['Cousin', 'Cousins'], ['Relative', 'Relatives']])
+                Expanded(child: Builder(builder: (_) {
+                  final mine = Me.cps.entries.where((e) => e.value == t[0]).toList();
+                  final partner = mine.isEmpty ? '' : mine.first.key;
+                  Widget dot(Widget child) => Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE0B354), width: 1.2)),
+                        child: ClipOval(child: child),
+                      );
+                  return GestureDetector(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        gradient: const LinearGradient(colors: [Color(0xFF2A1450), Color(0xFF1A0C33)]),
+                        border: Border.all(color: const Color(0x66E0B354)),
+                      ),
+                      child: Column(children: [
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          dot(partner.isEmpty ? const Icon(Icons.add_rounded, size: 18, color: Color(0xFFE0B354)) : Avatar(Me.name, pic: Me.thumb, size: 28, ring: false)),
+                          const SizedBox(width: 2),
+                          dot(partner.isEmpty ? const Icon(Icons.add_rounded, size: 18, color: Color(0xFFE0B354)) : Avatar(partner, size: 28, ring: false)),
+                        ]),
+                        const SizedBox(height: 4),
+                        FittedBox(child: Text(t[1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
+                      ]),
+                    ),
+                  );
+                })),
+            ]),
+          ),
+            ),
           const SizedBox(height: 8),
           for (final it in items)
             InkWell(
