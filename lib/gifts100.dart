@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import 'f3d_list.dart';
 import 'gifts_more.dart';
+import 'ownerplus.dart' show AppCfg;
 import 'ui.dart' show Gift;
 
 /// cheap -> expensive. [slug, name]
@@ -112,8 +113,10 @@ bool isGift3d(Gift g) => g.pic.startsWith('f3d/') && g.tab != 'Lucky'; // lucky 
 
 /// lucky win: one roll per play. Pays back the play x2 ... x500 now and then; on average about 82%
 /// comes back to players (the rest stays with the app).
+/// The owner's slider (Games control) sets how much comes back; everybody sees that number on the Lucky tab.
+int get luckyPct => ((AppCfg.c['luckyPct'] as num?) ?? 82).toInt().clamp(10, 100);
 int luckyRoll(int playCost) {
-  final r = Random().nextDouble() * 100000;
+  final r = Random().nextDouble() * 100000 * 82 / luckyPct;
   int x;
   if (r < 5) {
     x = 500;

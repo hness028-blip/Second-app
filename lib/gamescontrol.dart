@@ -22,7 +22,7 @@ class GamesControlPage extends StatefulWidget {
 }
 
 class _GamesControlPageState extends State<GamesControlPage> {
-  Map<String, double> luck = {};
+  Map<String, double> luck = {}, wins = {}, drag = {}; // drag = a slider being moved, before it is saved
   bool busy = false;
   int day = 0; // 0 today, 1 yesterday
   String open = 'bf';
@@ -41,6 +41,8 @@ class _GamesControlPageState extends State<GamesControlPage> {
     if (!mounted) return;
     if (r['ok'] == true) {
       setState(() => luck = {for (final e in ((r['luck'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toDouble()});
+      wins = {for (final e in ((r['wins'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toDouble()};
+      drag = {};
       if (m.isNotEmpty) toast(context, 'Saved - starts in about 3 minutes, for everyone');
     } else {
       toast(context, '${r['error'] ?? 'Not saved'}');
@@ -54,10 +56,40 @@ class _GamesControlPageState extends State<GamesControlPage> {
     if (!mounted) return;
     setState(() {
       busy = false;
+      drag = {};
       if (r['ok'] == true) AppCfg.c = Map<String, dynamic>.from(r['config'] as Map);
     });
     toast(context, r['ok'] == true ? 'Saved - every phone gets it within 2 minutes' : '${r['error'] ?? 'Not saved'}');
   }
+
+  Widget _slide(String key, String title, String sub, double value, void Function(int) save) {
+    final v = (drag[key] ?? value).clamp(10.0, 100.0);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text(title, style: const TextStyle(color: kText, fontSize: 15, fontWeight: FontWeight.w800))),
+        Text('${v.round()}%', style: const TextStyle(color: kGold, fontSize: 22, fontWeight: FontWeight.w900)),
+      ]),
+      Slider(
+        value: v.toDouble(),
+        min: 10,
+        max: 100,
+        divisions: 90,
+        activeColor: kGold,
+        label: '${v.round()}%',
+        onChanged: (x) => setState(() => drag[key] = x),
+        onChangeEnd: (x) => save(x.round()),
+      ),
+      Text(sub, style: const TextStyle(color: kSub, fontSize: 12.5)),
+    ]);
+  }
+
+  Widget _box(Widget child, List<Color> c) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: c), border: Border.all(color: kGold.withValues(alpha: 0.6))),
+        child: child,
+      );
 
   Widget _num(String a, int n, Color c) => Expanded(
         child: Column(children: [
@@ -70,7 +102,8 @@ class _GamesControlPageState extends State<GamesControlPage> {
     final name = wheelName(g);
     final on = AppCfg.gameOn(name);
     final l = luck[g.key] ?? 1.0;
-    final back = [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, l) * g.items[i].x * 100];
+    final w = (drag[g.key] ?? wins[g.key] ?? 100.0).roundToDouble();
+    final back = [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, l) * g.items[i].x * w];
     return Card(
       color: kCard2,
       margin: const EdgeInsets.only(bottom: 12),
@@ -110,7 +143,9 @@ class _GamesControlPageState extends State<GamesControlPage> {
             },
           ),
           const SizedBox(height: 12),
-          const Text('Luck', style: TextStyle(color: kText, fontWeight: FontWeight.w800)),
+          _slide(g.key, 'Winning rounds', '${w.round()} of 100 rounds have a winner, ${100 - w.round()} have no winner.', wins[g.key] ?? 100, (x) => _luck({'g': g.key, 'w': x})),
+          const SizedBox(height: 12),
+          const Text('Size of the wins', style: TextStyle(color: kText, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
             for (final e in _luckNames.entries)
@@ -122,7 +157,7 @@ class _GamesControlPageState extends State<GamesControlPage> {
           ]),
           const SizedBox(height: 6),
           Text(
-              'X${g.items.map((e) => e.x).reduce(min)} comes ${(wheelChance(g, 0, l) * 100).toStringAsFixed(1)}% of the time. '
+              'X${g.items.map((e) => e.x).reduce(min)} comes ${(wheelChance(g, 0, l) * w).toStringAsFixed(1)}% of the time. '
               'Of every 100 played, ${back.reduce(min).toStringAsFixed(0)}-${back.reduce(max).toStringAsFixed(0)} come back as Beans.',
               style: const TextStyle(color: kSub, fontSize: 12.5)),
         ]),
@@ -145,6 +180,20 @@ class _GamesControlPageState extends State<GamesControlPage> {
             ),
         ]),
         const SizedBox(height: 10),
+        _box(
+            _slide('lucky', 'Lucky gifts', 'About this much of the gold played on lucky gifts comes back to the players.', ((AppCfg.c['luckyPct'] as num?) ?? 82).toDouble(), (x) => _save({'luckyPct': x})),
+            const [Color(0xFF5A2A10), Color(0xFF2A1420)]),
+        _box(
+            _slide(
+                'all',
+                'All games',
+                'Winning rounds in all five games at once. Below, every game also has its own slider.',
+                [for (final g in kWheelGames) wins[g.key] ?? 100].reduce((a, b) => a + b) / kWheelGames.length,
+                (x) => _luck({'g': 'all', 'w': x})),
+            const [Color(0xFF2A1A6E), Color(0xFF1A1230)]),
+        const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text('The same for every player. The "?" page of each game and the Lucky tab always show the real numbers.', style: TextStyle(color: kSub, fontSize: 12.5))),
         for (final g in kWheelGames) _game(g),
         const Text('Chips (all games)', style: TextStyle(color: kText, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
@@ -156,7 +205,7 @@ class _GamesControlPageState extends State<GamesControlPage> {
         const Text('Most one person can play in a round', style: TextStyle(color: kText, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, children: [
-          for (final m in const [1000, 5000, 20000, 50000, 100000]) ChoiceChip(label: Text(fmt(m)), selected: most == m, onSelected: (_) => _save({'wheelMax': m})),
+          for (final m in const [1000, 5000, 20000, 50000, 100000, 500000, 1000000, 0]) ChoiceChip(label: Text(m == 0 ? 'No limit' : fmt(m)), selected: most == m, onSelected: (_) => _save({'wheelMax': m})),
         ]),
         const SizedBox(height: 18),
         const Text('Leaderboard today', style: TextStyle(color: kText, fontSize: 18, fontWeight: FontWeight.w900)),

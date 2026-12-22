@@ -221,7 +221,7 @@ const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0; // seconds: play 
 // the owner chooses in Games control: small or big chips, and the most one person can play in a round
 List<int> get _chips => AppCfg.c['wheelBig'] == true ? const [500, 1000, 5000, 50000, 100000] : const [20, 100, 500, 1000, 5000];
 const _chipCol = [Color(0xFF23A84A), Color(0xFF2476E0), Color(0xFF9333D6), Color(0xFFC98A12), Color(0xFFD42A2A)];
-int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt().clamp(100, 100000);
+int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt(); // 0 = no limit
 
 class _WheelSheetState extends State<WheelSheet> {
   WheelGame get g => widget.g;
@@ -238,7 +238,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Map<int, int> total = {};
   List<Map<String, dynamic>> winners = [];
   int chip = 0, won = 0, _n = 0;
-  double luck = 1;
+  double luck = 1, wins = 100; // wins = of 100 rounds, how many have a winning sign
   bool beans = false, paid = false;
   String err = '';
   final rnd = Random();
@@ -272,18 +272,19 @@ class _WheelSheetState extends State<WheelSheet> {
     try {
       final a = DateTime.now().millisecondsSinceEpoch;
       final want = <int>{for (final p in _Pend.l) if (p['g'] == g.key) (p['r'] as num).toInt(), if (round >= 0) round}.take(20).toList();
-      final x = await Guard.post('/ban/wheel', {'g': g.key, 'rounds': want});
+      final x = await Guard.post('/ban/wheel', {'g': g.key, 'rounds': want, 'v': 2});
       final z = DateTime.now().millisecondsSinceEpoch;
       if (x['ok'] != true) throw x['error'] ?? 'Error';
       _off = (x['now'] as num).toInt() - (a + z) ~/ 2;
       final res = (x['res'] as Map?) ?? const {};
       luck = ((x['luck'] as num?) ?? 1).toDouble();
+      wins = ((x['wins'] as num?) ?? 100).toDouble();
       hist = [for (final h in (x['hist'] as List?) ?? const []) (h as num).toInt()];
       if (res['$round'] is num) result = (res['$round'] as num).toInt();
       _pay(res);
       err = '';
-    } catch (_) {
-      err = 'No connection - trying again...';
+    } catch (e) {
+      err = '$e'.contains('update the app') ? 'Please update the app' : 'No connection - trying again...';
     }
     asking = false;
     if (mounted) setState(() {});
@@ -300,7 +301,7 @@ class _WheelSheetState extends State<WheelSheet> {
         continue;
       }
       final i = w.toInt();
-      final n = (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x;
+      final n = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
       got += n;
       if (p['r'] == round) won = n;
     }
@@ -372,7 +373,7 @@ class _WheelSheetState extends State<WheelSheet> {
       toast(context, 'Wait for the next round');
       return false;
     }
-    if (mine.values.fold<int>(0, (a, b) => a + b) + n > _maxRound) {
+    if (mine.values.fold<int>(0, (a, b) => a + b) + n > _maxRound && _maxRound > 0) {
       toast(context, 'Most ${fmt(_maxRound)} in one round');
       return false;
     }
@@ -432,7 +433,7 @@ class _WheelSheetState extends State<WheelSheet> {
   /// the place on the ring where the light stops (a sign that stands there more than once takes turns)
   int _endOf(int item, int r) {
     final l = [for (var k = 0; k < g.ring.length; k++) if (g.ring[k] == item) k];
-    return l[max(0, r) % l.length];
+    return l.isEmpty ? 0 : l[max(0, r) % l.length];
   }
 
   /// how far the light / wheel has run, in places (null = not running)
@@ -440,14 +441,15 @@ class _WheelSheetState extends State<WheelSheet> {
     if (result == null || t < _open) return null;
     final n = g.ring.length;
     final end = _endOf(result!, round);
-    if (t >= _stop) return end.toDouble();
-    return (n * 5 + end) * Curves.easeOutCubic.transform(((t - _open) / (_stop - _open)).clamp(0.0, 1.0));
+    final miss = result! < 0 ? 0.5 : 0.0; // no win: the turning wheel stops on a line, the light goes out
+    if (t >= _stop) return end + miss;
+    return (n * 5 + end + miss) * Curves.easeOutCubic.transform(((t - _open) / (_stop - _open)).clamp(0.0, 1.0));
   }
 
-  int? get _light => _spin == null ? null : _spin!.floor() % g.ring.length;
+  int? get _light => _spin == null || (result! < 0 && t >= _stop) ? null : _spin!.floor() % g.ring.length;
 
   void _rules() {
-    final back = [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, luck) * g.items[i].x];
+    final back = [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, luck) * g.items[i].x * wins / 100];
     showDialog(
         context: context,
         builder: (c) => AlertDialog(
@@ -464,9 +466,10 @@ class _WheelSheetState extends State<WheelSheet> {
                     WheelSign(g.items[i], size: 24, shield: g.shield),
                     const SizedBox(width: 8),
                     Expanded(child: Text('${g.items[i].name}  x${g.items[i].x}')),
-                    Text('${(wheelChance(g, i, luck) * 100).toStringAsFixed(1)}%'),
+                    Text('${(wheelChance(g, i, luck) * wins).toStringAsFixed(1)}%'),
                   ]),
                 ),
+              if (wins < 100) Row(children: [const Icon(Icons.block_rounded, size: 24), const SizedBox(width: 8), const Expanded(child: Text('No win in this round')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
               const SizedBox(height: 8),
               Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played come back as Beans, by the sign you choose.\n\n'
                   'Beans stay in the games: no gold, gifts, diamonds or money. Only for 18 and older. Play for fun and stop when it is not fun.'),
@@ -607,7 +610,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Widget _record(double s, {int n = 9}) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         for (var i = 0; i < min(n, hist.length); i++)
           Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            WheelSign(g.items[hist[i]], size: s, shield: g.shield),
+            if (hist[i] < 0) Icon(Icons.block_rounded, size: s * 0.8, color: Colors.white54) else WheelSign(g.items[hist[i]], size: s, shield: g.shield),
             if (i == 0)
               Positioned(
                 bottom: -5,
@@ -1080,7 +1083,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 Icon(Icons.restaurant_rounded, color: Colors.white, size: h * 0.095),
                 SizedBox(height: h * 0.035),
                 Text(!_known ? 'Loading' : (canPlay ? 'Select Time' : (show ? 'Result' : 'Good luck')), style: TextStyle(color: Colors.white, fontSize: h * 0.037, fontWeight: FontWeight.w800)),
-                Text(canPlay ? '${left}s' : (show ? '${g.items[result!].x}X' : '...'), style: TextStyle(color: Colors.white, fontSize: h * 0.05, fontWeight: FontWeight.w900)),
+                Text(canPlay ? '${left}s' : (show ? (result! < 0 ? 'No win' : '${g.items[result!].x}X') : '...'), style: TextStyle(color: Colors.white, fontSize: h * 0.05, fontWeight: FontWeight.w900)),
               ]),
             ),
           ),
@@ -1185,7 +1188,7 @@ class _WheelSheetState extends State<WheelSheet> {
     final show = result != null && t >= _stop;
     final left = canPlay ? (_play - t).ceil() : 0;
     // the wheel turns until the result stands at the top; before that it rests on the last result
-    final pos = _spin ?? (hist.isEmpty ? 0.0 : _endOf(hist.first, round - 1).toDouble());
+    final pos = _spin ?? (hist.isEmpty ? 0.0 : _endOf(hist.first, round - 1) + (hist.first < 0 ? 0.5 : 0.0));
     Widget box(int i) {
       final it = g.items[i];
       final m = mine[i] ?? 0, a = max(total[i] ?? 0, m);
@@ -1321,7 +1324,7 @@ class _WheelSheetState extends State<WheelSheet> {
   }
 
   Widget _resultBox(double h) {
-    final it = g.items[result!];
+    final it = result! < 0 ? null : g.items[result!];
     final played = mine.isNotEmpty;
     return Container(
       height: h,
@@ -1337,11 +1340,11 @@ class _WheelSheetState extends State<WheelSheet> {
           width: 340,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              WheelSign(it, size: 64, shield: g.shield),
+              if (it == null) const Icon(Icons.block_rounded, size: 58, color: Colors.white54) else WheelSign(it, size: 64, shield: g.shield),
               const SizedBox(width: 14),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(it.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                Text('X${it.x}', style: const TextStyle(color: Color(0xFFFFE04A), fontSize: 30, fontWeight: FontWeight.w900)),
+                Text(it?.name ?? 'This round', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(it == null ? 'No win' : 'X${it.x}', style: const TextStyle(color: Color(0xFFFFE04A), fontSize: 30, fontWeight: FontWeight.w900)),
               ]),
             ]),
             const SizedBox(height: 4),

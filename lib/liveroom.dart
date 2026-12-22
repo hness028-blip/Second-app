@@ -37,7 +37,7 @@ import 'dm.dart' show PmBell;
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
-import 'gifts100.dart' show luckyRoll;
+import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'gamesbox.dart' show GamesTile, openGamesBox, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
@@ -3468,6 +3468,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ),
                 ]),
               ),
+              if (tab == 'Lucky')
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('Luck only: on average about $luckyPct of every 100 gold come back', style: const TextStyle(color: Colors.white70, fontSize: 11.5))),
               if (tab == 'Bag')
                 // CP cards bought in the Store: pick one person on the mic and play it - you both get the CP
                 SizedBox(
