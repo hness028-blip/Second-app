@@ -9,3 +9,5 @@ get righteous Righteous-Regular.ttf
 get monoton Monoton-Regular.ttf
 get lobster Lobster-Regular.ttf
 ls -la fonts
+for f in assets_b64/*.b64; do base64 -d "$f" > "assets/$(basename "$f" .b64).webp"; done
+ls -la assets/wg_club*.webp
