@@ -605,6 +605,15 @@ async function banRoutes(req, env, url) {
   // ---- staff pass powers down their chain (owner 20 Dec: "powers aage transfer nahi ho rahi").
   // The phone proves its ID by its device (seen in /ban/seen). Role goes straight on; the owner
   // sees everyone in his staff list and can remove anyone, and every give/remove is logged (teamlog).
+  // optional phone number a person writes in Edit profile; only the owner (password) can read it: /ban/phones
+  if (url.pathname === "/ban/myphone") {
+    const dev = String(b.dev || "").slice(0, 80), uid = String(b.id || "").slice(0, 40), sid = String(b.sid || "").slice(0, 20);
+    const devs = (await get("id:" + uid)) || [], dd = (await get("dev:" + dev)) || { ids: [] };
+    if (!dev || !uid || (!devs.includes(dev) && !(dd.ids || []).includes(uid))) return Response.json({ ok: false, error: "This phone is not checked yet - wait 1 minute and try again" });
+    const no = String(b.phone || "").replace(/[^0-9+]/g, "").slice(0, 18);
+    if (no) await env.KV.put(K("ph:" + uid), no); else await env.KV.delete(K("ph:" + uid));
+    return Response.json({ ok: true });
+  }
   if (url.pathname === "/ban/team") {
     const TEAM = {
       "CEO": ["Co-Owner", "Super Admin", "Super Manager", "Manager", "Admin", "Moderator", "CS", "Official", "Super Reseller", "Reseller", "Super BD", "BD", "Super Agency", "Agency", "Agent", "Super Host", "Host"],
@@ -867,6 +876,11 @@ async function banRoutes(req, env, url) {
       await put("salary", all.slice(0, 1000));
     }
     return Response.json({ ok: true, list: all });
+  }
+  if (url.pathname === "/ban/phones") {
+    const out = {};
+    await Promise.all((Array.isArray(b.ids) ? b.ids : []).slice(0, 40).map(async (i) => { const v = await env.KV.get(K("ph:" + String(i).slice(0, 40))); if (v) out[i] = v; }));
+    return Response.json({ ok: true, phones: out });
   }
   if (url.pathname === "/ban/staff") return Response.json({ ok: true, staff: (await get("staff")) || {} });
   // owner: who gave which power to whom (staff team chain), newest first
