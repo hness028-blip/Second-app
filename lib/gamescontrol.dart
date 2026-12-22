@@ -12,7 +12,7 @@ import 'ownerplus.dart' show AppCfg;
 import 'ui.dart';
 import 'wheelgames.dart';
 
-const _luckNames = {1.05: 'Small wins', 1.0: 'Normal', 0.96: 'Big wins'};
+final _luckNames = {1.05: 'Small wins', 1.0: 'Normal', 0.96: 'Big wins'};
 
 class GamesControlPage extends StatefulWidget {
   final String pass;
