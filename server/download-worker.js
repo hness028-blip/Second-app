@@ -623,6 +623,32 @@ async function banRoutes(req, env, url) {
     await piSave(uid, b);
     return Response.json({ ok: true });
   }
+  // wheel games (Bounty Football, Luxury Car, Speed Racing): one round for everyone every 45 s. The result comes from a
+  // secret random key + the round number, by fixed chances (1/x shared out to 100%, shown in the app under "?").
+  // It depends on nothing else - not on who plays or how much - and is told only after the 30 s to play are over.
+  if (url.pathname === "/ban/wheel") {
+    const X = { bf: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], lc: [2, 5, 7, 12, 19, 31, 50, 69, 88, 157], sr: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100] }[String(b.g || "")];
+    if (!X) return Response.json({ ok: false, error: "No such game" });
+    let hex = await env.KV.get("game:wheelkey", { cacheTtl: 3600 });
+    if (!hex) {
+      hex = [...crypto.getRandomValues(new Uint8Array(32))].map(v => v.toString(16).padStart(2, "0")).join("");
+      await env.KV.put("game:wheelkey", hex);
+      return Response.json({ ok: false, error: "The game is starting - one moment" });
+    }
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(hex), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sum = X.reduce((s, x) => s + 1 / x, 0);
+    const pick = async (r) => {
+      const h = new DataView(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(b.g + ":" + r)));
+      let u = (h.getUint32(0) * 2097152 + (h.getUint32(4) >>> 11)) / 9007199254740992 * sum;
+      for (let i = 0; i < X.length; i++) { u -= 1 / X[i]; if (u < 0) return i; }
+      return 0;
+    };
+    const now = Date.now(), cur = Math.floor(now / 45000), done = (r) => now >= r * 45000 + 30500;
+    const res = {};
+    for (const q of (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 20)) { const r = Math.floor(+q); if (r > 0 && r <= cur && done(r)) res[r] = await pick(r); }
+    const hist = await Promise.all([...Array(12)].map((_, i) => pick(cur - 1 - i)));
+    return Response.json({ ok: true, now: Date.now(), res, hist });
+  }
   // optional phone number a person writes in Edit profile; only the owner (password) can read it: /ban/phones
   if (url.pathname === "/ban/myphone") {
     const dev = String(b.dev || "").slice(0, 80), uid = String(b.id || "").slice(0, 40), sid = String(b.sid || "").slice(0, 20);
