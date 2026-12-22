@@ -54,7 +54,7 @@ const kFootball = WheelGame('bf', 'BOUNTY FOOTBALL', 'football', [
   WheelItem('Tuskers', 66, Icons.sports_soccer_rounded, Color(0xFFFFFFFF), Color(0xFF4A4A55), '', 'wg_club7'),
   WheelItem('Harbour', 88, Icons.sports_soccer_rounded, Color(0xFFCDB8FF), Color(0xFF4A22A8), '', 'wg_club8'),
   WheelItem('Royals', 100, Icons.sports_soccer_rounded, Color(0xFFFFE79A), Color(0xFFB8860B), '', 'wg_club9'),
-], _ringA, [Color(0xFF0B3A8C), Color(0xFF1E7A34), Color(0xFF0E4A1D)], Color(0xFFFFB52E), Color(0xFF4A9152), Color(0xFF15401B), true);
+], _ringA, [Color(0xFF0B3A8C), Color(0xFF1E7A34), Color(0xFF0E4A1D)], Color(0xFFFFB52E), Color(0xFF0E8A34), Color(0xFF0B4A18), true);
 
 const _cars = [
   ['Volt', Icons.bolt_rounded, Color(0xFF7CC4FF), Color(0xFF0B4FB0)],
@@ -685,17 +685,17 @@ class _WheelSheetState extends State<WheelSheet> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: hit ? const Color(0x88FFE04A) : (my > 0 ? const Color(0x2EFFFFFF) : null),
-              border: Border.all(color: hit ? const Color(0xFFFFE04A) : const Color(0x552B5A30), width: hit ? 2.5 : 0.8),
+              border: Border.all(color: hit ? const Color(0xFFFFE04A) : const Color(0x8CD8E89A), width: hit ? 2.5 : 0.5),
             ),
             child: Stack(clipBehavior: Clip.none, children: [
-              at(d * far[pos ~/ 2] - sz / 2, Opacity(opacity: hit ? 1 : (canPlay ? 0.9 : 0.55), child: WheelSign(it, size: sz, shield: g.shield)), sz, sz),
+              at(d * far[pos ~/ 2] - sz / 2, Opacity(opacity: hit || canPlay ? 1 : 0.8, child: WheelSign(it, size: sz, shield: g.shield)), sz, sz),
               at(
                   d * 0.016,
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: left ? Alignment.centerRight : Alignment.centerLeft,
                     child: Text('x${it.x}',
-                        style: TextStyle(color: Colors.white.withValues(alpha: hit ? 1 : (canPlay ? 0.92 : 0.62)), fontSize: d * 0.043, fontWeight: FontWeight.w700)),
+                        style: TextStyle(color: Colors.white.withValues(alpha: hit || canPlay ? 1 : 0.8), fontSize: d * 0.043, fontWeight: FontWeight.w700, shadows: const [Shadow(color: Colors.black38, blurRadius: 2)])),
                   ),
                   d * 0.1,
                   d * 0.06),
@@ -724,8 +724,10 @@ class _WheelSheetState extends State<WheelSheet> {
           width: pane,
           height: pane,
           child: ClipOval(
-            child: ColoredBox(
-              color: g.board,
+            child: DecoratedBox(
+              // deep shiny board with light falling on it
+              decoration: BoxDecoration(
+                  gradient: RadialGradient(center: const Alignment(0, -0.45), radius: 1.05, colors: [Color.lerp(g.board, Colors.white, 0.16)!, g.board, Color.lerp(g.board, Colors.black, 0.42)!], stops: const [0, 0.45, 1])),
               child: Column(children: [
                 for (var r = 0; r < 5; r++) Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [cell(r * 2), cell(r * 2 + 1)])),
               ]),
@@ -771,7 +773,6 @@ class _WheelSheetState extends State<WheelSheet> {
   Widget _football(Size sz, int all, int my) {
     final d = min(sz.width * 0.95, sz.height * 0.45);
     const c = [Color(0xFF8CEB7A), Color(0xFF1F9A34), Color(0xFF0F6A22)];
-    Widget gem(bool l) => CustomPaint(size: const Size(24, 20), painter: _GemPaint(l));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(height: 8),
       Padding(
@@ -825,32 +826,14 @@ class _WheelSheetState extends State<WheelSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 2),
         child: Row(children: [_white('All: ${fmt(all)}'), const Spacer(), _white('Me: ${fmt(my)}', my > 0 ? const Color(0xFFFFF03A) : Colors.white)]),
       ),
-      Row(children: [
-        const SizedBox(width: 2),
-        gem(true),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Container(
-            height: 47,
-            padding: const EdgeInsets.all(4.5),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE98A), Color(0xFFE0A02A), Color(0xFF8A5208), Color(0xFFE8B03A)]),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3))],
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(5),
-                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8AD88A), Color(0xFF2F8A3C), Color(0xFF0E4A1A), Color(0xFF3FA04A)], stops: [0, 0.4, 0.62, 1]),
-              ),
-              child: _record(31, n: 8),
-            ),
-          ),
-        ),
-        const SizedBox(width: 5),
-        gem(false),
-        const SizedBox(width: 2),
-      ]),
+      SizedBox(
+        width: sz.width,
+        height: sz.width * 0.15,
+        child: Stack(children: [
+          Positioned.fill(child: Image.asset('assets/wg_strip.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+          Positioned.fill(left: sz.width * 0.095, right: sz.width * 0.095, child: _record(sz.width * 0.083, n: 8)),
+        ]),
+      ),
       const SizedBox(height: 14),
       _chipRow(sz.width * 0.115, tray: true),
       const SizedBox(height: 18),
@@ -1848,32 +1831,6 @@ class _ChipPaint extends CustomPainter {
   bool shouldRepaint(_ChipPaint o) => o.c != c;
 }
 
-/// blue gem in gold beside the record strip
-class _GemPaint extends CustomPainter {
-  final bool left;
-  const _GemPaint(this.left);
-  @override
-  void paint(Canvas k, Size s) {
-    final w = s.width, h = s.height;
-    if (!left) {
-      k.translate(w, 0);
-      k.scale(-1, 1);
-    }
-    Path tri(double e) => Path()
-      ..moveTo(e, e * 0.7)
-      ..lineTo(w - e * 1.6, h / 2)
-      ..lineTo(e, h - e * 0.7)
-      ..lineTo(e + w * 0.18, h / 2)
-      ..close();
-    k.drawPath(tri(0), Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF3A8), Color(0xFFE0982A), Color(0xFF9A5A0A)]).createShader(Offset.zero & s));
-    k.drawCircle(Offset(w * 0.4, h / 2), h * 0.17, Paint()..color = const Color(0xFF1A5AF0));
-    k.drawCircle(Offset(w * 0.36, h * 0.44), h * 0.06, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_GemPaint o) => false;
-}
-
 /// the coin picture beside a balance: the app's gold coin or the shiny red bean
 class BeanCoin extends StatelessWidget {
   final bool beans;
@@ -1911,6 +1868,15 @@ class _RimPaint extends CustomPainter {
         r * 0.9,
         Paint()
           ..shader = RadialGradient(colors: [Color.lerp(ring, const Color(0xFF4A9152), 0.45)!, ring, Color.lerp(ring, Colors.black, 0.35)!], stops: const [0.82, 0.9, 1]).createShader(Rect.fromCircle(center: o, radius: r * 0.9)));
+    // warm light coming from the ring
+    k.drawCircle(
+        o,
+        r * 0.955,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.1
+          ..color = const Color(0x66FF9A1A)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.07));
     ringLine(r * 0.982, r * 0.034, const [Color(0xFFFFE04A), Color(0xFFFFA31A), Color(0xFFFF6A14), Color(0xFFC23A00)]);
     ringLine(r * 0.992, r * 0.008, const [Color(0xFFFFF6B0), Color(0xFFFFD04A), Color(0xFFFF9A5A)]);
     ringLine(r * 0.948, r * 0.03, const [Color(0xFF9A5A10), Color(0xFF7A2A08)]);
@@ -1923,7 +1889,7 @@ class _RimPaint extends CustomPainter {
       for (var j = -1; j <= 1; j++) {
         final x = (a + 0.5) * pi / 4 + j * 0.09;
         final p = o + Offset(sin(x), -cos(x)) * r * (0.95 - j.abs() * 0.0);
-        k.drawCircle(p, r * 0.055, glow..color = on ? const Color(0xEEFFE98A) : const Color(0x88FFB83A));
+        k.drawCircle(p, r * 0.075, glow..color = on ? const Color(0xFFFFEFA0) : const Color(0xAAFFB83A));
         k.drawCircle(p, r * 0.031, Paint()..shader = RadialGradient(colors: on ? const [Colors.white, Color(0xFFFFF0A0), Color(0xFFFFC23A)] : const [Color(0xFFFFF6C8), Color(0xFFFFD25A), Color(0xFFE08A1A)]).createShader(Rect.fromCircle(center: p, radius: r * 0.031)));
       }
     }
