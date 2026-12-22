@@ -627,7 +627,7 @@ async function banRoutes(req, env, url) {
   // secret random key + the round number, by fixed chances (1/x shared out to 100%, shown in the app under "?").
   // It depends on nothing else - not on who plays or how much - and is told only after the 30 s to play are over.
   if (url.pathname === "/ban/wheel") {
-    const X = { bf: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], lc: [2, 5, 7, 12, 19, 31, 50, 69, 88, 157], sr: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100] }[String(b.g || "")];
+    const X = { bf: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], lc: [2, 5, 7, 12, 19, 31, 50, 69, 88, 157], sr: [2, 5, 8, 18, 20, 30, 50, 66, 88, 100], gk: [5, 5, 5, 5, 10, 15, 25, 45], lk: [2, 8, 2] }[String(b.g || "")];
     if (!X) return Response.json({ ok: false, error: "No such game" });
     let hex = await env.KV.get("game:wheelkey", { cacheTtl: 3600 });
     if (!hex) {
@@ -636,18 +636,21 @@ async function banRoutes(req, env, url) {
       return Response.json({ ok: false, error: "The game is starting - one moment" });
     }
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(hex), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const sum = X.reduce((s, x) => s + 1 / x, 0);
+    // luck: chance = 1 / x^a (a = 1 normal). The owner's change counts from a later round, so finished rounds never change.
+    const lk = ((await env.KV.get("game:luck", { type: "json", cacheTtl: 60 })) || {})[b.g] || [];
+    const aOf = (r) => { let a = 1; for (const e of lk) if (e.from <= r) a = e.a; return a; };
     const pick = async (r) => {
       const h = new DataView(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(b.g + ":" + r)));
+      const W = X.map(x => Math.pow(x, -aOf(r))), sum = W.reduce((s, x) => s + x, 0);
       let u = (h.getUint32(0) * 2097152 + (h.getUint32(4) >>> 11)) / 9007199254740992 * sum;
-      for (let i = 0; i < X.length; i++) { u -= 1 / X[i]; if (u < 0) return i; }
+      for (let i = 0; i < X.length; i++) { u -= W[i]; if (u < 0) return i; }
       return 0;
     };
     const now = Date.now(), cur = Math.floor(now / 45000), done = (r) => now >= r * 45000 + 30500;
     const res = {};
     for (const q of (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 20)) { const r = Math.floor(+q); if (r > 0 && r <= cur && done(r)) res[r] = await pick(r); }
     const hist = await Promise.all([...Array(12)].map((_, i) => pick(cur - 1 - i)));
-    return Response.json({ ok: true, now: Date.now(), res, hist });
+    return Response.json({ ok: true, now: Date.now(), res, hist, luck: aOf(cur) });
   }
   // optional phone number a person writes in Edit profile; only the owner (password) can read it: /ban/phones
   if (url.pathname === "/ban/myphone") {
@@ -938,6 +941,20 @@ async function banRoutes(req, env, url) {
       try { await piSave(uid, x); saved.push(uid); } catch (e) { break; }   // daily write limit reached: the rest next time
     }
     return Response.json({ ok: true, saved });
+  }
+  // owner: luck of a wheel game, one of three fixed settings, for every player alike
+  if (url.pathname === "/ban/luck") {
+    const all = (await env.KV.get("game:luck", { type: "json" })) || {};
+    const g = String(b.g || ""), a = +b.a;
+    if (g) {
+      if (!["bf", "lc", "sr", "gk", "lk"].includes(g) || ![1.05, 1, 0.96].includes(a)) return Response.json({ ok: false, error: "Not possible" });
+      const from = Math.floor(Date.now() / 45000) + 4; // about 3 minutes later: by then every server knows it
+      all[g] = [...(all[g] || []).filter(e => e.from < from), { from, a }].slice(-60);
+      await env.KV.put("game:luck", JSON.stringify(all));
+    }
+    const luck = {};
+    for (const k in all) luck[k] = all[k].length ? all[k][all[k].length - 1].a : 1;
+    return Response.json({ ok: true, luck });
   }
   if (url.pathname === "/ban/phones") {
     const out = {};
