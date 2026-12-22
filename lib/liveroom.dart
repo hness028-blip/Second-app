@@ -30,6 +30,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
+import 'wheelgames.dart' show openWheel, kFootball, kLuxuryCar, kSpeedRacing;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -1337,6 +1338,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final atmo = <MenuItem>[
       MenuItem('Lucky Box', Icons.card_giftcard_rounded, g1,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LuckyBoxPage())), pic: 'lucky'),
+      if (AppCfg.gameOn('Bounty Football')) MenuItem('Bounty Football', Icons.sports_soccer_rounded, g5, () => openWheel(context, kFootball)),
+      if (AppCfg.gameOn('Luxury Car')) MenuItem('Luxury Car', Icons.directions_car_filled_rounded, g3, () => openWheel(context, kLuxuryCar)),
+      if (AppCfg.gameOn('Speed Racing')) MenuItem('Speed Racing', Icons.sports_score_rounded, g1, () => openWheel(context, kSpeedRacing)),
       MenuItem('Ludo', Icons.casino_rounded, g4, () => openLudo(context, room, roomOwner: iOwn), pic: 'game_ludo'),
       MenuItem('Carrom', Icons.adjust_rounded, g6, () => openCarrom(context, room, roomOwner: iOwn), pic: 'game_carrom'),
       MenuItem('Domino', Icons.view_agenda_rounded, g5, () => openDomino(context, room, roomOwner: iOwn)),

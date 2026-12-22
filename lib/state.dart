@@ -30,6 +30,7 @@ class Me {
   static int recharged = 0; // gold I bought
   static int bought = 0; // all gold ever bought from the owner / a reseller (never goes down) -> VIP level
   static int diaUsed = 0;
+  static int beans = 0; // won in the wheel games; only for playing there (never gold, gifts, diamonds, salary)
   static int earnSeen = 0; // gift gold others sent me, already added to received
   static bool firstBonusUsed = false;
   static bool demoWiped = false; // free test gold taken back once
@@ -164,6 +165,7 @@ class Me {
       bought = d['bought'] ?? 0;
       diaUsed = d['diaUsed'] ?? 0;
       earnSeen = d['earnSeen'] ?? 0;
+      beans = d['beans'] ?? 0;
       firstBonusUsed = d['firstBonusUsed'] ?? false;
       demoWiped = d['demoWiped'] ?? false;
       svip = d['svip'] ?? 0;
@@ -264,6 +266,7 @@ class Me {
           'bought': bought,
           'diaUsed': diaUsed,
           'earnSeen': earnSeen,
+          'beans': beans,
           'firstBonusUsed': firstBonusUsed,
           'demoWiped': demoWiped,
           'svip': svip,
@@ -327,6 +330,7 @@ class Me {
     roles = [];
     badge = '';
     earnSeen = 0;
+    beans = 0;
     demoWiped = true;
     hideMe = false;
     opts = {'bgAudio': true, 'dmFriends': true, 'showLevels': true};
