@@ -328,7 +328,8 @@ class Rtc {
           profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioChatroom);
     } catch (_) {}
     try {
-      await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // AI filter off: it cut soft voices; only the light normal filter + auto level stay
+      await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // off until my mic opens (_ains)
+      _ainsOn = false;
     } catch (_) {}
     try {
       // echo cancel + automatic level so loud and soft voices come out even
@@ -512,6 +513,7 @@ class Rtc {
     }
     micMuted = muted;
     micOpen = onSeat && !muted;
+    unawaited(noiseSync());
     if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
     await _scenario(onSeat && (!muted || mixing));
     if (channel != null && !video) keepAlive(true, mic: onSeat); // background service: microphone type only on a mic
@@ -546,6 +548,23 @@ class Rtc {
   /// true while my mic is open (on a seat and unmuted)
   static bool micOpen = false;
   static Timer? _micRetry;
+
+  /// Noise cancelling (owner 23 Dec: too much noise in rooms): fan, traffic, TV, people behind are taken out of MY voice.
+  /// Only while my mic is open (Agora counts it per minute). Everyone can switch it off in the room Menu when it
+  /// cuts a soft voice; app config 'noiseAi': false switches it off for the whole app.
+  static bool _ainsOn = false;
+  static Future<void> noiseSync() async {
+    final e = _e;
+    if (e == null) return;
+    final want = micOpen && !micMuted && Me.opts['noise'] != false && noiseAllowed();
+    if (want == _ainsOn) return;
+    try {
+      await e.setAINSMode(enabled: want, mode: AudioAinsMode.ainsModeBalanced);
+      _ainsOn = want;
+    } catch (_) {}
+  }
+
+  static bool Function() noiseAllowed = () => true;
 
   /// mic was taken by another app: try again every 3 s until it works (only while I want to talk)
   static void _retryMic() {
@@ -611,6 +630,7 @@ class Rtc {
     _ourSwitch();
     micOpen = !m;
     micMuted = m;
+    unawaited(noiseSync());
     if (mixing) {
       // music playing: the room keeps hearing the song; mute only silences my voice
       try {
@@ -706,6 +726,7 @@ class Rtc {
           autoSubscribeVideo: true,
         ),
       ));
+      unawaited(noiseSync());
       keepAlive(true, mic: host); // the screen stays on during a live (it went dark and that closed the live)
       return null;
     } catch (e) {

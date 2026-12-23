@@ -1,4 +1,4 @@
-// Mic time (how long a person sat on a mic: today / this week / this month, with the target) and
+// Mic time (how long a person sat on a mic: today / this week, with the WEEKLY salary target - owner 23 Dec: no month) and
 // sending salary (diamonds) to the owner or an official coin seller, who pays it out.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -29,9 +29,13 @@ void addMicMinute() {
 
 String hm(int secs) => '${secs ~/ 3600}h ${(secs % 3600) ~/ 60}m';
 
-/// owner's targets (Control can put micDayMin / micDays in the app config); defaults 120 min a day, 20 days
+/// owner's targets (Control can put micDayMin / micDays in the app config); defaults 120 min a day, 5 days a week
+/// (an old monthly number, like 20 days, counts as a quarter of it for each week)
 int get _dayTarget => ((AppCfg.c['micDayMin'] as num?)?.toInt() ?? 120) * 60;
-int get _daysTarget => (AppCfg.c['micDays'] as num?)?.toInt() ?? 20;
+int get _daysTarget {
+  final v = (AppCfg.c['micDays'] as num?)?.toInt() ?? 5;
+  return v > 7 ? (v / 4).ceil().clamp(1, 7) : v;
+}
 
 class MicTimePage extends StatelessWidget {
   final String uid;
@@ -50,13 +54,11 @@ class MicTimePage extends StatelessWidget {
           int sec(String k) => (d[k] as num?)?.toInt() ?? 0;
           final now = DateTime.now();
           final today = sec(dayKey(now));
-          var week = 0, month = 0, validDays = 0;
-          for (var i = 0; i < 7; i++) {
-            week += sec(dayKey(now.subtract(Duration(days: i))));
-          }
-          for (var i = 1; i <= now.day; i++) {
-            final v = sec(dayKey(DateTime(now.year, now.month, i)));
-            month += v;
+          var week = 0, validDays = 0;
+          // the salary week: Monday to Sunday
+          for (var i = 0; i < now.weekday; i++) {
+            final v = sec(dayKey(DateTime(now.year, now.month, now.day - i)));
+            week += v;
             if (v >= _dayTarget) validDays++;
           }
           Widget bar(String t, int v, int target, String txt) => Card(
@@ -78,12 +80,11 @@ class MicTimePage extends StatelessWidget {
               );
           return ListView(children: [
             bar('Today on mic', today, _dayTarget, '${hm(today)} of ${hm(_dayTarget)} target${today >= _dayTarget ? '  -  done!' : ''}'),
-            bar('Valid days this month', validDays, _daysTarget, '$validDays of $_daysTarget days (a day counts at ${hm(_dayTarget)})'),
-            bar('This week', week, _dayTarget * 7, hm(week)),
-            bar('This month', month, _dayTarget * _daysTarget, hm(month)),
+            bar('Valid days this week', validDays, _daysTarget, '$validDays of $_daysTarget days (a day counts at ${hm(_dayTarget)})'),
+            bar('This week', week, _dayTarget * _daysTarget, '${hm(week)} of ${hm(_dayTarget * _daysTarget)} target'),
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('Time counts while you sit on a mic in any room (one minute at a time).', style: TextStyle(color: kSub)),
+              child: Text('Salary is weekly: the week runs from Monday to Sunday. Time counts while you sit on a mic in any room (one minute at a time).', style: TextStyle(color: kSub)),
             ),
           ]);
         },
@@ -148,7 +149,9 @@ class _SendSalaryPageState extends State<SendSalaryPage> {
         Text('Your diamonds: ${Me.diamonds}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kGold)),
         const SizedBox(height: 8),
         TextField(controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'How many diamonds to send')),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        const Text('Salary is paid weekly (Monday to Sunday).', style: TextStyle(color: kSub)),
+        const SizedBox(height: 8),
         const Text('Send to (they pay you out):', style: TextStyle(color: kSub)),
         for (final x in list)
           Card(
