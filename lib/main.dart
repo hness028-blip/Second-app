@@ -19,6 +19,7 @@ import 'worldgift.dart';
 import 'playbill.dart' show PlayBill;
 import 'guard.dart';
 import 'roomplus.dart' show navKey, MiniBubble, MiniRoom;
+import 'wheelgames.dart' show MiniWheelBubble;
 import 'sheetfx.dart';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -96,6 +97,7 @@ class SecondApp extends StatelessWidget {
               child: Stack(children: [
                 child ?? const SizedBox.shrink(),
                 const MiniBubble(),
+                MiniWheelBubble(() => navKey.currentState?.overlay?.context), // a minimized coin game
                 const BroadcastBanner(),
                 // new private message box on every screen (home, Me, rooms ...), tap = open that chat
                 const Positioned(left: 10, bottom: 90, child: Material(type: MaterialType.transparency, child: PmPopup())),

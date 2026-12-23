@@ -43,6 +43,17 @@ const kRoomThemes = <RoomTheme>[
   RoomTheme('marble', 'White Marble', [Color(0xFFFFFFFF), Color(0xFFF6F1EA), Color(0xFFEFE6D8)], 'sparkle', Color(0xFFD9B26A)),
   RoomTheme('rosewine', 'Rose Wine', [Color(0xFF4A0E1E), Color(0xFF6E1A2E), Color(0xFF2E0712)], 'ribbons', Color(0xFFE7A98C)),
   RoomTheme('crystal', 'Crystal Night', [Color(0xFF0A1230), Color(0xFF14204A), Color(0xFF241246)], 'stars', Colors.white),
+  // ten more moving ones (owner 23 Dec)
+  RoomTheme('comets', 'Shooting Stars', [Color(0xFF050818), Color(0xFF141B4D), Color(0xFF03040C)], 'comets', Color(0xFF9FD0FF)),
+  RoomTheme('planets', 'Planets', [Color(0xFF0B0620), Color(0xFF251048), Color(0xFF05030F)], 'planets', Color(0xFFFFB86B)),
+  RoomTheme('storm', 'Thunder Storm', [Color(0xFF0A0E1A), Color(0xFF1F2A44), Color(0xFF05070D)], 'storm', Color(0xFFBFD4FF)),
+  RoomTheme('lanterns', 'Sky Lanterns', [Color(0xFF0D1030), Color(0xFF3A1B4A), Color(0xFF1A0A1E)], 'lanterns', Color(0xFFFF9A3C)),
+  RoomTheme('butterfly', 'Butterflies', [Color(0xFF0B2A2E), Color(0xFF1B4F55), Color(0xFF061618)], 'butterflies', Color(0xFF5FE3FF)),
+  RoomTheme('autumn', 'Autumn Leaves', [Color(0xFF2B1206), Color(0xFF6A3110), Color(0xFF140803)], 'leaves', Color(0xFFFF8A2B)),
+  RoomTheme('fireworks', 'Fireworks', [Color(0xFF070716), Color(0xFF1A1440), Color(0xFF04040C)], 'fireworks', Color(0xFFFF5FA8)),
+  RoomTheme('moonsea', 'Moon Sea', [Color(0xFF061428), Color(0xFF12385C), Color(0xFF020A16)], 'moonsea', Color(0xFFE8F2FF)),
+  RoomTheme('disco', 'Party Lights', [Color(0xFF140520), Color(0xFF2E0B45), Color(0xFF08020E)], 'disco', Color(0xFFFF4FD8)),
+  RoomTheme('diamonds', 'Diamond Rain', [Color(0xFF07142B), Color(0xFF163A66), Color(0xFF030A17)], 'diamonds', Color(0xFFBDF0FF)),
 ];
 
 /// the theme's main colour for seats, waves and buttons
@@ -50,6 +61,12 @@ Color? roomAccent(String id) {
   final t = roomThemeOf(id);
   return t == null ? null : _app(t.dot);
 }
+
+/// deep colours that flow through the room name, room ID, gift total and family name (owner 23 Dec:
+/// many dark colours like his own name, no yellow and no pale ones)
+const kDeepCols = [
+  Color(0xFFA31EFF), Color(0xFFFF1E8C), Color(0xFF6A35FF), Color(0xFF0A8DFF), Color(0xFF00B7A8), Color(0xFF14C45A), Color(0xFFA31EFF),
+];
 
 /// the room name in the header takes the theme's colours (bright and solid, never see-through)
 List<Color>? roomNameCols(String id) {
@@ -240,6 +257,122 @@ class _ThemePainter extends CustomPainter {
         canvas.drawPath(path, Paint()..color = dot.withValues(alpha: a)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
       }
     }
+    if (t.kind == 'comets') {
+      for (var k = 0; k < 5; k++) {
+        final f = (sec * 0.2 + k * 0.37) % 1.0;
+        final o = Offset(w * (1.15 - f * 1.3 + (k % 3) * 0.12), h * (0.02 + k * 0.13 + f * 0.4));
+        final tail = o + Offset(w * 0.24, -h * 0.074);
+        final a = sin(pi * f);
+        canvas.drawLine(
+            o,
+            tail,
+            Paint()
+              ..strokeWidth = 2.2
+              ..strokeCap = StrokeCap.round
+              ..shader = LinearGradient(colors: [dot.withValues(alpha: 0.9 * a), dot.withValues(alpha: 0)]).createShader(Rect.fromPoints(o, tail)));
+        canvas.drawCircle(o, 2.4, Paint()..color = Colors.white.withValues(alpha: a));
+      }
+    }
+    if (t.kind == 'planets') {
+      const cols = [
+        [Color(0xFFFFD9A0), Color(0xFFB5541E)],
+        [Color(0xFF9FE0FF), Color(0xFF1E4FA8)],
+        [Color(0xFFF2B0FF), Color(0xFF6A1E9A)],
+      ];
+      for (var k = 0; k < 3; k++) {
+        final r = w * (0.13 - k * 0.032);
+        final o = Offset(w * (0.78 - k * 0.3) + sin(sec * pi / 10 + k * 2) * w * 0.05, h * (0.3 + k * 0.23) + cos(sec * pi / 10 + k) * h * 0.02);
+        final box = Rect.fromCircle(center: o, radius: r);
+        canvas.drawCircle(o, r, Paint()..shader = RadialGradient(center: const Alignment(-0.5, -0.5), colors: cols[k]).createShader(box));
+        if (k != 1) {
+          canvas.save();
+          canvas.translate(o.dx, o.dy);
+          canvas.rotate(-0.4);
+          canvas.drawOval(
+              Rect.fromCenter(center: Offset.zero, width: r * 3.2, height: r * 0.8),
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2.4
+                ..color = cols[k][0].withValues(alpha: 0.55));
+          canvas.restore();
+        }
+      }
+    }
+    if (t.kind == 'storm') {
+      // a flash every five seconds, with its bolt
+      final f = sec % 5;
+      if (f < 0.45) {
+        final a = (1 - f / 0.45) * (f > 0.12 && f < 0.2 ? 0.3 : 1.0);
+        canvas.drawRect(Offset.zero & size, Paint()..color = dot.withValues(alpha: 0.16 * a));
+        final n = (sec ~/ 5) % 4;
+        var o = Offset(w * (0.2 + n * 0.2), 0);
+        final path = Path()..moveTo(o.dx, 0);
+        for (var k = 0; k < 7; k++) {
+          o += Offset((((k * 7 + n * 5) % 5) - 2) * w * 0.035, h * 0.065);
+          path.lineTo(o.dx, o.dy);
+        }
+        canvas.drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.6
+              ..color = Colors.white.withValues(alpha: 0.9 * a));
+      }
+    }
+    if (t.kind == 'fireworks') {
+      const cols = [Color(0xFFFF5FA8), Color(0xFFFFC93C), Color(0xFF4FD8FF), Color(0xFF8CFF6B), Color(0xFFB388FF)];
+      for (var k = 0; k < 4; k++) {
+        final run = sec * 0.4 + k * 0.27, f = run % 1.0, n = run.floor() * 3 + k * 5;
+        final o = Offset(w * (0.12 + (n * 37 % 76) / 100), h * (0.1 + (n * 23 % 42) / 100));
+        final col = cols[n % cols.length];
+        if (f < 0.25) {
+          final y = h + (o.dy - h) * (f / 0.25);
+          canvas.drawLine(Offset(o.dx, y), Offset(o.dx, y + 16), Paint()..strokeWidth = 2..color = col.withValues(alpha: 0.8));
+        } else {
+          final e = (f - 0.25) / 0.75;
+          final r = w * 0.2 * (1 - (1 - e) * (1 - e));
+          final dotP = Paint()..color = col.withValues(alpha: (1 - e) * 0.95);
+          for (var j = 0; j < 18; j++) {
+            final g = j * 2 * pi / 18, m = j.isEven ? 1.0 : 0.62;
+            canvas.drawCircle(o + Offset(cos(g) * r * m, sin(g) * r * m + e * e * 22), 2.3, dotP);
+          }
+        }
+      }
+    }
+    if (t.kind == 'moonsea') {
+      final o = Offset(w * 0.74, h * 0.25);
+      canvas.drawCircle(o, w * 0.15, Paint()..color = dot.withValues(alpha: 0.22)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26));
+      canvas.drawCircle(o, w * 0.085, Paint()..color = dot.withValues(alpha: 0.92));
+      for (var k = 0; k < 4; k++) {
+        final base = h * (0.7 + k * 0.075);
+        final path = Path()..moveTo(0, h);
+        for (var x = 0.0; x <= w + 12; x += 12) {
+          path.lineTo(x, base + sin(x / w * (5 + k) + sec * pi / 10 * (k + 2) + k) * h * 0.012);
+        }
+        path
+          ..lineTo(w, h)
+          ..close();
+        canvas.drawPath(path, Paint()..color = Color.lerp(const Color(0xFF2E7FB8), const Color(0xFF04142A), k / 3)!.withValues(alpha: 0.55));
+      }
+    }
+    if (t.kind == 'disco') {
+      const cols = [Color(0xFFFF2E9A), Color(0xFF2E9BFF), Color(0xFF26E07A), Color(0xFFB04CFF), Color(0xFFFF7A1A)];
+      final o = Offset(w / 2, -h * 0.03);
+      for (var k = 0; k < 5; k++) {
+        final g = pi / 2 + sin(sec * pi / 10 * (2 + k % 3) + k * 1.3) * 0.75;
+        final a = o + Offset(cos(g - 0.09), sin(g - 0.09)) * h, b = o + Offset(cos(g + 0.09), sin(g + 0.09)) * h;
+        final path = Path()
+          ..moveTo(o.dx, o.dy)
+          ..lineTo(a.dx, a.dy)
+          ..lineTo(b.dx, b.dy)
+          ..close();
+        canvas.drawPath(
+            path,
+            Paint()
+              ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [cols[k].withValues(alpha: 0.4), cols[k].withValues(alpha: 0.02)])
+                  .createShader(Offset.zero & size));
+      }
+    }
     for (final q in ps) {
       final ph = q.ph;
       switch (t.kind) {
@@ -261,6 +394,7 @@ class _ThemePainter extends CustomPainter {
         case 'neon':
         case 'ribbons':
         case 'beams':
+        case 'disco':
           final a = (0.5 + 0.5 * sin(sec * 1.8 * q.v + ph)).clamp(0.0, 1.0);
           p.color = (t.kind == 'neon' ? (q.s > 0.5 ? dot : const Color(0xFF4FE3FF)) : dot).withValues(alpha: a * 0.85);
           final o = Offset(q.x * w, (q.y + (t.kind == 'sparkle' ? 0 : sec * 0.008 * q.v)) % 1.0 * h);
@@ -271,6 +405,9 @@ class _ThemePainter extends CustomPainter {
           }
           break;
         case 'stars':
+        case 'comets':
+        case 'planets':
+        case 'fireworks':
           final a = (0.35 + 0.65 * (0.5 + 0.5 * sin(sec * 2 * q.v + ph))).clamp(0.0, 1.0);
           p.color = Colors.white.withValues(alpha: a);
           final o = Offset(q.x * w, q.y * h);
@@ -325,6 +462,7 @@ class _ThemePainter extends CustomPainter {
           canvas.drawPath(_heart(Offset(x, y), 5 + q.s * 9), p);
           break;
         case 'rain':
+        case 'storm':
           final y = ((q.y + sec * 0.35 * q.v) % 1.1) * h;
           final x = q.x * w;
           p
@@ -349,6 +487,92 @@ class _ThemePainter extends CustomPainter {
           p.color = dot.withValues(alpha: a);
           canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: 2 + q.s * 4, height: 2 + q.s * 4), p);
           canvas.restore();
+          break;
+        case 'lanterns':
+          if (q.s < 0.45) {
+            p.color = Colors.white.withValues(alpha: 0.25 + 0.4 * (0.5 + 0.5 * sin(sec * 2 * q.v + ph)));
+            canvas.drawCircle(Offset(q.x * w, q.y * h), 0.8 + q.s, p);
+            break;
+          }
+          final ly = h * 1.1 - ((q.y + sec * 0.02 * q.v) % 1.2) * h;
+          final lx = q.x * w + sin(sec * 0.6 * q.v + ph) * 12;
+          final ls = 8 + q.s * 12;
+          p
+            ..color = dot.withValues(alpha: 0.28)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+          canvas.drawCircle(Offset(lx, ly), ls * 1.1, p);
+          p.maskFilter = null;
+          final body = Path()
+            ..moveTo(lx - ls * 0.55, ly - ls * 0.7)
+            ..quadraticBezierTo(lx, ly - ls * 1.05, lx + ls * 0.55, ly - ls * 0.7)
+            ..lineTo(lx + ls * 0.38, ly + ls * 0.7)
+            ..lineTo(lx - ls * 0.38, ly + ls * 0.7)
+            ..close();
+          p.color = dot.withValues(alpha: 0.9);
+          canvas.drawPath(body, p);
+          p.color = const Color(0xFFFFF0B0).withValues(alpha: 0.75 + 0.25 * sin(sec * 5 + ph));
+          canvas.drawOval(Rect.fromCenter(center: Offset(lx, ly + ls * 0.3), width: ls * 0.45, height: ls * 0.6), p);
+          break;
+        case 'butterflies':
+          if (q.s < 0.5) {
+            p.color = dot.withValues(alpha: 0.2 + 0.4 * (0.5 + 0.5 * sin(sec * 2 * q.v + ph)));
+            canvas.drawCircle(Offset(q.x * w, q.y * h), 0.8 + q.s, p);
+            break;
+          }
+          final flap = 0.25 + 0.75 * sin(sec * 7 * q.v + ph).abs();
+          final bs = 7 + q.s * 8;
+          canvas.save();
+          canvas.translate((q.x + sin(sec * pi / 10 * (1 + (ph * 10).floor() % 2) + ph) * 0.12) * w, (q.y + cos(sec * pi / 10 + ph) * 0.06) * h);
+          canvas.rotate(sin(sec * 0.8 + ph) * 0.5);
+          p.color = (q.x > 0.5 ? dot : const Color(0xFFFF8AD8)).withValues(alpha: 0.85);
+          for (final side in const [-1.0, 1.0]) {
+            canvas.drawOval(Rect.fromCenter(center: Offset(side * bs * 0.55 * flap, -bs * 0.3), width: bs * 1.05 * flap, height: bs * 1.1), p);
+            canvas.drawOval(Rect.fromCenter(center: Offset(side * bs * 0.42 * flap, bs * 0.42), width: bs * 0.8 * flap, height: bs * 0.75), p);
+          }
+          p.color = const Color(0xFF10202A);
+          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: bs * 0.16, height: bs * 1.3), p);
+          canvas.restore();
+          break;
+        case 'leaves':
+          final fy = ((q.y + sec * 0.035 * q.v) % 1.1) * h;
+          final fx = q.x * w + sin(sec * 0.9 * q.v + ph) * 34;
+          final fs = 6 + q.s * 9;
+          canvas.save();
+          canvas.translate(fx, fy);
+          canvas.rotate(sec * 0.9 * q.v + ph);
+          p.color = Color.lerp(const Color(0xFFC62F12), const Color(0xFFFFB52E), q.s)!.withValues(alpha: 0.85);
+          canvas.drawPath(
+              Path()
+                ..moveTo(0, -fs)
+                ..quadraticBezierTo(fs * 0.8, 0, 0, fs)
+                ..quadraticBezierTo(-fs * 0.8, 0, 0, -fs)
+                ..close(),
+              p);
+          canvas.restore();
+          break;
+        case 'diamonds':
+          final dy = ((q.y + sec * 0.045 * q.v) % 1.1) * h;
+          final ds = 4 + q.s * 7;
+          canvas.save();
+          canvas.translate(q.x * w, dy);
+          canvas.rotate(sin(sec * q.v + ph) * 0.5);
+          p.color = dot.withValues(alpha: 0.4 + 0.45 * (0.5 + 0.5 * sin(sec * 3 * q.v + ph)));
+          canvas.drawPath(
+              Path()
+                ..moveTo(-ds * 0.6, -ds * 0.6)
+                ..lineTo(ds * 0.6, -ds * 0.6)
+                ..lineTo(ds, -ds * 0.1)
+                ..lineTo(0, ds)
+                ..lineTo(-ds, -ds * 0.1)
+                ..close(),
+              p);
+          p.color = Colors.white.withValues(alpha: 0.6);
+          canvas.drawCircle(Offset(-ds * 0.3, -ds * 0.25), ds * 0.16, p);
+          canvas.restore();
+          break;
+        case 'moonsea':
+          p.color = Colors.white.withValues(alpha: 0.2 + 0.6 * (0.5 + 0.5 * sin(sec * 2 * q.v + ph)));
+          canvas.drawCircle(Offset(q.x * w, q.y * h * 0.62), 0.7 + q.s * 1.3, p);
           break;
         case 'aurora':
           p.color = Colors.white.withValues(alpha: 0.2 + 0.5 * (0.5 + 0.5 * sin(sec * 2 * q.v + ph)));

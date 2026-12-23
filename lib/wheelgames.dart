@@ -233,6 +233,7 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
     await p.setBool('wheelOk', true);
   }
   if (!context.mounted) return;
+  MiniWheel.now.value = null; // a game is open: no little button
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -283,6 +284,10 @@ List<int> get _chips => AppCfg.c['wheelBig'] == true ? const [500, 1000, 5000, 5
 const _chipCol = [Color(0xFF23A84A), Color(0xFF2476E0), Color(0xFF9333D6), Color(0xFFC98A12), Color(0xFFD42A2A)];
 int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt(); // 0 = no limit
 
+// remembered while the app is open, so a minimized game comes back as it was
+final _lastOf = <String, Map<int, int>>{};
+bool? _beansOf;
+
 class _WheelSheetState extends State<WheelSheet> {
   WheelGame get g => widget.g;
   Timer? _t, _flushT;
@@ -302,11 +307,40 @@ class _WheelSheetState extends State<WheelSheet> {
   bool beans = false, paid = false;
   String err = '';
   final rnd = Random();
+  // coins thrown up on the board (owner 23 Dec): mine from my chip, other people's from the bottom edge
+  final _stackKey = GlobalKey();
+  final _spots = <int, GlobalKey>{}, _trays = <int, GlobalKey>{};
+  GlobalKey _spot(int i) => _spots.putIfAbsent(i, () => GlobalKey());
+  GlobalKey _tray(int i) => _trays.putIfAbsent(i, () => GlobalKey());
+  final _flyKey = GlobalKey<_CoinThrowState>();
+  Map<int, int>? _others; // what other people had on every sign at the last look (null = just opened)
+
+  Offset? _mid(GlobalKey k) {
+    final a = k.currentContext?.findRenderObject(), b = _stackKey.currentContext?.findRenderObject();
+    if (a is! RenderBox || b is! RenderBox || !a.hasSize || !b.hasSize) return null;
+    return a.localToGlobal(a.size.center(Offset.zero), ancestor: b);
+  }
+
+  void _throw(int i, int amount, {bool me = false}) {
+    if (!mounted) return;
+    final to = _mid(_spot(i)), box = _stackKey.currentContext?.findRenderObject();
+    if (to == null || box is! RenderBox || !box.hasSize) return;
+    var c = 0; // the biggest chip that fits the amount
+    for (var k = 0; k < _chips.length; k++) {
+      if (_chips[k] <= amount) c = k;
+    }
+    final n = (amount / _chips[c]).ceil().clamp(1, me ? 4 : 6);
+    for (var k = 0; k < n; k++) {
+      final from = (me ? _mid(_tray(c)) : null) ?? Offset(box.size.width * (0.08 + rnd.nextDouble() * 0.84), box.size.height + 20);
+      _flyKey.currentState?.add(from, to + Offset((rnd.nextDouble() - 0.5) * 34, (rnd.nextDouble() - 0.5) * 16), c, k * 0.09 + (me ? 0 : rnd.nextDouble() * 0.5));
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    beans = Me.beans >= _chips.first && !Me.isOwner;
+    beans = _beansOf ?? (Me.beans >= _chips.first && !Me.isOwner);
+    last = Map.of(_lastOf[g.key] ?? const {});
     _Pend.load().then((_) => _ask());
     _Day.load();
     _t = Timer.periodic(const Duration(milliseconds: 33), (_) => _tick());
@@ -399,12 +433,20 @@ class _WheelSheetState extends State<WheelSheet> {
     t = now - r * _cycle;
     if (r != round) {
       _flush();
-      if (mine.isNotEmpty) last = Map.of(mine);
+      final first = round < 0;
+      if (mine.isNotEmpty) last = _lastOf[g.key] = Map.of(mine);
       if (result != null && r == round + 1) hist = [result!, ...hist.take(11)];
       round = r;
       result = null;
       won = 0;
       mine = {};
+      // opened again (minimized before): the coins I already have in this round are still there
+      if (first) {
+        for (final p in _Pend.l) {
+          if (p['g'] == g.key && p['r'] == r) mine = {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+        }
+      }
+      _others = first ? null : {};
       total = {};
       winners = [];
       _sub?.cancel();
@@ -413,8 +455,16 @@ class _WheelSheetState extends State<WheelSheet> {
         final b = (d['b'] as Map?) ?? const {};
         final w = [for (final v in ((d['w'] as Map?) ?? const {}).values) Map<String, dynamic>.from(v as Map)]..sort((p, q) => ((q['x'] ?? 0) as num).compareTo((p['x'] ?? 0) as num));
         if (!mounted) return;
+        final now = {for (final e in b.entries) int.parse(e.key.toString()): (e.value as num).toInt()};
+        final before = _others, oth = <int, int>{};
+        for (final e in now.entries) {
+          oth[e.key] = max(0, e.value - ((mine[e.key] ?? 0) - (_send[e.key] ?? 0)));
+          final more = oth[e.key]! - (before?[e.key] ?? 0);
+          if (before != null && more > 0 && canPlay) _throw(e.key, more);
+        }
+        _others = oth;
         setState(() {
-          total = {for (final e in b.entries) int.parse(e.key.toString()): (e.value as num).toInt()};
+          total = now;
           winners = w.take(3).toList();
         });
       }, onError: (_) {});
@@ -458,6 +508,7 @@ class _WheelSheetState extends State<WheelSheet> {
     b['$i'] = ((b['$i'] as num?) ?? 0) + n;
     _Pend.save();
     Me.save();
+    _throw(i, n, me: true);
     setState(() {});
     return true;
   }
@@ -569,7 +620,7 @@ class _WheelSheetState extends State<WheelSheet> {
       ]);
 
   void _swap() {
-    setState(() => beans = !beans);
+    setState(() => _beansOf = beans = !beans);
     toast(context, beans ? 'Playing with Beans' : 'Playing with gold');
   }
 
@@ -649,6 +700,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Widget _chipRow(double s, {bool tray = false}) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         for (var i = 0; i < _chips.length; i++)
           GestureDetector(
+            key: _tray(i),
             onTap: () => setState(() => chip = i),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
@@ -713,8 +765,8 @@ class _WheelSheetState extends State<WheelSheet> {
       final left = pos.isEven;
       final my = mine[i] ?? 0, all = max(total[i] ?? 0, my);
       final hit = show && result == i;
-      // Bounty Football: the crests inside the boxes stand bigger, clear like a photo (owner); other games keep their size
-      final sz = d * (g.shield ? (pos < 2 || pos > 7 ? 0.1 : 0.12) : (pos < 2 || pos > 7 ? 0.083 : 0.098));
+      // Bounty Football: signs inside the boxes are small in every game (owner 23 Dec)
+      final sz = d * (g.shield ? (pos < 2 || pos > 7 ? 0.074 : 0.086) : (pos < 2 || pos > 7 ? 0.064 : 0.074));
       final shift = pos < 2 ? d * 0.014 : (pos > 7 ? -d * 0.014 : 0.0);
       Widget at(double from, Widget w, double width, double height) => Positioned(
             left: left ? null : from,
@@ -727,6 +779,7 @@ class _WheelSheetState extends State<WheelSheet> {
       return Expanded(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          key: _spot(i),
           onTap: () => _bet(i, _chips[chip]),
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -750,7 +803,7 @@ class _WheelSheetState extends State<WheelSheet> {
                   left: left ? null : d * 0.016,
                   right: left ? d * 0.016 : null,
                   top: hh / 2 + shift + d * 0.023,
-                  child: Text(my > 0 ? '${fmt(my)} / ${fmt(all)}' : fmt(all),
+                  child: Text(fmt(my > 0 ? my : all), // one number only (owner 23 Dec): mine in yellow, or everybody's in white
                       maxLines: 1, style: TextStyle(color: my > 0 ? const Color(0xFFFFE04A) : Colors.white, fontSize: d * 0.027, fontWeight: FontWeight.w800)),
                 ),
             ]),
@@ -1039,6 +1092,7 @@ class _WheelSheetState extends State<WheelSheet> {
       return Transform.translate(
         offset: Offset(sin(2 * pi * k / 8), -cos(2 * pi * k / 8)) * r,
         child: GestureDetector(
+          key: _spot(i),
           onTap: () => _bet(i, _chips[chip]),
           child: AnimatedScale(
             duration: const Duration(milliseconds: 120),
@@ -1059,7 +1113,7 @@ class _WheelSheetState extends State<WheelSheet> {
                       width: d,
                       color: Colors.white,
                       child: Stack(alignment: Alignment.center, children: [
-                        Transform.translate(offset: Offset(-d * 0.08, d * 0.02), child: WheelSign(it, size: d * 0.46)),
+                        Transform.translate(offset: Offset(-d * 0.08, d * 0.02), child: WheelSign(it, size: d * 0.38)),
                         Align(
                           alignment: const Alignment(0.72, 0.95),
                           child: Text('${it.x}X',
@@ -1275,6 +1329,7 @@ class _WheelSheetState extends State<WheelSheet> {
       final win = show && result == i;
       return Expanded(
         child: GestureDetector(
+          key: _spot(i),
           onTap: () => _bet(i, _chips[chip]),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -1285,18 +1340,17 @@ class _WheelSheetState extends State<WheelSheet> {
               border: Border.all(color: win ? Colors.white : const Color(0xFF1A0630), width: 2),
             ),
             child: Column(children: [
-              Container(width: double.infinity, height: 24, color: const Color(0xAA1A1030), alignment: Alignment.center, child: _white(fmt(a), Colors.white, 15)),
+              Container(width: double.infinity, height: 24, color: const Color(0xAA1A1030), alignment: Alignment.center, child: _white(fmt(m > 0 ? m : a), m > 0 ? const Color(0xFFFFF03A) : Colors.white, 15)),
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(children: [
-                    WheelSign(it, size: 58),
+                    WheelSign(it, size: 42),
                     const SizedBox(width: 6),
                     Text('x${it.x}', style: const TextStyle(color: Color(0xFFFFB02E), fontSize: 30, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0xFF5A1500), offset: Offset(0, 2), blurRadius: 2)])),
                   ]),
                 ),
               ),
-              Padding(padding: const EdgeInsets.only(bottom: 3), child: _white(fmt(m), const Color(0xFFFFF03A), 16)),
             ]),
           ),
         ),
@@ -1474,6 +1528,7 @@ class _WheelSheetState extends State<WheelSheet> {
       final q = Random(round * 5 + i);
       return Expanded(
         child: GestureDetector(
+          key: _spot(i),
           onTap: () => _bet(i, _chips[chip]),
           child: Column(children: [
             SizedBox(
@@ -1513,8 +1568,8 @@ class _WheelSheetState extends State<WheelSheet> {
               ]),
             ),
             const SizedBox(height: 3),
-            Text('Pot: ${fmt(a)}', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-            Text('Me: ${fmt(m)}', style: TextStyle(color: m > 0 ? const Color(0xFFFFE04A) : Colors.white70, fontSize: 12.5, fontWeight: m > 0 ? FontWeight.w900 : FontWeight.w400)),
+            // one number only (owner 23 Dec)
+            Text(fmt(m > 0 ? m : a), style: TextStyle(color: m > 0 ? const Color(0xFFFFE04A) : Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
           ]),
         ),
       );
@@ -1647,6 +1702,7 @@ class _WheelSheetState extends State<WheelSheet> {
       final win = show && result == i;
       return Expanded(
         child: GestureDetector(
+          key: _spot(i),
           onTap: () => _bet(i, _chips[chip]),
           child: CustomPaint(
             foregroundPainter: _BulbFrame((t * 3).floor() % 2, win),
@@ -1660,18 +1716,17 @@ class _WheelSheetState extends State<WheelSheet> {
                 Container(
                   height: 22,
                   color: const Color(0xFFB0087A),
-                  child: Row(children: [const SizedBox(width: 3), WheelSign(it, size: 18), Expanded(child: Center(child: _white(fmt(a), Colors.white, 13)))]),
+                  child: Row(children: [const SizedBox(width: 3), WheelSign(it, size: 18), Expanded(child: Center(child: _white(fmt(m > 0 ? m : a), m > 0 ? const Color(0xFFFFF03A) : Colors.white, 13)))]),
                 ),
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Column(children: [
-                      WheelSign(it, size: 56),
+                      WheelSign(it, size: 41),
                       Text('X${it.x}', style: const TextStyle(color: Color(0xFFFFE01A), fontSize: 20, height: 1.15, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
                     ]),
                   ),
                 ),
-                Container(height: 20, width: double.infinity, color: const Color(0xFFB82A8A), alignment: Alignment.center, child: _white(m > 0 ? fmt(m) : '', const Color(0xFFFFF03A), 14)),
               ]),
             ),
           ),
@@ -1863,6 +1918,7 @@ class _WheelSheetState extends State<WheelSheet> {
       final hit = win && result == i;
       return Expanded(
         child: GestureDetector(
+          key: _spot(i),
           onTap: () => _bet(i, _chips[chip]),
           child: CustomPaint(
             foregroundPainter: _BulbFrame(blink, hit),
@@ -1880,7 +1936,7 @@ class _WheelSheetState extends State<WheelSheet> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(children: [
-                      WheelSign(it, size: 40),
+                      WheelSign(it, size: 30),
                       const SizedBox(width: 2),
                       Text('x${it.x}', style: const TextStyle(color: Color(0xFFFFE01A), fontSize: 19, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, shadows: [Shadow(color: Colors.black87, blurRadius: 3)])),
                     ]),
@@ -1891,7 +1947,7 @@ class _WheelSheetState extends State<WheelSheet> {
                   width: double.infinity,
                   color: const Color(0x88000000),
                   alignment: Alignment.center,
-                  child: FittedBox(child: _white(m > 0 ? '${fmt(m)} / ${fmt(a)}' : fmt(a), m > 0 ? const Color(0xFFFFF03A) : Colors.white, 12)),
+                  child: FittedBox(child: _white(fmt(m > 0 ? m : a), m > 0 ? const Color(0xFFFFF03A) : Colors.white, 12)),
                 ),
               ]),
             ),
@@ -2056,6 +2112,35 @@ class _WheelSheetState extends State<WheelSheet> {
     );
   }
 
+  /// small bar on top of every game: minimize (the game keeps running as a little round button)
+  Widget _topBar() => SizedBox(
+        height: 32,
+        child: Stack(alignment: Alignment.center, children: [
+          Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(4))),
+          Positioned(
+            right: 8,
+            top: 2,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                MiniWheel.now.value = g;
+                Navigator.pop(context);
+              },
+              child: Container(
+                height: 27,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0xAA000000), border: Border.all(color: Colors.white70)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.close_fullscreen_rounded, size: 15, color: Colors.white),
+                  SizedBox(width: 4),
+                  Text('Minimize', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final sz = MediaQuery.of(context).size;
@@ -2081,9 +2166,10 @@ class _WheelSheetState extends State<WheelSheet> {
             image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
           ),
           constraints: BoxConstraints(maxHeight: sz.height * 0.94),
-          child: Stack(alignment: Alignment.bottomCenter, children: [
+          child: Stack(key: _stackKey, alignment: Alignment.bottomCenter, children: [
             // small phones scroll instead of cutting the bottom off
-            SingleChildScrollView(child: Padding(padding: const EdgeInsets.only(top: 8), child: body)),
+            SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [_topBar(), body])),
+            Positioned.fill(child: IgnorePointer(child: _CoinThrow(key: _flyKey, size: sz.width * 0.062))),
             if (result != null && t >= _stop + 1.2) _resultBox(sz.height * 0.3),
             // first moment: the name of the game + a loading bar, until the server has answered
             if (!_known)
@@ -2114,6 +2200,185 @@ class _WheelSheetState extends State<WheelSheet> {
     );
   }
 }
+
+/// the coins in the air: each flies up in an arc, lands on the sign, rests a moment and fades
+class _Coin {
+  final Offset from, to;
+  final int c;
+  final double at, turn;
+  const _Coin(this.from, this.to, this.c, this.at, this.turn);
+}
+
+class _CoinThrow extends StatefulWidget {
+  final double size;
+  const _CoinThrow({super.key, required this.size});
+  @override
+  State<_CoinThrow> createState() => _CoinThrowState();
+}
+
+class _CoinThrowState extends State<_CoinThrow> with SingleTickerProviderStateMixin {
+  static const fly = 0.55, rest = 0.7, fade = 0.35;
+  final _l = <_Coin>[];
+  final _sw = Stopwatch()..start();
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+  double get _now => _sw.elapsedMicroseconds / 1e6;
+
+  void add(Offset from, Offset to, int c, double wait) {
+    if (_l.length > 70) return; // a very busy round must not slow the phone
+    _l.add(_Coin(from, to, c, _now + wait, Random().nextDouble() * 6));
+    if (!a.isAnimating) a.repeat();
+  }
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  Widget _coin(_Coin c, double now, double s) {
+    final x = ((now - c.at) / fly).clamp(0.0, 1.0);
+    final e = Curves.easeOut.transform(x);
+    final p = Offset.lerp(c.from, c.to, e)! - Offset(0, sin(pi * x) * 70);
+    final gone = ((now - c.at - fly - rest) / fade).clamp(0.0, 1.0);
+    return Positioned(
+      left: p.dx - s / 2,
+      top: p.dy - s / 2,
+      width: s,
+      height: s,
+      child: Opacity(
+        opacity: 1 - gone,
+        child: Transform.rotate(
+          angle: c.turn * (1 - e),
+          child: Transform.scale(scale: 1.5 - 0.5 * e, child: CustomPaint(painter: _ChipPaint(_chipCol[c.c % _chipCol.length]))),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, __) {
+          final now = _now, s = widget.size;
+          _l.removeWhere((c) => now - c.at > fly + rest + fade);
+          if (_l.isEmpty && a.isAnimating) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _l.isEmpty) a.stop();
+            });
+          }
+          return Stack(clipBehavior: Clip.hardEdge, children: [
+            for (final c in _l)
+              if (now >= c.at) _coin(c, now, s),
+          ]);
+        },
+      );
+}
+
+/// a minimized coin game (null = none): a little round button over every page, tap = the game again.
+/// Coins already in a round are safe: they are paid as soon as the game is open again.
+class MiniWheel {
+  static final now = ValueNotifier<WheelGame?>(null);
+}
+
+class MiniWheelBubble extends StatefulWidget {
+  /// a context below the app's navigator (this button itself stands above it)
+  final BuildContext? Function() where;
+  const MiniWheelBubble(this.where, {super.key});
+  @override
+  State<MiniWheelBubble> createState() => _MiniWheelBubbleState();
+}
+
+class _MiniWheelBubbleState extends State<MiniWheelBubble> {
+  Offset p = const Offset(10, 330); // from the left, from the bottom
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<WheelGame?>(
+        valueListenable: MiniWheel.now,
+        builder: (_, g, __) {
+          if (g == null) return const SizedBox.shrink();
+          final sz = MediaQuery.of(context).size;
+          return Positioned(
+            left: p.dx,
+            bottom: p.dy,
+            child: Material(
+              type: MaterialType.transparency,
+              child: GestureDetector(
+                onPanUpdate: (d) => setState(() => p = Offset((p.dx + d.delta.dx).clamp(0.0, sz.width - 64), (p.dy - d.delta.dy).clamp(60.0, sz.height - 140))),
+                onTap: () {
+                  final c = widget.where();
+                  if (c != null) openWheel(c, g);
+                },
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: g.icon),
+                      border: Border.all(color: const Color(0xFFFFD36A), width: 2),
+                      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 3))],
+                    ),
+                    child: WheelIcon(g, size: 46),
+                  ),
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: GestureDetector(
+                      onTap: () => MiniWheel.now.value = null,
+                      child: const CircleAvatar(radius: 11, backgroundColor: Colors.black87, child: Icon(Icons.close_rounded, size: 14, color: Colors.white)),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+/// Room bottom bar > Games: every game played with coins (owner 23 Dec)
+void openCoinGames(BuildContext context) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xF0151425),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.62),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 12),
+            const Text('Games', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFFFFC65C))),
+            Flexible(
+              child: GridView.count(
+                crossAxisCount: 4,
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.78,
+                children: [
+                  for (final g in kWheelGames)
+                    if (AppCfg.gameOn(_nameOf(g)))
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Navigator.pop(c);
+                          openWheel(context, g);
+                        },
+                        child: Column(children: [
+                          Expanded(child: FittedBox(child: WheelIcon(g, size: 70))),
+                          const SizedBox(height: 4),
+                          Text(_nameOf(g),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                        ]),
+                      ),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
 
 // ------------------------------------------------------------------ the drawings of the boards
 class _ChipPaint extends CustomPainter {

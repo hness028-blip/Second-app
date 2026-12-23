@@ -31,7 +31,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
-import 'wheelgames.dart' show openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
+import 'wheelgames.dart' show openCoinGames, openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -4043,13 +4043,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null && e['ghost'] != true).length + (Me.hidden ? 0 : 1)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         for (final line in _titleLines((info['title'] ?? 'Room').toString()))
-                          SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: roomNameCols((info['theme'] ?? '').toString()))),
+                          SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: kDeepCols)),
                       ]),
                     ),
                     GestureDetector(
                       onTap: () => copyId(context, (info['sid'] ?? '').toString(), what: 'Room ID'),
                       child: Row(children: [
-                        Text('Room ID ${info['sid'] ?? ''}', style: const TextStyle(fontSize: 12, color: kSub)),
+                        Flexible(child: ShinyRoomName('Room ID ${info['sid'] ?? ''}', size: 13, theme: kDeepCols)),
                         const SizedBox(width: 4),
                         const Icon(Icons.copy_rounded, size: 12, color: kSub),
                         const SizedBox(width: 6),
@@ -4063,7 +4063,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: familyBadge(info['ownerFam'].toString(), height: 18, lv: ((info['ownerFlv'] as num?) ?? 1).toInt()),
+                          child: familyBadge(info['ownerFam'].toString(), height: 18, lv: ((info['ownerFlv'] as num?) ?? 1).toInt(), cols: kDeepCols),
                         ),
                       ),
                   ]),
@@ -4097,7 +4097,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFC93C), size: 18),
                       const SizedBox(width: 5),
-                      ShinyRoomName(fmt(((info['giftsAll'] as num?) ?? 0).toInt()), size: 14),
+                      ShinyRoomName(fmt(((info['giftsAll'] as num?) ?? 0).toInt()), size: 14, theme: kDeepCols),
                       const SizedBox(width: 2),
                       const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 16),
                     ]),
@@ -4280,33 +4280,33 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             // bottom bar (Second): his black-gold bar art, his gold buttons, big gift box in the middle hump
             if (!kVibe)
               SizedBox(
-                height: 74,
+                height: 62, // a little smaller (owner 23 Dec)
                 child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
                   Positioned.fill(top: 8, child: Image.asset('assets/room_bar.png', fit: BoxFit.fill, gaplessPlayback: true)),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
+                    padding: const EdgeInsets.fromLTRB(6, 13, 6, 4),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                      // three buttons on each side, all with the same space, the gift box exactly in the middle
+                      Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                       _imgBtn('rbtn_chat', () {
                         setState(() => typing = true);
                         WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
                       }),
-                      const SizedBox(width: 6),
-                      const PmBell(size: 38),
-                      const SizedBox(width: 6),
+                      const PmBell(size: 32),
                       _imgBtn('rbtn_emoji', _openEmojis),
-                      const Spacer(),
+                      ])),
                       // big gift box in the middle (sits up in the bar's hump)
                       Transform.translate(
-                        offset: const Offset(0, -12),
+                        offset: const Offset(0, -10),
                         child: GestureDetector(
                           onTap: () => _openGifts(),
-                          child: Image.asset('assets/room_gift_btn.png', width: 62, height: 62, gaplessPlayback: true),
+                          child: Image.asset('assets/room_gift_btn.png', width: 54, height: 54, gaplessPlayback: true),
                         ),
                       ),
-                      const Spacer(),
-                      // games live in the Menu panel already (owner 20 Dec: no separate games button here)
+                      Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                      // game remote (owner 23 Dec): every game played with coins
+                      _imgBtn('rbtn_games', () => openCoinGames(context)),
                       _imgBtn('rbtn_menu', _openMenu),
-                      const SizedBox(width: 6),
                       // mic: mute / unmute while on a seat; off the seat a tap takes a free seat
                       _imgBtn(on && !muted ? 'rbtn_mic' : 'rbtn_micoff', () {
                         if (!on) {
@@ -4321,6 +4321,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           _toggleMute();
                         }
                       }),
+                      ])),
                     ]),
                   ),
                 ]),
@@ -4648,7 +4649,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// one of his gold room buttons (black glass + gold rim)
   Widget _imgBtn(String name, VoidCallback f) => GestureDetector(
         onTap: f,
-        child: Image.asset('assets/$name.png', width: 40, height: 40, gaplessPlayback: true),
+        child: Image.asset('assets/$name.png', width: 34, height: 34, gaplessPlayback: true),
       );
 
   Widget _round(IconData i, Color c, VoidCallback f) {

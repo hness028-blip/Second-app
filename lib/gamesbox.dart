@@ -147,37 +147,21 @@ class _MusicTileState extends State<MusicTile> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: widget.onTap,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 43,
-            height: 70,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
-              gradient: const LinearGradient(
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8F1E5A), Color(0xFF2A0A1E)]),
-              boxShadow: const [BoxShadow(color: Color(0x66FF3C9B), blurRadius: 10)],
+        // only the round record, no box around it (owner 23 Dec)
+        child: RotationTransition(
+          turns: a,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: SweepGradient(colors: [Color(0xFF111111), Color(0xFF444444), Color(0xFF111111), Color(0xFF555555), Color(0xFF111111)]),
+              border: Border.fromBorderSide(BorderSide(color: Color(0xFFFFD36A), width: 1.4)),
+              boxShadow: [BoxShadow(color: Color(0x66FF3C9B), blurRadius: 10)],
             ),
-            child: Center(
-              child: RotationTransition(
-                turns: a,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [Color(0xFF111111), Color(0xFF444444), Color(0xFF111111), Color(0xFF555555), Color(0xFF111111)]),
-                    border: Border.fromBorderSide(BorderSide(color: Color(0xFFFFD36A), width: 1.2)),
-                  ),
-                  child: const Icon(Icons.music_note_rounded, size: 18, color: Color(0xFFFFD36A),
-                      shadows: [Shadow(color: Color(0xFFFF4FA3), blurRadius: 8)]),
-                ),
-              ),
-            ),
+            child: const Icon(Icons.music_note_rounded, size: 20, color: Color(0xFFFFD36A), shadows: [Shadow(color: Color(0xFFFF4FA3), blurRadius: 8)]),
           ),
-          const SizedBox(height: 2),
-          const Text('Music', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-        ]),
+        ),
       );
 }
 

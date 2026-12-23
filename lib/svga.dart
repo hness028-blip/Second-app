@@ -370,7 +370,7 @@ Widget famShield(int lv, {double size = 24}) =>
 
 /// Family badge: the family's level shield + the moving family plate + the family's name.
 /// (Second's own family plate will be the crown-and-wings Lv.100 design once its file arrives.)
-Widget familyBadge(String name, {double height = 24, int lv = 1}) => Row(mainAxisSize: MainAxisSize.min, children: [
+Widget familyBadge(String name, {double height = 24, int lv = 1, List<Color>? cols}) => Row(mainAxisSize: MainAxisSize.min, children: [
       famShield(lv, size: height * 1.15),
       const SizedBox(width: 2),
       familyPlate(false, height: height),
@@ -378,7 +378,7 @@ Widget familyBadge(String name, {double height = 24, int lv = 1}) => Row(mainAxi
       // family name shines more as the family level goes up (colour + glow follow the shield tier);
       // from the 3rd tier a light slides across it (its own colours, never the same as the name or ID)
       _famShine(lv, ShaderMask(
-        shaderCallback: (r) => LinearGradient(colors: const [
+        shaderCallback: (r) => LinearGradient(colors: cols ?? const [
           // owner 20 Dec: the family name is shiny colour from the first level too (never plain grey)
           [Color(0xFFFFF3C4), Color(0xFF7FE3FF), Color(0xFFFFB3E6)],
           [Color(0xFFB9F6CA), Color(0xFFFFF59D), Color(0xFF6BCB77)],
