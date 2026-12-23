@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths-ignore: [ 'shutup/**', '.github/workflows/build-shutup.yml', 'server/**', '.github/workflows/deploy-worker.yml' ]
   workflow_dispatch:
+    inputs:
+      hold:
+        description: "true = build only, keep it aside (users do not get it)"
+        default: "false"
 
 permissions:
   contents: write
@@ -142,4 +146,5 @@ jobs:
           files: |
             Second.apk
             Second-old-phones.apk
-          make_latest: true
+          prerelease: ${{ inputs.hold == 'true' }}
+          make_latest: ${{ inputs.hold == 'true' && 'false' || 'true' }}
