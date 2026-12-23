@@ -791,7 +791,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       [Icons.support_agent_rounded, 'BD center', myRoles().any(kChain.containsKey) ? const MyTeamPage() : const _BdCenterPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
-      [Icons.account_balance_rounded, 'Salary account (weekly salary is paid here)', const _PayoutPage()],
+      [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
       [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
       [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
@@ -3473,7 +3473,7 @@ class _PayoutPageState extends State<_PayoutPage> {
     if (!mounted) return;
     setState(() {
       busy = false;
-      note = r['ok'] == true ? 'Saved - weekly salary isi account pe aayegi' : 'Save nahi hua, phir try karo';
+      note = r['ok'] == true ? 'Saved - salary isi account pe aayegi' : 'Save nahi hua, phir try karo';
     });
   }
 
@@ -3481,7 +3481,7 @@ class _PayoutPageState extends State<_PayoutPage> {
   Widget build(BuildContext context) => page(
         'Salary account',
         ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Are you a host? Enter where your weekly salary should be sent. Only the owner can see this.',
+          const Text('Enter where your salary should be sent (hosts: weekly, BD / Agent: monthly). Only the owner can see this.',
               style: TextStyle(color: kSub)),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
