@@ -229,7 +229,7 @@ const PRIVACY = `<!doctype html><html><head><meta name="viewport" content="width
 <li>What you post: room chat, private messages, pictures you send, and gifts you send or receive.</li>
 <li>Voice and video: the microphone and camera are used only while you are on a mic seat or live. We do not record or store calls.</li>
 <li>Device: an Android device ID and phone model, used to stop banned users and fraud.</li>
-<li>Payments: coin purchases are made with an official coin seller. Hosts may give a payout account (JazzCash, Easypaisa, bank or USDT) so their salary can be paid.</li>
+<li>Payments: in the Google Play version coins are bought with Google Play; we get the order number and the product, never your card details. In other versions coins are bought from an official coin seller. Hosts may give a payout account (JazzCash, Easypaisa, bank or USDT) so their salary can be paid.</li>
 </ul>
 <h2>How we use it</h2><p>To run the app (rooms, chat, gifts, levels), to pay hosts, to keep users safe, and to stop spam, cheating and abuse.</p>
 <h2>Safety and moderation</h2><p>To deal with reports and complaints, the app owner and the safety team may read private messages and pictures of the users involved. Pictures may be checked automatically for adult content.</p>
@@ -535,6 +535,30 @@ async function agentRoutes(req, env, url) {
   return Response.json({ ok: false, error: "unknown" });
 }
 
+// ---- Google Play payments: ask Google itself if a purchase is real. Needs the Cloudflare secret PLAY_SA_JSON
+// (the JSON key of a Google Cloud service account that Play Console lets view orders).
+let gTok = { t: "", exp: 0 };
+async function playToken(env) {
+  if (gTok.t && Date.now() < gTok.exp) return gTok.t;
+  const sa = JSON.parse(env.PLAY_SA_JSON);
+  const b64u = (x) => btoa(typeof x === "string" ? x : String.fromCharCode(...new Uint8Array(x))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64u(JSON.stringify({
+    iss: sa.client_email, scope: "https://www.googleapis.com/auth/androidpublisher", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }));
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s/g, "")), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(head));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + head + "." + b64u(sig) });
+  const j = await r.json();
+  if (!j.access_token) throw new Error("Google key refused: " + (j.error_description || j.error || r.status));
+  gTok = { t: j.access_token, exp: Date.now() + 50 * 60 * 1000 };
+  return gTok.t;
+}
+// product id = gold_<amount>; only these amounts exist (Second, and Mehfil = 10x)
+const IAP_GOLD = [1400, 7000, 14000, 35000, 70000, 140000];
+const IAP_PKG = { "com.shutup.second": 1, "com.shutup.mehfil": 10 };
+
 async function banRoutes(req, env, url) {
   const j = async () => { try { return await req.json(); } catch (e) { return {}; } };
   const b = await j();
@@ -557,6 +581,38 @@ async function banRoutes(req, env, url) {
     else { await env.KV.delete(K("roles:" + id)); await env.KV.delete(K("role:" + id)); }
     return l;
   };
+  if (url.pathname === "/ban/iap") {
+    if (!env.PLAY_SA_JSON) return Response.json({ ok: false, error: "Google payments are not switched on yet" });
+    if (b.check) { await playToken(env); return Response.json({ ok: true }); }
+    const token = String(b.token || "").slice(0, 2000), id = String(b.id || "").slice(0, 40);
+    if (!token || !id) return Response.json({ ok: false, error: "Purchase missing" });
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))].map(v => v.toString(16).padStart(2, "0")).join("");
+    const rec = await get("iap:" + hash);
+    if (rec && rec.id !== id) return Response.json({ ok: false, error: "This payment belongs to another ID" });
+    if (b.finish) {      // the phone has saved the gold: this purchase never pays again
+      if (!rec) return Response.json({ ok: false, error: "Payment not found" });
+      if (!rec.done) await put("iap:" + hash, { ...rec, done: Date.now() });
+      return Response.json({ ok: true });
+    }
+    if (rec) return Response.json({ ok: true, gold: rec.gold, done: !!rec.done });
+    const pkg = String(b.pkg || ""), product = String(b.product || ""), x = Object.hasOwn(IAP_PKG, pkg) ? IAP_PKG[pkg] : 0;
+    const gold = +((/^gold_(\d{1,9})$/.exec(product) || [])[1] || 0);
+    if (!x || !IAP_GOLD.includes(gold / x)) return Response.json({ ok: false, error: "Unknown pack" });
+    const r = await fetch("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + pkg + "/purchases/products/" + product + "/tokens/" + encodeURIComponent(token),
+      { headers: { authorization: "Bearer " + (await playToken(env)) } });
+    const p = await r.json().catch(() => ({}));
+    if (!r.ok) return Response.json({ ok: false, error: "Google could not confirm this payment (" + r.status + ")" });
+    if (p.purchaseState !== 0) return Response.json({ ok: false, error: p.purchaseState === 2 ? "Payment is still waiting" : "Payment was cancelled" });
+    if (p.consumptionState === 1) return Response.json({ ok: false, error: "This payment was already used" });
+    if (p.obfuscatedExternalAccountId !== id) return Response.json({ ok: false, error: "This payment belongs to another ID" });
+    const total = gold * Math.max(1, Math.min(100, Math.floor(+p.quantity || 1)));
+    await put("iap:" + hash, { id, gold: total, order: String(p.orderId || ""), at: Date.now() });   // a failed write gives no gold: the phone asks again
+    try {      // shows in Control's gold log
+      const log = (await get("goldlog")) || [];
+      await put("goldlog", [{ id: String(b.sid || id).slice(0, 20), n: total, at: Date.now(), note: "Google Play " + String(p.orderId || "") }, ...log].slice(0, 300));
+    } catch (e) {}
+    return Response.json({ ok: true, gold: total, done: false });
+  }
   if (url.pathname === "/ban/seen") {
     const dev = String(b.dev || "").slice(0, 80), id = String(b.id || "").slice(0, 20);
     if (!dev) return Response.json({ blocked: false });
