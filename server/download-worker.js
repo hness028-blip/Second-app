@@ -222,13 +222,15 @@ async function imgSave(req, env, origin) {
 // ---- Play Store: privacy policy + account deletion pages (Second and Mehfil)
 const LEGAL_CSS = "body{font-family:system-ui,sans-serif;max-width:760px;margin:auto;padding:22px;line-height:1.55;color:#222}h1{font-size:24px}h2{font-size:17px;margin-top:22px}";
 const PRIVACY = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy - Second and Mehfil</title><style>${LEGAL_CSS}</style></head><body>
-<h1>Privacy Policy</h1><p>For the apps <b>Second</b> and <b>Mehfil</b> (voice rooms, live video and chat). Last updated: 19 December 2026.</p>
+<h1>Privacy Policy</h1><p>For the apps <b>Second</b> and <b>Mehfil</b> (voice rooms, live video and chat), by ShutUp. Last updated: 23 December 2026.</p>
 <h2>What we collect</h2><ul>
 <li>Sign-in details: your Google account name, email and picture, or your phone number if you sign in with a phone code.</li>
-<li>Your profile: name, ID, profile and cover pictures, level, followers and the items you own.</li>
+<li>Your profile: name, ID, profile and cover pictures, level, followers and the items you own. If you fill them in: gender, birthday, country and a contact phone number.</li>
+<li>Approximate location: only if you allow it, the app uses your phone's approximate location to find your city and area. We save the place names, not your exact map position. It is used to keep the app safe; other users do not see it.</li>
 <li>What you post: room chat, private messages, pictures you send, and gifts you send or receive.</li>
 <li>Voice and video: the microphone and camera are used only while you are on a mic seat or live. We do not record or store calls.</li>
 <li>Device: an Android device ID and phone model, used to stop banned users and fraud.</li>
+<li>App activity and errors: when you first and last used the app, time spent on a mic seat, and error reports, used to run and fix the app.</li>
 <li>Payments: in the Google Play version coins are bought with Google Play; we get the order number and the product, never your card details. In other versions coins are bought from an official coin seller. Hosts may give a payout account (JazzCash, Easypaisa, bank or USDT) so their salary can be paid.</li>
 </ul>
 <h2>How we use it</h2><p>To run the app (rooms, chat, gifts, levels), to pay hosts, to keep users safe, and to stop spam, cheating and abuse.</p>
