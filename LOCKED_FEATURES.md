@@ -70,3 +70,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Games added: Gem Slot, Original 777, Olympus, Mega Jackpot (three 3D reels), Bounty Champions, Fast Racers, Fruit Turntable, Lucky Gem. Same rounds, chances under "?", Games control and Beans as the other games.
 - Live video: the screen stays on; leaving the app for a moment keeps the live (camera, mic, sound off; back when the app opens; ends after 3 minutes away). Lives carry a mark every 45 s ('hb'); a live with no mark for 4 minutes is not shown anywhere (lib/pk.dart liveFresh).
 - Leaving a room always lets the mic go for the next room too (lib/rtc.dart leave).
+- Every good app build also builds the Play file and sends it to Google Play internal testing by itself (secret PLAY_SA_JSON; .github/workflows/build-play.yml, ci/play_upload.py). Never production.

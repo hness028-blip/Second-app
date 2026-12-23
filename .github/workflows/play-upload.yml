@@ -1,0 +1,38 @@
+name: Send a ready file to Play
+
+# sends a Second.aab that is already built (newest one, or the tag given) to Google Play - no new build
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "play-5006 for example; empty = newest"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send to Google Play
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+          TRACKS: ${{ vars.PLAY_TRACKS || 'internal' }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$PLAY_SA_JSON" ]; then echo "::error::The secret PLAY_SA_JSON is not saved in GitHub yet"; exit 1; fi
+          if [ -z "$TAG" ]; then
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(test("^play-[0-9]+$"))] | sort_by(ltrimstr("play-") | tonumber) | last')
+          fi
+          echo "sending $TAG"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p Second.aab
+          pip install -q --break-system-packages google-auth requests
+          python3 ci/play_upload.py Second.aab "$TRACKS"

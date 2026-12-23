@@ -1,20 +1,50 @@
 name: Build for Play Store (AAB)
 
-# run by hand (Actions > Build for Play Store > Run workflow); makes Second.aab to upload in Play Console
+# owner 23 Dec: runs by itself after every good app build and sends Second.aab to Play (internal testing).
+# The automatic run waits for the secret PLAY_SA_JSON (Google service account key); by hand it always builds.
+# Tracks: repo variable PLAY_TRACKS (default "internal"; "internal,alpha" adds closed testing).
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build APK"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: play
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
+  ready:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+    steps:
+      - id: c
+        env:
+          KEY: ${{ secrets.PLAY_SA_JSON }}
+          HOW: ${{ github.event_name }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          go=false
+          if [ "$HOW" = "workflow_dispatch" ]; then go=true; fi
+          if [ "$HOW" = "workflow_run" ] && [ "$RESULT" = "success" ] && [ -n "$KEY" ]; then go=true; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: ready
+    if: needs.ready.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Build number (new repo continues after old numbers)
         run: echo "BN=$(( ${{ github.run_number }} + 5000 ))" >> $GITHUB_ENV
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -134,3 +164,12 @@ jobs:
           files: Second.aab
           prerelease: true
           make_latest: false
+
+      - name: Send to Google Play
+        env:
+          PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+          TRACKS: ${{ vars.PLAY_TRACKS || 'internal' }}
+        run: |
+          if [ -z "$PLAY_SA_JSON" ]; then echo "::notice::PLAY_SA_JSON is not saved yet - upload Second.aab by hand"; exit 0; fi
+          pip install -q --break-system-packages google-auth requests
+          python3 ci/play_upload.py Second.aab "$TRACKS"
