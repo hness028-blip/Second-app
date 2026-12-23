@@ -357,5 +357,5 @@ int levelOf(int x0) {
   return lv;
 }
 
-// ID level 100 = 50 million gold (owner's rule, 2026-12-20). Same curve shape, scaled.
-int needFor(int lv) => (lv - 1) * (lv - 1) * 50000000 ~/ 9801;
+// ID level 100 = 300 million gold (owner 23 Dec; it was 50 million). Same curve shape, scaled.
+int needFor(int lv) => (lv - 1) * (lv - 1) * 300000000 ~/ 9801;
