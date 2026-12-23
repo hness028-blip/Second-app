@@ -2445,6 +2445,41 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  bool _linking = false;
+
+  /// owner only: join the Gmail to ID 143 (it was an old guest login), so 143 comes back on any phone
+  Future<void> _linkGmail() async {
+    if (_linking) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('Join your Gmail to ID 143'),
+        content: const Text('Your ID 143 is not joined to any Gmail yet. Without it, uninstall or log out loses this ID.\n\nChoose hness028@gmail.com on the next screen.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Join Gmail')),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    _linking = true;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Joining your Gmail...')));
+    final err = await Cloud.linkOwnerGmail('hness028@gmail.com');
+    _linking = false;
+    if (!mounted) return;
+    setState(() {});
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: kCard,
+        title: Text(err.isEmpty ? 'Done' : 'Not finished'),
+        content: Text(err.isEmpty ? 'ID 143 is now joined to hness028@gmail.com and backed up. It comes back on any phone with this Gmail.' : err),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+      ),
+    );
+  }
+
   // ShutUp-style cards: dark, rounded, purple edge, small text, section headers
   // Mehfil: its own settings look (wine cards, champagne edge), Second keeps the purple one
   static const _edge = kVibe ? Color(0xFFE9C58E) : Color(0xFF9B3CFF);
@@ -2578,10 +2613,18 @@ class _SettingsPageState extends State<SettingsPage> {
           // users never see their Gmail; only the owner sees which account he is on
           if (Me.isOwner) Builder(builder: (_) {
             final u = Cloud.user;
-            final who = (u?.email ?? '').isNotEmpty ? u!.email! : ((u?.phoneNumber ?? '').isNotEmpty ? u!.phoneNumber! : 'Not linked');
-            return row('Logged in with', () {}, sub: who, right: 'ID ${Me.shownId}');
+            final mail = Cloud.linkedEmail;
+            final who = mail.isNotEmpty ? mail : ((u?.phoneNumber ?? '').isNotEmpty ? u!.phoneNumber! : 'Not linked - tap to join your Gmail');
+            return row('Logged in with', () {
+              if (u != null && u.isAnonymous) _linkGmail();
+            }, sub: who, right: 'ID ${Me.shownId}');
           }),
           row('Log out', () {
+            // the owner's old guest login has no Gmail: logging out would lose ID 143 for ever
+            if (Me.isOwner && (Cloud.user?.isAnonymous ?? false)) {
+              _linkGmail();
+              return;
+            }
             showDialog(
               context: context,
               builder: (c) => AlertDialog(

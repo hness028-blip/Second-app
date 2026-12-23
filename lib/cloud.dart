@@ -86,6 +86,61 @@ class Cloud {
     await auth.signInWithCredential(cred);
   }
 
+  /// The email of the Google account joined to this login ('' = none).
+  static String get linkedEmail {
+    final u = user;
+    if (u == null) return '';
+    if ((u.email ?? '').isNotEmpty) return u.email!;
+    for (final p in u.providerData) {
+      if ((p.email ?? '').isNotEmpty) return p.email!;
+    }
+    return '';
+  }
+
+  /// OWNER ONLY: join his Gmail onto the old quick (guest) login that holds ID 143, keeping the SAME
+  /// account (same uid, ID, gold, items). Returns '' when done, else a clear reason. Never signs out.
+  static Future<String> linkOwnerGmail(String ownerEmail) async {
+    final u = user;
+    if (u == null) return 'No connection to server. Check internet and open the app again.';
+    if (!Me.isOwner) return 'Only the owner can do this.';
+    if (!u.isAnonymous) return 'This ID is already joined to a login.';
+    try {
+      final gs = GoogleSignIn(
+          scopes: const ['email'],
+          serverClientId: '101628795280-c3n07mvhajpsn6la7e73sijurqngk50p.apps.googleusercontent.com');
+      await gs.signOut().catchError((_) => null); // always let him pick the account
+      final acc = await gs.signIn();
+      if (acc == null) return 'Cancelled - nothing was changed.';
+      if (acc.email.toLowerCase() != ownerEmail) return 'Please choose $ownerEmail (you chose ${acc.email}). Nothing was changed.';
+      final ga = await acc.authentication.timeout(const Duration(seconds: 20));
+      await u
+          .linkWithCredential(GoogleAuthProvider.credential(idToken: ga.idToken, accessToken: ga.accessToken))
+          .timeout(const Duration(seconds: 25));
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'credential-already-in-use' || e.code == 'email-already-in-use') {
+        return 'This Gmail already has ANOTHER ID in Second, so it could not be joined to 143. Nothing was changed. Send this message to Claude.';
+      }
+      return 'Google: ${e.code}. Nothing was changed.';
+    } catch (e) {
+      return 'Could not join the Gmail ($e). Nothing was lost - try again.';
+    }
+    // the login is joined: now make sure the account in the cloud really says owner and has his things
+    try {
+      final ref = db.collection('users').doc(u.uid);
+      await ref.set({'owner': true}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      Me.authUid = u.uid;
+      await Me.save();
+      await flushWallet().timeout(const Duration(seconds: 12));
+      final d = (await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 12))).data() ?? {};
+      if (d['owner'] != true || d['shortId'] == null || d['wallet'] is! Map) {
+        return 'Gmail joined, but the backup is not complete yet. Do NOT uninstall - send this message to Claude.';
+      }
+    } catch (e) {
+      return 'Gmail joined, but the backup could not be checked ($e). Do NOT uninstall yet - send this message to Claude.';
+    }
+    return '';
+  }
+
   /// Remember on the account that this login is the app owner (ID 143).
   static Future<void> markOwner() async {
     final u = auth.currentUser;

@@ -14,6 +14,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Admin actions log (incl. his warnings)
 - Announce to whole app
 - Find any person or room
+- Logged in with: join Gmail hness028 to ID 143 (guest login keeps the same account); Log out is stopped until the Gmail is joined
 
 ## Payments
 - Play Store build (PLAY=1): Wallet packs are paid with Google Play (lib/playbill.dart + server /ban/iap); no WhatsApp / coin seller top-up there. The direct-link APK keeps WhatsApp and coin sellers.
