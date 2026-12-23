@@ -45,7 +45,7 @@ class KeepAliveService : Service() {
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "room") else Notification.Builder(this)
         val n = b.setContentTitle("Second")
             .setContentText("You are in a room - tap to go back, or Exit to leave the mic")
-            .setSmallIcon(applicationInfo.icon)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now) // plain mic; a full-colour app icon shows as a blank square here
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Exit room", exit).build())

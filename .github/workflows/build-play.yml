@@ -69,6 +69,8 @@ jobs:
           # internet + mic + camera for live streaming
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           cp firebase/google-services.json android/app/google-services.json
+          # Second's own icon (his picture, 23 Dec)
+          cp -r ci/second_res/* android/app/src/main/res/
           # stay in the room with the app in the background (foreground service)
           kd=android/app/src/main/kotlin/com/shutup/second
           mkdir -p $kd
