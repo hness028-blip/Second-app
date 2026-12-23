@@ -1358,6 +1358,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // room supervisor (Sup) / super admin: gets the owner's room settings too
   bool get _sup => iOwn || ((info['sups'] as List?) ?? const []).contains(myUid);
 
+  /// how many supervisors a room may have: the app owner's own room 100, every other room 6 as before (owner 23 Dec)
+  int get _maxSups => (info['ownerSid'] ?? '').toString() == '143' || (info['sid'] ?? '').toString() == '143' || (Me.isOwner && (info['ownerId'] ?? '').toString() == myUid) ? 100 : 6;
+
   void _openMenu() {
     const g1 = [Color(0xFFFF8A3D), Color(0xFFE0442B)];
     const g2 = [Color(0xFF4FA3FF), Color(0xFF2B5FE0)];
@@ -1698,7 +1701,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           Navigator.pop(context);
           showListSheet(context, 'Pick someone on the mic', [
             for (final d in _onMic)
-              if (d['uid'] != myUid)
+              if (d['uid'] != myUid && !_protectedSeat(d) && _rankOfUid((d['uid'] ?? '').toString()) < 1)
                 ListTile(
                   leading: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: 34),
                   title: Text((d['name'] ?? '').toString()),
@@ -1719,13 +1722,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         return <Widget>[
           Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-              child: Text('Supervisors (${sups.length}/6)  -  Admins (${list.length}/200)', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+              child: Text('Supervisors (${sups.length}/$_maxSups)  -  Admins (${list.length}/200)', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
           for (final u in sups)
             ListTile(
               leading: const Icon(Icons.star_rounded, color: Color(0xFF9C7BFF)),
               title: Text((sn[u] ?? u).toString()),
               subtitle: Text('Supervisor${sa[u] is num ? '  since ${_dt((sa[u] as num).toInt())}' : ''}', style: const TextStyle(color: kSub, fontSize: 12)),
-              trailing: _sup
+              trailing: iOwn // powers only go down: a supervisor can't remove another supervisor
                   ? TextButton(
                       onPressed: () {
                         Navigator.pop(context);
@@ -2057,31 +2060,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       }
                       final mine = m['uid'] == myUid;
                       showUserCard(context, m, extra: [
-                        if (iOwn && !mine)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Row(children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _toggleList('admins', 'adminNames', m, 200, 'Admin');
-                                  },
-                                  child: Text(((info['admins'] as List?) ?? const []).contains(m['uid']) ? 'Remove admin' : 'Make admin'),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _toggleList('sups', 'supNames', m, 6, 'Supervisor');
-                                  },
-                                  child: Text(((info['sups'] as List?) ?? const []).contains(m['uid']) ? 'Remove supervisor' : 'Make supervisor'),
-                                ),
-                              ),
-                            ]),
-                          ),
+                        ..._roleButtons(m),
                         if (!mine && _canKick(m))
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
@@ -2590,10 +2569,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// room owner (and the app owner in ANY room): make / remove admin and supervisor from any card
-  /// (chat lines, entries, members) - not only from a mic
+  /// (chat lines, entries, members) - not only from a mic. A supervisor can make / remove admins too
+  /// (owner 23 Dec), but not touch another supervisor or the room owner; supervisors are made only by the owner.
   List<Widget> _roleButtons(Map<String, dynamic> d) {
     final u = (d['uid'] ?? '').toString();
-    if (!iOwn || u.isEmpty || u == myUid) return const [];
+    if (!_sup || u.isEmpty || u == myUid) return const [];
+    if (!iOwn && (_protectedSeat(d) || _rankOfUid(u) >= 2)) return const [];
     final isAdm = ((info['admins'] as List?) ?? const []).contains(u);
     final isSup = ((info['sups'] as List?) ?? const []).contains(u);
     return [
@@ -2609,12 +2590,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               child: Text(isAdm ? 'Remove admin' : 'Make admin'),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
+          if (iOwn) const SizedBox(width: 8),
+          if (iOwn) Expanded(
             child: OutlinedButton(
               onPressed: () {
                 Navigator.pop(context);
-                _toggleList('sups', 'supNames', d, 6, 'Supervisor');
+                _toggleList('sups', 'supNames', d, _maxSups, 'Supervisor');
               },
               child: Text(isSup ? 'Remove supervisor' : 'Make supervisor'),
             ),
@@ -3095,31 +3076,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             label: const Text('Remove from mic'),
           ),
         ),
-      if (iOwn && !mine)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _toggleList('admins', 'adminNames', d, 200, 'Admin');
-                },
-                child: Text(((info['admins'] as List?) ?? const []).contains(d['uid']) ? 'Remove admin' : 'Make admin'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _toggleList('sups', 'supNames', d, 6, 'Supervisor');
-                },
-                child: Text(((info['sups'] as List?) ?? const []).contains(d['uid']) ? 'Remove supervisor' : 'Make supervisor'),
-              ),
-            ),
-          ]),
-        ),
+      ..._roleButtons(d),
       if (!mine && _canKick(d))
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -3135,7 +3092,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     ]);
   }
 
-  /// Room admins (200) / supervisors (6): set by the room owner from the user card.
+  /// Room admins (200) / supervisors (6, his own room 100): set by the room owner, admins also by supervisors, from the user card.
   Future<void> _toggleList(String key, String names, Map<String, dynamic> d, int max, String what) async {
     final list = ((info[key] as List?) ?? const []).map((e) => e.toString()).toList();
     final u = (d['uid'] ?? '').toString();

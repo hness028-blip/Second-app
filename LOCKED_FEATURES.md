@@ -23,6 +23,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Owner tools: ID, gifts, emojis, voice, pictures, PM, room chat, DP ban (10 min ... 1 year, permanent, remove),
   official warning, reset name, remove picture
 - Give VIP / SVIP, Send coins, Give badge / power, Ban ID + phone, Mic time of X
+- Room supervisors can make / remove room admins; his own room holds up to 100 supervisors, other rooms 6
 - Make / remove admin and supervisor (any room, any card), move mic, mic off with times, take off mic, kick
 
 ## Owner in every room (Menu)
