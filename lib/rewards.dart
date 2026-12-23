@@ -11,6 +11,7 @@ import 'me.dart' show fmt, toast, page, kRoomTiers, kTeal;
 import 'state.dart';
 import 'svga.dart' show ZipAnim;
 import 'ui.dart';
+import 'bdreward.dart' show BdRewardBody, isBd;
 import 'roomhub.dart' show roomWeekGifts;
 
 const _kD = 86400;
@@ -180,9 +181,11 @@ class _RewardsPageState extends State<RewardsPage> {
   @override
   Widget build(BuildContext context) {
     final wk = _week();
-    final tabs = ['Buying', 'Room', 'Winners'];
+    final tabs = ['Buying', 'Room', 'Winners', if (isBd) 'BD'];
     Widget body;
-    if (tab == 0) {
+    if (tab == 3) {
+      body = const BdRewardBody();
+    } else if (tab == 0) {
       body = ListView(padding: const EdgeInsets.all(12), children: [
         _buyList('This week', wk, kWeekBuy),
         _buyList('This month', _month(), kMonthBuy),

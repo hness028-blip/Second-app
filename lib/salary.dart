@@ -37,10 +37,10 @@ int get _daysTarget {
   return v > 7 ? (v / 4).ceil().clamp(1, 7) : v;
 }
 
-/// owner 23 Dec: BD and Agent (agency owner) are paid every MONTH, hosts and everyone else every WEEK
-const _monthRoles = ['Super BD', 'BD', 'Super Agency', 'Agency', 'Agent'];
+/// owner 23 Dec: only a BD is paid every MONTH (with the props pack, lib/bdreward.dart); agents and hosts every WEEK
+const _monthRoles = ['Super BD', 'BD'];
 bool get paidMonthly => Me.roles.any(_monthRoles.contains) || _monthRoles.contains(Me.role);
-String get salaryWhen => paidMonthly ? 'BD / Agent salary is paid monthly (1st to the last day of the month).' : 'Host salary is paid weekly (Monday to Sunday).';
+String get salaryWhen => paidMonthly ? 'BD salary is paid monthly, together with the BD reward (Rewards > BD).' : 'Agent and host salary is paid weekly (Monday to Sunday).';
 int get _monthDays {
   final v = (AppCfg.c['micDays'] as num?)?.toInt() ?? 20;
   return v > 7 ? v : v * 4;

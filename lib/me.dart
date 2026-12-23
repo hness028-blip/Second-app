@@ -3481,7 +3481,7 @@ class _PayoutPageState extends State<_PayoutPage> {
   Widget build(BuildContext context) => page(
         'Salary account',
         ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Enter where your salary should be sent (hosts: weekly, BD / Agent: monthly). Only the owner can see this.',
+          const Text('Enter where your salary should be sent (agents and hosts: weekly, BD: monthly). Only the owner can see this.',
               style: TextStyle(color: kSub)),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [

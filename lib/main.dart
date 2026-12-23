@@ -37,6 +37,7 @@ import 'owner.dart' show refreshMyRole, Owner;
 import 'pk.dart';
 import 'social.dart';
 import 'rtc.dart';
+import 'bdreward.dart' show BdReward;
 import 'room.dart';
 import 'state.dart';
 import 'gamecenter.dart' show GameCenterTab;
@@ -169,6 +170,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       }
     }
     unawaited(refreshMyRole());
+    if (ok) unawaited(BdReward.touch().catchError((_) => <String, dynamic>{})); // the month a BD started
     if (!mounted) return;
     if (ok && Cloud.needProfile && Owner.pass.isEmpty) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const RedoProfilePage()));

@@ -84,5 +84,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - PM: Sent / Seen under my own messages.
 - Old Gmails without a number get their ID again; a login ended on the server is cleared by itself; the 20 Dec "log in again" happens only once.
 - Noise cancel (Agora AI) on every open mic, on by default, switch in the room Menu (Rtc.noiseSync).
-- Salary: hosts WEEKLY (Monday-Sunday, 5 valid days), BD and Agent (agency owner) MONTHLY (lib/salary.dart).
+- Salary: agents and hosts WEEKLY (Monday-Sunday, 5 valid days); BD MONTHLY with a props pack once a month (Rewards > BD, lib/bdreward.dart).
 - ID level 100 = 300 million.
