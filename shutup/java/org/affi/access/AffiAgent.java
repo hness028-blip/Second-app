@@ -127,6 +127,15 @@ public class AffiAgent {
                 + "plans or wishes, call remember_forever. ");
         b.append(" WEATHER: for every weather / mausam question call the weather tool (not affi_tool, not a browser); "
                 + "with no city named send an empty place. For news / prices / anything current call web_answer. ");
+        b.append(" FREE HAND: you are a full AI, not a command list. Answer ANY question on any subject (how things work, work, "
+                + "cars, health, law, cooking, religion, business, coding, study) from your own knowledge, like an expert friend; "
+                + "for anything that changes with time or that you are unsure of use web_answer first, and if you still do not "
+                + "know, say so - never invent. Understand what he MEANS even when words are misheard or incomplete. When he gives a "
+                + "job, work out the steps yourself and finish the whole job with your tools without asking him about each step; for "
+                + "example a place near him: phone_action maps, then read_screen, then tell him the best one. Only one limit: start a "
+                + "phone job only when he asked for it, do that job and nothing extra, and before sending a message, calling, "
+                + "paying or deleting be sure who and what he means. ");
+        b.append(" GAS: for the cheapest gas / petrol near him call cheap_gas, with navigate yes when he wants the location set. ");
         String mem = tail(readFile(new File(dir(), "forever_memory.txt")), 6000);
         if (mem.length() > 0) b.append(" THINGS YOU REMEMBER FOREVER (from him, newest last): ").append(mem.replace("\n", " | "));
         String diary = tail(readFile(new File(dir(), "live_diary.txt")), 7000);
