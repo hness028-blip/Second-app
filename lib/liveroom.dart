@@ -1416,13 +1416,24 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         Rtc.engine?.muteAllRemoteAudioStreams(!roomSound);
         toast(context, roomSound ? 'Room sound ON' : 'Room sound OFF (only for you)');
       }, state: roomSound ? 'ON' : 'OFF'),
-      MenuItem(Me.opts['noise'] != false ? 'Noise cancel: ON' : 'Noise cancel: OFF', Icons.noise_control_off_rounded, g2, () {
-        setState(() => Me.opts['noise'] = Me.opts['noise'] == false);
+      // Normal -> Strong -> Off
+      MenuItem('Noise cancel: ${Me.opts['noise'] == false ? 'OFF' : (Me.opts['noiseHard'] == true ? 'STRONG' : 'NORMAL')}', Icons.noise_control_off_rounded, g2, () {
+        setState(() {
+          if (Me.opts['noise'] == false) {
+            Me.opts['noise'] = true;
+            Me.opts['noiseHard'] = false;
+          } else if (Me.opts['noiseHard'] != true) {
+            Me.opts['noiseHard'] = true;
+          } else {
+            Me.opts['noise'] = false;
+          }
+        });
         Me.save();
-        Rtc.noiseAllowed = () => AppCfg.c['noiseAi'] != false;
         Rtc.noiseSync();
-        toast(context, Me.opts['noise'] != false ? 'Noise around you is removed from your voice' : 'Noise cancel OFF (your voice goes out as it is)');
-      }, state: Me.opts['noise'] != false ? 'ON' : 'OFF'),
+        toast(context, Me.opts['noise'] == false
+            ? 'Noise cancel OFF (your voice goes out as it is)'
+            : (Me.opts['noiseHard'] == true ? 'Noise cancel STRONG (for very noisy places)' : 'Noise cancel NORMAL'));
+      }, state: Me.opts['noise'] == false ? 'OFF' : (Me.opts['noiseHard'] == true ? 'STRONG' : 'ON')),
       // app owner's own lock: nobody else can open it or come in (not even the room owner) until he opens it
       if (Me.isOwner)
         MenuItem(info['ownerLock'] == true ? 'Owner lock: ON' : 'Owner lock: OFF', Icons.lock_person_rounded,

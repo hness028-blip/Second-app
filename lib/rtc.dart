@@ -552,15 +552,19 @@ class Rtc {
   /// Noise cancelling (owner 23 Dec: too much noise in rooms): fan, traffic, TV, people behind are taken out of MY voice.
   /// Only while my mic is open (Agora counts it per minute). Everyone can switch it off in the room Menu when it
   /// cuts a soft voice; app config 'noiseAi': false switches it off for the whole app.
-  static bool _ainsOn = false;
+  /// Normal = the AI filter that leaves the voice whole, on top of the usual filter; Strong (own choice) = takes out more,
+  /// but can thin a soft voice.
+  static bool _ainsOn = false, _ainsHard = false;
   static Future<void> noiseSync() async {
     final e = _e;
     if (e == null) return;
     final want = micOpen && !micMuted && Me.opts['noise'] != false && noiseAllowed();
-    if (want == _ainsOn) return;
+    final hard = Me.opts['noiseHard'] == true;
+    if (want == _ainsOn && (!want || hard == _ainsHard)) return;
     try {
-      await e.setAINSMode(enabled: want, mode: AudioAinsMode.ainsModeBalanced);
+      await e.setAINSMode(enabled: want, mode: hard ? AudioAinsMode.ainsModeAggressive : AudioAinsMode.ainsModeBalanced);
       _ainsOn = want;
+      _ainsHard = hard;
     } catch (_) {}
   }
 
