@@ -470,6 +470,7 @@ public class AffiLive {
             t = jHeard.toString();
             jHeard.setLength(0);
         }
+        if (AffiHands.running()) return;      // she is in the middle of a job on the screen
         String low = t.toLowerCase(java.util.Locale.ROOT);
         boolean search = false, read = false;
         for (String w : SEARCH_W) if (low.contains(w)) { search = true; break; }
@@ -863,6 +864,7 @@ public class AffiLive {
             JSONObject it = sc.optJSONObject("inputTranscription");
             if (it != null && isStop(it.optString("text"))) {
                 // he said stop: cut her voice now and drop the rest of this answer
+                AffiHands.stop();
                 hushUntil = System.currentTimeMillis() + 6000;
                 playQ.clear();
                 if (out != null) { try { out.pause(); out.flush(); out.play(); } catch (Exception ignored) { } }
@@ -1021,6 +1023,7 @@ public class AffiLive {
     /** Watches the screen while the call is on: if a new page has scam / warning words, she tells him. */
     private static void watchScreen() {
         try {
+            if (AffiHands.running()) return;
             if (!watchOn || AffiAccess.instance == null || !"live".equals(st) || !playQ.isEmpty()) return;
             if (AffiDo.isPrivate(AffiAccess.currentPkg())) return;
             String pkg = AffiAccess.currentPkg();
@@ -1059,6 +1062,7 @@ public class AffiLive {
                             + "in his language, short and clear.)");
                         continue;
                     }
+                    if (AffiHands.running()) continue;
                     if (!chatty || !"live".equals(st) || !playQ.isEmpty()) continue;
                     if (now - lastHim < 14000 || now - lastHer < 14000 || now - lastNudge < 25000) continue;
                     if (nudges >= 2) continue;

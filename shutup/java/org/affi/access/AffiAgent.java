@@ -127,6 +127,11 @@ public class AffiAgent {
                 + "plans or wishes, call remember_forever. ");
         b.append(" WEATHER: for every weather / mausam question call the weather tool (not affi_tool, not a browser); "
                 + "with no city named send an empty place. For news / prices / anything current call web_answer. ");
+        b.append(" HIS JOBS ON THE PHONE: when he tells you to do something on the phone, DO it: call do_on_screen at once with the "
+                + "whole job - never only talk about it, never say you cannot, never say it is done before the result note. It "
+                + "looks at the screen before every step. Words like 'ye', 'isko', 'yahan' mean what is on his screen now: say so in "
+                + "the task. Only a plain 'X kholo', a plain search or 'screen padho' are done by ShutUp itself. When he is just "
+                + "talking or asking a question, answer him and touch nothing. ");
         String mem = tail(readFile(new File(dir(), "forever_memory.txt")), 6000);
         if (mem.length() > 0) b.append(" THINGS YOU REMEMBER FOREVER (from him, newest last): ").append(mem.replace("\n", " | "));
         String diary = tail(readFile(new File(dir(), "live_diary.txt")), 7000);
@@ -151,6 +156,11 @@ public class AffiAgent {
                     + "for files of his apps' code use shutup_agent.", "name", "part of the file name"));
             a.put(fn("weather", "ALWAYS use this for weather / mausam (never affi_tool, never a browser): now, today and tomorrow. "
                     + "If he names no city, send an empty place - his own city is used.", "place", "city name, or empty for his city"));
+            a.put(fn("do_on_screen", "Your eyes and hands on his phone. Does ANY job in ANY app like a person: looks at the screen, taps, "
+                    + "types, scrolls, looks again, until it is done. Use it for everything he asks on the phone that is more than "
+                    + "just opening an app: press / choose / like / fill / play / find something, reply to a message, change a "
+                    + "setting, set a location, jobs over several apps.", "task",
+                    "the whole job in clear words with every name, text and detail he gave"));
             a.put(fn("web_answer", "Live answer from Google search for anything current or anything you are unsure of. "
                     + "Opens nothing on the phone.", "question", "the full question"));
         } catch (Exception ignored) { }
@@ -169,7 +179,8 @@ public class AffiAgent {
 
     public static boolean isMine(String name) {
         return "shutup_agent".equals(name) || "agent_status".equals(name) || "remember_forever".equals(name)
-                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name);
+                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name)
+                || "do_on_screen".equals(name);
     }
 
     /** a Live tool call: answered at once (slow work answers when ready) */
@@ -181,6 +192,7 @@ public class AffiAgent {
             AffiLive.sendToolResult(id, name, "now: " + status + (lastResult.length() > 0 ? " | last result: " + lastResult : ""));
             return;
         }
+        if ("do_on_screen".equals(name)) { AffiLive.sendToolResult(id, name, AffiHands.start(a0)); return; }
         if ("shutup_agent".equals(name)) {
             String r = start(a0, key);
             AffiLive.sendToolResult(id, name, r);

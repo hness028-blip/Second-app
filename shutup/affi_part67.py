@@ -278,6 +278,7 @@ class AppPart67:
                     "Do NOT call phone_action to open apps, search or read the screen, and never say "
                     "something is opened/searched/done unless a System note told you so. For other phone "
                     "jobs (WhatsApp, call, SMS, email, alarm, timer, torch, volume) you may use phone_action. "
+                    "EVERYTHING ELSE he asks to be done on the phone or on the screen: call do_on_screen at once. "
                     "Never go silent: after every System note or tool result, speak.")
 
     # small mic sign up in the title (under "ShutUp"), instead of in the text line
