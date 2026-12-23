@@ -1433,7 +1433,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         toast(context, Me.opts['noise'] == false
             ? 'Noise cancel OFF (your voice goes out as it is)'
             : (Me.opts['noiseHard'] == true ? 'Noise cancel STRONG (for very noisy places)' : 'Noise cancel NORMAL'));
-      }, state: Me.opts['noise'] == false ? 'OFF' : (Me.opts['noiseHard'] == true ? 'STRONG' : 'ON')),
+      }), // three steps, so no ON / OFF switch
       // app owner's own lock: nobody else can open it or come in (not even the room owner) until he opens it
       if (Me.isOwner)
         MenuItem(info['ownerLock'] == true ? 'Owner lock: ON' : 'Owner lock: OFF', Icons.lock_person_rounded,
