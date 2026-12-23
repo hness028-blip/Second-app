@@ -38,7 +38,7 @@ void logMod(String action, Map<String, dynamic> target, {String room = ''}) {
 
 /// anyone: report a person to the app owner
 Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String room = ''}) async {
-  const reasons = ['Bad / dirty picture', 'Abuse / bad words', 'Fake ID / cheating', 'Spam', 'Other'];
+  const reasons = ['Child safety (someone under 18)', 'Bad / dirty picture', 'Abuse / bad words', 'Fake ID / cheating', 'Spam', 'Other'];
   final pick = await showModalBottomSheet<String>(
     context: context,
     backgroundColor: kCard,
