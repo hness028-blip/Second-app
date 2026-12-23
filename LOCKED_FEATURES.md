@@ -59,7 +59,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Chat badges: sending level bigger than receiving, family badge visible
 - CP card = request: love card on everyone's screen, other person Accept / Reject anywhere in the app, card back on Reject; only ONE love (Couple) CP, other CP types unlimited
 - Rocket box opened = rocket rain for everyone in the room; mic blinks while that person plays music; bubble corner medal per VIP/SVIP level
-- Swipe a message = reply (room chat + PM, quoted); emoji panel stays open; emoji tabs Faces/Love/3D/Live/More
+- Swipe a message = reply (room chat + PM, quoted); emoji panel stays open; emoji tabs Faces/New/Love/3D/More (Live tab removed on his order 23 Dec)
 - Music: wave runs while playing (soft ring if none), music mode while music plays, call mode when only talking; no audio restart on screenshot / minimize / return
 - Room video volume slider; Music button home low on the right next to Rocket
 - Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows
@@ -77,3 +77,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Coin games: Minimize button (little round button brings the game back), one number per box (Greedy King keeps its own look), coins of everybody seen flying onto the board, small signs in the boxes.
 - Room header: room name, Room ID, gift total and family name flow in many deep colours (kDeepCols), never yellow.
 - Ten more moving room backgrounds: Shooting Stars, Planets, Thunder Storm, Sky Lanterns, Butterflies, Autumn Leaves, Fireworks, Moon Sea, Party Lights, Diamond Rain.
+- Emoji panel tab 'New' (second tab): his 24 3D people + moving Hairaan and Party.

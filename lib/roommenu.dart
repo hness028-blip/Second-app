@@ -23,10 +23,16 @@ const kEmoHis = ['h_happy', 'h_laugh', 'h_wink', 'h_cool', 'h_shy', 'h_wow', 'h_
 
 const kEmoHisFaces = ['h_happy', 'h_laugh', 'h_wink', 'h_cool', 'h_shy', 'h_wow', 'h_cry', 'h_angry', 'h_sleepy', 'h_fireface'];
 
+/// His 24 little 3D people (picture, assets/emo_b_<name>.webp) + 2 moving ones from his clips (23 Dec 2026).
+const kEmoBuddyMove = ['h_hairaan', 'h_party'];
+const kEmoBuddy = ['b_cheer', 'b_lolcry', 'b_hearteyes', 'b_thumbsup', 'b_angryhood', 'b_shock', 'b_sleepcap', 'b_sick', 'b_cold', 'b_hot',
+    'b_dizzy', 'b_bashful', 'b_cool', 'b_thinking', 'b_sob', 'b_annoyed', 'b_scared', 'b_starry', 'b_partyhat', 'b_melt', 'b_pleading',
+    'b_peace', 'b_pout', 'b_heartkiss'];
+
 const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', 'g_laugh', 'g_diamond', 'g_music'];
 
 /// Emojis that have a moving version (assets/emo_<name>.webp, his MP4s keyed out).
-const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kEmoGlow, ...kEmoHis};
+const kEmoAnim = {'cool', 'party', 'heart', 'brokenheart', 'kiss', 'fire', ...kEmoGlow, ...kEmoHis, ...kEmoBuddyMove};
 
 Widget emoPic(String e, double size) {
   // real smooth animated emojis (Google Noto, downloaded by the build): 'n:<code>'
@@ -39,7 +45,7 @@ Widget emoPic(String e, double size) {
     return Image.asset('assets/noto/${e.substring(2)}.webp', width: size * 1.15, height: size * 1.15, gaplessPlayback: true,
         filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
   }
-  if (kEmoAnim.contains(e)) {
+  if (kEmoAnim.contains(e) || e.startsWith('b_')) {
     return Image.asset('assets/emo_$e.webp', width: size * 1.1, height: size * 1.1, gaplessPlayback: true,
         errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
   }
@@ -84,7 +90,7 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
             );
           }
           // 3D emojis: pop in, then float gently up and down with a soft breathing glow (no shaking)
-          if (widget.id.startsWith('f:')) {
+          if (widget.id.startsWith('f:') || widget.id.startsWith('b_')) {
             final t = (DateTime.now().millisecondsSinceEpoch - _born) / 450.0;
             final k = t >= 1 ? 1.0 : Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
             final w = sin(a.value * pi * 2);
@@ -119,14 +125,15 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   final tabs = kVibe
       ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
       // Second (owner 20 Dec): the old Moving / Emoji / Love / Stickers tabs are gone - only real 3D emojis,
-      // split into 3D (his 16), 3D Faces, 3D Love and 3D More, plus the Live (moving Noto) tab
-      // his order (20 Dec): Faces, Love, 3D, Live, More last
+      // split into 3D (his 16), 3D Faces, 3D Love and 3D More, (the Live tab was removed 23 Dec)
+      // his order: Faces, New, Love, 3D, More last
       : {
           // his 3D face emojis first (first row), then the other 3D faces
           'Faces': [...kEmoHisFaces, for (final f in _f3dFaces) 'f:$f'],
+          // his new ones, right after the first tab; the Live tab is gone (owner 23 Dec), old ones still show in chats
+          'New': [...kEmoBuddyMove, ...kEmoBuddy],
           if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
           '3D': [for (final e in kEmoHis) if (!kEmoHisFaces.contains(e)) e],
-          if (kNoto.isNotEmpty) 'Live': [for (final c in kNoto) 'n:$c'],
           if (_f3dMore.isNotEmpty) 'More': [for (final f in _f3dMore) 'f:$f'],
         };
   var tab = tabs.keys.first;
