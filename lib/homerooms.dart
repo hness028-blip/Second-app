@@ -139,6 +139,8 @@ class HomeRooms with WidgetsBindingObserver {
 
   static void _why(Object e) {
     final w = e is FirebaseException ? e.code : (e is TimeoutException ? 'no answer from the server' : 'no connection');
+    // refused: get a fresh pass from the login, then the next try works
+    if (w == 'permission-denied' || w == 'unauthenticated') Cloud.user?.getIdToken(true).then((_) {}, onError: (_) {});
     if (err != w) {
       err = w;
       tick.value++;

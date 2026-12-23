@@ -194,6 +194,23 @@ class Cloud {
     } catch (_) {}
   }
 
+  /// the login saved on this phone was ended on the server (ID reset / removed): the server refuses everything,
+  /// so no rooms show. true = it was ended and is cleared now, the person logs in again with the same Gmail.
+  static Future<bool> dropDeadLogin() async {
+    final u = user;
+    if (u == null) return false;
+    try {
+      await u.reload().timeout(const Duration(seconds: 8));
+      return false;
+    } on FirebaseAuthException catch (e) {
+      if (!const {'user-not-found', 'user-token-expired', 'invalid-user-token', 'user-disabled'}.contains(e.code)) return false;
+      await logoutFully();
+      return true;
+    } catch (_) {
+      return false; // no internet: keep the login
+    }
+  }
+
   static Future<bool> loadOrCreate({String name = '', bool fresh = false}) async {
     final u = auth.currentUser!;
     hookWallet();
@@ -217,17 +234,37 @@ class Cloud {
       final w = d['wallet'];
       if (Me.authUid != u.uid) {
         if (Me.authUid.isNotEmpty) await Me.reset();
-        if (w is Map) await Me.restore(Map<String, dynamic>.from(w));
+        // an old copy that cannot be read must never stop the login
+        try {
+          if (w is Map) await Me.restore(Map<String, dynamic>.from(w));
+        } catch (_) {}
         Me.authUid = u.uid;
       } else if (w is Map) {
         // same account on another phone too: take the cloud copy when it is newer and not poorer
         // (gold sent only grows, so a copy with less sent is an old / empty one)
         final cs = ((w['sent'] as num?) ?? 0).toInt();
         final ct = ((w['savedAt'] as num?) ?? 0).toInt();
-        if (ct > Me.savedAt && cs >= Me.sent) await Me.restore(Map<String, dynamic>.from(w));
+        try {
+          if (ct > Me.savedAt && cs >= Me.sent) await Me.restore(Map<String, dynamic>.from(w));
+        } catch (_) {}
       }
       Me.name = (d['name'] ?? Me.name).toString();
-      Me.uid = (d['shortId'] ?? Me.uid).toString();
+      var sid = (d['shortId'] ?? '').toString();
+      if (sid.isEmpty && d['owner'] != true) {
+        // this Gmail had an ID before the reset: its record is still there but without a number, so it never got
+        // an ID again (owner 23 Dec). Its own old number if it still has one, else a new one.
+        try {
+          final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+          if (had.docs.isNotEmpty) sid = had.docs.first.id;
+        } catch (_) {}
+        if (sid.isEmpty) sid = await _claimId(u.uid);
+        try {
+          await ref.set({'shortId': sid, if (d['createdAt'] == null) 'createdAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+        } on TimeoutException {
+          // still queued on the phone: it reaches the server by itself
+        }
+      }
+      if (sid.isNotEmpty) Me.uid = sid;
       Me.bio = (d['bio'] ?? Me.bio).toString();
       if ((d['oname'] ?? '').toString().isNotEmpty) Me.ownerName = d['oname'].toString();
       if ((d['nf'] ?? '').toString().isNotEmpty) Me.nameFont = d['nf'].toString().split('|').first;

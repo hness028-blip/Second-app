@@ -18,6 +18,8 @@ import 'me.dart' show toast;
 import 'worldgift.dart' show WorldGifts;
 import 'bubbles.dart' show VipBubble;
 import 'roomplus.dart' show navKey;
+import 'official.dart' show OfficialRow, iAmOfficial, isOfficial;
+import 'picclip.dart';
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
 CollectionReference<Map<String, dynamic>> get _chats => Cloud.db.collection('chats');
@@ -44,6 +46,21 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
   } catch (_) {
     return false;
   }
+}
+
+/// A message written by the app itself (coin receipts): from / to are IDs, one of them may be an app name like COINS.
+Future<void> sendPmAs(String from, String fromName, String to, String toName, String body) async {
+  if (Cloud.user == null || from.isEmpty || to.isEmpty || from == to) return;
+  final chat = _chats.doc(_pair(from, to));
+  await chat.collection('msgs').add({'from': from, 'type': 'text', 'text': body, 'at': FieldValue.serverTimestamp()});
+  await chat.set({
+    'ids': [from, to],
+    'names': {if (fromName.isNotEmpty) from: fromName, if (toName.isNotEmpty) to: toName},
+    'last': body.split('\n').first,
+    'lastFrom': from,
+    'at': FieldValue.serverTimestamp(),
+    'unread': {to: FieldValue.increment(1)},
+  }, SetOptions(merge: true));
 }
 
 /// Following someone puts their chat in my Chats list right away (no message needed, nothing unread).
@@ -87,7 +104,10 @@ class InboxPage extends StatelessWidget {
       appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900))),
       body: Cloud.user == null
           ? const Center(child: Text('Log in to chat', style: TextStyle(color: kSub)))
-          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          : Column(children: [
+              const OfficialRow(),
+              const Divider(height: 1, color: Colors.white10),
+              Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _chats.where('ids', arrayContains: Me.shownId).snapshots(),
               builder: (c, s) {
                 if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: const TextStyle(color: kSub)));
@@ -136,7 +156,8 @@ class InboxPage extends StatelessWidget {
                   },
                 );
               },
-            ),
+            )),
+            ]),
     );
   }
 }
@@ -166,38 +187,61 @@ class _DmPageState extends State<DmPage> {
     super.initState();
     openChatId = widget.id;
     _markRead();
+    if (Cloud.user != null) {
+      _seenSub = chat.snapshots().listen((s) {
+        final t = (s.data()?['seen'] as Map?)?[widget.id];
+        if (t is! Timestamp || !mounted) return;
+        if (_seen == null || t.compareTo(_seen!) > 0) setState(() => _seen = t);
+      }, onError: (_) {});
+    }
+  }
+
+  /// when the other person last had this chat open: my messages up to then show "Seen"
+  Timestamp? _seen;
+  StreamSubscription? _seenSub;
+  late final _msgs = chat.collection('msgs').orderBy('at', descending: true).limit(150).snapshots();
+  String _readTo = '';
+
+  /// Sent / Seen under my own messages
+  Widget _tick(Timestamp at, {Color plain = kSub, Color seen = const Color(0xFF35A8FF)}) {
+    final ok = _seen != null && at.compareTo(_seen!) <= 0;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(_when(at.toDate()), style: TextStyle(fontSize: 10, color: plain)),
+      const SizedBox(width: 4),
+      Icon(ok ? Icons.done_all_rounded : Icons.done_rounded, size: 13, color: ok ? seen : plain),
+      Text(ok ? ' Seen' : ' Sent', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: ok ? seen : plain)),
+    ]);
   }
 
   @override
   void dispose() {
     if (openChatId == widget.id) openChatId = '';
+    _seenSub?.cancel();
     text.dispose();
     super.dispose();
   }
 
   Future<void> _markRead() async {
     try {
-      await chat.set({'unread': {Me.shownId: 0}}, SetOptions(merge: true));
+      await chat.set({'unread': {Me.shownId: 0}, 'seen': {Me.shownId: FieldValue.serverTimestamp()}}, SetOptions(merge: true));
     } catch (_) {}
   }
 
   /// rule: anyone can send ONE message to anyone; more only after the other person replies or follows
   /// back (the app owner has no limit)
   Future<bool> _mayWrite() async {
-    if (Me.isOwner) return true;
+    if (Me.isOwner || widget.id == '143' || iAmOfficial) return true; // the owner and officials: always open
     try {
       final msgs = chat.collection('msgs');
-      // anyone the owner wrote to can always answer him (no follow needed)
-      if (widget.id == '143') {
-        final his = await msgs.where('from', isEqualTo: '143').limit(1).get();
-        if (his.docs.isNotEmpty) return true;
-      }
       final theirs = await msgs.where('from', isEqualTo: widget.id).limit(1).get();
       if (theirs.docs.isNotEmpty) return true; // they wrote to me
       final f = await Cloud.db.collection('follows').doc('${widget.id}_${Me.shownId}').get();
       if (f.exists) return true; // they follow me
       final mine = await msgs.where('from', isEqualTo: Me.shownId).limit(1).get();
-      return mine.docs.isEmpty; // my first message is always allowed
+      if (mine.docs.isEmpty) return true; // my first message is always allowed
+      // officials can always be written to (owner 23 Dec: complaints straight to them)
+      final p = await Cloud.db.collection('pub').doc(widget.id).get();
+      return isOfficial((p.data()?['roles'] as List?) ?? const []);
     } catch (_) {
       return true; // never block because of a network hiccup
     }
@@ -263,6 +307,16 @@ class _DmPageState extends State<DmPage> {
         backgroundColor: kCard,
         builder: (c) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (PicClip.last != null)
+              ListTile(
+                  leading: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(PicClip.last!, width: 36, height: 36, fit: BoxFit.cover)),
+                  title: const Text('Paste the copied picture'),
+                  onTap: () async {
+                    Navigator.pop(c);
+                    final b = PicClip.last!;
+                    if (!await pictureIsClean(context, b, where: 'PM')) return;
+                    _send('image', '📷', {'img': base64Encode(b)});
+                  }),
             ListTile(
                 leading: const Icon(Icons.photo_library_rounded),
                 title: const Text('Gallery'),
@@ -300,13 +354,23 @@ class _DmPageState extends State<DmPage> {
       body: Column(children: [
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: chat.collection('msgs').orderBy('at', descending: true).limit(150).snapshots(),
+            stream: _msgs,
             builder: (c, s) {
               if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: const TextStyle(color: kSub)));
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
               final docs = s.data!.docs;
               // opened while a message arrives: keep my unread at 0
-              if (docs.isNotEmpty && docs.first.data()['from'] != Me.shownId) scheduleMicrotask(_markRead);
+              // (once for every new message; that also tells the other person "Seen")
+              final his = docs.where((d) => d.data()['from'] != Me.shownId).firstOrNull;
+              if (his != null) {
+                if (_readTo != his.id) {
+                  _readTo = his.id;
+                  scheduleMicrotask(_markRead);
+                }
+                // an answer means my messages before it were seen (also from older versions of the app)
+                final t = his.data()['at'];
+                if (t is Timestamp && (_seen == null || t.compareTo(_seen!) > 0)) _seen = t;
+              }
               if (docs.isEmpty) return const Center(child: Text('Say hi 👋', style: TextStyle(color: kSub, fontSize: 18)));
               return ListView.builder(
                 reverse: true,
@@ -374,6 +438,16 @@ class _DmPageState extends State<DmPage> {
             backgroundColor: kCard,
             builder: (c) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (m['type'] == 'image' && (m['img'] ?? '').toString().isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.copy_rounded, color: kGold),
+                    title: const Text('Copy picture'),
+                    onTap: () async {
+                      Navigator.pop(c);
+                      final all = await PicClip.copy(m['img'].toString());
+                      if (mounted) toast(context, all ? 'Picture copied - paste it anywhere' : 'Picture copied - paste it in any chat here');
+                    },
+                  ),
                 if (t.isNotEmpty && m['type'] != 'image')
                   ListTile(
                     leading: const Icon(Icons.copy_rounded, color: kGold),
@@ -473,7 +547,7 @@ class _DmPageState extends State<DmPage> {
                     tier: tier,
                     skin: bb,
                     child: Text((m['text'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 15))),
-                if (at is Timestamp) Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)),
+                if (at is Timestamp) mine ? _tick(at) : Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)),
               ]),
             ),
           ),
@@ -503,7 +577,7 @@ class _DmPageState extends State<DmPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
             body,
             if (at is Timestamp)
-              Text(_when(at.toDate()), style: TextStyle(fontSize: 10, color: mine ? Colors.black54 : kSub)),
+              mine ? _tick(at, plain: Colors.black54, seen: const Color(0xFF0B55C4)) : Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)),
           ]),
         ),
       ),

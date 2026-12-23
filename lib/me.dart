@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dm.dart' show InboxPage;
+import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
 import 'cpfx.dart' show cpLook;
@@ -803,6 +804,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
       [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
+      [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()],
       [Icons.chat_bubble_outline_rounded, 'Feedback & Help', const _HelpPage()],
       [Icons.settings_outlined, 'Settings', const SettingsPage()],
     ];
@@ -2592,6 +2594,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Everyone blocked / kicked / mic off in ANY room + everyone stopped in the whole app'),
             row('Room powers & blocks', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomPowersPage())),
                 sub: 'Who is admin / supervisor in whose room, who is blacklisted / kicked where - with date and time'),
+            row('Complaints (Official)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
+                sub: 'What people wrote to the officials - answer or mark solved'),
             row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
                 sub: 'Complaints from users - warn or stop from here'),
             row('Admin actions log', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModLogPage())),

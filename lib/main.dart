@@ -158,6 +158,8 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     } catch (_) {}
     var ok = false;
     // no ID without Google / phone login (owner phone with owner password is allowed)
+    final ownerPhone = Owner.pass.isNotEmpty || Me.prettyId == '143';
+    if (Cloud.user != null && !ownerPhone) await Cloud.dropDeadLogin().catchError((_) => false);
     if (Cloud.user != null && (Cloud.realAccount || Owner.pass.isNotEmpty)) {
       try {
         ok = await Cloud.loadOrCreate();

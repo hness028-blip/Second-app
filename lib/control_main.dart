@@ -23,6 +23,7 @@ import 'owner.dart' show Owner;
 import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate, coinMoney;
 import 'ownerplus.dart' show ResellerTab;
 import 'picguard.dart' show PicReportsPage;
+import 'official.dart' show ComplaintsPage;
 import 'ownerpro.dart' show BlockFinderPage, AllBlocksPage, RoomPowersPage, ReportsPage, ModLogPage, LiveDashboardPage;
 import 'ui.dart';
 
@@ -627,6 +628,8 @@ class ControlHome extends StatelessWidget {
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AllBlocksPage()))),
               tile(Icons.admin_panel_settings_rounded, const Color(0xFF8B5CF6), 'Room powers & blocks', 'Kaun kis room mein admin / supervisor / blacklist - date aur time',
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomPowersPage()))),
+              tile(Icons.support_agent_rounded, const Color(0xFF2476E0), 'Complaints', 'Official ko bheji gayi shikayatein',
+                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage()))),
               tile(Icons.flag_rounded, const Color(0xFFFF8A00), 'Reports inbox', 'Users ki shikayatein',
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage()))),
               tile(Icons.history_rounded, const Color(0xFF64748B), 'Admin actions log', 'Kis ne kis ko kick / mute / block kiya, kab, kahan',

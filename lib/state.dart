@@ -314,7 +314,10 @@ class Me {
     final p = await SharedPreferences.getInstance();
     // the song list belongs to the phone, not to the account: log out / log in must not empty it (owner 23 Dec)
     final mn = p.getStringList('music_names'), mp = p.getStringList('music_paths');
+    // the one-time "log in again" of 20 Dec is done on this phone: wiping its mark made people log in again at every start
+    final re = p.getBool('relogin_20dec') == true;
     await p.clear();
+    if (re) await p.setBool('relogin_20dec', true);
     if (mn != null && mp != null) {
       await p.setStringList('music_names', mn);
       await p.setStringList('music_paths', mp);

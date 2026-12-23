@@ -35,6 +35,7 @@ import 'wheelgames.dart' show openCoinGames, openWheel, wheelName, kWheelGames, 
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
+import 'picclip.dart';
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
@@ -469,7 +470,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // copy any message (owner 20 Dec: messages could not be copied anywhere)
-          if ((m['text'] ?? '').toString().isNotEmpty)
+          if (m['type'] == 'image' && (m['img'] ?? '').toString().isNotEmpty)
+            ListTile(leading: const Icon(Icons.copy_rounded, color: kGold), title: const Text('Copy picture'), onTap: () async {
+              Navigator.pop(c);
+              final all = await PicClip.copy(m['img'].toString());
+              if (mounted) toast(context, all ? 'Picture copied - paste it anywhere' : 'Picture copied - paste it in any chat here');
+            })
+          else if ((m['text'] ?? '').toString().isNotEmpty)
             ListTile(leading: const Icon(Icons.copy_rounded, color: kGold), title: const Text('Copy'), onTap: () {
               Navigator.pop(c);
               Clipboard.setData(ClipboardData(text: (m['text'] ?? '').toString()));
@@ -3798,6 +3805,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       backgroundColor: kCard,
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (PicClip.last != null)
+            ListTile(
+                leading: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(PicClip.last!, width: 36, height: 36, fit: BoxFit.cover)),
+                title: const Text('Paste the copied picture'),
+                onTap: () async {
+                  Navigator.pop(c);
+                  final b = PicClip.last!;
+                  if (!await pictureIsClean(context, b, where: 'Room ${info['sid'] ?? ''}')) return;
+                  await _say('image', 'sent a picture', {'img': base64Encode(b)});
+                }),
           ListTile(
               leading: const Icon(Icons.photo_library_rounded, color: kGold),
               title: const Text('Send a picture / GIF'),
@@ -3863,6 +3880,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     curve: Curves.elasticOut,
                     builder: (_, v, child) => Transform.scale(scale: v, alignment: Alignment.topLeft, child: child),
                     child: GestureDetector(
+                      onLongPress: () => _msgMenu(m), // copy the picture
                       onTap: () => showDialog(
                         context: context,
                         builder: (c) => GestureDetector(

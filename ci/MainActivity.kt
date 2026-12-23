@@ -54,6 +54,24 @@ class MainActivity : FlutterActivity() {
                 result.success(mapOf("mode" to am.mode, "rec" to rec))
                 return@setMethodCallHandler
             }
+            if (call.method == "copyPic") {
+                // a chat picture on the phone's clipboard: other apps can paste it
+                var ok = false
+                try {
+                    val bytes = call.argument<ByteArray>("bytes")!!
+                    val dir = java.io.File(cacheDir, "copied")
+                    dir.mkdirs()
+                    dir.listFiles()?.forEach { it.delete() }
+                    val f = java.io.File(dir, "picture_" + System.currentTimeMillis() + "." + (call.argument<String>("ext") ?: "jpg"))
+                    f.writeBytes(bytes)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.flutter.image_provider", f)
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newUri(contentResolver, "picture", uri))
+                    ok = true
+                } catch (e: Exception) { }
+                result.success(ok)
+                return@setMethodCallHandler
+            }
             if (call.method == "device") {
                 // a fixed ID for this phone (same for every account on it) + the phone model
                 val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""

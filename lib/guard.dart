@@ -22,6 +22,7 @@ import 'ownertools.dart' show Restrict, takeWarning;
 import 'rewards.dart' show Rw;
 import 'userinfo.dart' show UserInfo;
 import 'ui.dart';
+import 'receipts.dart';
 
 const kBanServer = 'https://shutup.hness028.workers.dev';
 
@@ -80,7 +81,19 @@ class Guard {
     });
   }
 
+  /// every coin order leaves a message as proof: to the person and to the owner (lib/receipts.dart)
   static Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) async {
+    try {
+      final r = await _post(path, body);
+      Receipts.order(path, body, '${r['error'] ?? ''}'.startsWith('HTTP') ? null : r);
+      return r;
+    } catch (_) {
+      Receipts.order(path, body, null);
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 12);
     try {
       final req = await c.postUrl(Uri.parse('$kBanServer$path'));
@@ -191,6 +204,7 @@ class Guard {
         }
         await Me.save();
         goldIn.value = gl.toInt();
+        Receipts.arrived(gl.toInt());
       }
       // staff power the owner gave this ID (Owner Panel)
       if (r.containsKey('role') && !Me.isOwner) {
