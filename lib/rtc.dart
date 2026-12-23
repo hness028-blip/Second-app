@@ -19,6 +19,10 @@ class _BgWatch with WidgetsBindingObserver {
     if (st == AppLifecycleState.paused || st == AppLifecycleState.hidden || st == AppLifecycleState.detached) {
       Rtc.goBackground();
     } else if (st == AppLifecycleState.resumed) {
+      if (Rtc.liveHidden) {
+        Rtc.liveHidden = false;
+        Rtc._liveSync(); // the live goes on: camera, mic and sound back as they were
+      }
       Rtc.fixAudio(); // another app (a call, voice note, recorder) may have taken the sound away - take it back
       if (Rtc.wasCut) {
         Rtc.wasCut = false;
@@ -50,8 +54,13 @@ class Rtc {
     wasCut = true;
     final e = _e;
     if (video) {
+      // owner 23 Dec: the live closed again and again (screen went dark / a quick look at another app).
+      // Now the live stays: camera, mic and sound stop at once and come back when the app is opened.
+      // The live page ends it by itself if the person stays away too long.
+      if (liveHidden) return; // 'hidden' and 'paused' both come here
+      liveHidden = true;
       wentAway.value++;
-      await leave();
+      await _liveSync();
       return;
     }
     // the sound route is NOT touched when the app goes to the background: switching speaker off and on
@@ -74,6 +83,40 @@ class Rtc {
       }
     } catch (_) {}
     wentAway.value++;
+  }
+
+  /// a live while the app is not on the screen: camera + mic + sound off, the live itself stays
+  static bool liveHidden = false;
+  static bool _livePub = false, _liveCamOff = false, _liveSoundOff = false, _liveBusy = false;
+
+  static Future<void> _liveSync() async {
+    if (_liveBusy) return; // the running one looks again at the end
+    _liveBusy = true;
+    try {
+      bool? done;
+      while (done != liveHidden && video && _e != null) {
+        final h = liveHidden;
+        await _liveSet(h);
+        done = h;
+      }
+    } finally {
+      _liveBusy = false;
+    }
+  }
+
+  static Future<void> _liveSet(bool hidden) async {
+    final e = _e;
+    if (e == null) return;
+    try {
+      await e.muteAllRemoteAudioStreams(hidden || _liveSoundOff);
+      if (!_livePub) return;
+      final mic = !hidden && !micMuted, cam = !hidden && !_liveCamOff;
+      await e.enableLocalAudio(mic);
+      await e.muteLocalAudioStream(!mic);
+      await e.enableLocalVideo(cam);
+      await e.muteLocalVideoStream(!cam);
+      if (cam) await e.startPreview();
+    } catch (_) {}
   }
 
   static Timer? _bgTimer;
@@ -152,7 +195,7 @@ class Rtc {
         await e?.enableLocalAudio(true);
         await e?.resumeAudioMixing();
         await e?.muteLocalAudioStream(false);
-      } else if (micOpen && !micMuted) {
+      } else if (micOpen && !micMuted && !liveHidden) {
         await e?.enableLocalAudio(true);
         await e?.muteLocalAudioStream(false);
       }
@@ -259,6 +302,15 @@ class Rtc {
         }
         talking.value = {..._othersTalking, if (_meTalking) 0};
       },
+      // the voice / video pass runs out after a while: get a new one, so a long live or room is not cut
+      onTokenPrivilegeWillExpire: (RtcConnection c, String old) async {
+        final ch = channel;
+        if (ch == null) return;
+        try {
+          final t = await _token(ch, myUid);
+          if (channel == ch) await _e?.renewToken(t);
+        } catch (_) {}
+      },
       onError: (ErrorCodeType err, String msg) => status = 'error ${err.name}',
       // another app grabbed the mic / sound (a call, WhatsApp voice, Claude voice...): when it lets go,
       // the room voice comes back by itself instead of staying silent
@@ -328,7 +380,7 @@ class Rtc {
       asking = false;
       if (_waitT != t) return; // left the room / joined another way
       free = busy ? 0 : free + 1;
-      if (free >= 2) await _joinWaiting();
+      if (free >= 4) await _joinWaiting(); // 6 s free: a call that only pauses its mic for a moment is still a call
     });
   }
 
@@ -506,6 +558,7 @@ class Rtc {
         t.cancel();
         return;
       }
+      if (liveHidden || inPhoneCall) return;
       try {
         await e.enableLocalAudio(false);
         await e.enableLocalAudio(true);
@@ -628,6 +681,11 @@ class Rtc {
       final e = await _engine();
       final uid = myUid;
       liveUid = uid;
+      _livePub = host;
+      _liveCamOff = false;
+      _liveSoundOff = false;
+      micMuted = !host;
+      micOpen = host;
       final token = await _token(ch, uid);
       await e.enableVideo();
       await e.enableAudio();
@@ -648,6 +706,7 @@ class Rtc {
           autoSubscribeVideo: true,
         ),
       ));
+      keepAlive(true, mic: host); // the screen stays on during a live (it went dark and that closed the live)
       return null;
     } catch (e) {
       channel = null;
@@ -662,6 +721,7 @@ class Rtc {
 
   /// host / guest camera off-on (viewers then see the host picture instead)
   static Future<void> camOff(bool off) async {
+    _liveCamOff = off;
     final e = _e;
     if (e == null) return;
     try {
@@ -672,6 +732,7 @@ class Rtc {
 
   /// viewer: turn all live sound off / on on this phone
   static Future<void> soundOff(bool off) async {
+    _liveSoundOff = off;
     try {
       await _e?.muteAllRemoteAudioStreams(off);
     } catch (_) {}
@@ -691,6 +752,10 @@ class Rtc {
         await e.enableLocalVideo(true);
         await e.startPreview();
       }
+      _livePub = on;
+      _liveCamOff = false;
+      micMuted = !on;
+      micOpen = on;
       await e.updateChannelMediaOptions(ChannelMediaOptions(
         clientRoleType: on ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
         publishCameraTrack: on,
@@ -725,6 +790,8 @@ class Rtc {
     _stopWait();
     final e = _e;
     if (e == null) {
+      micOpen = false;
+      micMuted = true;
       if (waited) keepAlive(false);
       return;
     }
@@ -753,6 +820,13 @@ class Rtc {
       _talkMode = null;
       channel = null;
       video = false;
+      liveHidden = false;
+      _livePub = false;
+      // owner 23 Dec: leaving a room while unmuted left "my mic is open" behind, so the NEXT room (or the end
+      // of a call) opened the phone's mic by itself. Every room starts with the mic let go.
+      _micRetry?.cancel();
+      micOpen = false;
+      micMuted = true;
       remotes.value = [];
       talking.value = <int>{};
     }

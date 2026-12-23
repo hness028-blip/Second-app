@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'fx.dart';
@@ -16,12 +17,37 @@ const kPkSeconds = 180;
 
 CollectionReference<Map<String, dynamic>> get livesCol => Cloud.db.collection('lives');
 
+/// Is this live really on? The host's phone marks it every 45 s ('hb'); no mark for 4 minutes = the app was
+/// closed or crashed. Lives from older builds have no mark: they count for 30 minutes from the start.
+bool liveFresh(Map<String, dynamic> d) {
+  final marked = d.containsKey('hb');
+  final t = marked ? d['hb'] : d['startedAt'];
+  if (t is! Timestamp) return true; // just written, the server time is not back yet
+  return DateTime.now().difference(t.toDate()).inMinutes < (marked ? 4 : 30);
+}
+
+/// The live this phone started last: remembered so one left behind by a crash is removed next time.
+Future<void> rememberLive(String id) async {
+  final p = await SharedPreferences.getInstance();
+  await p.setString('myLive', id);
+}
+
+Future<void> dropOldLive() async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    final id = p.getString('myLive') ?? '';
+    if (id.isEmpty) return;
+    await livesCol.doc(id).delete();
+    await p.remove('myLive');
+  } catch (_) {}
+}
+
 int _ms(Object? t) => t is Timestamp ? t.millisecondsSinceEpoch : 0;
 
 /// Host: choose the other live for PK.
 Future<void> pickPk(BuildContext context, String myLiveId) async {
   final q = await livesCol.orderBy('startedAt', descending: true).limit(30).get();
-  final others = q.docs.where((d) => d.id != myLiveId).toList();
+  final others = q.docs.where((d) => d.id != myLiveId && liveFresh(d.data())).toList();
   if (!context.mounted) return;
   if (others.isEmpty) {
     toast(context, 'No other host is live right now');
@@ -256,7 +282,7 @@ class _PkBarState extends State<PkBar> {
 /// Host: random PK match with any other live host.
 Future<void> randomPk(BuildContext context, String myLiveId) async {
   final q = await livesCol.orderBy('startedAt', descending: true).limit(30).get();
-  final others = q.docs.where((d) => d.id != myLiveId && d.data()['pkWith'] == null).toList();
+  final others = q.docs.where((d) => d.id != myLiveId && d.data()['pkWith'] == null && liveFresh(d.data())).toList();
   if (!context.mounted) return;
   if (others.isEmpty) {
     toast(context, 'No free host to match right now - try again soon');

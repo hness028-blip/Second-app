@@ -726,6 +726,23 @@ class LiveTab extends StatefulWidget {
 class _LiveTabState extends State<LiveTab> {
   int sel = 0;
   final cats = const ['Popular', 'New', 'Nearby', 'PK'];
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _lives;
+  Timer? _look;
+
+  @override
+  void initState() {
+    super.initState();
+    // look again every 30 s: a live whose phone went silent leaves the list by itself
+    _look = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _look?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -766,9 +783,9 @@ class _LiveTabState extends State<LiveTab> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: Cloud.user == null
                 ? const Stream.empty()
-                : Cloud.db.collection('lives').orderBy('startedAt', descending: true).limit(30).snapshots(),
+                : (_lives ??= Cloud.db.collection('lives').orderBy('startedAt', descending: true).limit(30).snapshots()),
             builder: (_, snap) {
-              final real = snap.data?.docs ?? const [];
+              final real = [...?snap.data?.docs].where((d) => liveFresh(d.data())).toList();
               if (real.isEmpty) {
                 return const Center(child: Text('No one is live right now', style: TextStyle(color: kSub)));
               }
@@ -921,11 +938,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
 
   void _onLive(Map<String, dynamic>? d) {
     if (d == null) {
-      if (!widget.asHost && !ended && mounted) {
-        ended = true;
-        toast(context, 'The live has ended');
-        Navigator.maybePop(context);
-      }
+      if (!widget.asHost) _end('The live has ended');
       return;
     }
     final me = Rtc.liveUid;
@@ -947,9 +960,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
       Rtc.mute(true);
     }
     if (_ints(d['kicked']).contains(me) && !ended) {
-      ended = true;
-      toast(context, 'The host removed you from this live');
-      Navigator.maybePop(context);
+      _end('The host removed you from this live');
     }
   }
   StreamSubscription? fSub;
@@ -973,6 +984,8 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
   @override
   void initState() {
     Rtc.wentAway.addListener(_away);
+    Rtc.cameBack.addListener(_back);
+    Rtc.exitRequest.addListener(_exit);
     super.initState();
     msgs.add('Welcome to ${widget.host}\'s live!');
     _startVideo();
@@ -998,8 +1011,17 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
   Future<void> _startVideo() async {
     if (!widget.asHost && widget.channel == null) return; // demo card
     ch = widget.asHost ? Rtc.chan('live', Me.uid) : widget.channel;
-    final err = await Rtc.joinLive(ch!, host: widget.asHost);
+    // a minimized room is left first, or closing its bubble later would cut the live
+    if (MiniRoom.now.value != null) {
+      MiniRoom.close();
+      await Rtc.leave();
+    }
     if (!mounted) return;
+    final err = await Rtc.joinLive(ch!, host: widget.asHost);
+    if (!mounted || ended) {
+      if (err == null && Rtc.video && Rtc.channel == ch) Rtc.leave(); // closed while connecting: camera off
+      return;
+    }
     if (err != null) {
       setState(() => msgs.add('Video not connected: $err'));
       return;
@@ -1008,7 +1030,8 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
     if (widget.asHost) Beauty.apply(); // smooth / fair / rosy camera from the start
     if (widget.asHost && Cloud.user != null) {
       try {
-        liveDoc = await Cloud.db.collection('lives').add({
+        await dropOldLive().timeout(const Duration(seconds: 5), onTimeout: () {});
+        final made = await Cloud.db.collection('lives').add({
           'hostId': Cloud.user!.uid,
           'name': Me.name,
           'pic': Me.thumb,
@@ -1020,8 +1043,16 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
           'hostUid': Rtc.liveUid,
           'viewers': 0,
           'startedAt': FieldValue.serverTimestamp(),
+          'hb': FieldValue.serverTimestamp(),
         });
-        if (mounted) setState(() => _listen(liveDoc!.id));
+        if (!mounted || ended) {
+          made.delete().catchError((_) {}); // closed before it was in the list
+          return;
+        }
+        liveDoc = made;
+        rememberLive(made.id).catchError((_) {});
+        _hb = Timer.periodic(const Duration(seconds: 45), (_) => _upd({'hb': FieldValue.serverTimestamp()}));
+        setState(() => _listen(made.id));
       } catch (e) {
         if (mounted) setState(() => msgs.add('Live list not updated: $e'));
       }
@@ -1038,6 +1069,9 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
     if (widget.asHost) {
       return liveFiltered(
           AgoraVideoView(controller: VideoViewController(rtcEngine: e, canvas: const VideoCanvas(uid: 0))), filter);
+    }
+    if (live['away'] == true) {
+      return const Center(child: Text('The host will be right back...', style: TextStyle(color: kSub)));
     }
     final hostUid = ii(live['hostUid']);
     return ValueListenableBuilder<List<int>>(
@@ -1129,9 +1163,47 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
         ]),
       );
 
-  /// app left: the live closes on this phone, nothing keeps playing or recording
+  Timer? _hb, _awayT, _hostT;
+
+  /// app left: camera, mic and sound are off (Rtc.goBackground) but the live stays for 3 minutes
   void _away() {
-    if (mounted) Navigator.of(context).maybePop();
+    if (ended) return;
+    if (widget.asHost) _upd({'away': true});
+    _awayT?.cancel();
+    _awayT = Timer(const Duration(minutes: 3), () => _end('The live ended - the app was away for 3 minutes'));
+  }
+
+  /// app opened again: the live goes on
+  void _back() {
+    _awayT?.cancel();
+    if (!ended && widget.asHost) _upd({'away': false, 'hb': FieldValue.serverTimestamp()});
+  }
+
+  /// "Exit" on the notification, or the app was swiped away
+  void _exit() => _end('');
+
+  /// really over: out of the list at once, camera off, page (and any open sheet) closed
+  void _end(String why) {
+    if (ended) return;
+    ended = true;
+    _stopLive();
+    Rtc.leave();
+    if (!mounted) return;
+    if (why.isNotEmpty) toast(context, why);
+    final page = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (page == null || !page.isActive) return;
+    nav.popUntil((r) => r == page);
+    nav.pop();
+  }
+
+  void _stopLive() {
+    _hb?.cancel();
+    _awayT?.cancel();
+    _hostT?.cancel();
+    if (liveDoc != null) dropOldLive();
+    liveDoc?.delete().catchError((_) {});
+    liveDoc = null;
   }
 
   void _toggleMic() {
@@ -1313,6 +1385,12 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
       if (mounted) _onLive(d.exists ? d.data() : null);
     });
     if (!widget.asHost && !Me.hidden) _upd({'viewers': FieldValue.increment(1)});
+    if (!widget.asHost) {
+      _hostT?.cancel();
+      _hostT = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (live.isNotEmpty && !liveFresh(live) && Rtc.remotes.value.isEmpty) _end('The live has ended');
+      });
+    }
     cSub?.cancel();
     cSub = Cloud.db
         .collection('lives')
@@ -1411,6 +1489,8 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
   @override
   void dispose() {
     Rtc.wentAway.removeListener(_away);
+    Rtc.cameBack.removeListener(_back);
+    Rtc.exitRequest.removeListener(_exit);
     cSub?.cancel();
     fSub?.cancel();
     if (!widget.asHost && liveId != null) {
@@ -1421,8 +1501,9 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
         'req.$me': FieldValue.delete(),
       }).catchError((_) {});
     }
-    liveDoc?.delete();
-    Rtc.leave();
+    _stopLive();
+    if (!ended) Rtc.leave(); // _end already did it (never cut a room opened since)
+    ended = true;
     t?.cancel();
     big.dispose();
     super.dispose();

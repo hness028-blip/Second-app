@@ -2117,6 +2117,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// App opened again: listen only; to talk, take a seat and tap the mic yourself.
   void _back() {
+    if (Rtc.video) return; // a live is open over this room: leave its voice alone
     _inRoomMark();
     // still in the room: nothing to rejoin; the mic stays muted until the person taps it
     if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice(onSeat: mySeat != null);

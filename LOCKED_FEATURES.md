@@ -68,3 +68,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Entering a room while on a call (Claude voice, WhatsApp, phone): the room's voice waits and never takes the mic; it connects by itself when the call ends, or at once when he unmutes on a seat (lib/rtc.dart _waitForCallEnd).
 - Music: the song list is kept in two places (settings + files/music/list.json) and survives log out; "All phone songs" opens from the last search; big strip to drag + 10 s back / forward.
 - Games added: Gem Slot, Original 777, Olympus, Mega Jackpot (three 3D reels), Bounty Champions, Fast Racers, Fruit Turntable, Lucky Gem. Same rounds, chances under "?", Games control and Beans as the other games.
+- Live video: the screen stays on; leaving the app for a moment keeps the live (camera, mic, sound off; back when the app opens; ends after 3 minutes away). Lives carry a mark every 45 s ('hb'); a live with no mark for 4 minutes is not shown anywhere (lib/pk.dart liveFresh).
+- Leaving a room always lets the mic go for the next room too (lib/rtc.dart leave).

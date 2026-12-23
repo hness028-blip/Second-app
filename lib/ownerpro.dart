@@ -9,6 +9,7 @@ import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
 import 'liveroom.dart' show LiveRoomPage;
 import 'main.dart' show LiveViewPage;
+import 'pk.dart' show liveFresh;
 import 'ownertools.dart' show ownerStopSheet, ownerWarn;
 import 'state.dart';
 import 'flavor.dart';
@@ -201,7 +202,7 @@ class _LiveDashboardPageState extends State<LiveDashboardPage> {
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: Cloud.db.collection('lives').orderBy('startedAt', descending: true).limit(40).snapshots(),
                   builder: (_, s) {
-                    final l = s.data?.docs ?? const [];
+                    final l = [...?s.data?.docs].where((d) => liveFresh(d.data())).toList();
                     if (l.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('No live broadcast right now', style: TextStyle(color: kSub)));
                     return Column(children: [
                       for (final d in l)
