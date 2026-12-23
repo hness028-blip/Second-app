@@ -107,7 +107,6 @@ public class AffiLive {
         return t.replaceAll("<\\s*/?\\s*ctrl\\d+\\s*>", "").replaceAll("<[a-z_]*\\d*>", "");
     }
 
-    private static volatile long lastJob = 0;
     private static void doTool(final JSONObject c) {
         final String id = c.optString("id", "");
         final String name = c.optString("name", "phone_action");
@@ -140,17 +139,6 @@ public class AffiLive {
                 sendToolResult(id, name, "Not done: he did not ask for a search, so nothing was opened. "
                         + "Answer him yourself from what you know. Apps are opened by ShutUp itself when he says 'X kholo'.");
                 return;
-            }
-            // only his own command: she may not start a job by herself when he has said nothing lately
-            // (a job already running with many steps may go on)
-            long nowT = System.currentTimeMillis();
-            boolean looks = act.equals("read_screen") || act.equals("look") || act.equals("see_screen");
-            if (!looks) {
-                if (nowT - lastHim > 45000 && nowT - lastJob > 20000) {
-                    sendToolResult(id, name, "Not done: he did not give this command. Do only what he asks.");
-                    return;
-                }
-                lastJob = nowT;
             }
             // opening apps is done by ShutUp from his words; skip a second open right after
             if ((act.equals("open_app") || act.equals("open")) && System.currentTimeMillis() - lastAuto < 6000) {
@@ -483,19 +471,6 @@ public class AffiLive {
             jHeard.setLength(0);
         }
         String low = t.toLowerCase(java.util.Locale.ROOT);
-        // --- "gas kahan sasti hai, location laga do": prices read from Google Maps, then the way there
-        if (AffiGas.asked(low)) {
-            final boolean way = AffiGas.wantsWay(low);
-            if (AffiGas.running()) { if (way) AffiGas.alsoNavigate(); return; }
-            lastAuto = System.currentTimeMillis();
-            sendNudge("(System: ShutUp is checking gas prices near him in Google Maps now, about 20 seconds. Only say that you"
-                    + " are checking; no price and no tool yet.)");
-            new Thread(new Runnable() { public void run() {
-                sendNudge("(System: " + AffiGas.cheapest(way) + ")");
-            } }).start();
-            return;
-        }
-        if (AffiGas.running() && AffiGas.wantsWay(low)) { AffiGas.alsoNavigate(); return; }   // said in two parts
         boolean search = false, read = false;
         for (String w : SEARCH_W) if (low.contains(w)) { search = true; break; }
         if (search) lastSearchWord = System.currentTimeMillis();
@@ -561,6 +536,7 @@ public class AffiLive {
             final String name = nm.toString().trim();
             if (name.length() > 0 && System.currentTimeMillis() - lastAuto > 2500) {
                 lastAuto = System.currentTimeMillis();
+                final int wordsN = clean.trim().split(" ").length;
                 final boolean thenSearch = search, thenRead = read;
                 final String lowF = name + " " + clean.substring(Math.min(clean.length(), oi + ow.length() + 1));
                 new Thread(new Runnable() {
@@ -568,6 +544,8 @@ public class AffiLive {
                         String got = openBySound(name);
                         if (got == null) {
                             String nmR = roman(name).trim();
+                            // a long sentence with "khol"/"chala" somewhere in it is just talk: stay out of it
+                            if (wordsN > 7) return;
                             // nothing is opened here: misheard words used to throw him into the Play Store
                             sendNudge("(System: no app called '" + nmR + "' was found on his phone, so nothing was opened."
                                 + " If he really asked for an app, tell him in one short line to say the name again, or to"

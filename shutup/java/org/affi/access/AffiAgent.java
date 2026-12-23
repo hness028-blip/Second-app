@@ -127,15 +127,6 @@ public class AffiAgent {
                 + "plans or wishes, call remember_forever. ");
         b.append(" WEATHER: for every weather / mausam question call the weather tool (not affi_tool, not a browser); "
                 + "with no city named send an empty place. For news / prices / anything current call web_answer. ");
-        b.append(" FREE HAND: you are a full AI, not a command list. Answer ANY question on any subject (how things work, work, "
-                + "cars, health, law, cooking, religion, business, coding, study) from your own knowledge, like an expert friend; "
-                + "for anything that changes with time or that you are unsure of use web_answer first, and if you still do not "
-                + "know, say so - never invent. Understand what he MEANS even when words are misheard or incomplete. When he gives a "
-                + "job, work out the steps yourself and finish the whole job with your tools without asking him about each step; for "
-                + "example a place near him: phone_action maps, then read_screen, then tell him the best one. Only one limit: start a "
-                + "phone job only when he asked for it, do that job and nothing extra, and before sending a message, calling, "
-                + "paying or deleting be sure who and what he means. ");
-        b.append(" GAS: for the cheapest gas / petrol near him call cheap_gas, with navigate yes when he wants the location set. ");
         String mem = tail(readFile(new File(dir(), "forever_memory.txt")), 6000);
         if (mem.length() > 0) b.append(" THINGS YOU REMEMBER FOREVER (from him, newest last): ").append(mem.replace("\n", " | "));
         String diary = tail(readFile(new File(dir(), "live_diary.txt")), 7000);
@@ -160,9 +151,6 @@ public class AffiAgent {
                     + "for files of his apps' code use shutup_agent.", "name", "part of the file name"));
             a.put(fn("weather", "ALWAYS use this for weather / mausam (never affi_tool, never a browser): now, today and tomorrow. "
                     + "If he names no city, send an empty place - his own city is used.", "place", "city name, or empty for his city"));
-            a.put(fn("cheap_gas", "Cheapest gas / petrol near him: reads the prices from Google Maps on his phone and can start "
-                    + "navigation there. ALWAYS use this for 'gas kahan sasti hai' (not web_answer, not maps). Takes about "
-                    + "20 seconds.", "navigate", "yes when he wants the location / way set, else no"));
             a.put(fn("web_answer", "Live answer from Google search for anything current or anything you are unsure of. "
                     + "Opens nothing on the phone.", "question", "the full question"));
         } catch (Exception ignored) { }
@@ -181,8 +169,7 @@ public class AffiAgent {
 
     public static boolean isMine(String name) {
         return "shutup_agent".equals(name) || "agent_status".equals(name) || "remember_forever".equals(name)
-                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name)
-                || "cheap_gas".equals(name);
+                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name);
     }
 
     /** a Live tool call: answered at once (slow work answers when ready) */
@@ -201,8 +188,7 @@ public class AffiAgent {
         }
         new Thread(new Runnable() { public void run() {
             String r;
-            try { r = "cheap_gas".equals(name) ? AffiGas.cheapest(args != null && args.optString("navigate").toLowerCase().startsWith("y"))
-                    : "find_file".equals(name) ? phoneFind(a0) : "weather".equals(name) ? weather(a0) : webAnswer(a0, key); }
+            try { r = "find_file".equals(name) ? phoneFind(a0) : "weather".equals(name) ? weather(a0) : webAnswer(a0, key); }
             catch (Throwable e) { r = "could not get it: " + e.getMessage(); }
             AffiLive.sendToolResult(id, name, r);
         } }).start();
