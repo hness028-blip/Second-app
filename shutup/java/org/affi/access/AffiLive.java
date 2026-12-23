@@ -107,11 +107,17 @@ public class AffiLive {
         return t.replaceAll("<\\s*/?\\s*ctrl\\d+\\s*>", "").replaceAll("<[a-z_]*\\d*>", "");
     }
 
+    private static volatile long lastJob = 0;
     private static void doTool(final JSONObject c) {
         final String id = c.optString("id", "");
         final String name = c.optString("name", "phone_action");
         final boolean pyHere = System.currentTimeMillis() - pyPoll < 1500;
         if (AffiAgent.isMine(name)) { AffiAgent.liveCall(id, name, c.optJSONObject("args"), cKey); return; }
+        if (storeNotAsked(name, c.optJSONObject("args"))) {
+            sendToolResult(id, name, "Not done: he did not ask for the Play Store or an install, so nothing was opened. "
+                    + "Just answer him.");
+            return;
+        }
         // weather asked through the old affi_tool: answer it here (works with the app in the background too)
         if ("affi_tool".equals(name)) {
             JSONObject ar = c.optJSONObject("args");
@@ -134,6 +140,17 @@ public class AffiLive {
                 sendToolResult(id, name, "Not done: he did not ask for a search, so nothing was opened. "
                         + "Answer him yourself from what you know. Apps are opened by ShutUp itself when he says 'X kholo'.");
                 return;
+            }
+            // only his own command: she may not start a job by herself when he has said nothing lately
+            // (a job already running with many steps may go on)
+            long nowT = System.currentTimeMillis();
+            boolean looks = act.equals("read_screen") || act.equals("look") || act.equals("see_screen");
+            if (!looks) {
+                if (nowT - lastHim > 45000 && nowT - lastJob > 20000) {
+                    sendToolResult(id, name, "Not done: he did not give this command. Do only what he asks.");
+                    return;
+                }
+                lastJob = nowT;
             }
             // opening apps is done by ShutUp from his words; skip a second open right after
             if ((act.equals("open_app") || act.equals("open")) && System.currentTimeMillis() - lastAuto < 6000) {
@@ -208,11 +225,24 @@ public class AffiLive {
             "ہاں", "جی", "کرو", "کر", "اور", "میں", "پر", "گوگل", "سرچ"));
 
     private static volatile long lastSearchWord = 0;
+    private static volatile long lastStoreWord = 0;      // he said play store / install / download
+
+    /** Gemini wants the Play Store although he did not ask for it. */
+    private static boolean storeNotAsked(String tool, JSONObject ar) {
+        if (ar == null || System.currentTimeMillis() - lastStoreWord < 60000) return false;
+        if ("affi_tool".equals(tool)) return AffiDo.asksStore(ar.optString("command", ""));
+        String a = ar.optString("a", "").toLowerCase(java.util.Locale.ROOT);
+        if (a.equals("play_store")) return true;
+        if (a.equals("open_app") || a.equals("open")) return AffiDo.namesStore(ar.optString("name", ""));
+        String q = ar.optString("q", "").toLowerCase(java.util.Locale.ROOT);
+        return a.equals("url") && (q.contains("play.google.com/store") || q.startsWith("market:"));
+    }
     private static void heardPiece(String t) {
         String lt = t.toLowerCase(java.util.Locale.ROOT);
         for (String w : SEARCH_W) if (lt.contains(w)) { lastSearchWord = System.currentTimeMillis(); break; }
         synchronized (jHeard) {
             jHeard.append(t);
+            if (AffiDo.asksStore(jHeard.toString())) lastStoreWord = System.currentTimeMillis();
             jHeardAt = System.currentTimeMillis();
         }
     }
@@ -366,8 +396,8 @@ public class AffiLive {
         } catch (Throwable ignored) { }
     }
 
-    private static String tryOpen(String label) {
-        String r = AffiDo.openApp(label);
+    private static String tryOpen(String label, boolean homeFirst) {
+        String r = AffiDo.openApp(label, homeFirst);
         return r != null && r.startsWith("opened") ? r.substring(7) : null;
     }
 
@@ -403,15 +433,14 @@ public class AffiLive {
             scanApps();
             String before = AffiAccess.currentPkg();
             boolean other = before != null && before.length() > 0 && !before.contains("org.affi");
-            if (other) {                         // another app is in front: go home first, then open
-                AffiAccess.run("home");
-                try { Thread.sleep(450); } catch (Exception ignored) { }
-            }
+            // another app in front: openApp goes home first, but only once the app is found
             String got = null;
             String known = learned(spoken);
-            if (known != null) got = tryOpen(known);
-            if (got == null) got = tryOpen(spoken);
-            if (got == null && !roman(spoken).equals(spoken)) got = tryOpen(roman(spoken));
+            if (known != null && AffiDo.namesStore(known) && !AffiDo.namesStore(roman(spoken))
+                    && !AffiDo.namesStore(spoken)) known = null;      // an old wrong match to the Play Store
+            if (known != null) got = tryOpen(known, other);
+            if (got == null) got = tryOpen(spoken, other);
+            if (got == null && !roman(spoken).equals(spoken)) got = tryOpen(roman(spoken), other);
             if (got == null) {
                 android.content.Context c = AffiDo.app;
                 if (c == null) return null;
@@ -425,6 +454,8 @@ public class AffiLive {
                     String label = String.valueOf(ri.loadLabel(pm));
                     String k = soundKey(label);
                     if (k.length() == 0) continue;
+                    if ("com.android.vending".equals(ri.activityInfo.packageName) && !AffiDo.namesStore(spoken)
+                            && !AffiDo.namesStore(roman(spoken)) && !k.equals(want)) continue;
                     double sc = k.equals(want) ? 1.0 : (k.startsWith(want) && want.length() >= 3 ? 0.9
                             : (want.startsWith(k) && k.length() >= 3 ? 0.85 : 0));
                     if (sc == 0 && want.length() >= 4 && near(k, want)) sc = 0.86;
@@ -435,7 +466,7 @@ public class AffiLive {
                     }
                     if (sc > best) { best = sc; bestLabel = label; }
                 }
-                if (bestLabel != null && best >= 0.85) got = tryOpen(bestLabel);
+                if (bestLabel != null && best >= 0.85) got = tryOpen(bestLabel, other);
             }
             if (got != null && related(spoken, got)) learn(spoken, got);   // never remember a wrong match
             return got;
@@ -524,10 +555,11 @@ public class AffiLive {
                         String got = openBySound(name);
                         if (got == null) {
                             String nmR = roman(name).trim();
-                            String r = AffiDo.playStoreFor(nmR);
-                            sendNudge("(System: there is no app called '" + nmR + "' on his phone. ShutUp opened the Play Store"
-                                + " search for it (" + r + ") so he can install it. Tell him in one short line, and that if"
-                                + " he meant another name he can say it again.)");
+                            // nothing is opened here: misheard words used to throw him into the Play Store
+                            sendNudge("(System: no app called '" + nmR + "' was found on his phone, so nothing was opened."
+                                + " If he really asked for an app, tell him in one short line to say the name again, or to"
+                                + " say '<name> install karo'. If he was only talking, just answer him. Do NOT open the"
+                                + " Play Store.)");
                             return;
                         }
                         if (!thenSearch && !thenRead)

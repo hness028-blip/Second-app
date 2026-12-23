@@ -46,7 +46,48 @@ public class AffiDo {
         return app;
     }
 
+    // ---- Play Store guard: it opens only when he really asked, and never again and again ----
+    private static final String STORE = "com.android.vending";
+    private static long lastStore = 0;
+
+    /** True when these words really name the Play Store ("play" alone does not). */
+    public static boolean namesStore(String t) {
+        if (t == null) return false;
+        String l = t.toLowerCase(Locale.ROOT);
+        for (String w : new String[]{"play store", "playstore", "play stor", "plestore", "google play", "play console",
+                "ple stor", "\u0938\u094d\u091f\u094b\u0930", "\u0633\u0679\u0648\u0631"})
+            if (l.contains(w)) return true;
+        return l.trim().equals("store");
+    }
+
+    /** True when he asked for the Play Store, an install or a download. */
+    public static boolean asksStore(String t) {
+        if (namesStore(t)) return true;
+        String l = t == null ? "" : t.toLowerCase(Locale.ROOT);
+        for (String w : new String[]{"install", "instal", "download", "\u0907\u0902\u0938\u094d\u091f\u0949\u0932",
+                "\u0907\u0928\u094d\u0938\u094d\u091f\u0949\u0932", "\u0921\u093e\u0909\u0928\u0932\u094b\u0921",
+                "\u0627\u0646\u0633\u0679\u0627\u0644", "\u0688\u0627\u0624\u0646 \u0644\u0648\u0688",
+                "\u0688\u0627\u0624\u0646\u0644\u0648\u0688"})
+            if (l.contains(w)) return true;
+        return false;
+    }
+
+    private static boolean isStore(Intent it) {
+        String d = it.getDataString() == null ? "" : it.getDataString().toLowerCase(Locale.ROOT);
+        return STORE.equals(it.getPackage()) || d.startsWith("market:") || d.contains("play.google.com/store")
+                || (it.getComponent() != null && STORE.equals(it.getComponent().getPackageName()));
+    }
+
+    /** False when the Play Store was opened a moment ago (one request = one opening). */
+    private static synchronized boolean storeTurn() {
+        long now = System.currentTimeMillis();
+        if (now - lastStore < 6000) return false;
+        lastStore = now;
+        return true;
+    }
+
     private static boolean start(Intent it) {
+        if (isStore(it) && !storeTurn()) return true;      // already open: don't open it again
         try {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx().startActivity(it);
@@ -155,7 +196,10 @@ public class AffiDo {
         return false;
     }
 
-    public static String openApp(String name) {
+    public static String openApp(String name) { return openApp(name, false); }
+
+    /** homeFirst: leave the app in front (Home) just before opening - only when the app was really found. */
+    public static String openApp(String name, boolean homeFirst) {
         Context c = ctx();
         if (c == null) return "failed: no context";
         String want = norm(name);
@@ -170,6 +214,7 @@ public class AffiDo {
             String label = norm(String.valueOf(r.loadLabel(pm)));
             String pkg = r.activityInfo.packageName.toLowerCase(Locale.ROOT);
             int sc = 0;
+            if (pkg.equals(STORE) && !namesStore(name)) continue;   // "play karo" is not the Play Store
             // strict: short or partial words used to match Google's package (com.google...) and open Google
             if (label.equals(want)) sc = 100;
             else if (want.length() >= 3 && label.startsWith(want)) sc = 80;
@@ -185,6 +230,10 @@ public class AffiDo {
         Intent it = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         it.setComponent(new ComponentName(best.activityInfo.packageName, best.activityInfo.name));
         it.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        if (homeFirst) {
+            AffiAccess.run("home");
+            try { Thread.sleep(450); } catch (Exception ignored) { }
+        }
         return start(it) ? "opened " + best.loadLabel(pm) : "open nahi ho saki";
     }
 
@@ -343,11 +392,6 @@ public class AffiDo {
         }
         if (how.startsWith("http") && url(how.replace("%s", e)).equals("opened")) return nm + " (website) mein search kiya: " + q;
         return nm + " phone mein nahi mili";
-    }
-
-    /** App not on the phone: open its Play Store search so he can install it. */
-    public static String playStoreFor(String name) {
-        return searchOn(0, name);
     }
 
     /** Search inside whatever app is on screen: tap its search, type, enter. */
