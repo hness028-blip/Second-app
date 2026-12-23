@@ -67,6 +67,45 @@ jobs:
           sh ci/fonts.sh
           ls -la fonts
 
+      - name: Animated emojis (Google Noto, CC BY 4.0)
+        run: |
+          mkdir -p assets/noto
+          ok=""
+          while read c; do
+            [ -z "$c" ] && continue
+            if curl -fsSL --max-time 20 -o "assets/noto/$c.webp" "https://fonts.gstatic.com/s/e/notoemoji/latest/$c/512.webp"; then
+              ok="$ok'$c', "
+            else
+              rm -f "assets/noto/$c.webp"
+            fi
+          done < ci/noto_codes.txt
+          printf "// Google Noto animated emojis (CC BY 4.0), downloaded by the build.\nconst kNoto = <String>[%s];\n" "$ok" > lib/noto_list.dart
+          cat lib/noto_list.dart; du -sh assets/noto
+
+      - name: 3D emojis (Microsoft Fluent Emoji, MIT)
+        run: |
+          mkdir -p assets/f3d
+          base="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets"
+          cat > /tmp/getone.sh <<'SH'
+          n="$1"; base="$2"
+          slug=$(echo "$n" | tr 'A-Z' 'a-z' | tr ' ' '_')
+          dir=$(echo "$n" | sed 's/ /%20/g')
+          out="assets/f3d/$slug.png"
+          curl -fsSL --max-time 20 -o "$out" "$base/$dir/3D/${slug}_3d.png" || curl -fsSL --max-time 20 -o "$out" "$base/$dir/Default/3D/${slug}_3d_default.png" || rm -f "$out"
+          SH
+          # 800+ pictures: fetched 12 at a time
+          grep -v '^$' ci/fluent3d.txt | tr -d '\r' | xargs -d '\n' -P 12 -I{} sh /tmp/getone.sh "{}" "$base"
+          # make them smaller (192 px) so the app stays light
+          if command -v mogrify >/dev/null; then mogrify -resize 192x192 assets/f3d/*.png || true; fi
+          ok=""
+          while IFS= read -r n; do
+            [ -z "$n" ] && continue
+            slug=$(echo "$n" | tr 'A-Z' 'a-z' | tr ' ' '_')
+            if [ -s "assets/f3d/$slug.png" ]; then ok="$ok'$slug', "; fi
+          done < ci/fluent3d.txt
+          printf "// Microsoft Fluent 3D emojis (MIT), downloaded by the build.\nconst kF3d = <String>[%s];\n" "$ok" > lib/f3d_list.dart
+          ls assets/f3d | wc -l; du -sh assets/f3d
+
       - name: Get packages
         run: flutter pub get
 
