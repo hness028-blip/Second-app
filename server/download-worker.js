@@ -237,7 +237,7 @@ const PRIVACY = `<!doctype html><html><head><meta name="viewport" content="width
 <h2>Safety and moderation</h2><p>To deal with reports and complaints, the app owner and the safety team may read private messages and pictures of the users involved. Pictures may be checked automatically for adult content.</p>
 <h2>Sharing</h2><p>We do not sell your data. It is stored with Google Firebase and Cloudflare. Voice and video go through Agora. Sign-in uses Google. We share data with police only when the law requires it.</p>
 <h2>Keeping and deleting</h2><p>Your data is kept while your account exists. You can ask us to delete your account and its data at any time: see <a href="/delete-account">Delete my account</a>. We delete it within 30 days, except records we must keep for fraud or the law (for example coin and payment records), which are kept up to 1 year.</p>
-<h2>Children</h2><p>The apps are for people aged 18 and over.</p>
+<h2>Children</h2><p>The apps are for people aged 18 and over. See our <a href="/child-safety">Child Safety Standards</a>.</p>
 <h2>Contact</h2><p>Use the form on <a href="/delete-account">this page</a> (choose "Question"), or message the official account ID 143 inside the app.</p>
 </body></html>`;
 const DELETE_PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete my account - Second and Mehfil</title><style>${LEGAL_CSS}</style></head><body>
@@ -254,8 +254,27 @@ const DELETE_PAGE = `<!doctype html><html><head><meta name="viewport" content="w
 <h2>What is kept</h2><p>Coin, gift and payment records are kept for up to 1 year for fraud checks and the law, then deleted. Coins and items left in the account are lost.</p>
 </body></html>`;
 
+const CHILD_SAFETY = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Child Safety Standards - Second</title><style>${LEGAL_CSS}</style></head><body>
+<h1>Child Safety Standards</h1><p>For the apps <b>Second</b> (com.shutup.second) and <b>Mehfil</b>, by ShutUp. Last updated: 23 December 2026.</p>
+<h2>Zero tolerance</h2><p>Second does not allow child sexual abuse and exploitation (CSAE) or child sexual abuse material (CSAM) in any form: in voice rooms, live video, room chat, private messages, pictures, names or profiles.</p>
+<h2>What is not allowed</h2><ul>
+<li>Any sexual content that shows, describes or is about a person under 18, including drawn or AI-made content.</li>
+<li>Grooming: building contact with a child for a sexual purpose, or asking a child for pictures, video or a meeting.</li>
+<li>Sextortion, trafficking, or offering, asking for or sharing links to such material.</li>
+<li>Praising, joking about or encouraging the abuse of children.</li>
+</ul>
+<h2>Age</h2><p>Second is for people aged 18 and over. Accounts that belong to a person under 18 are closed when we learn about them.</p>
+<h2>How to report</h2><p>Inside the app: open the person's profile card and tap <b>Report</b>. You do not need to leave the app. You can also write to <a href="mailto:hness028@gmail.com?subject=Child%20safety">hness028@gmail.com</a> with the subject "Child safety" and the ID or room number. Please do not send the pictures or videos themselves. If a child is in danger now, call your local emergency number first.</p>
+<h2>What we do</h2><ul>
+<li>Child safety reports are looked at before all other reports.</li>
+<li>Content that breaks these standards is removed as soon as we know about it, and the account and its phone are blocked for good.</li>
+<li>We follow child safety laws. CSAM that we confirm is reported to the National Center for Missing and Exploited Children (NCMEC) or the authority responsible in the region, and we work with the police when the law requires it.</li>
+</ul>
+<h2>Contact for child safety</h2><p>Questions about these standards and how we prevent CSAM: <a href="mailto:hness028@gmail.com?subject=Child%20safety">hness028@gmail.com</a>.</p>
+</body></html>`;
 async function siteRoutes(req, env, url) {
   const p = url.pathname, origin = url.origin;
+  if (p === "/child-safety") return new Response(CHILD_SAFETY, { headers: { "content-type": "text/html; charset=utf-8" } });
   if (p === "/privacy") return new Response(PRIVACY, { headers: { "content-type": "text/html; charset=utf-8" } });
   if (p === "/delete-account" && req.method === "POST") {    // the owner sees these in Control > Delete requests
     const f = await req.formData().catch(() => null);
