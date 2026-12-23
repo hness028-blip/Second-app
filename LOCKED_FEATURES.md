@@ -83,6 +83,6 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Chat pictures: long-press > Copy picture (PM + room), "Paste the copied picture" in the + menu, also goes to the phone's clipboard.
 - PM: Sent / Seen under my own messages.
 - Old Gmails without a number get their ID again; a login ended on the server is cleared by itself; the 20 Dec "log in again" happens only once.
-- Noise cancel (Agora AI) on every open mic, on by default, switch in the room Menu (Rtc.noiseSync).
+- Noise cancel, FREE only (never Agora's paid AI filter): open mic goes low while nobody speaks into it; Normal / Strong / Off in the room Menu (Rtc.noiseSync).
 - Salary: agents and hosts WEEKLY (Monday-Sunday, 5 valid days); BD MONTHLY with a props pack once a month (Rewards > BD, lib/bdreward.dart).
 - ID level 100 = 300 million.

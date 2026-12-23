@@ -297,6 +297,7 @@ class Rtc {
         }
         if (local) {
           _meTalking = s.contains(0);
+          _gateStep(speakers.first.volume ?? 0, (speakers.first.vad ?? 0) == 1);
         } else {
           _othersTalking = s..remove(0);
         }
@@ -328,8 +329,7 @@ class Rtc {
           profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioChatroom);
     } catch (_) {}
     try {
-      await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // off until my mic opens (_ains)
-      _ainsOn = false;
+      await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // never on: Agora counts it per minute and it costs money (owner 23 Dec)
     } catch (_) {}
     try {
       // echo cancel + automatic level so loud and soft voices come out even
@@ -518,7 +518,7 @@ class Rtc {
     await _scenario(onSeat && (!muted || mixing));
     if (channel != null && !video) keepAlive(true, mic: onSeat); // background service: microphone type only on a mic
     try {
-      await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
+      if (!_gate) await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
     } catch (_) {}
     await e.setClientRole(
         role: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
@@ -549,26 +549,46 @@ class Rtc {
   static bool micOpen = false;
   static Timer? _micRetry;
 
-  /// Noise cancelling (owner 23 Dec: too much noise in rooms): fan, traffic, TV, people behind are taken out of MY voice.
-  /// Only while my mic is open (Agora counts it per minute). Everyone can switch it off in the room Menu when it
-  /// cuts a soft voice; app config 'noiseAi': false switches it off for the whole app.
-  /// Normal = the AI filter that leaves the voice whole, on top of the usual filter; Strong (own choice) = takes out more,
-  /// but can thin a soft voice.
-  static bool _ainsOn = false, _ainsHard = false;
+  /// Noise cancelling (owner 23 Dec: too much noise in rooms, and it must be FREE - Agora's AI filter is paid per minute,
+  /// it stays off). The usual free filter always runs; on top of it my mic goes low by itself while I am not speaking, so
+  /// a room with many open mics does not hum. It comes up again the moment a voice is heard.
+  /// Normal = low, Strong = nearly silent, Off = as before (room Menu > Noise cancel).
+  static bool _gate = false, _heard = false;
+  static int _level = 100, _voiceAt = 0;
+
   static Future<void> noiseSync() async {
     final e = _e;
     if (e == null) return;
-    final want = micOpen && !micMuted && Me.opts['noise'] != false && noiseAllowed();
-    final hard = Me.opts['noiseHard'] == true;
-    if (want == _ainsOn && (!want || hard == _ainsHard)) return;
+    _gate = micOpen && !micMuted && !mixing && Me.opts['noise'] != false;
+    _heard = false; // only after a voice was really recognised on this phone may the mic go low
+    _voiceAt = DateTime.now().millisecondsSinceEpoch;
+    _setLevel(100);
+    if (!_gate) return;
     try {
-      await e.setAINSMode(enabled: want, mode: hard ? AudioAinsMode.ainsModeAggressive : AudioAinsMode.ainsModeBalanced);
-      _ainsOn = want;
-      _ainsHard = hard;
+      await e.enableAudioVolumeIndication(interval: 200, smooth: 3, reportVad: true);
     } catch (_) {}
   }
 
-  static bool Function() noiseAllowed = () => true;
+  static void _setLevel(int v) {
+    if (_level == v) return;
+    _level = v;
+    _e?.adjustRecordingSignalVolume(v).catchError((_) {});
+  }
+
+  static void _gateStep(int volume, bool voice) {
+    if (!_gate || mixing) {
+      _setLevel(100);
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (voice) _heard = true;
+    if (voice || volume > 60) {
+      _voiceAt = now;
+      _setLevel(100);
+    } else if (_heard && now - _voiceAt > 1500) {
+      _setLevel(Me.opts['noiseHard'] == true ? 12 : 40);
+    }
+  }
 
   /// mic was taken by another app: try again every 3 s until it works (only while I want to talk)
   static void _retryMic() {
@@ -669,6 +689,7 @@ class Rtc {
     final e = _e;
     mixing = on;
     if (e == null) return;
+    unawaited(noiseSync());
     _ourSwitch();
     try {
       // owner 20 Dec: while music plays -> MUSIC mode everywhere (full sound, bass, stereo);

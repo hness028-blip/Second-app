@@ -147,7 +147,6 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     }
     await Skin.load();
     await Cloud.init();
-    Rtc.noiseAllowed = () => AppCfg.c['noiseAi'] != false;
     // owner 20 Dec: everyone except the owner logs in again ONE time with their own Gmail
     // (their gold / VIP / level are saved to their account first and come back after login)
     try {
