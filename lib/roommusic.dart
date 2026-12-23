@@ -1,7 +1,9 @@
 // Room Music: someone on the mic plays songs from his phone (or a song link) and the whole room hears it.
 // Play / pause / next / previous / repeat and volume. Keeps playing when the sheet is closed.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -37,29 +39,95 @@ class RoomMusic {
 
   static String get now => at >= 0 && at < list.length ? list[at]['name']! : '';
 
-  // the song list stays saved: add songs once, they are there every time you open Music
-  static bool _loaded = false;
-  static Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  // the song list stays saved: add songs once, they are there every time you open Music. Kept in two places
+  // (phone settings + our own file), so a log out / cleaned settings never empties it (owner 23 Dec).
+  static Future<void>? _loading;
+  static Future<void> load() => _loading ??= _load();
+
+  static Future<File?> _file(String name) async {
+    try {
+      // .../com.shutup.second/files/music (the same folder keepSong uses)
+      final m = RegExp(r'^(.*/com\.shutup\.[a-z]+)/').firstMatch('${Directory.systemTemp.path}/');
+      if (m == null) return null;
+      final d = Directory('${m.group(1)}/files/music');
+      await d.create(recursive: true);
+      return File('${d.path}/$name');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _load() async {
+    void put(String n, String p) {
+      if (p.isNotEmpty && !list.any((e) => e['path'] == p)) list.add({'name': n, 'path': p});
+    }
+
     try {
       final p = await SharedPreferences.getInstance();
       final names = p.getStringList('music_names') ?? [];
       final paths = p.getStringList('music_paths') ?? [];
       for (var i = 0; i < names.length && i < paths.length; i++) {
-        if (!list.any((e) => e['path'] == paths[i])) list.add({'name': names[i], 'path': paths[i]});
+        put(names[i], paths[i]);
       }
-      tick.value++;
     } catch (_) {}
-    tick.addListener(saveList); // every add / remove is saved
+    if (list.isEmpty) {
+      try {
+        final f = await _file('list.json');
+        if (f != null && await f.exists()) {
+          for (final e in jsonDecode(await f.readAsString()) as List) {
+            put('${e['name']}', '${e['path']}');
+          }
+        }
+      } catch (_) {}
+    }
+    tick.addListener(_changed); // every add / remove is saved
+    tick.value++;
   }
 
+  static String _saved = '';
+  static void _changed() => saveList();
+
   static Future<void> saveList() async {
-    if (!_loaded) await load();
+    await load(); // never write before the old list has been read
+    final now = jsonEncode(list);
+    if (now == _saved) return;
+    _saved = now;
     try {
       final p = await SharedPreferences.getInstance();
       await p.setStringList('music_names', [for (final e in list) e['name']!]);
       await p.setStringList('music_paths', [for (final e in list) e['path']!]);
+    } catch (_) {}
+    try {
+      await (await _file('list.json'))?.writeAsString(now);
+    } catch (_) {}
+  }
+
+  /// songs found on the phone last time: "All phone songs" opens at once, a new search runs behind it
+  static Future<List<Map<String, String>>> lastScan() async {
+    try {
+      final f = await _file('scan.json');
+      if (f == null || !await f.exists()) return [];
+      return [for (final e in jsonDecode(await f.readAsString()) as List) {'name': '${e['name']}', 'path': '${e['path']}'}];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> keepScan(List<Map<String, String>> l) async {
+    try {
+      await (await _file('scan.json'))?.writeAsString(jsonEncode(l));
+    } catch (_) {}
+  }
+
+  /// a song that was moved to another folder is found again by its name
+  static Future<void> _findAgain(int i) async {
+    final e = list[i];
+    final path = e['path']!;
+    if (path.startsWith('http') || path.startsWith('content:')) return;
+    try {
+      if (await File(path).exists()) return;
+      final hit = (await scanPhoneSongs()).where((x) => x['name'] == e['name']);
+      if (hit.isNotEmpty) e['path'] = hit.first['path']!;
     } catch (_) {}
   }
 
@@ -68,6 +136,10 @@ class RoomMusic {
     final e = Rtc.engine;
     if (e == null || i < 0 || i >= list.length) return;
     at = i;
+    pos.value = 0;
+    dur.value = 0;
+    await _findAgain(i);
+    if (i >= list.length) return;
     try {
       await e.stopAudioMixing();
       await Rtc.musicOn(true); // the song reaches the whole room even when my mic is muted
@@ -119,6 +191,7 @@ class RoomMusic {
   // seek strip (owner 20 Dec): where the song is now, how long it is; drag to jump anywhere
   static final pos = ValueNotifier<int>(0), dur = ValueNotifier<int>(0);
   static Timer? _posT;
+  static bool dragging = false; // the finger is on the strip: don't pull it back
   static void watchPos(bool on) {
     _posT?.cancel();
     _posT = null;
@@ -127,8 +200,9 @@ class RoomMusic {
       final e = Rtc.engine;
       if (e == null || !playing) return;
       try {
-        pos.value = await e.getAudioMixingCurrentPosition();
         dur.value = await e.getAudioMixingDuration();
+        final p = await e.getAudioMixingCurrentPosition();
+        if (!dragging) pos.value = p;
       } catch (_) {}
     });
   }
@@ -137,7 +211,7 @@ class RoomMusic {
     final e = Rtc.engine;
     if (e == null || !playing) return;
     final d = dur.value;
-    final to = ms.clamp(0, d > 0 ? d - 500 : ms);
+    final to = max(0, d > 1000 ? min(ms, d - 500) : ms);
     try {
       await e.setAudioMixingPosition(to);
       pos.value = to;
@@ -239,8 +313,12 @@ class _SongFinderState extends State<_SongFinder> {
   @override
   void initState() {
     super.initState();
+    RoomMusic.lastScan().then((v) {
+      if (mounted && songs == null && v.isNotEmpty) setState(() => songs = v);
+    });
     scanPhoneSongs().then((v) {
-      if (mounted) setState(() => songs = v);
+      if (v.isNotEmpty) RoomMusic.keepScan(v);
+      if (mounted) setState(() => songs = v.isEmpty ? (songs ?? v) : v);
     });
   }
 
@@ -280,12 +358,13 @@ class _SongFinderState extends State<_SongFinder> {
                         itemBuilder: (_, i) {
                           final e = list[i];
                           final on = pick.contains(e['path']);
+                          final have = RoomMusic.list.any((x) => x['path'] == e['path']);
                           final folder = e['path']!.split('/').reversed.skip(1).first;
                           return ListTile(
                             dense: true,
                             leading: Icon(on ? Icons.check_circle_rounded : Icons.music_note_rounded, color: on ? kGold : Colors.white54),
                             title: Text(e['name']!, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(folder, maxLines: 1, style: const TextStyle(fontSize: 11, color: kSub)),
+                            subtitle: Text(have ? '$folder  -  already in your list' : folder, maxLines: 1, style: const TextStyle(fontSize: 11, color: kSub)),
                             onTap: () => setState(() => on ? pick.remove(e['path']) : pick.add(e['path']!)),
                           );
                         },
@@ -334,7 +413,7 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
       valueListenable: RoomMusic.tick,
       builder: (c, _, __) => SafeArea(
         child: SizedBox(
-          height: MediaQuery.of(c).size.height * 0.6,
+          height: MediaQuery.of(c).size.height * 0.75,
           child: Column(children: [
             const SizedBox(height: 12),
             const Text('Music', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
@@ -368,21 +447,35 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
                 valueListenable: RoomMusic.pos,
                 builder: (_, p, __) {
                   final d = RoomMusic.dur.value;
-                  return Row(children: [
-                    IconButton(icon: const Icon(Icons.replay_10_rounded), onPressed: () => RoomMusic.seek(p - 10000)),
-                    Text(mmss(p), style: const TextStyle(fontSize: 11, color: Colors.white70)),
-                    Expanded(
-                      child: Slider(
-                        value: d > 0 ? p.clamp(0, d).toDouble() : 0,
-                        min: 0,
-                        max: d > 0 ? d.toDouble() : 1,
-                        activeColor: kGold,
-                        onChanged: d > 0 ? (v) => RoomMusic.pos.value = v.round() : null,
-                        onChangeEnd: d > 0 ? (v) => RoomMusic.seek(v.round()) : null,
+                  Widget jump(IconData i, int by) => IconButton(
+                      iconSize: 36,
+                      color: RoomMusic.playing ? kGold : Colors.white38,
+                      icon: Icon(i),
+                      onPressed: RoomMusic.playing ? () => RoomMusic.seek(RoomMusic.pos.value + by) : null);
+                  return Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      jump(Icons.replay_10_rounded, -10000),
+                      Expanded(
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(trackHeight: 7, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 11)),
+                          child: Slider(
+                            value: d > 0 ? p.clamp(0, d).toDouble() : 0,
+                            min: 0,
+                            max: d > 0 ? d.toDouble() : 1,
+                            activeColor: kGold,
+                            inactiveColor: Colors.white24,
+                            onChangeStart: (_) => RoomMusic.dragging = true,
+                            onChanged: d > 0 ? (v) => RoomMusic.pos.value = v.round() : null,
+                            onChangeEnd: (v) async {
+                              await RoomMusic.seek(v.round());
+                              RoomMusic.dragging = false;
+                            },
+                          ),
+                        ),
                       ),
-                    ),
-                    Text(mmss(d), style: const TextStyle(fontSize: 11, color: Colors.white70)),
-                    IconButton(icon: const Icon(Icons.forward_10_rounded), onPressed: () => RoomMusic.seek(p + 10000)),
+                      jump(Icons.forward_10_rounded, 10000),
+                    ]),
+                    Text('${mmss(p)}  /  ${mmss(d)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
                   ]);
                 },
               );
@@ -419,7 +512,7 @@ void openRoomMusic(BuildContext context, {required bool onMic, VoidCallback? onY
                 ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.folder_open_rounded),
-                label: const Text('Files se'),
+                label: const Text('From Files'),
                 onPressed: () async {
                   try {
                     final r = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);

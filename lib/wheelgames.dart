@@ -114,7 +114,51 @@ const kSuper777 = WheelGame('s7', 'SUPER LUCKY 777', '777', [
 ], [2, 0, 2, 0, 2, 0, 1, 2, 0], [Color(0xFF2A1F8A), Color(0xFF071A4A)], Color(0xFF6AD0FF), Color(0xFF3A08D0), Color(0xFF24107A), false,
     kind: 'super7', scene: 'wg_s7', icon: [Color(0xFFD01AF0), Color(0xFF2A0A7A)]);
 
-final kWheelGames = [kFootball, kLuxuryCar, kGreedy, kSpeedRacing, kSuper777, kDragonTiger, kLucky77];
+// ---- owner 23 Dec: the other games of his Games page, same colours and movement as the games above; names, crests and
+// pictures are our own (no real brands). Slot games: chips on the signs, three turning reels, three alike pay.
+List<WheelItem> _y(List<(String, int, String)> l) => [for (final (n, x, a) in l) WheelItem(n, x, Icons.star_rounded, const Color(0xFFFFE27A), const Color(0xFFB8650A), 'wg_y_$a')];
+const _eight = [0, 1, 2, 3, 4, 5, 6, 7];
+
+final kGemSlot = WheelGame('gs', 'GEM SLOT', 'gems', _y(const [('Emerald', 3, 'gemg'), ('Sapphire', 4, 'gemb'), ('Topaz', 6, 'gemy'), ('Amethyst', 8, 'gemp'), ('Aqua', 12, 'gemc'), ('Ruby', 25, 'gemr'), ('Ring', 50, 'ring'), ('Diamond', 100, 'dia')]), _eight,
+    const [Color(0xFF3A1470), Color(0xFF16084A)], const Color(0xFFD98AFF), const Color(0xFF5A1FD0), const Color(0xFF3A1290), false,
+    kind: 'slots', scene: 'wg_s_gem', icon: const [Color(0xFFB45CF0), Color(0xFF2A0A7A)]);
+final kOriginal777 = WheelGame('o7', 'ORIGINAL 777', '777', _y(const [('Cherries', 3, 'cherry'), ('Lemon', 4, 'lemon'), ('Orange', 6, 'orange'), ('Plum', 8, 'plum'), ('Watermelon', 12, 'melon'), ('Bell', 20, 'bell'), ('Bar', 50, 'bar'), ('Seven', 77, '7r')]), _eight,
+    const [Color(0xFF8A0F0F), Color(0xFF3A0508)], const Color(0xFFFFC94A), const Color(0xFFC81A10), const Color(0xFF7A0A10), false,
+    kind: 'slots', scene: 'wg_s_red', icon: const [Color(0xFFFF6B3A), Color(0xFF8A0A0A)]);
+final kOlympus = WheelGame('ol', 'OLYMPUS', 'gods', _y(const [('Hourglass', 3, 'glass'), ('Coin', 4, 'coin'), ('Cup', 5, 'cup'), ('Ring', 10, 'ring'), ('Helmet', 15, 'helm'), ('Crown', 25, 'crown'), ('Temple', 50, 'temple'), ('Lightning', 100, 'bolt')]), _eight,
+    const [Color(0xFF0F3A8A), Color(0xFF06204A)], const Color(0xFF8AD0FF), const Color(0xFF1A4AD0), const Color(0xFF0E2A80), false,
+    kind: 'slots', scene: 'wg_s_oly', icon: const [Color(0xFF5AB0FF), Color(0xFF0A2A8A)]);
+final kMegaJackpot = WheelGame('mj', 'MEGA JACKPOT', 'jackpot', _y(const [('Cherries', 2, 'cherry'), ('Clover coin', 5, 'coin'), ('Bell', 8, 'bell'), ('Bar', 12, 'bar'), ('Crown', 20, 'crown'), ('Lucky 7', 30, '7p'), ('Diamond', 50, 'dia'), ('Jackpot', 100, 'jack')]), _eight,
+    const [Color(0xFF6A0F4A), Color(0xFF2A0524)], const Color(0xFFFFD04A), const Color(0xFFB01A7A), const Color(0xFF6A0A4A), false,
+    kind: 'slots', scene: 'wg_s_mj', icon: const [Color(0xFFFF5AA0), Color(0xFF6A0A3A)]);
+
+const _crest = ['Stars', 'Bolts', 'Suns', 'Waves', 'Flames', 'Moons', 'Peaks', 'Arrows', 'Crowns', 'United'];
+final kChampions = WheelGame(
+    'wc',
+    'BOUNTY CHAMPIONS',
+    'football',
+    [for (var i = 0; i < 10; i++) WheelItem(_crest[i], const [2, 5, 8, 18, 20, 30, 50, 66, 88, 100][i], Icons.sports_soccer_rounded, const Color(0xFFFFFFFF), const Color(0xFF143B8F), '', 'wg_cup$i')],
+    _ringA,
+    const [Color(0xFF0B3A8C), Color(0xFF1E5AB4), Color(0xFF0A2458)],
+    const Color(0xFFFFB52E),
+    const Color(0xFF1650C0),
+    const Color(0xFF0B2A6E),
+    true);
+final kFastRacers = WheelGame('fr', 'FAST RACERS', 'race', _carItems(const [2, 5, 8, 18, 20, 30, 50, 66, 88, 100]), _ringA,
+    const [Color(0xFF0A1A5A), Color(0xFF1A3AA8), Color(0xFF060E30)], const Color(0xFF5AE0FF), const Color(0xFF1E6AF0), const Color(0xFF0E2E90), false,
+    kind: 'cars', scene: 'wg_s_oly', icon: const [Color(0xFF5AB0FF), Color(0xFF0A1A7A)]);
+
+final kFruitTable = WheelGame('ft', 'FRUIT TURNTABLE', 'fruit', _y(const [('Strawberry', 2, 'straw'), ('Lucky 7', 8, '7p'), ('Orange', 2, 'orange')]), const [0, 2, 0, 2, 1, 0, 2, 0, 2],
+    const [Color(0xFF3A1470), Color(0xFF0B0A5A)], const Color(0xFFFFC94A), const Color(0xFF7A1290), const Color(0xFF4A1080), false,
+    kind: 'lucky', scene: 'wg_s_mj', icon: const [Color(0xFFFFB02E), Color(0xFFE0451A)]);
+final kLuckyGem = WheelGame('lg', 'LUCKY GEM', 'gems', _y(const [('Emerald', 2, 'gemg'), ('Diamond', 8, 'dia'), ('Ruby', 2, 'gemr')]), const [2, 0, 2, 0, 2, 0, 1, 2, 0],
+    const [Color(0xFF0F3A8A), Color(0xFF071A4A)], const Color(0xFF6AD0FF), const Color(0xFF3A08D0), const Color(0xFF24107A), false,
+    kind: 'super7', scene: 'wg_s_gem', icon: const [Color(0xFF14B0D0), Color(0xFF0A2A7A)]);
+
+final kWheelGames = [
+  kFootball, kLuxuryCar, kGreedy, kSpeedRacing, kSuper777, kDragonTiger, kLucky77, //
+  kGemSlot, kOriginal777, kChampions, kOlympus, kFruitTable, kLuckyGem, kMegaJackpot, kFastRacers,
+];
 
 /// today's winnings in the wheel games: four chests give extra Beans (500 / 50K / 1M / 10M won in a day)
 const _steps = [500, 50000, 1000000, 10000000];
@@ -198,7 +242,8 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
   );
 }
 
-String _nameOf(WheelGame g) => const {'bf': 'Bounty Football', 'lc': 'Luxury Car', 'sr': 'Speed Racing', 'gk': 'Greedy King', 'lk': 'Lucky 77', 'dt': 'Dragon Tiger', 's7': 'Super Lucky 777'}[g.key] ?? g.title;
+String _nameOf(WheelGame g) => const {'bf': 'Bounty Football', 'lc': 'Luxury Car', 'sr': 'Speed Racing', 'gk': 'Greedy King', 'lk': 'Lucky 77', 'dt': 'Dragon Tiger', 's7': 'Super Lucky 777',
+      'gs': 'Gem Slot', 'o7': 'Original 777', 'wc': 'Bounty Champions', 'ol': 'Olympus', 'ft': 'Fruit Turntable', 'lg': 'Lucky Gem', 'mj': 'Mega Jackpot', 'fr': 'Fast Racers'}[g.key] ?? g.title;
 String wheelName(WheelGame g) => _nameOf(g);
 
 /// the round (or shield) sign of a team / car
@@ -344,7 +389,7 @@ class _WheelSheetState extends State<WheelSheet> {
   void _tick() {
     if (!mounted) return;
     // smooth only while the lights / wheel run; otherwise ten times a second is enough
-    if (++_n % 3 != 0 && (result == null || t < _open - 0.2 || t > _stop + 0.2)) return;
+    if (++_n % 3 != 0 && (result == null || t < _open - 0.2 || t > _stop + (g.kind == 'slots' ? 2.4 : 0.2))) return;
     if (_off == null) {
       _ask();
       return;
@@ -471,7 +516,7 @@ class _WheelSheetState extends State<WheelSheet> {
           title: Text(_nameOf(g)),
           content: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              const Text('Put chips on one or more signs in 30 seconds. The light stops on one sign: chips on it pay its X times in Beans, all other chips are lost.\n\n'
+              Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it pay its X times in Beans, all other chips are lost.\n\n'
                   'The server picks the result by these chances. They are the same for everyone and do not depend on who plays or how much:'),
               const SizedBox(height: 8),
               for (var i = 0; i < g.items.length; i++)
@@ -669,7 +714,7 @@ class _WheelSheetState extends State<WheelSheet> {
       final my = mine[i] ?? 0, all = max(total[i] ?? 0, my);
       final hit = show && result == i;
       // Bounty Football: the crests inside the boxes stand bigger, clear like a photo (owner); other games keep their size
-      final sz = d * (g.key == 'bf' ? (pos < 2 || pos > 7 ? 0.1 : 0.12) : (pos < 2 || pos > 7 ? 0.083 : 0.098));
+      final sz = d * (g.shield ? (pos < 2 || pos > 7 ? 0.1 : 0.12) : (pos < 2 || pos > 7 ? 0.083 : 0.098));
       final shift = pos < 2 ? d * 0.014 : (pos > 7 ? -d * 0.014 : 0.0);
       Widget at(double from, Widget w, double width, double height) => Positioned(
             left: left ? null : from,
@@ -721,7 +766,7 @@ class _WheelSheetState extends State<WheelSheet> {
       height: d,
       child: Stack(alignment: Alignment.center, children: [
         // Bounty Football: rim bulbs stay steady (owner: the running lights were too much); other games keep the blink
-        Positioned.fill(child: CustomPaint(painter: _RimPaint(g.rim, g.ringCol, g.shield, g.key == 'bf' ? 0 : (t * 2).floor() % 2))),
+        Positioned.fill(child: CustomPaint(painter: _RimPaint(g.rim, g.ringCol, g.shield, g.shield ? 0 : (t * 2).floor() % 2))),
         SizedBox(
           width: pane,
           height: pane,
@@ -1736,6 +1781,236 @@ class _WheelSheetState extends State<WheelSheet> {
     ]);
   }
 
+  // ------------------------------------------------------------ slot games: three 3D reels, eight signs to play on
+  static const _reelStop = [33.4, 35.6, 37.8]; // the reels stop one after the other
+
+  /// the sign on reel [j] at place [k] of this round's strip: 0 = where it stands before, [end] = where it stops
+  int _reelSign(int j, int k, int end) {
+    final n = g.items.length;
+    int mixed(int res, int r) => res >= 0 ? res : (max(0, r) % n + const [0, 1, 3][j]) % n; // no win = three different signs
+    if (k == end && result != null) return mixed(result!, round);
+    if (k == 0) return hist.isEmpty ? (j * 3) % n : mixed(hist.first, round - 1);
+    return Random(round * 131 + j * 17 + k * 7 + 1000).nextInt(n);
+  }
+
+  Widget _reel(int j, double w, double h) {
+    final end = 22 + j * 9;
+    final go = result != null && t >= _open;
+    final u = go ? ((t - _open) / (_reelStop[j] - _open)).clamp(0.0, 1.0) : 0.0;
+    // runs up fast, slows down, goes a little too far and falls back into its place
+    final x = !go ? 0.0 : (u < 0.92 ? Curves.easeOutQuad.transform(u / 0.92) * (end + 0.22) : end + 0.22 * (1 - Curves.easeOut.transform((u - 0.92) / 0.08)));
+    final fast = go && u < 0.72;
+    final mid = x.round();
+    final win = result != null && result! >= 0 && t >= _stop;
+    final s = w * 0.74;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: w,
+        height: h,
+        child: Stack(alignment: Alignment.center, children: [
+          const Positioned.fill(
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8A7AA8), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF8A7AA8)], stops: [0, 0.34, 0.66, 1])))),
+          for (var k = mid - 2; k <= mid + 2; k++)
+            Builder(builder: (_) {
+              final a = (k - x) * 0.62; // the sign's place on the round drum
+              if (a.abs() > 1.45) return const SizedBox.shrink();
+              final on = win && k == end;
+              return Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0014)
+                  ..translate(0.0, sin(a) * h * 0.56)
+                  ..rotateX(-a),
+                child: Transform.scale(
+                  scale: on ? 1.08 + 0.1 * sin(t * 9) : 1,
+                  child: Opacity(opacity: fast ? 0.72 : 1, child: WheelSign(g.items[_reelSign(j, k, end)], size: s)),
+                ),
+              );
+            }),
+          // light and shadow of the drum
+          const Positioned.fill(
+              child: IgnorePointer(
+                  child: DecoratedBox(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCC1A0830), Color(0x001A0830), Color(0x00FFFFFF), Color(0xCC1A0830)], stops: [0, 0.3, 0.7, 1]))))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _slots(Size sz, int all, int my) {
+    final w = sz.width;
+    final show = result != null && t >= _stop;
+    final win = show && result! >= 0;
+    final rw = w * 0.245, rh = min(w * 0.46, sz.height * 0.225);
+    final c = [Color.lerp(g.board, Colors.white, 0.35)!, g.ringCol];
+    final blink = (t * 3).floor() % 2;
+    Widget info(String a) => Expanded(
+          child: Container(
+            height: 24,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), gradient: LinearGradient(colors: [g.board, g.ringCol, g.board]), border: Border.all(color: g.rim.withValues(alpha: 0.5), width: 0.8)),
+            child: FittedBox(child: _white(a, Colors.white, 13)),
+          ),
+        );
+    Widget box(int i) {
+      final it = g.items[i];
+      final m = mine[i] ?? 0, a = max(total[i] ?? 0, m);
+      final hit = win && result == i;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _bet(i, _chips[chip]),
+          child: CustomPaint(
+            foregroundPainter: _BulbFrame(blink, hit),
+            child: Container(
+              margin: const EdgeInsets.all(6),
+              height: w * 0.205,
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: hit ? const [Color(0xFFFFE04A), Color(0xFFFF7A1A)] : (m > 0 ? [Color.lerp(g.board, Colors.white, 0.25)!, g.board] : [g.ringCol, g.board]))),
+              child: Column(children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(children: [
+                      WheelSign(it, size: 40),
+                      const SizedBox(width: 2),
+                      Text('x${it.x}', style: const TextStyle(color: Color(0xFFFFE01A), fontSize: 19, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, shadows: [Shadow(color: Colors.black87, blurRadius: 3)])),
+                    ]),
+                  ),
+                ),
+                Container(
+                  height: 17,
+                  width: double.infinity,
+                  color: const Color(0x88000000),
+                  alignment: Alignment.center,
+                  child: FittedBox(child: _white(m > 0 ? '${fmt(m)} / ${fmt(a)}' : fmt(a), m > 0 ? const Color(0xFFFFF03A) : Colors.white, 12)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        _rb(Icons.reply_rounded, () => Navigator.pop(context), c, s: 40),
+        _rb(Icons.storefront_rounded, _openShop, c, s: 40),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(g.title,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Color(0xFFFFE96B), shadows: [Shadow(color: Color(0xFFB03A00), offset: Offset(0, 3), blurRadius: 3)])),
+          ),
+        ),
+        _rb(Icons.emoji_events_rounded, _ranking, c, s: 40),
+        _rb(Icons.format_list_bulleted_rounded, _rules, c, s: 40),
+      ]),
+      SizedBox(height: sz.height * 0.01),
+      SizedBox(
+        width: w,
+        height: rh + 58,
+        child: Stack(alignment: Alignment.center, children: [
+          CustomPaint(
+            foregroundPainter: _BulbFrame(blink, win),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(g.board, Colors.white, 0.2)!, g.ringCol]),
+                boxShadow: [BoxShadow(color: win ? const Color(0xCCFFE04A) : g.rim.withValues(alpha: 0.5), blurRadius: win ? 26 : 14)],
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(!_known ? '...' : (canPlay ? 'Play: ${(_play - t).ceil()}s' : (show ? (win ? '${g.items[result!].name}  x${g.items[result!].x}' : 'No win') : 'Good luck!')),
+                    style: const TextStyle(color: Color(0xFFFFE96B), fontSize: 15, height: 1.2, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 5),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var j = 0; j < 3; j++) Padding(padding: EdgeInsets.only(left: j == 0 ? 0 : 6), child: _reel(j, rw, rh)),
+                ]),
+              ]),
+            ),
+          ),
+          // the line that counts
+          IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 23),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                for (final q in const [0, 2])
+                  Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: RotatedBox(quarterTurns: q, child: Icon(Icons.play_arrow_rounded, size: 30, color: win && blink == 0 ? Colors.white : const Color(0xFFFFD04A), shadows: const [Shadow(color: Colors.black, blurRadius: 5)]))),
+              ]),
+            ),
+          ),
+          if (win && t < _stop + 2.4) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _CoinRain((t - _stop) / 2.4, round)))),
+          _stopGo(w * 0.8),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Row(children: [info(err.isNotEmpty ? 'No net...' : 'Round:$_roundNo'), info('Total:${fmt(all)}'), info('My:${fmt(my)}')])),
+      const SizedBox(height: 4),
+      for (var q = 0; q < 2; q++) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Row(children: [for (var i = 0; i < 4; i++) box(q * 4 + i)])),
+      Container(
+        height: 38,
+        margin: EdgeInsets.fromLTRB(w * 0.05, 6, w * 0.05, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(borderRadius: const BorderRadius.vertical(top: Radius.circular(12)), color: g.ringCol.withValues(alpha: 0.9), border: const Border(top: BorderSide(color: Color(0xFFC89A2A)))),
+        child: Row(children: [_white('Result', Colors.white, 13), Expanded(child: _record(25, n: 8))]),
+      ),
+      Container(
+        padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
+        decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [g.ringCol, g.board, g.ringCol]), border: const Border(top: BorderSide(color: Color(0xFFFFA82A), width: 3), bottom: BorderSide(color: Color(0xFFFFA82A), width: 3))),
+        child: Row(children: [
+          Expanded(
+              child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), color: const Color(0x99000000), border: Border.all(color: g.rim)),
+                  child: _chipRow(w * 0.095))),
+          const SizedBox(width: 6),
+          Column(children: [
+            GestureDetector(
+              onTap: _canRepeat ? _repeat : null,
+              child: Container(
+                width: w * 0.2,
+                height: 31,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _canRepeat ? const [Color(0xFFFFD04A), Color(0xFFF07A00)] : const [Color(0xFFC8C8C8), Color(0xFF7A7A7A)])),
+                child: _white('REPEAT', Colors.white, 16),
+              ),
+            ),
+            const SizedBox(height: 4),
+            GestureDetector(
+              onTap: _swap,
+              child: Container(
+                width: w * 0.2,
+                height: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), color: const Color(0x99000000)),
+                child: Row(children: [
+                  BeanCoin(beans: beans, size: 18),
+                  const SizedBox(width: 3),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _white(fmt(beans ? Me.beans : Me.gold), const Color(0xFFFFE8A0), 13))),
+                ]),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+      SizedBox(height: sz.height * 0.03),
+    ]);
+  }
+
   Widget _resultBox(double h) {
     final it = result! < 0 ? null : g.items[result!];
     final played = mine.isNotEmpty;
@@ -1793,6 +2068,7 @@ class _WheelSheetState extends State<WheelSheet> {
       'cars' => _cars(sz, all, myAll),
       'dragon' => _dragon(sz, all, myAll),
       'super7' => _super7(sz, all, myAll),
+      'slots' => _slots(sz, all, myAll),
       _ => _football(sz, all, myAll),
     };
     return SafeArea(
@@ -2173,6 +2449,33 @@ class _Arrow7 extends CustomPainter {
 
   @override
   bool shouldRepaint(_Arrow7 o) => false;
+}
+
+/// gold coins jumping out of the slot machine on a win ([p] 0..1)
+class _CoinRain extends CustomPainter {
+  final double p;
+  final int seed;
+  const _CoinRain(this.p, this.seed);
+  @override
+  void paint(Canvas k, Size s) {
+    final q = Random(seed);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = const Color(0xFFB8650A);
+    for (var i = 0; i < 34; i++) {
+      final from = q.nextDouble() * 0.35, vx = (q.nextDouble() - 0.5) * s.width * 1.1, vy = -s.height * (0.7 + q.nextDouble() * 0.9), r = 5 + q.nextDouble() * 6, sp = 8 + q.nextDouble() * 10;
+      final u = (p - from) / 0.65;
+      if (u <= 0 || u >= 1) continue;
+      final o = Offset(s.width / 2 + vx * u, s.height * 0.6 + vy * u + s.height * 1.9 * u * u);
+      final b = Rect.fromCenter(center: o, width: 2 * r * (0.18 + 0.82 * cos(u * sp).abs()), height: 2 * r); // turning in the air
+      k.drawOval(b, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF6B8), Color(0xFFFFC832), Color(0xFFD98A10)]).createShader(b));
+      k.drawOval(b, edge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CoinRain o) => o.p != p;
 }
 
 /// gold frame with small lamps all around

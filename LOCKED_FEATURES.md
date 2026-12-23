@@ -63,3 +63,8 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows
 
 - Owner-only "User info" on every user card (ID 143): name, shown + inner ID, Gmail, IDs on same Gmail and same phone, city/area (only if the user allowed location once), country, gender, birthday, phone, app build, first login, last seen, Send email button. Data in uinfo/<uid> (lib/userinfo.dart).
+
+## 23 Dec 2026
+- Entering a room while on a call (Claude voice, WhatsApp, phone): the room's voice waits and never takes the mic; it connects by itself when the call ends, or at once when he unmutes on a seat (lib/rtc.dart _waitForCallEnd).
+- Music: the song list is kept in two places (settings + files/music/list.json) and survives log out; "All phone songs" opens from the last search; big strip to drag + 10 s back / forward.
+- Games added: Gem Slot, Original 777, Olympus, Mega Jackpot (three 3D reels), Bounty Champions, Fast Racers, Fruit Turntable, Lucky Gem. Same rounds, chances under "?", Games control and Beans as the other games.

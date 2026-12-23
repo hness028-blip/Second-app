@@ -31,7 +31,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
-import 'wheelgames.dart' show openWheel, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
+import 'wheelgames.dart' show openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -1055,6 +1055,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.exitRequest.addListener(_exitFromNotification);
     Rtc.wentAway.addListener(_away);
     Rtc.cameBack.addListener(_back);
+    Rtc.joinedLater.addListener(_voiceOn);
   }
 
   /// Minimize: the room becomes a small round bubble; you stay on the mic and can go
@@ -1374,6 +1375,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (AppCfg.gameOn('Lucky 77')) MenuItem('Lucky 77', Icons.star_rounded, g4, () => openWheel(context, kLucky77)),
       if (AppCfg.gameOn('Dragon Tiger')) MenuItem('Dragon Tiger', Icons.local_fire_department_rounded, g1, () => openWheel(context, kDragonTiger)),
       if (AppCfg.gameOn('Super Lucky 777')) MenuItem('Super Lucky 777', Icons.auto_awesome_rounded, g3, () => openWheel(context, kSuper777)),
+      for (final g in kWheelGames.skip(7))
+        if (AppCfg.gameOn(wheelName(g))) MenuItem(wheelName(g), Icons.casino_rounded, g.icon, () => openWheel(context, g)),
       MenuItem('Ludo', Icons.casino_rounded, g4, () => openLudo(context, room, roomOwner: iOwn), pic: 'game_ludo'),
       MenuItem('Carrom', Icons.adjust_rounded, g6, () => openCarrom(context, room, roomOwner: iOwn), pic: 'game_carrom'),
       MenuItem('Domino', Icons.view_agenda_rounded, g5, () => openDomino(context, room, roomOwner: iOwn)),
@@ -2117,6 +2120,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _inRoomMark();
     // still in the room: nothing to rejoin; the mic stays muted until the person taps it
     if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice(onSeat: mySeat != null);
+  }
+
+  /// the call ended and the room's voice connected by itself
+  void _voiceOn() {
+    if (!mounted) return;
+    setState(() => voiceNote = '');
+    if (!roomSound) Rtc.engine?.muteAllRemoteAudioStreams(true);
   }
 
   Future<void> _voice({bool onSeat = false}) async {
@@ -3632,6 +3642,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.exitRequest.removeListener(_exitFromNotification);
     Rtc.wentAway.removeListener(_away);
     Rtc.cameBack.removeListener(_back);
+    Rtc.joinedLater.removeListener(_voiceOn);
     _hb?.cancel();
     _roomStack.removeWhere((r) => r == widget.roomId); // page gone (minimized rooms beat from the bubble)
     for (final s in subs) {

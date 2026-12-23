@@ -289,8 +289,61 @@ class Rtc {
     return e;
   }
 
+  // ---- owner 23 Dec: entering a room took the mic away from the call he was on (Claude voice, WhatsApp ...).
+  // When a call / another app is using the mic at that moment, the room's voice is NOT connected at all (nothing
+  // of ours can touch the mic or the phone's sound). It connects by itself when that call ends, or at once when
+  // the person unmutes on a seat. The seat, chat and gifts work as always meanwhile.
+  static const waitNote = 'You are on a call - room sound starts when it ends';
+  static Timer? _waitT;
+  static String? _waitCh;
+  static bool _waitSeat = false;
+  static final joinedLater = ValueNotifier<int>(0); // the room clears its note
+
+  static void _stopWait() {
+    _waitT?.cancel();
+    _waitT = null;
+    _waitCh = null;
+  }
+
+  static Future<bool> _micBusy() async {
+    try {
+      final r = await _keep.invokeMethod('callState');
+      final m = (r is Map ? r['mode'] as int? : null) ?? 0;
+      return m == 1 || m == 2 || ((r is Map ? r['rec'] as int? : null) ?? 0) > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static void _waitForCallEnd(String ch, bool onSeat) {
+    _stopWait();
+    _waitCh = ch;
+    _waitSeat = onSeat;
+    keepAlive(true, mic: false); // stay in the room meanwhile
+    var free = 0, asking = false;
+    _waitT = Timer.periodic(const Duration(milliseconds: 1500), (t) async {
+      if (asking) return;
+      asking = true;
+      final busy = await _micBusy();
+      asking = false;
+      if (_waitT != t) return; // left the room / joined another way
+      free = busy ? 0 : free + 1;
+      if (free >= 2) await _joinWaiting();
+    });
+  }
+
+  static Future<void> _joinWaiting() async {
+    final ch = _waitCh;
+    if (ch == null) return;
+    final seat = _waitSeat;
+    _stopWait();
+    final err = await joinVoice(ch, onSeat: seat, force: true);
+    if (err == null) joinedLater.value++;
+  }
+
   /// Audio room: everyone listens; people on a seat also talk.
-  static Future<String?> joinVoice(String ch, {required bool onSeat}) async {
+  static Future<String?> joinVoice(String ch, {required bool onSeat, bool force = false}) async {
+    _stopWait();
     _bgTimer?.cancel(); // back in the app before the 2 s: never leave the voice after this join
     _released = false;
     try {
@@ -318,7 +371,12 @@ class Rtc {
       _callHits = _endHits = 0;
       inPhoneCall = false; // looked at again from the start for this room
       phoneCall.value = false;
+      final busy = _preCall;
       await leave(); // frees the old engine first
+      if (busy && !force && !(onSeat && !micMuted)) {
+        _waitForCallEnd(ch, onSeat);
+        return waitNote;
+      }
       final e = await _engine();
       final uid = myUid;
       final token = await _token(ch, uid);
@@ -379,6 +437,11 @@ class Rtc {
 
   static Future<void> setSpeaker(bool onSeat, {bool muted = true}) async {
     final e = _e;
+    if (_waitCh != null) {
+      _waitSeat = onSeat; // not connected yet (on a call): remember it for later
+      micMuted = muted;
+      return;
+    }
     if (e == null || channel == null) return;
     _ourSwitch();
     if (onSeat) {
@@ -480,6 +543,16 @@ class Rtc {
 
   /// muted = the phone's mic is really released (other apps can use it); unmuted = opened again
   static Future<void> mute(bool m) async {
+    if (_waitCh != null) {
+      micMuted = m;
+      if (!m) {
+        // he unmutes himself while on a call: now he wants to talk in the room - connect at once
+        _waitSeat = true;
+        await _joinWaiting();
+        if (_e != null && channel != null) await mute(false);
+      }
+      return;
+    }
     final e = _e;
     if (e == null) return;
     _ourSwitch();
@@ -648,8 +721,13 @@ class Rtc {
   }
 
   static Future<void> leave() async {
+    final waited = _waitCh != null;
+    _stopWait();
     final e = _e;
-    if (e == null) return;
+    if (e == null) {
+      if (waited) keepAlive(false);
+      return;
+    }
     // always leave, even if we think we are out: a failed join can leave the engine half-inside,
     // and then every next join fails with AgoraRtcException(-17)
     try {
