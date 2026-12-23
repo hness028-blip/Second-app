@@ -1885,8 +1885,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // the app owner (143) already wears the big Owner badge: no extra room-owner gem after his name
     if ((d['sid'] ?? '').toString() == '143') return null;
     if (u == info['ownerId']) return 'Owner';
-    if (((info['admins'] as List?) ?? const []).contains(u)) return 'Admin';
+    // supervisor first: it is the higher power when someone is both
     if (((info['sups'] as List?) ?? const []).contains(u)) return 'Sup';
+    if (((info['admins'] as List?) ?? const []).contains(u)) return 'Admin';
     return null;
   }
 
@@ -4798,7 +4799,7 @@ class _SlideLineState extends State<SlideLine> {
       );
 }
 
-/// Room power badge: a little gem plate (gradient, white edge, glow) with a light sweeping over it
+/// Room power badge with a light sweeping over it: owner = gem plate with the word, supervisor / admin = picture tag only
 class RoleGem extends StatefulWidget {
   final String role;
   const RoleGem(this.role, {super.key});
@@ -4823,7 +4824,29 @@ class _RoleGemState extends State<RoleGem> with SingleTickerProviderStateMixin {
             ? const [Color(0xFFB8FFF0), Color(0xFF19C9A0), Color(0xFF0B7A62)]
             : const [Color(0xFFF0D2FF), Color(0xFF9A4DFF), Color(0xFF5517B8)];
     final ic = r == 'Owner' ? Icons.workspace_premium_rounded : (r == 'Admin' ? Icons.shield_rounded : Icons.star_rounded);
-    final plate = Container(
+    // supervisor and admin: a picture tag, no written word (owner 23 Dec) - purple hexagon + star / green shield + key
+    final shape = r == 'Admin' ? Icons.shield_rounded : Icons.hexagon_rounded;
+    final Widget plate = r != 'Owner'
+        ? Semantics(
+            label: r == 'Admin' ? 'Room admin' : 'Room supervisor',
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: Stack(alignment: Alignment.center, children: [
+                Icon(shape, size: 22, color: Colors.white, shadows: [Shadow(color: cols[1], blurRadius: 7)]),
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (rc) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cols).createShader(rc),
+                  child: Icon(shape, size: 19, color: Colors.white),
+                ),
+                Icon(r == 'Admin' ? Icons.vpn_key_rounded : Icons.star_rounded,
+                    size: r == 'Admin' ? 9 : 12,
+                    color: Colors.white,
+                    shadows: const [Shadow(color: Colors.black54, blurRadius: 2, offset: Offset(0, 0.6))]),
+              ]),
+            ),
+          )
+        : Container(
       height: 17,
       padding: const EdgeInsets.fromLTRB(2, 0, 6, 0),
       decoration: BoxDecoration(
