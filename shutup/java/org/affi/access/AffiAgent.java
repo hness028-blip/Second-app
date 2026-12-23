@@ -151,6 +151,9 @@ public class AffiAgent {
                     + "for files of his apps' code use shutup_agent.", "name", "part of the file name"));
             a.put(fn("weather", "ALWAYS use this for weather / mausam (never affi_tool, never a browser): now, today and tomorrow. "
                     + "If he names no city, send an empty place - his own city is used.", "place", "city name, or empty for his city"));
+            a.put(fn("cheap_gas", "Cheapest gas / petrol near him: reads the prices from Google Maps on his phone and can start "
+                    + "navigation there. ALWAYS use this for 'gas kahan sasti hai' (not web_answer, not maps). Takes about "
+                    + "20 seconds.", "navigate", "yes when he wants the location / way set, else no"));
             a.put(fn("web_answer", "Live answer from Google search for anything current or anything you are unsure of. "
                     + "Opens nothing on the phone.", "question", "the full question"));
         } catch (Exception ignored) { }
@@ -169,7 +172,8 @@ public class AffiAgent {
 
     public static boolean isMine(String name) {
         return "shutup_agent".equals(name) || "agent_status".equals(name) || "remember_forever".equals(name)
-                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name);
+                || "weather".equals(name) || "web_answer".equals(name) || "find_file".equals(name)
+                || "cheap_gas".equals(name);
     }
 
     /** a Live tool call: answered at once (slow work answers when ready) */
@@ -188,7 +192,8 @@ public class AffiAgent {
         }
         new Thread(new Runnable() { public void run() {
             String r;
-            try { r = "find_file".equals(name) ? phoneFind(a0) : "weather".equals(name) ? weather(a0) : webAnswer(a0, key); }
+            try { r = "cheap_gas".equals(name) ? AffiGas.cheapest(args != null && args.optString("navigate").toLowerCase().startsWith("y"))
+                    : "find_file".equals(name) ? phoneFind(a0) : "weather".equals(name) ? weather(a0) : webAnswer(a0, key); }
             catch (Throwable e) { r = "could not get it: " + e.getMessage(); }
             AffiLive.sendToolResult(id, name, r);
         } }).start();

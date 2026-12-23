@@ -483,6 +483,19 @@ public class AffiLive {
             jHeard.setLength(0);
         }
         String low = t.toLowerCase(java.util.Locale.ROOT);
+        // --- "gas kahan sasti hai, location laga do": prices read from Google Maps, then the way there
+        if (AffiGas.asked(low)) {
+            final boolean way = AffiGas.wantsWay(low);
+            if (AffiGas.running()) { if (way) AffiGas.alsoNavigate(); return; }
+            lastAuto = System.currentTimeMillis();
+            sendNudge("(System: ShutUp is checking gas prices near him in Google Maps now, about 20 seconds. Only say that you"
+                    + " are checking; no price and no tool yet.)");
+            new Thread(new Runnable() { public void run() {
+                sendNudge("(System: " + AffiGas.cheapest(way) + ")");
+            } }).start();
+            return;
+        }
+        if (AffiGas.running() && AffiGas.wantsWay(low)) { AffiGas.alsoNavigate(); return; }   // said in two parts
         boolean search = false, read = false;
         for (String w : SEARCH_W) if (low.contains(w)) { search = true; break; }
         if (search) lastSearchWord = System.currentTimeMillis();

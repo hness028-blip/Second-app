@@ -280,6 +280,22 @@ public class AffiDo {
                 ? "map khola: " + q : url("https://www.google.com/maps/search/" + Uri.encode(q));
     }
 
+    private static final String MAPS = "com.google.android.apps.maps";
+
+    /** Google Maps: gas stations around where he is now. */
+    static boolean gasStations() {
+        Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode("gas stations")));
+        it.setPackage(MAPS);
+        return start(it);
+    }
+
+    /** Google Maps: start turn-by-turn navigation. */
+    static boolean navigate(String dest) {
+        Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(dest)));
+        it.setPackage(MAPS);
+        return start(it);
+    }
+
     private static String url(String u) {
         return start(new Intent(Intent.ACTION_VIEW, Uri.parse(u))) ? "opened" : "open nahi hua";
     }
