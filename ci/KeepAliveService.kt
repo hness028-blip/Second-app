@@ -52,8 +52,9 @@ class KeepAliveService : Service() {
             .build()
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                val mic = intent.getBooleanExtra("mic", false)
-                startForeground(7, n, if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                // only "media playback": the mic is always muted when the app is left (Rtc.goBackground), so the
+                // microphone type is not needed (Play wanted a separate video for it)
+                startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             } else {
                 startForeground(7, n)
             }

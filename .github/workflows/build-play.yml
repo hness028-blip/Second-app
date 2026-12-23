@@ -73,8 +73,11 @@ jobs:
           kd=android/app/src/main/kotlin/com/shutup/second
           mkdir -p $kd
           cp ci/MainActivity.kt ci/KeepAliveService.kt $kd/
-          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application#' android/app/src/main/AndroidManifest.xml
-          sed -i 's#</application>#    <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback"/>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#    <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          # Play asks a video for every foreground permission: the mic is always off in the background and there is no
+          # screen share (Agora brings that permission), so only media playback stays (23 Dec)
+          grep -q 'xmlns:tools' android/app/src/main/AndroidManifest.xml || sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' android/app/src/main/AndroidManifest.xml
           grep -n "KeepAlive\|FOREGROUND" android/app/src/main/AndroidManifest.xml
           # Firebase needs Android 7+ (minSdk 24)
           f=$(ls android/app/build.gradle* | head -1)
@@ -155,6 +158,11 @@ jobs:
         run: |
           flutter build appbundle --release --target-platform android-arm,android-arm64 --build-number=${{ env.BN }} --build-name=1.0.${{ env.BN }} --dart-define=BUILD=${{ env.BN }} --dart-define=PLAY=1
           cp build/app/outputs/bundle/release/app-release.aab Second.aab
+          # the finished app must not carry the two permissions (else Play asks for more videos)
+          M=$(find build/app/intermediates -path '*elease*' -name AndroidManifest.xml | xargs grep -l FOREGROUND_SERVICE_MEDIA_PLAYBACK)
+          [ -n "$M" ] || { echo "merged manifest not found"; exit 1; }
+          grep -h "uses-permission.*FOREGROUND" $M | sort -u
+          if unzip -p Second.aab base/manifest/AndroidManifest.xml | grep -aq "FOREGROUND_SERVICE_MICROPHONE\|FOREGROUND_SERVICE_MEDIA_PROJECTION"; then echo "::error::a removed permission is back"; exit 1; fi
           ls -la Second.aab
 
       - uses: softprops/action-gh-release@v2
