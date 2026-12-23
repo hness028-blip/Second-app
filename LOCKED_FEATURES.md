@@ -15,6 +15,9 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Announce to whole app
 - Find any person or room
 
+## Payments
+- Play Store build (PLAY=1): Wallet packs are paid with Google Play (lib/playbill.dart + server /ban/iap); no WhatsApp / coin seller top-up there. The direct-link APK keeps WhatsApp and coin sellers.
+
 ## Owner on every card
 - Owner tools: ID, gifts, emojis, voice, pictures, PM, room chat, DP ban (10 min ... 1 year, permanent, remove),
   official warning, reset name, remove picture

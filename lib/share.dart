@@ -5,8 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'invite.dart' show openInviteSheet;
 import 'ui.dart';
+import 'updater.dart' show kPlayBuild;
 
-const kAppLink = 'https://shutup.hness028.workers.dev/second/apk';
+// the Play Store build shares its Play page, never an APK link (Play rule)
+const kAppLink = kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second/apk';
 
 Future<void> _open(BuildContext context, Uri u) async {
   try {

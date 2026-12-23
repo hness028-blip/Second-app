@@ -16,6 +16,7 @@ import 'errlog.dart';
 import 'ownerplus.dart' show AppCfg;
 import 'updater.dart';
 import 'worldgift.dart';
+import 'playbill.dart' show PlayBill;
 import 'guard.dart';
 import 'roomplus.dart' show navKey, MiniBubble, MiniRoom;
 import 'sheetfx.dart';
@@ -547,6 +548,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     Guard.start(); // blocked phone / ID check
+    PlayBill.start(); // Play Store build: Google payments (finishes any paid but undelivered pack)
     Updater.start(); // 'Update available' when a newer build is out
     // just updated: open the room I was in before the update
     WidgetsBinding.instance.addPostFrameCallback((_) => Future.delayed(const Duration(milliseconds: 600), () => Updater.resume(

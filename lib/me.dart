@@ -33,6 +33,8 @@ import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
 import 'social.dart' show myCovers, CoverSlider, picOptions, copyId, showUserCard, myPublic, FullProfilePage, BlockListPage, ShinyId, SpecialIdPill, ShinyName, BigCpCard, wornNameplate;
 import 'guard.dart' show Guard;
+import 'playbill.dart' show PlayBill;
+import 'updater.dart' show kPlayBuild;
 import 'owner.dart';
 import 'main.dart' show LoginPage;
 import 'sheetfx.dart';
@@ -1336,9 +1338,43 @@ class _WalletPageState extends State<WalletPage> {
     Guard.check().then((_) {
       if (mounted) setState(() {});
     });
+    PlayBill.note.addListener(_payNote);
+    PlayBill.products.addListener(_payRefresh);
+    if (kPlayBuild && PlayBill.products.value.isEmpty) PlayBill.load();
+  }
+
+  @override
+  void dispose() {
+    PlayBill.note.removeListener(_payNote);
+    PlayBill.products.removeListener(_payRefresh);
+    super.dispose();
+  }
+
+  void _payRefresh() {
+    if (mounted) setState(() {});
+  }
+
+  void _payNote() {
+    if (!mounted || PlayBill.note.value.isEmpty) return;
+    setState(() {});
+    toast(context, PlayBill.note.value);
+  }
+
+  bool _paying = false;
+  Future<void> _payGoogle(int gold) async {
+    if (_paying) return;
+    _paying = true;
+    final why = await PlayBill.buy(gold);
+    _paying = false;
+    if (why.isNotEmpty && mounted) toast(context, why);
   }
 
   void buy(int gold) {
+    // Play Store build: everyone pays with Google Play (Google's rule), never WhatsApp
+    if (kPlayBuild && !Me.isOwner) {
+      _payGoogle(gold);
+      return;
+    }
     // no free gold: only the owner can add gold here. Real users recharge through the owner / an official agent.
     if (!Me.isOwner) {
       showDialog(
@@ -1465,7 +1501,7 @@ class _WalletPageState extends State<WalletPage> {
             ),
             const Padding(
               padding: EdgeInsets.fromLTRB(14, 14, 14, 6),
-              child: Text(kVibe ? 'Buy coins - US \$1 = 14,000 coins. Pay the owner or an official agent; they add the coins to your ID.' : 'Buy gold - US \$1 = 1,400 gold. Pay the owner or an official agent; they add the gold to your ID.', style: TextStyle(color: kSub)),
+              child: Text(kPlayBuild ? 'Buy with Google Play. The gold comes to your ID right after the payment.' : kVibe ? 'Buy coins - US \$1 = 14,000 coins. Pay the owner or an official agent; they add the coins to your ID.' : 'Buy gold - US \$1 = 1,400 gold. Pay the owner or an official agent; they add the gold to your ID.', style: TextStyle(color: kSub)),
             ),
             GridView.count(
               crossAxisCount: 3,
@@ -1488,14 +1524,15 @@ class _WalletPageState extends State<WalletPage> {
                           Text(' ${fmt(p[0])}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                         ]),
                         const SizedBox(height: 4),
-                        Text('US \$${p[1]}', style: const TextStyle(color: kSub, fontWeight: FontWeight.w700)),
+                        Text(kPlayBuild ? (PlayBill.products.value[PlayBill.idOf(p[0])]?.price ?? 'US \$${p[1]}') : 'US \$${p[1]}', style: const TextStyle(color: kSub, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                   ),
               ],
             ),
             // official coin sellers the owner adds in SHUT UP Control (name, ID, WhatsApp / JazzCash number)
-            Builder(builder: (_) {
+            // (not in the Play Store build: there Google allows only its own payment)
+            if (!kPlayBuild) Builder(builder: (_) {
               final list = ((AppCfg.c['sellers'] as List?) ?? const []).whereType<Map>().toList();
               if (list.isEmpty) {
                 return ListTile(
@@ -2934,7 +2971,7 @@ class _InvitePage extends StatelessWidget {
   const _InvitePage();
   @override
   Widget build(BuildContext context) {
-    final text = 'Join me on Second - voice rooms and live! My ID: ${Me.shownId}\nDownload: https://shutup.hness028.workers.dev/second';
+    final text = 'Join me on Second - voice rooms and live! My ID: ${Me.shownId}\nDownload: ${kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second'}';
     return page(
         'Invite friends',
         ListView(padding: const EdgeInsets.all(16), children: [
@@ -2969,7 +3006,7 @@ class _HelpPage extends StatelessWidget {
         ListView(padding: const EdgeInsets.all(16), children: [
           const Text('Official help', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
-          const Text('Talk to the official team on WhatsApp. Gold top-up only from these numbers.',
+          const Text(kPlayBuild ? 'Talk to the official team on WhatsApp.' : 'Talk to the official team on WhatsApp. Gold top-up only from these numbers.',
               style: TextStyle(color: kSub, fontSize: 14)),
           const SizedBox(height: 10),
           if (list.isEmpty)
