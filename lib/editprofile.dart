@@ -7,8 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'me.dart' show MyAvatar;
-import 'social.dart' show isOwnerName, picOptions, myCovers;
+import 'social.dart' show picOptions, myCovers, publishNow;
 import 'state.dart';
+import 'ownername.dart';
 import 'ui.dart';
 
 const kCountries = [
@@ -61,7 +62,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final n = name.text.trim();
     if (!Me.isOwner) {
       if (n.length < 2) return setState(() => err = 'Name must have at least 2 letters');
-      if (isOwnerName(n)) return setState(() => err = 'This name belongs to the owner - choose another');
+      if (n != Me.name && await OwnerName.taken(n)) {
+        if (mounted) setState(() => err = 'This name belongs to the owner - choose another');
+        return;
+      }
+      if (!mounted) return;
     }
     setState(() {
       saving = true;
@@ -92,6 +97,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       } catch (_) {}
     }
     await Cloud.saveProfile();
+    try {
+      await publishNow().timeout(const Duration(seconds: 6)); // the new name is seen by everybody at once
+    } catch (_) {}
     if (!mounted) return;
     setState(() => saving = false);
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));

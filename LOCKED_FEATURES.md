@@ -86,3 +86,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Noise cancel, FREE only (never Agora's paid AI filter): open mic goes low while nobody speaks into it; Normal / Strong / Off in the room Menu (Rtc.noiseSync).
 - Salary: agents and hosts WEEKLY (Monday-Sunday, 5 valid days); BD MONTHLY with a props pack once a month (Rewards > BD, lib/bdreward.dart).
 - ID level 100 = 300 million.
+- The owner's (ID 143) name is his alone: nobody else can take the name he has now, he can take any (lib/ownername.dart). His own name shows everywhere, also in the room profile.

@@ -37,6 +37,7 @@ import 'owner.dart' show refreshMyRole, Owner;
 import 'pk.dart';
 import 'social.dart';
 import 'rtc.dart';
+import 'ownername.dart';
 import 'bdreward.dart' show BdReward;
 import 'room.dart';
 import 'state.dart';
@@ -1986,6 +1987,11 @@ class _NewProfilePageState extends State<NewProfilePage> {
     if (n.length > 20) return _say('Name: 20 letters at most');
     if (!widget.owner && n.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '').contains('shutup')) return _say('This name is reserved');
     if (gender.isEmpty) return _say('Please choose Male or Female');
+    if (!widget.owner && await OwnerName.taken(n)) {
+      if (mounted) _say('This name belongs to the owner - choose another');
+      return;
+    }
+    if (!mounted) return;
     final out = <String, String>{
       'name': n,
       'gender': gender,
