@@ -36,6 +36,9 @@ const kSkins = [
       [Color(0xFF4A1C8C), Color(0xFF120824)]),
   AppSkin('Ocean Blue', Color(0xFF06121F), Color(0xFF0E2236), Color(0xFF3FC3FF),
       [Color(0xFF0D4C7A), Color(0xFF06121F)]),
+  if (kVibe)
+    AppSkin('Royal Sapphire', Color(0xFF061026), Color(0xFF0E1D3C), Color(0xFF5AA9FF), [Color(0xFF17408C), Color(0xFF061026)])
+  else
   AppSkin('Rose Pink', Color(0xFF1A0811), Color(0xFF2A1220), Color(0xFFFF5C9A),
       [Color(0xFF7A1446), Color(0xFF1A0811)]),
   AppSkin('Emerald', Color(0xFF051510), Color(0xFF0E241C), Color(0xFF2EE6A6),
@@ -310,7 +313,7 @@ Widget tierBadge(String text, List<Color> colors, {IconData icon = Icons.diamond
 Widget vipBadge(int v) {
   final k = v.clamp(1, 8);
   // Mehfil has its OWN VIP badges (the moving crown-and-wings set, tinted), never Second's
-  if (kVibe) return SizedBox(height: 22, width: 44, child: hueShift(ZipAnim('assets/badge_vipanim$k.zip', size: 44, fps: 12), 0.9));
+  if (kVibe) return SizedBox(height: 22, width: 44, child: hueShift(ZipAnim('assets/badge_vipanim$k.zip', size: 44, fps: 12), 2.88));
   final still = Image.asset('assets/badge_vip$k.png', height: 18,
       errorBuilder: (_, __, ___) => tierBadge('VIP$v', vipColors(v), icon: Icons.diamond_rounded));
   // VIP a little smaller than SVIP (SVIP is the higher rank)
@@ -324,8 +327,8 @@ Widget svipBadge(int s) {
   // Mehfil: its own SVIP look (moving crown badges for 1-4, recoloured set for 5-8)
   if (kVibe) {
     return k <= 4
-        ? SizedBox(height: 26, width: 52, child: hueShift(ZipAnim('assets/badge_svipanim$k.zip', size: 52, fps: 12), 1.6))
-        : SizedBox(height: 24, width: 72, child: hueShift(SvgaView('badge_svip$k', placeholder: still), 1.6));
+        ? SizedBox(height: 26, width: 52, child: hueShift(ZipAnim('assets/badge_svipanim$k.zip', size: 52, fps: 12), 2.88))
+        : SizedBox(height: 24, width: 72, child: hueShift(SvgaView('badge_svip$k', placeholder: still), 2.88));
   }
   return SizedBox(height: 24, width: 72, child: SvgaView('badge_svip$k', placeholder: still));
 }
@@ -1036,7 +1039,7 @@ class _EntryStripState extends State<EntryStrip> with TickerProviderStateMixin {
                 top: cy - d / 2,
                 child: ClipOval(child: SizedBox(width: d, height: d, child: Avatar(widget.name, pic: widget.pic, size: d, ring: false))),
               ),
-              Positioned.fill(child: Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+              Positioned.fill(child: vibeTurn(Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true))),
               Positioned(
                 left: w * 0.40,
                 right: w * 0.09,

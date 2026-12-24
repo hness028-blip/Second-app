@@ -79,7 +79,7 @@ class _Rocket3DState extends State<Rocket3D> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final pic = hueTint(Image.asset('assets/gift_rocket.png', width: s, height: s, fit: BoxFit.contain), kRocketHue[widget.level.clamp(0, 4)] + (kVibe ? -14 : 0));
+    final pic = hueTint(Image.asset('assets/gift_rocket.png', width: s, height: s, fit: BoxFit.contain), kRocketHue[widget.level.clamp(0, 4)] + (kVibe ? 22 : 0));
     if (!widget.live) return pic;
     return AnimatedBuilder(
       animation: a,
@@ -170,7 +170,7 @@ class _RewardShineState extends State<RewardShine> with SingleTickerProviderStat
 /// Mehfil shows the same boxes with the colour turned a little, so the two apps look different
 Widget boxTint(Widget w) {
   if (!kVibe) return w;
-  const a = -0.25; // radians
+  const a = 0.4; // radians
   final c = cos(a), sn = sin(a);
   return ColorFiltered(
     colorFilter: ColorFilter.matrix(<double>[
@@ -506,7 +506,7 @@ Widget rocketLaunch(int i, double h) => SizedBox(
           alignment: Alignment.bottomCenter,
           child: hueTint(
             Image.asset('assets/rkt_launch.webp', height: h * _r4Size[i], fit: BoxFit.contain, gaplessPlayback: true),
-            _r4Hue[i] + (kVibe ? -14 : 0),
+            _r4Hue[i] + (kVibe ? 22 : 0),
           ),
         ),
       ),

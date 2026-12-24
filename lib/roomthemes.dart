@@ -81,7 +81,9 @@ List<Color>? roomNameCols(String id) {
 Color _app(Color c) {
   if (!kVibe) return c;
   final h = HSVColor.fromColor(c);
-  return h.withHue((h.hue + 14) % 360).toColor();
+  // nothing pink in Mehfil (owner 23 Dec): the pink ones become blue, the rest turn a little
+  if (h.hue >= 288 && h.hue <= 352) return h.withHue((h.hue + 235) % 360).toColor();
+  return h.withHue(h.hue >= 268 && h.hue < 288 ? h.hue - 24 : (h.hue + 14) % 360).toColor();
 }
 
 RoomTheme? roomThemeOf(String id) {
@@ -622,7 +624,7 @@ class RoomThemesPage extends StatelessWidget {
             for (final t in kRoomThemes)
               GestureDetector(
                 onTap: () => _set(context, t.id),
-                child: _card(t.name, current == t.id, ThemeAnim(theme: t, count: 30)),
+                child: _card(kVibe ? (const {'pinkglam': 'Blue Glam', 'blossom': 'Ice Blossom', 'sakura': 'Blue Sakura', 'rosewine': 'Royal Ribbon', 'candy': 'Sky Cloud'}[t.id] ?? t.name) : t.name, current == t.id, ThemeAnim(theme: t, count: 30)),
               ),
           ],
         ),

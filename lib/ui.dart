@@ -12,14 +12,14 @@ import 'flavor.dart';
 
 // ------------------------------------------------------------------ colours
 // Second: night + gold.  Mehfil: premium royal wine + champagne gold (its own look, not Second's)
-const kBg = kVibe ? Color(0xFF12080D) : Color(0xFF0B0A12);
-const kCard = kVibe ? Color(0xFF1F0F17) : Color(0xFF17151F);
-const kCard2 = kVibe ? Color(0xFF2C1621) : Color(0xFF221E2C);
+const kBg = kVibe ? Color(0xFF07120F) : Color(0xFF0B0A12);
+const kCard = kVibe ? Color(0xFF0E1F1A) : Color(0xFF17151F);
+const kCard2 = kVibe ? Color(0xFF152C25) : Color(0xFF221E2C);
 const kGold = kVibe ? Color(0xFFE9C58E) : Color(0xFFF5C04A);
 const kGold2 = kVibe ? Color(0xFFA8784A) : Color(0xFFB8862B);
-const kPink = Color(0xFFFF3D7F);
+const kPink = kVibe ? Color(0xFFFF8A2B) : Color(0xFFFF3D7F); // Mehfil has no pink (owner 23 Dec): amber
 const kText = Color(0xFFF4F1FA);
-const kSub = kVibe ? Color(0xFFB7A0AA) : Color(0xFF9A93AD);
+const kSub = kVibe ? Color(0xFF9FB7B0) : Color(0xFF9A93AD);
 
 const goldGrad = LinearGradient(
     colors: [Color(0xFFFFE08A), kGold, kGold2],

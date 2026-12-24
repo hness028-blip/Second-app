@@ -37,7 +37,7 @@ const kFullGift = {'ga_lionrun', 'ga_rkt_l'};
 Widget giftPic(Gift g, double size) {
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
-  if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? -14 : 0);
+  if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? 22 : 0);
   if (g.tab == 'Lucky' && g.pic.startsWith('f3d/')) return goldenGift(pic(g.path, size));
   return pic(g.path, size);
 }
@@ -480,7 +480,7 @@ class _BigGiftShowState extends State<BigGiftShow> with SingleTickerProviderStat
         : pic.isEmpty
             ? const SizedBox()
             : giftPic(widget.gift, size);
-    return hueTint(img, kVibe ? -14 : 0);
+    return hueTint(img, kVibe ? 22 : 0);
   }
 
   @override

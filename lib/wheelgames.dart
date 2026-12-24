@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'flavor.dart';
+import 'svga.dart' show hueFilter;
 import 'guard.dart' show Guard;
 import 'codeentry.dart' show codeEntryIcon;
 import 'flowfx.dart' show FlowFrame, WaveRing;
@@ -161,8 +163,12 @@ final kWheelGames = [
 ];
 
 /// today's winnings in the wheel games: four chests give extra Beans (500 / 50K / 1M / 10M won in a day)
-const _steps = [500, 50000, 1000000, 10000000];
-const _gift = [20, 500, 10000, 100000];
+const _steps = [500 * kCoinX, 50000 * kCoinX, 1000000 * kCoinX, 10000000 * kCoinX];
+const _gift = [20 * kCoinX, 500 * kCoinX, 10000 * kCoinX, 100000 * kCoinX];
+
+/// Mehfil: the same games with their scenery in other colours (degrees picked so nothing turns pink)
+const _sceneTurn = {'wg_dt': 200, 'wg_hall': 120, 'wg_s7': 200, 'wg_s_gem': 150, 'wg_s_mj': 90, 'wg_s_oly': 320, 'wg_s_red': 90, 'wg_sky': 320, 'wg_stadium': 40};
+ColorFilter? _sceneFilter(String s) => kVibe ? hueFilter((_sceneTurn[s] ?? 0) * pi / 180) : null;
 
 class _Day {
   static int won = 0;
@@ -280,9 +286,11 @@ class WheelSheet extends StatefulWidget {
 
 const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0; // seconds: play 0-30, lights 31-38, result 38-45
 // the owner chooses in Games control: small or big chips, and the most one person can play in a round
-List<int> get _chips => AppCfg.c['wheelBig'] == true ? const [500, 1000, 5000, 50000, 100000] : const [20, 100, 500, 1000, 5000];
+List<int> get _chips => AppCfg.c['wheelBig'] == true
+    ? const [500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX, 50000 * kCoinX, 100000 * kCoinX]
+    : const [20 * kCoinX, 100 * kCoinX, 500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX];
 const _chipCol = [Color(0xFF23A84A), Color(0xFF2476E0), Color(0xFF9333D6), Color(0xFFC98A12), Color(0xFFD42A2A)];
-int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt(); // 0 = no limit
+int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt() * kCoinX; // 0 = no limit
 
 // remembered while the app is open, so a minimized game comes back as it was
 final _lastOf = <String, Map<int, int>>{};
@@ -489,12 +497,12 @@ class _WheelSheetState extends State<WheelSheet> {
     }
     if (beans) {
       if (Me.beans < n) {
-        toast(context, 'Not enough beans - tap the balance to play with gold');
+        toast(context, 'Not enough beans - tap the balance to play with $kCoinName');
         return false;
       }
       Me.beans -= n;
     } else if (!Me.spend(n)) {
-      toast(context, 'Not enough gold');
+      toast(context, 'Not enough $kCoinName');
       return false;
     }
     mine[i] = (mine[i] ?? 0) + n;
@@ -533,7 +541,7 @@ class _WheelSheetState extends State<WheelSheet> {
     if (mine.isNotEmpty) return;
     final all = last.values.fold<int>(0, (a, b) => a + b);
     if (!Me.isOwner && (beans ? Me.beans : Me.gold) < all) {
-      toast(context, 'Not enough ${beans ? 'beans' : 'gold'}');
+      toast(context, 'Not enough ${beans ? 'beans' : kCoinName}');
       return;
     }
     for (final e in last.entries) {
@@ -592,7 +600,7 @@ class _WheelSheetState extends State<WheelSheet> {
   }
 
   // ------------------------------------------------------------ pieces every game uses
-  String _k(int n) => n >= 1000 ? '${n ~/ 1000}K' : '$n';
+  String _k(int n) => n >= 1000000 ? '${n ~/ 1000000}M' : n >= 1000 ? '${n ~/ 1000}K' : '$n';
   int get _roundNo => round < 0 ? 0 : round % 1920 + 1; // of this day (a new round every 45 s)
   bool get _known => _off != null;
 
@@ -621,7 +629,7 @@ class _WheelSheetState extends State<WheelSheet> {
 
   void _swap() {
     setState(() => _beansOf = beans = !beans);
-    toast(context, beans ? 'Playing with Beans' : 'Playing with gold');
+    toast(context, beans ? 'Playing with Beans' : 'Playing with $kCoinName');
   }
 
   void _openShop() => Navigator.push(context, MaterialPageRoute(builder: (_) => const BeansShopPage())).then((_) {
@@ -2163,7 +2171,7 @@ class _WheelSheetState extends State<WheelSheet> {
         child: Container(
           decoration: BoxDecoration(
             color: g.bg.last,
-            image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
+            image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), colorFilter: _sceneFilter(g.scene), fit: BoxFit.cover, alignment: Alignment.topCenter),
           ),
           constraints: BoxConstraints(maxHeight: sz.height * 0.94),
           child: Stack(key: _stackKey, alignment: Alignment.bottomCenter, children: [
@@ -2177,7 +2185,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 child: Container(
                   decoration: BoxDecoration(
                     color: g.bg.last,
-                    image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), fit: BoxFit.cover, alignment: Alignment.topCenter),
+                    image: DecorationImage(image: AssetImage('assets/${g.scene}.webp'), colorFilter: _sceneFilter(g.scene), fit: BoxFit.cover, alignment: Alignment.topCenter),
                   ),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     WheelIcon(g, size: 130),

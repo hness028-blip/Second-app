@@ -93,3 +93,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - A song in the room: EVERY phone in the room goes to music mode (Rtc.roomSong), back to talk mode after it.
 - Mehfil (23 Dec): gets every Second feature, own colours and layout: emoji tab New, all games behind its Games tile, floating Music button.
 - Mehfil targets (23 Dec): agents and hosts are paid by the DAY (a day counts at 2 h on mic, config micDayMin; last 7 days listed), BD stays monthly; SVIP8 at 10 million coins (steps 100K, 300K, 750K, 1.5M, 3M, 5M, 7.5M, 10M). Second keeps its own.
+- Mehfil's look (23 Dec): emerald + gold, NO pink anywhere (kVibeTurn, _sceneTurn, _app); own places: floating bottom bar Home/Chat/Games/Me, Games page with Friends first, room bar gift left - mic right. Game chips x10 like all its coins.

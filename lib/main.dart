@@ -569,7 +569,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const RoomsHome(), const LiveTab(), kVibe ? const VibeGamesTab() : GameCenterTab(on: tab == 2), const ChatTab(), const MeTab()];
+    final pages = [const RoomsHome(), const LiveTab(), GameCenterTab(on: tab == 2), const ChatTab(), const MeTab()];
     // Back goes one step at a time: from another tab back to Home first, then a second Back
     // (within 2 s) leaves the app - it never closes in one tap.
     return PopScope(
@@ -620,12 +620,16 @@ class _HomePageState extends State<HomePage> {
               ),
               child: SafeArea(top: false, child: SizedBox(height: 62, child: _navRow())),
             )
+          // Mehfil: a floating rounded bar
           : Container(
+        margin: EdgeInsets.fromLTRB(14, 4, 14, 8 + MediaQuery.of(context).padding.bottom),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: kVibe ? const [Color(0xFF3A1024), Color(0xFF14070E)] : const [Color(0xFF16213F), Color(0xFF0A0F1F)],
+            colors: kVibe ? const [Color(0xFF0E3A2D), Color(0xFF060E14)] : const [Color(0xFF16213F), Color(0xFF0A0F1F)],
           ),
           // the soft couple picture shows faintly through the bar (Mehfil tinted wine)
           image: DecorationImage(
@@ -633,15 +637,12 @@ class _HomePageState extends State<HomePage> {
             fit: BoxFit.cover,
             alignment: Alignment.bottomCenter,
             opacity: 0.22,
-            colorFilter: kVibe ? const ColorFilter.mode(Color(0xFF7A1E3E), BlendMode.color) : null,
+            colorFilter: kVibe ? const ColorFilter.mode(Color(0xFF197A5F), BlendMode.color) : null,
           ),
-          border: Border(top: BorderSide(color: kGold.withValues(alpha: 0.55), width: 0.8)),
+          border: Border.all(color: kGold.withValues(alpha: 0.55), width: 0.8),
           boxShadow: [BoxShadow(color: kGold.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, -2))],
         ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(height: 62, child: _navRow()),
-        ),
+        child: SizedBox(height: 58, child: _navRow()),
       ),
     ));
   }
@@ -651,7 +652,8 @@ class _HomePageState extends State<HomePage> {
   Widget _navRow() => Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               _nav(0, Icons.home_rounded, 'Home'),
               // Mehfil is a voice-chat app only (live video is Second's): no Live tab, no go-live button
-              if (kVibe) _nav(2, Icons.sports_esports_rounded, 'Games') else _nav(1, Icons.live_tv_rounded, 'Live'),
+              // and its places are its own: Home, Chat, Games, Me
+              if (!kVibe) _nav(1, Icons.live_tv_rounded, 'Live'),
               if (!kVibe)
                 // go-live button sits inside the bar (small), never floating over the page
                 GestureDetector(
@@ -669,6 +671,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               if (!kVibe) _nav(2, Icons.sports_esports_rounded, 'Games'),
               _nav(3, Icons.chat_bubble_rounded, 'Chat'),
+              if (kVibe) _nav(2, Icons.sports_esports_rounded, 'Games'),
               _nav(4, Icons.person_rounded, 'Me'),
             ]);
 
@@ -677,7 +680,7 @@ class _HomePageState extends State<HomePage> {
     // the chosen tab sits in a glowing pill in the app's own colours
     final light = _lightBar;
     final pill = kVibe
-        ? const [Color(0xFFF3D3A4), Color(0xFFD98AA3)]
+        ? const [Color(0xFFF3D3A4), Color(0xFF86D9C2)]
         : (light ? const [Color(0xFFFF8A3D), Color(0xFFE0602A)] : const [Color(0xFFFFE08A), Color(0xFFE0A93A)]);
     final off = light ? const Color(0xFF9C7A5E) : kSub;
     return InkWell(

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'flavor.dart';
+
 /// picked once per app start: a small hue turn, never (almost) zero so the change is visible
 final double kLaunchHue = () {
   final r = math.Random();
@@ -28,7 +30,7 @@ Widget launchTint(Widget child) => ColorFiltered(colorFilter: launchHueFilter(),
 /// a soft multi-colour wash, also picked once per app start (very see-through, only the
 /// background's look changes - nothing moves, every button stays in its place)
 const _kWash = [
-  Color(0xFFFF6FB5), Color(0xFF7C5CFF), Color(0xFF34D6C8), Color(0xFFFFB347),
+  kVibe ? Color(0xFFFFD36A) : Color(0xFFFF6FB5), Color(0xFF7C5CFF), Color(0xFF34D6C8), Color(0xFFFFB347),
   Color(0xFF5AA9FF), Color(0xFFB0FF6A), Color(0xFFFF5E5E), Color(0xFFE0A8FF),
 ];
 final List<Color> kLaunchWash = () {

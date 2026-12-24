@@ -602,7 +602,7 @@ class PmBell extends StatelessWidget {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: kVibe ? const [Color(0xFF3A1226), Color(0xFF1A0710)] : const [Color(0xFF172443), Color(0xFF0B1226)]),
+                  gradient: LinearGradient(colors: kVibe ? const [Color(0xFF103A2D), Color(0xFF061A14)] : const [Color(0xFF172443), Color(0xFF0B1226)]),
                   border: Border.all(color: kGold.withValues(alpha: 0.45)),
                   boxShadow: [BoxShadow(color: const Color(0xFF4FA3FF).withValues(alpha: 0.5), blurRadius: 10, offset: const Offset(0, 4))],
                 ),

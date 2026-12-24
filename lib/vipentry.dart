@@ -2,6 +2,7 @@
 // (assets/vipent_<t>.webp, t = 1..8 VIP, 11..18 SVIP). DP in the round frame, the name on the plate.
 import 'package:flutter/material.dart';
 
+import 'flavor.dart';
 import 'ui.dart';
 
 class _Lay {
@@ -31,7 +32,14 @@ const Map<int, _Lay> _kLay = {
 };
 
 /// VIP 1..8 -> 1..8, SVIP 1..8 -> 11..18 (tierOf), or 0 when there is no art for it
-int vipEntryArt(int tier) => _kLay.containsKey(tier) ? tier : (tier > 18 ? 18 : (tier > 8 && tier < 11 ? 8 : 0));
+/// Mehfil: another strip per level, and the two pink ones (Queen Rose, Pink Crystal) are never used
+const _vibeArt = {1: 1, 2: 1, 3: 3, 4: 2, 5: 5, 6: 7, 7: 6, 8: 8, 11: 11, 12: 11, 13: 12, 14: 15, 15: 14, 16: 16, 17: 17, 18: 18};
+int vipEntryArt(int tier) {
+  final t = _artOf(tier);
+  return kVibe ? (_vibeArt[t] ?? t) : t;
+}
+
+int _artOf(int tier) => _kLay.containsKey(tier) ? tier : (tier > 18 ? 18 : (tier > 8 && tier < 11 ? 8 : 0));
 
 class VipEntryStrip extends StatefulWidget {
   final String name, pic;

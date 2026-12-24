@@ -285,14 +285,14 @@ class _SpecialIdPillState extends State<SpecialIdPill> with SingleTickerProvider
         final t = a.value;
         // Second: AYOME style - dark pill with a gold edge, gold "ID" crest, shining deep-red number.
         // Mehfil: its own style - wine pill, champagne crest, rose-gold number.
-        final pill = kVibe ? const [Color(0xFF3A1024), Color(0xFF1A0710)] : const [Color(0xFF2A0606), Color(0xFF120202)];
+        final pill = kVibe ? const [Color(0xFF0E3A2D), Color(0xFF061A14)] : const [Color(0xFF2A0606), Color(0xFF120202)];
         final edge = kVibe ? const Color(0xFFE9C58E) : const Color(0xFFFFC94D);
         final crest = kVibe ? const [Color(0xFFFFF1D6), Color(0xFFD9A86C)] : const [Color(0xFFFFF0B3), Color(0xFFE0A12A)];
         final nc = widget.id == '143'
             // the owner's ID: many bright colours flowing (like his name) with white flashes
             ? const [Color(0xFFFF4FA3), Color(0xFFFFC93C), Color(0xFFFFFFFF), Color(0xFF3DDC84), Color(0xFF00D4FF), Color(0xFF9D6BFF), Color(0xFFFF4FA3)]
             : kVibe
-                ? const [Color(0xFFFFD9C9), Color(0xFFF29AB3), Color(0xFFFFF3E6), Color(0xFFF29AB3), Color(0xFFFFD9C9)]
+                ? const [Color(0xFFC6FFF3), Color(0xFF96F2D9), Color(0xFFFFF3E6), Color(0xFF96F2D9), Color(0xFFC6FFF3)]
                 : const [Color(0xFFFF2A2A), Color(0xFFFF7A5C), Color(0xFFFFE0D6), Color(0xFFFF2A2A), Color(0xFFB30000)];
         return Container(
           padding: const EdgeInsets.fromLTRB(3, 2, 12, 2),
@@ -312,7 +312,7 @@ class _SpecialIdPillState extends State<SpecialIdPill> with SingleTickerProvider
               // small "ID" crest so the number is the main thing
               padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 0.5),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: LinearGradient(colors: crest)),
-              child: Text('ID', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: kVibe ? const Color(0xFF4A0F26) : const Color(0xFF5A0A00))),
+              child: Text('ID', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: kVibe ? const Color(0xFF0C4A38) : const Color(0xFF5A0A00))),
             ),
             const SizedBox(width: 6),
             Row(mainAxisSize: MainAxisSize.min, children: [
@@ -329,7 +329,7 @@ class _SpecialIdPillState extends State<SpecialIdPill> with SingleTickerProvider
                             foreground: Paint()
                               ..style = PaintingStyle.stroke
                               ..strokeWidth = 2.2
-                              ..color = kVibe ? const Color(0xFF2A0612) : const Color(0xFF1A0000))),
+                              ..color = kVibe ? const Color(0xFF042A1F) : const Color(0xFF1A0000))),
                     ShaderMask(
                       blendMode: BlendMode.srcIn,
                       shaderCallback: (r) => LinearGradient(

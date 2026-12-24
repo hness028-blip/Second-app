@@ -24,7 +24,7 @@ import 'ownerplus.dart' show AppCfg;
 // VIBE WORLD: dark smooth teal (Yumi look); Second: warm light orange
 const _ink = kVibe ? Color(0xFFF2FFFC) : Color(0xFF2A1A10);
 const _soft = kVibe ? Color(0xFF9CC9C2) : Color(0xFF8A7A6E);
-const _teal = kVibe ? Color(0xFFD99AAE) : Color(0xFF13B5A6); // Mehfil: rose-champagne
+const _teal = kVibe ? Color(0xFF97D9C7) : Color(0xFF13B5A6); // Mehfil: rose-champagne
 
 const kCountries = [
   ['Hot', '\u{1F525}', ''],
@@ -345,8 +345,8 @@ class _RoomsHomeState extends State<RoomsHome> {
       'rose': const Color(0xFFFFEDF3),
       'crystal': const Color(0xFFEAF4FF),
     }[fr] ?? Colors.white;
-    final rowA = kVibe ? const Color(0xFF3A1226) : Colors.white; // Mehfil: royal wine cards
-    final rowB = kVibe ? Color.lerp(const Color(0xFF16070F), tint, 0.06)! : tint;
+    final rowA = kVibe ? const Color(0xFF103A2D) : Colors.white; // Mehfil: royal wine cards
+    final rowB = kVibe ? Color.lerp(const Color(0xFF060F16), tint, 0.06)! : tint;
     return GestureDetector(
       onTap: () => _open(id, d),
       child: Container(

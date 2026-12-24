@@ -2,12 +2,14 @@
 // and every game as a colourful card. Room games (Ludo, Carrom ...) open in my own room.
 import 'package:flutter/material.dart';
 
+import 'flavor.dart';
 import 'launchhue.dart' show launchTint;
 import 'liveroom.dart' show LiveRoomPage, createRoom;
 import 'me.dart' show fmt;
 import 'ownerplus.dart' show AppCfg;
 import 'snake.dart' show openSnake;
 import 'state.dart';
+import 'svga.dart' show hueShift, vibeTurn;
 import 'vibe.dart' show LuckyBoxPage, QuizPage, SpinPage, TicTacToePage, WordPage, missionStep;
 import 'wheelgames.dart';
 
@@ -19,7 +21,7 @@ class GameCenterTab extends StatefulWidget {
 }
 
 class _GameCenterTabState extends State<GameCenterTab> {
-  int tab = 0;
+  int tab = kVibe ? 1 : 0; // Mehfil opens with the friends' games
 
   Future<void> _wheel(WheelGame g) async {
     await openWheel(context, g);
@@ -40,11 +42,17 @@ class _GameCenterTabState extends State<GameCenterTab> {
 
   Widget _icon(String key) => Image.asset('assets/wg_g_$key.webp', width: 78, height: 78, fit: BoxFit.contain, gaplessPlayback: true);
 
+  static const _cardTurn = [2.62, 1.05, 1.57, 0.7, 2.09]; // radians: Mehfil's card colours, none of them pink
+
   /// glossy card with the gold-framed picture standing out of it
   Widget _card(int i, String name, String key, VoidCallback f) => GestureDetector(
         onTap: f,
         child: Stack(alignment: Alignment.topCenter, children: [
-          Positioned.fill(top: 12, child: Image.asset('assets/wg_card${i % 5}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+          Positioned.fill(
+              top: 12,
+              child: kVibe
+                  ? hueShift(Image.asset('assets/wg_card${i % 5}.webp', fit: BoxFit.fill, gaplessPlayback: true), _cardTurn[i % 5])
+                  : Image.asset('assets/wg_card${i % 5}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
           Positioned(
             left: 8,
             right: 8,
@@ -66,7 +74,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
         sliver: SliverGrid(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 14, crossAxisSpacing: 22, mainAxisExtent: 128),
-          delegate: SliverChildListDelegate(l),
+          delegate: SliverChildListDelegate(kVibe ? l.reversed.toList() : l), // Mehfil: its own order
         ),
       );
 
@@ -75,7 +83,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         child: Container(
           margin: const EdgeInsets.only(right: 10),
           padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0x99402A10)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: kVibe ? const Color(0x99062A20) : const Color(0x99402A10)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             BeanCoin(beans: beans, size: 23),
             const SizedBox(width: 5),
@@ -117,7 +125,9 @@ class _GameCenterTabState extends State<GameCenterTab> {
           gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFF6FBF8), Color(0xFFDDF8E2), Color(0xFFF8FCF9), Color(0xFFD6F7DC), Color(0xFFF2FBF4)],
+              colors: kVibe
+                  ? [Color(0xFF0B2A22), Color(0xFF07120F), Color(0xFF0E3A2D), Color(0xFF07120F), Color(0xFF0A241C)]
+                  : [Color(0xFFF6FBF8), Color(0xFFDDF8E2), Color(0xFFF8FCF9), Color(0xFFD6F7DC), Color(0xFFF2FBF4)],
               stops: [0, 0.35, 0.55, 0.8, 1])),
       child: Stack(children: [
         CustomScrollView(slivers: [
@@ -127,7 +137,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
               child: ShaderMask(
                 shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, 0.6, 1]).createShader(r),
                 blendMode: BlendMode.dstIn,
-                child: launchTint(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true)),
+                child: launchTint(vibeTurn(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true))),
               ),
             ),
             SafeArea(
@@ -143,7 +153,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                         onTap: _shop,
                         child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xFFE0602A)),
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: kVibe ? const Color(0xFF0E7A5A) : const Color(0xFFE0602A)),
                             child: const Text('Beans shop', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)))),
                   ]),
                   const SizedBox(height: 12),
@@ -160,7 +170,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         ),
         SliverToBoxAdapter(
           child: Row(children: [
-            for (final e in const ['Game center', 'Game room'].asMap().entries)
+            for (final e in kVibe ? const [MapEntry(1, 'Friends'), MapEntry(0, 'Coin games')] : const ['Game center', 'Game room'].asMap().entries)
               Expanded(
                 child: GestureDetector(
                   onTap: () => setState(() => tab = e.key),
@@ -170,7 +180,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                     decoration: tab == e.key
                         ? const BoxDecoration(
                             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-                            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFDF5E), Color(0xFFFFEE9E), Color(0x00FFF6D0)]))
+                            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: kVibe ? [Color(0xFFE9C58E), Color(0x66A8784A), Color(0x0007120F)] : [Color(0xFFFFDF5E), Color(0xFFFFEE9E), Color(0x00FFF6D0)]))
                         : null,
                     child: Stack(alignment: Alignment.center, children: [
                       if (tab == e.key)
@@ -180,7 +190,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                         child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(e.value,
-                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: tab == e.key ? const Color(0xFF241A10) : const Color(0xFF9AA0AA)))),
+                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: tab == e.key ? (kVibe ? Colors.white : const Color(0xFF241A10)) : const Color(0xFF9AA0AA)))),
                       ),
                     ]),
                   ),
@@ -196,7 +206,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
               child: AspectRatio(
                 aspectRatio: 1080 / 200,
                 child: Stack(children: [
-                  Positioned.fill(child: Image.asset('assets/wg_banner.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+                  Positioned.fill(child: kVibe ? hueShift(Image.asset('assets/wg_banner.webp', fit: BoxFit.fill, gaplessPlayback: true), -1.05) : Image.asset('assets/wg_banner.webp', fit: BoxFit.fill, gaplessPlayback: true)),
                   Align(
                     alignment: const Alignment(0.66, 0),
                     child: Container(
@@ -226,7 +236,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
           height: 84 + MediaQuery.of(context).padding.bottom,
           child: const IgnorePointer(
             child: DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00E0602A), Color(0xDDE0702A), Color(0xFFB03A10)], stops: [0, 0.42, 1]))),
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: kVibe ? [Color(0x0007120F), Color(0xAA0E5A44), Color(0xFF07120F)] : [Color(0x00E0602A), Color(0xDDE0702A), Color(0xFFB03A10)], stops: [0, 0.42, 1]))),
           ),
         ),
       ]),

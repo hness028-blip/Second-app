@@ -140,7 +140,7 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: kVibe ? const Color(0xF2240C18) : const Color(0xF0161226),
+    backgroundColor: kVibe ? const Color(0xF20B241C) : const Color(0xF0161226),
     shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         side: kVibe ? const BorderSide(color: Color(0x88E9C58E)) : BorderSide.none),
@@ -158,7 +158,7 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    color: tab == t ? (kVibe ? const Color(0xFFE9A6B6) : const Color(0xFFFFD45E)) : Colors.white10,
+                    color: tab == t ? (kVibe ? const Color(0xFFA3E9D6) : const Color(0xFFFFD45E)) : Colors.white10,
                   ),
                   child: Text(t,
                       style: TextStyle(
@@ -308,7 +308,7 @@ void showRoomMenu(BuildContext context, List<MenuItem> atmosphere, List<MenuItem
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: kVibe ? const Color(0xD92A0A1A) : const Color(0xD914213D), // see-through: Mehfil wine, Second navy
+    backgroundColor: kVibe ? const Color(0xD9082A20) : const Color(0xD914213D), // see-through: Mehfil wine, Second navy
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (c) => SafeArea(
       child: ConstrainedBox(

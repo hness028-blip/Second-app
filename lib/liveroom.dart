@@ -4438,35 +4438,39 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             else
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              // Mehfil's own order (owner 23 Dec: the two apps must not look the same): gift first, mic last
               child: Row(children: [
+                _round(Icons.card_giftcard_rounded, kPink, () => _openGifts()),
+                const SizedBox(width: 8),
                 // chat box like before: a shiny rounded "Say hi..." pill (not a second message icon)
-                GestureDetector(
+                Expanded(child: GestureDetector(
                   onTap: () {
                     setState(() => typing = true);
                     WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
                   },
                   child: Container(
                     height: 36,
-                    width: 116,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(18),
-                      gradient: LinearGradient(colors: kVibe ? const [Color(0xCC3A1226), Color(0xCC16070F)] : const [Color(0xCC1E2D55), Color(0xCC0F1630)]),
+                      gradient: LinearGradient(colors: kVibe ? const [Color(0xCC103A2D), Color(0xCC060F16)] : const [Color(0xCC1E2D55), Color(0xCC0F1630)]),
                       border: Border.all(color: const Color(0x99FFD36A), width: 1),
                     ),
                     child: const Row(children: [
                       Icon(Icons.chat_bubble_outline_rounded, size: 16, color: Color(0xFFFFD36A)),
                       SizedBox(width: 6),
-                      Text('Say hi...', style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600)),
+                      Flexible(child: Text('Say hi...', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600))),
                     ]),
                   ),
-                ),
+                )),
+                const SizedBox(width: 8),
+                _round(Icons.emoji_emotions_rounded, kGold, _openEmojis),
                 const SizedBox(width: 8),
                 // private messages: red count of unread, tap = inbox
                 const PmBell(size: 36),
                 const SizedBox(width: 8),
                 _round(Icons.grid_view_rounded, const Color(0xFF7B3CFF), _openMenu),
-                const SizedBox(width: 8),
+                if (on) const SizedBox(width: 8),
                 // mic button shows only after sitting on a seat: tap = mute / unmute
                 if (on) _round(muted ? Icons.mic_off_rounded : Icons.mic_rounded,
                     muted ? kCard2 : _acc, () {
@@ -4482,8 +4486,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     _toggleMute();
                   }
                 }),
-                const Spacer(),
-                _round(Icons.card_giftcard_rounded, kPink, () => _openGifts()),
               ]),
             ),
           ]),
@@ -4761,7 +4763,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       );
 
   Widget _round(IconData i, Color c, VoidCallback f) {
-    final base = kVibe ? const Color(0xFF3A1226) : const Color(0xFF172443);
+    final base = kVibe ? const Color(0xFF103A2D) : const Color(0xFF172443);
     final hot = c == kPink; // gift
     return GestureDetector(
       onTap: f,
@@ -4774,12 +4776,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: hot
-                  ? (kVibe ? const [Color(0xFFE9A6B6), Color(0xFF8E2A4C)] : const [Color(0xFFFFD36A), Color(0xFFB8862B)])
+                  ? (kVibe ? const [Color(0xFFA3E9D6), Color(0xFF258E71)] : const [Color(0xFFFFD36A), Color(0xFFB8862B)])
                   : [base.withValues(alpha: 0.45), Color.lerp(base, Colors.black, 0.5)!.withValues(alpha: 0.45)]),
           border: Border.all(color: kGold.withValues(alpha: hot ? 0.9 : 0.45), width: 1),
           boxShadow: [BoxShadow(color: kGold.withValues(alpha: 0.18), blurRadius: 8)],
         ),
-        child: Icon(i, color: hot ? const Color(0xFF2A0A12) : (c == kCard2 ? kSub : kGold), size: 19),
+        child: Icon(i, color: hot ? (kVibe ? const Color(0xFF082A21) : const Color(0xFF2A0A12)) : (c == kCard2 ? kSub : kGold), size: 19),
       ),
     );
   }

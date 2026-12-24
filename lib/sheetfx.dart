@@ -112,7 +112,9 @@ class _SheetFxState extends State<SheetFx> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => vibeTurn(_fx(context)); // Mehfil: same animation, its own colours
+
+  Widget _fx(BuildContext context) {
     if (widget.name.startsWith('code:')) {
       return CodeEntry(type: widget.name.substring(5), label: widget.label, onDone: widget.onDone);
     }

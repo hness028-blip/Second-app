@@ -259,7 +259,8 @@ const kVipBadges = [
 ];
 
 /// a badge picture: our gem badges are pictures with a moving shine, the others play as SVGA
-Widget badgeArt(String pic, {double size = 90}) => pic.startsWith('mb_')
+Widget badgeArt(String pic, {double size = 90}) => vibeTurn(_badgeArt(pic, size)); // Mehfil: its own badge colours
+Widget _badgeArt(String pic, double size) => pic.startsWith('mb_')
     ? MegaBadge(pic, size: size)
     : pic.startsWith('nb_')
     ? ShineBadge('assets/$pic.png', size: size)
@@ -815,9 +816,9 @@ class _MeTabState extends State<MeTab> {
     Widget shortcut(IconData ic, String t, Widget page) {
       final cols = switch (t) {
         'Wallet' => kVibe ? const [Color(0xFF8C5A12), Color(0xFF3A1E06)] : const [Color(0xFFC98A1E), Color(0xFF5A3406)],
-        'Badges' => kVibe ? const [Color(0xFF7A1E4E), Color(0xFF2E0A1E)] : const [Color(0xFF7B3CFF), Color(0xFF2A0F66)],
-        'Store' => kVibe ? const [Color(0xFF9C3B5A), Color(0xFF3A0F1E)] : const [Color(0xFF1FA3B8), Color(0xFF0A3A4A)],
-        _ => kVibe ? const [Color(0xFF6E1238), Color(0xFF240B18)] : const [Color(0xFF5B2A9E), Color(0xFF1E0F4A)],
+        'Badges' => kVibe ? const [Color(0xFF19527A), Color(0xFF081E2E)] : const [Color(0xFF7B3CFF), Color(0xFF2A0F66)],
+        'Store' => kVibe ? const [Color(0xFF369C80), Color(0xFF0D3A2D)] : const [Color(0xFF1FA3B8), Color(0xFF0A3A4A)],
+        _ => kVibe ? const [Color(0xFF0D6E52), Color(0xFF0A1924)] : const [Color(0xFF5B2A9E), Color(0xFF1E0F4A)],
       };
       final edge = kVibe ? const Color(0xFFF3D9A4) : const Color(0xFFFFD45E);
       return Expanded(
@@ -871,7 +872,7 @@ class _MeTabState extends State<MeTab> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: kVibe
-                ? [const Color(0xFF4A0F26).withValues(alpha: 0.90), const Color(0xFF240B18).withValues(alpha: 0.93), const Color(0xFF0D0609).withValues(alpha: 0.97)] // Mehfil: royal wine + black
+                ? [const Color(0xFF0C4A38).withValues(alpha: 0.90), const Color(0xFF0A1924).withValues(alpha: 0.93), const Color(0xFF060D0B).withValues(alpha: 0.97)] // Mehfil: royal wine + black
                 : [ // a light multi-colour wash that changes every app open (kLaunchWash)
                     Color.lerp(const Color(0xFF0D1B33), kLaunchWash[0], 0.14)!.withValues(alpha: 0.62),
                     Color.lerp(const Color(0xFF13284A), kLaunchWash[1], 0.12)!.withValues(alpha: 0.80),
@@ -892,7 +893,7 @@ class _MeTabState extends State<MeTab> {
                 Container(
                     decoration: BoxDecoration(
                         gradient: LinearGradient(
-                            colors: kVibe ? const [Color(0xFF6E1238), Color(0xFF240B18)] : const [Color(0xFF2A4C8F), Color(0xFF0D1B33)],
+                            colors: kVibe ? const [Color(0xFF0D6E52), Color(0xFF0A1924)] : const [Color(0xFF2A4C8F), Color(0xFF0D1B33)],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter))),
                 if (myCovers().isNotEmpty) CoverSlider(myCovers()),
@@ -959,7 +960,7 @@ class _MeTabState extends State<MeTab> {
                   child: Me.isOwner
                       ? ShinyName(Me.name, font: Me.nameFont, tier: 0, size: 22)
                       : ShaderMask(
-                          shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFF7D9A8), Color(0xFFE9A6B6), Color(0xFFFFE9C4)] : const [Color(0xFF7FE3FF), Color(0xFFB79CFF), Color(0xFFFFE08A)]).createShader(r),
+                          shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFF7D9A8), Color(0xFFA3E9D6), Color(0xFFFFE9C4)] : const [Color(0xFF7FE3FF), Color(0xFFB79CFF), Color(0xFFFFE08A)]).createShader(r),
                           child: Text(Me.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: Me.nameFont.isEmpty ? 'serif' : Me.nameFont)),
                         ),
@@ -1172,7 +1173,7 @@ class _MeTabState extends State<MeTab> {
     final lv = svip ? Me.svipNow : Me.vipNow;
     final name = svip ? 'SVIP' : 'VIP';
     final cols = svip
-        ? (kVibe ? const [Color(0xFF4A0F26), Color(0xFF7A2140), Color(0xFF240A14)] : const [Color(0xFF182F55), Color(0xFF23407A), Color(0xFF111F3D)])
+        ? (kVibe ? const [Color(0xFF0C4A38), Color(0xFF1D7A60), Color(0xFF09241C)] : const [Color(0xFF182F55), Color(0xFF23407A), Color(0xFF111F3D)])
         : (kVibe ? const [Color(0xFF2E1A0C), Color(0xFF5A3A18), Color(0xFF1C1006)] : const [Color(0xFF2A1450), Color(0xFF4A2490), Color(0xFF1A0C33)]);
     final edge = kVibe ? const Color(0xFFE9C58E) : const Color(0xFFE0B354);
     final badge = lv > 0
@@ -1187,7 +1188,7 @@ class _MeTabState extends State<MeTab> {
               Icon(Icons.lock_rounded, color: edge, size: small ? 22 : 30),
             ]));
     final title = ShaderMask(
-      shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFFFF1D6), Color(0xFFE9A6B6)] : const [Color(0xFFFFF1B8), Color(0xFFFFC93C), Color(0xFFC07A00)]).createShader(r),
+      shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFFFF1D6), Color(0xFFA3E9D6)] : const [Color(0xFFFFF1B8), Color(0xFFFFC93C), Color(0xFFC07A00)]).createShader(r),
       child: Text(lv > 0 ? '$name$lv' : name,
           style: TextStyle(fontSize: small ? 24 : 34, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'serif')),
     );
@@ -1301,7 +1302,7 @@ class TabsBar extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
-              gradient: sel == i ? const LinearGradient(colors: [(kVibe ? const Color(0xFFE9A6B6) : const Color(0xFF6FA8FF)), kTeal]) : null,
+              gradient: sel == i ? const LinearGradient(colors: [(kVibe ? const Color(0xFFA3E9D6) : const Color(0xFF6FA8FF)), kTeal]) : null,
               color: sel == i ? null : kCard2,
             ),
             child: Text(tabs[i],
@@ -1436,11 +1437,11 @@ class _WalletPageState extends State<WalletPage> {
     final bg = !gold
         ? cols
         : kVibe
-            ? const [Color(0xFF2A0716), Color(0xFF6E1238), Color(0xFFB0476E)]
+            ? const [Color(0xFF052A1F), Color(0xFF0D6E52), Color(0xFF42B091)]
             : const [Color(0xFF0E0A04), Color(0xFF3A2408), Color(0xFFC98A1E)];
     final edge = kVibe ? const Color(0xFFF3D9A4) : const Color(0xFFFFD45E);
     final shine = kVibe
-        ? const [Color(0xFFFFF3DC), Color(0xFFF3D9A4), Color(0xFFE6A0B8)]
+        ? const [Color(0xFFFFF3DC), Color(0xFFF3D9A4), Color(0xFF9CE6D1)]
         : const [Color(0xFFFFF6C8), Color(0xFFFFD45E), Color(0xFFC98A1E)];
     return Container(
       height: 150,
@@ -1487,7 +1488,7 @@ class _WalletPageState extends State<WalletPage> {
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   gradient: LinearGradient(colors: kVibe
-                      ? const [Color(0xFF3A0B20), Color(0xFF5E1531)]
+                      ? const [Color(0xFF093A2C), Color(0xFF115E48)]
                       : const [Color(0xFF2A1A06), Color(0xFF4A2E0C)]),
                   border: Border.all(color: kGold, width: 1.2),
                   boxShadow: [BoxShadow(color: kGold.withOpacity(0.25), blurRadius: 10)]),
@@ -1758,7 +1759,7 @@ class _StorePageState extends State<StorePage> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(kVibe ? 10 : 16),
                   gradient: LinearGradient(
-                      colors: kVibe ? const [Color(0xFF3A1226), Color(0xFF16070F)] : const [Color(0xFF2A2236), Color(0xFF16131D)],
+                      colors: kVibe ? const [Color(0xFF103A2D), Color(0xFF060F16)] : const [Color(0xFF2A2236), Color(0xFF16131D)],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter),
                   border: Border.all(color: Me.owned(it.key) ? kTeal : Colors.white10),
@@ -1766,7 +1767,7 @@ class _StorePageState extends State<StorePage> {
                 child: Stack(fit: StackFit.expand, children: [
                   Column(children: [
                   Expanded(
-                    child: kVibe && slot != 'wave' ? hueShift(_storePic(it, slot), 2.3) : _storePic(it, slot),
+                    child: slot == 'ride' || slot == 'car' ? vibeTurn(_storePic(it, slot)) : _storePic(it, slot), // frames turn by themselves (FlowFrame)
                   ),
                   if (false)
                   Expanded(
@@ -2485,8 +2486,8 @@ class _SettingsPageState extends State<SettingsPage> {
   // ShutUp-style cards: dark, rounded, purple edge, small text, section headers
   // Mehfil: its own settings look (wine cards, champagne edge), Second keeps the purple one
   static const _edge = kVibe ? Color(0xFFE9C58E) : Color(0xFF9B3CFF);
-  static const _fill = kVibe ? Color(0xFF240C18) : Color(0xFF12081F);
-  static const _sub = kVibe ? Color(0xFFD9B8A4) : Color(0xFFB79CE0);
+  static const _fill = kVibe ? Color(0xFF0B241C) : Color(0xFF12081F);
+  static const _sub = kVibe ? Color(0xFFA1D9CE) : Color(0xFFB79CE0);
 
   Widget card(String t, String sub, VoidCallback f, {Widget? right, Color? color}) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -2525,7 +2526,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget head(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-        child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: kVibe ? Color(0xFFE9A6B6) : Color(0xFFE040FB), letterSpacing: 0.5)),
+        child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: kVibe ? Color(0xFFA3E9D6) : Color(0xFFE040FB), letterSpacing: 0.5)),
       );
 
   Widget sw(String key, String title, String sub) {

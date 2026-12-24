@@ -267,18 +267,21 @@ Future<List<ui.Image>> loadZipFrames(String asset) => _zips.putIfAbsent(asset, (
     });
 
 /// turns the colours of a picture / animation around the colour wheel (radians) - Mehfil's own colours
-Widget hueShift(Widget child, double a) {
+Widget hueShift(Widget child, double a) => ColorFiltered(colorFilter: hueFilter(a), child: child);
+
+/// Mehfil's turn for frames, entries and badges (150 degrees: measured, nothing comes out pink)
+const kVibeTurn = 2.618;
+Widget vibeTurn(Widget w) => kVibe ? hueShift(w, kVibeTurn) : w;
+
+ColorFilter hueFilter(double a) {
   final c = math.cos(a), sn = math.sin(a);
   const lr = 0.213, lg = 0.715, lb = 0.072;
-  return ColorFiltered(
-    colorFilter: ColorFilter.matrix(<double>[
+  return ColorFilter.matrix(<double>[
       lr + c * (1 - lr) + sn * (-lr), lg + c * (-lg) + sn * (-lg), lb + c * (-lb) + sn * (1 - lb), 0, 0,
       lr + c * (-lr) + sn * 0.143, lg + c * (1 - lg) + sn * 0.140, lb + c * (-lb) + sn * (-0.283), 0, 0,
       lr + c * (-lr) + sn * (-(1 - lr)), lg + c * (-lg) + sn * lg, lb + c * (1 - lb) + sn * lb, 0, 0,
       0, 0, 0, 1, 0,
-    ]),
-    child: child,
-  );
+    ]);
 }
 
 class ZipAnim extends StatefulWidget {
@@ -326,7 +329,7 @@ class _ZipAnimState extends State<ZipAnim> with SingleTickerProviderStateMixin {
         height: widget.height ?? widget.size,
         child: RawImage(image: img, fit: widget.height == null ? BoxFit.contain : BoxFit.fill));
     // Mehfil never shows Second's frames as they are: every moving frame gets Mehfil's own colours
-    if (kVibe && widget.asset.contains('frame_pulse_')) return hueShift(box, 2.3);
+    if (kVibe && widget.asset.contains('frame_pulse_')) return hueShift(box, kVibeTurn);
     return box;
   }
 }

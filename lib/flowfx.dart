@@ -1,5 +1,6 @@
 import 'flavor.dart';
 import 'mega.dart';
+import 'svga.dart' show vibeTurn;
 // Real moving looks for frames and mic waves (no more still pictures that only shake).
 import 'dart:math';
 
@@ -245,8 +246,13 @@ class _FlowFrameState extends State<FlowFrame> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  // these three would turn pink
+  static const _asIs = ['frame_blackdragon', 'frame_g_emerald', 'frame_pulse_ice'];
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _asIs.any(widget.pic.contains) ? _frame(context) : vibeTurn(_frame(context));
+
+  Widget _frame(BuildContext context) {
     final s = widget.size;
     if (isMegaFrame(widget.pic)) return MegaFrame(widget.pic, size: s); // the 60 new frames, drawn in code
     final img = Image.asset(widget.pic, width: s, height: s, fit: BoxFit.contain,
