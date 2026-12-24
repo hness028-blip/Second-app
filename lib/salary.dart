@@ -41,9 +41,7 @@ int get _daysTarget {
 /// owner 23 Dec: only a BD is paid every MONTH (with the props pack, lib/bdreward.dart); agents and hosts every WEEK
 const _monthRoles = ['Super BD', 'BD'];
 bool get paidMonthly => Me.roles.any(_monthRoles.contains) || _monthRoles.contains(Me.role);
-String get salaryWhen => paidMonthly ? 'BD salary is paid monthly, together with the BD reward (Rewards > BD).' : 'Agent and host salary is paid weekly (Monday to Sunday).';
-/// Mehfil (owner 23 Dec): the week counts by its HOURS (14 h a week; config micWeekHours can change it), not by days
-int get _weekTarget => kVibe ? ((AppCfg.c['micWeekHours'] as num?)?.toInt() ?? 14) * 3600 : _dayTarget * _daysTarget;
+String get salaryWhen => paidMonthly ? 'BD salary is paid monthly, together with the BD reward (Rewards > BD).' : kVibe ? 'Agent and host salary is paid DAILY: a day counts when its mic time is complete.' : 'Agent and host salary is paid weekly (Monday to Sunday).';
 int get _monthDays {
   final v = (AppCfg.c['micDays'] as num?)?.toInt() ?? 20;
   return v > 7 ? v : v * 4;
@@ -101,7 +99,29 @@ class MicTimePage extends StatelessWidget {
           return ListView(children: [
             bar('Today on mic', today, _dayTarget, '${hm(today)} of ${hm(_dayTarget)} target${today >= _dayTarget ? '  -  done!' : ''}'),
             if (showWeek && !kVibe) bar('Valid days this week', validDays, _daysTarget, '$validDays of $_daysTarget days (a day counts at ${hm(_dayTarget)})'),
-            if (showWeek) bar('This week', week, _weekTarget, '${hm(week)} of ${hm(_weekTarget)} target${week >= _weekTarget ? '  -  done!' : ''}'),
+            if (showWeek && !kVibe) bar('This week', week, _dayTarget * _daysTarget, '${hm(week)} of ${hm(_dayTarget * _daysTarget)} target'),
+            // Mehfil: salary by the DAY (owner 23 Dec) - the days before today, each complete or not
+            if (showWeek && kVibe)
+              Card(
+                color: kCard,
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Column(children: [
+                  const ListTile(dense: true, title: Text('Daily salary - last 7 days', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                  for (var i = 1; i <= 7; i++)
+                    Builder(builder: (_) {
+                      final day = DateTime(now.year, now.month, now.day - i);
+                      final v = sec(dayKey(day));
+                      final ok = v >= _dayTarget;
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(ok ? Icons.check_circle_rounded : Icons.cancel_outlined, color: ok ? const Color(0xFF3DDC97) : kSub),
+                        title: Text('${day.day}/${day.month}/${day.year}'),
+                        subtitle: Text(ok ? 'Complete - salary day' : 'Not complete', style: const TextStyle(color: kSub)),
+                        trailing: Text(hm(v), style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                      );
+                    }),
+                ]),
+              ),
             if (showMonth) bar('Valid days this month', monthDays, _monthDays, '$monthDays of $_monthDays days (a day counts at ${hm(_dayTarget)})'),
             if (showMonth) bar('This month', month, _dayTarget * _monthDays, '${hm(month)} of ${hm(_dayTarget * _monthDays)} target'),
             Padding(
