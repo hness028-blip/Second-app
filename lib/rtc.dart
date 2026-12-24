@@ -536,12 +536,27 @@ class Rtc {
     final e = _e;
     if (e == null || _talkMode == talk) return;
     _talkMode = talk;
-    if (mixing) return; // music playing: stay in music mode
+    if (mixing || _song) return; // music playing: stay in music mode
     try {
       // talking = chat-room (call) mode; muted / only listening = media mode, so the phone is NOT in a call
       // and other apps (Muse, WhatsApp calls) can use the mic (owner 21 Dec). Never switched on minimize /
       // return - only when the person mutes or unmutes.
       await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom); // switching scenario mid-room is risky on some phones (owner 21 Dec: app closing) - one scenario only
+    } catch (_) {}
+  }
+
+  /// Somebody in the room plays a song (owner 23 Dec: it came out like a phone call, no bass). Only the phone that played
+  /// it was in music mode - everybody who LISTENED stayed in call mode. Now every phone in the room goes to music mode
+  /// while the song runs, and back to talk mode after it.
+  static bool _song = false;
+  static Future<void> roomSong(bool on) async {
+    final e = _e;
+    if (e == null || channel == null || video || _song == on) return;
+    _song = on;
+    if (mixing) return; // the one who plays it is switched by musicOn
+    _ourSwitch();
+    try {
+      await e.setAudioScenario(on ? AudioScenarioType.audioScenarioGameStreaming : AudioScenarioType.audioScenarioChatroom);
     } catch (_) {}
   }
 
@@ -695,14 +710,21 @@ class Rtc {
       // owner 20 Dec: while music plays -> MUSIC mode everywhere (full sound, bass, stereo);
       // only talking, no music -> normal call mode (clear voice, echo cancel)
       if (on) {
+        try {
+          await e.setAdvancedAudioOptions(options: const AdvancedAudioOptions(audioProcessingChannels: 2)); // real stereo
+        } catch (_) {}
         await e.setAudioProfile(profile: AudioProfileType.audioProfileMusicHighQualityStereo);
         await e.setAudioScenario(AudioScenarioType.audioScenarioGameStreaming);
         await e.enableLocalAudio(true);
         await e.muteLocalAudioStream(false);
         await e.muteRecordingSignal(micMuted);
       } else {
+        try {
+          await e.setAdvancedAudioOptions(options: const AdvancedAudioOptions(audioProcessingChannels: 1));
+        } catch (_) {}
         await e.setAudioProfile(profile: AudioProfileType.audioProfileDefault);
-        await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom);
+        // another person's song may still run: stay in music mode then
+        await e.setAudioScenario(_song ? AudioScenarioType.audioScenarioGameStreaming : AudioScenarioType.audioScenarioChatroom);
         await e.muteRecordingSignal(false);
         if (micMuted) {
           await e.muteLocalAudioStream(true);
@@ -864,6 +886,7 @@ class Rtc {
     if (identical(_e, e)) {
       _e = null;
       _talkMode = null;
+      _song = false;
       channel = null;
       video = false;
       liveHidden = false;

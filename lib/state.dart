@@ -2,6 +2,7 @@ import 'flavor.dart';
 // Everything the app remembers about me (saved on the phone).
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int kDay = 86400;
@@ -241,6 +242,9 @@ class Me {
   static String authUid = '';
   static int savedAt = 0; // when this phone last changed my things (to pick the newest copy between phones)
 
+  /// goes up with every save: the room puts my new wave / frame / name on my mic at once
+  static final saved = ValueNotifier<int>(0);
+
   static Future<void> save() async {
     final p = await SharedPreferences.getInstance();
     if (authUid.isNotEmpty) await p.setString('authUid', authUid);
@@ -296,6 +300,7 @@ class Me {
           'opts': opts,
         };
     await p.setString('state', jsonEncode(st));
+    saved.value++;
     try {
       onSaved?.call({...st, 'name': name, 'uid': uid});
     } catch (_) {}

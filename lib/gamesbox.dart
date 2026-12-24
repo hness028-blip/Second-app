@@ -127,6 +127,84 @@ void openGamesBox(BuildContext context, GameDocRef room, {required bool roomOwne
   );
 }
 
+/// Room bottom bar > game remote (owner 23 Dec): EVERY game of the app in one place - games with friends on top,
+/// the games played with coins under them. They are not in the 4-dot menu any more.
+void openAllGames(BuildContext context, GameDocRef room, {required bool roomOwner}) {
+  Widget pic(String n) => Image.asset('assets/game_$n.webp', width: 70, height: 70, fit: BoxFit.contain, gaplessPlayback: true);
+  Widget card(IconData i, List<Color> c) => Container(
+        width: 62,
+        height: 62,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(17),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c[0], Colors.white, 0.3)!, c[0], c[1]]),
+          border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
+        ),
+        child: Icon(i, size: 36, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 2))]),
+      );
+  final friends = <(String, Widget, VoidCallback)>[
+    ('Ludo', pic('ludo'), () => openLudo(context, room, roomOwner: roomOwner)),
+    ('Carrom', pic('carrom'), () => openCarrom(context, room, roomOwner: roomOwner)),
+    ('Chess', pic('chess'), () => openChess(context, room, roomOwner: roomOwner)),
+    ('Domino', card(Icons.view_agenda_rounded, const [Color(0xFF4FA3FF), Color(0xFF1B4FB0)]), () => openDomino(context, room, roomOwner: roomOwner)),
+    ('Colour Cards', card(Icons.style_rounded, const [Color(0xFFFF8A3D), Color(0xFFB0300F)]), () => openCards(context, room, roomOwner: roomOwner)),
+    ('Snake', pic('snake'), () => openSnake(context)),
+  ];
+  final coins = <(String, Widget, VoidCallback)>[
+    for (final g in kWheelGames)
+      if (AppCfg.gameOn(wheelName(g))) (wheelName(g), WheelIcon(g, size: 70), () => openWheel(context, g)),
+  ];
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xF0151425),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (c) {
+      Widget head(String t) => Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: Align(alignment: Alignment.centerLeft, child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFFFFC65C)))),
+          );
+      Widget grid(List<(String, Widget, VoidCallback)> l) => GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.78,
+            children: [
+              for (final g in l)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    Navigator.pop(c);
+                    g.$3();
+                  },
+                  child: Column(children: [
+                    Expanded(child: FittedBox(child: g.$2)),
+                    const SizedBox(height: 4),
+                    Text(g.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+            ],
+          );
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.75),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              head('Play with friends'),
+              grid(friends),
+              if (coins.isNotEmpty) head('Coin games'),
+              if (coins.isNotEmpty) grid(coins),
+              const SizedBox(height: 14),
+            ]),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Room music tile (owner 20 Dec): sits where the Games tile was (games stay in the bottom bar + menu).
 /// A spinning gold record with a music note; tap = room music (phone songs, link, YouTube).
 class MusicTile extends StatefulWidget {

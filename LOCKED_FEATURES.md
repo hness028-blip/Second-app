@@ -73,7 +73,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Live video: the screen stays on; leaving the app for a moment keeps the live (camera, mic, sound off; back when the app opens; ends after 3 minutes away). Lives carry a mark every 45 s ('hb'); a live with no mark for 4 minutes is not shown anywhere (lib/pk.dart liveFresh).
 - Leaving a room always lets the mic go for the next room too (lib/rtc.dart leave).
 - Every good app build also builds the Play file and sends it to Google Play internal testing by itself (secret PLAY_SA_JSON; .github/workflows/build-play.yml, ci/play_upload.py). Never production.
-- Room bottom bar: chat, PM, emoji | gift box | game remote (all coin games), menu, mic; equal space, slightly smaller bar. Music button = only the round record.
+- Room bottom bar: chat, PM, emoji | gift box | game remote (EVERY game: with friends on top, coin games under them; none in the 4-dot menu), menu, mic; equal space, slightly smaller bar. Music button = only the round record.
 - Coin games: Minimize button (little round button brings the game back), one number per box (Greedy King keeps its own look), coins of everybody seen flying onto the board, small signs in the boxes.
 - Room header: room name, Room ID, gift total and family name flow in many deep colours (kDeepCols), never yellow.
 - Ten more moving room backgrounds: Shooting Stars, Planets, Thunder Storm, Sky Lanterns, Butterflies, Autumn Leaves, Fireworks, Moon Sea, Party Lights, Diamond Rain.
@@ -89,3 +89,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - The owner's (ID 143) name is his alone: nobody else can take the name he has now, he can take any (lib/ownername.dart). His own name shows everywhere, also in the room profile.
 - One name = one ID in the whole app (names/<key>, lib/ownername.dart): a name somebody has can not be taken again; changing or deleting frees it.
 - The app's name for people is AFFI Voice Chat (kAppName, notification); under the icon on the phone just AFFI. Inside (package, servers, repo) it stays Second.
+- Changing the mic: new seat taken and old one emptied in one step, only the newest tap counts (_seatGo); my only seat is never deleted by my own phone. A new wave / frame / name shows on the mic at once.
+- A song in the room: EVERY phone in the room goes to music mode (Rtc.roomSong), back to talk mode after it.

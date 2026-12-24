@@ -31,7 +31,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
-import 'wheelgames.dart' show openCoinGames, openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
+import 'wheelgames.dart' show openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -40,7 +40,7 @@ import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
-import 'gamesbox.dart' show GamesTile, openGamesBox, MusicTile, DragFloat;
+import 'gamesbox.dart' show openAllGames, GamesTile, openGamesBox, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
@@ -829,6 +829,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (mounted) setState(() {});
     }
     RoomMusic.tick.addListener(musicMark);
+    if (_miniTags != null) Me.saved.removeListener(_miniTags!);
+    _miniTags = null;
+    Me.saved.addListener(_tagsChanged);
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) _tagsChanged(); // changed in the Store while the room was minimized
+    });
     // I accept a CP card while in this room: everyone sees the CP celebration
     CpReq.onAccepted = (req) {
       if (!mounted) return;
@@ -930,17 +936,25 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             if (i != _mySeatIdx) _mySeatIdx = i;
           }
         }
-        // my own old seat still there after I moved: clear it
-        if (_mySeatIdx != null) {
+        // my own old seat still there after I moved: clear it - but only when I really sit on the remembered one.
+        // Otherwise the mic that shows me IS my mic (a boss with another clock moved me): never delete my only seat.
+        final at = _mySeatIdx;
+        if (at != null) {
+          final sure = at < kSeats && seats[at]?['uid'] == myUid;
           for (var i = 0; i < kSeats; i++) {
-            if (i != _mySeatIdx && seats[i]?['uid'] == myUid) {
+            if (i == at || seats[i]?['uid'] != myUid) continue;
+            if (sure) {
               _freeSeatDoc(i);
               seats[i] = null;
+            } else if (!_moving) {
+              _mySeatIdx = i;
+              break;
             }
           }
         }
       });
       _checkTakenOff();
+      Rtc.roomSong(_songOn);
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
     _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots(), _onMsgs);
@@ -1033,6 +1047,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
       if (hbN % 8 == 0) _inRoomMark(); // members list: every 2 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
+      Rtc.roomSong(_songOn); // also when the voice connected later than the list
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
@@ -1082,6 +1097,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       (s == null ? seatRef : seatsCol.doc('$s'))?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
     });
+    // a new wave / frame from the Store shows on my mic while I am still in there
+    if (_miniTags != null) Me.saved.removeListener(_miniTags!);
+    Timer? tt;
+    _miniTags = () {
+      tt?.cancel();
+      tt = Timer(const Duration(seconds: 1), () {
+        final s = _mySeatIdx ?? seat;
+        if (s == null || Me.hidden || MiniRoom.roomId != id) return;
+        seatsCol.doc('$s').update({...myTags(), 'name': Me.name}).catchError((_) {});
+      });
+    };
+    if (seat != null) Me.saved.addListener(_miniTags!);
     // kicked / blocked / room closed while the room is only a bubble: out at once, voice off
     final since = _cameIn, me = myUid;
     _miniWatch?.cancel();
@@ -1104,6 +1131,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _miniWatch = null;
       _miniHb?.cancel();
       _miniHb = null;
+      if (_miniTags != null) Me.saved.removeListener(_miniTags!);
+      _miniTags = null;
       _inRooms.remove(id);
       _keptChat.remove(id);
       seatRef?.delete().catchError((_) {});
@@ -1114,6 +1143,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         () => LiveRoomPage(roomId: id));
     Navigator.pop(context);
   }
+
+  /// somebody in this room plays a song right now
+  bool get _songOn => (RoomMusic.playing && !RoomMusic.paused) || seats.any((v) => v != null && v['uid'] != null && v['music'] == true);
 
   bool _seatSeen = false; // the server showed me on a mic
   /// a boss took me off the mic: my voice stops right away on this phone too
@@ -1126,7 +1158,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (!_seatSeen || _mySeatIdx == null) return;
     // moving to another mic is empty for a moment: look again before switching off
     Future.delayed(const Duration(milliseconds: 1500), () async {
-      if (!mounted || _left || on() || _mySeatIdx == null || !_seatSeen) return;
+      if (!mounted || _left || _moving || on() || _mySeatIdx == null || !_seatSeen) return;
       _seatSeen = false;
       setState(() {
         _mySeatIdx = null;
@@ -1379,6 +1411,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final atmo = <MenuItem>[
       MenuItem('Lucky Box', Icons.card_giftcard_rounded, g1,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LuckyBoxPage())), pic: 'lucky'),
+      // every game is behind the game button of the bottom bar (owner 23 Dec); Mehfil keeps them here
+      if (kVibe) ...[
       if (AppCfg.gameOn('Bounty Football')) MenuItem('Bounty Football', Icons.sports_soccer_rounded, g5, () => openWheel(context, kFootball)),
       if (AppCfg.gameOn('Luxury Car')) MenuItem('Luxury Car', Icons.directions_car_filled_rounded, g3, () => openWheel(context, kLuxuryCar)),
       if (AppCfg.gameOn('Speed Racing')) MenuItem('Speed Racing', Icons.sports_score_rounded, g1, () => openWheel(context, kSpeedRacing)),
@@ -1394,6 +1428,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       MenuItem('Colour Cards', Icons.style_rounded, g1, () => openCards(context, room, roomOwner: iOwn)),
       MenuItem('Chess', Icons.grid_on_rounded, g3, () => openChess(context, room, roomOwner: iOwn), pic: 'game_chess'),
       MenuItem('Snake', Icons.gesture_rounded, g5, () => openSnake(context), pic: 'game_snake'),
+      ],
       MenuItem('PK', Icons.flash_on_rounded, g2, () => toast(context, 'Room PK: invite another room - coming next'), pic: 'pk'),
       MenuItem('Video', Icons.smart_display_rounded, g3, _shareVideo, pic: 'video'),
       MenuItem('Treasure Rocket', Icons.rocket_launch_rounded, g2, () => showRocket(context, room), pic: 'rocket'),
@@ -2550,6 +2585,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       muted = true;
       Rtc.micMuted = true; // the voice engine also starts with the phone's mic released
     }
+    // Only the newest tap counts (owner 23 Dec: changing the mic threw the ID off). Before, the clean-up of an
+    // EARLIER change could arrive late on a slow net and delete the mic the person sat on by then.
+    final go = ++_seatGo;
+    _moving = true;
     try {
       // voice not joined yet (or it dropped)? join as a speaker - but NEVER wait for it before taking the
       // seat (a stuck voice join used to make every seat tap do nothing)
@@ -2559,8 +2598,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (mounted) setState(() => voiceNote = err ?? '');
         }).catchError((_) {});
       }
-      // remember the NEW seat first: the seat list can refresh while it is being written, and with the old
-      // number still remembered the new seat was taken for a copy and cleared (ID vanished on a mic move)
       _mySeatIdx = i;
       // a seat whose mic is permanently off: whoever sits there stays muted until a boss opens it
       final off = cur != null && cur['micOff'] == true;
@@ -2569,31 +2606,79 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         muted = true;
       }
       final seat = {...myPublic(), 'aid': Rtc.myUid, 'muted': muted || _lockMuted, if (_lockMuted) 'lockMute': true, 'locked': false, 'hb': FieldValue.serverTimestamp(), if (Me.hidden) 'ghost': true,
+        if (RoomMusic.playing && !RoomMusic.paused) 'music': true,
         if (off) 'micOff': true, if (off) 'micOffBy': cur['micOffBy'] ?? 1, if (off) 'lockBy': cur['micOffBy'] ?? 1};
-      try {
-        await seatsCol.doc('$i').set(seat);
-      } catch (_) {
-        await seatsCol.doc('$i').set(Map.of(seat)..remove('pic')..remove('hb')); // older server rules
-      }
-      _mySeatIdx = i;
-      if (Me.hidden && mounted) toast(context, 'You are on mic NO.${i + 1} - Hidden mode is ON, others see this mic empty');
-      if (old != null && old != i) await _freeSeatDoc(old);
-      // any other seat still holding my ID (old session, other phone, quick taps)
-      try {
-        final q = await seatsCol.where('uid', isEqualTo: myUid).get();
-        for (final d in q.docs) {
-          if (d.id != '$i') await _freeSeatDoc(int.tryParse(d.id) ?? -1);
+      // the new mic is taken and the old one emptied in ONE step: nobody ever sees the ID on none or on two mics
+      WriteBatch step(Map<String, dynamic> me) {
+        final w = Cloud.db.batch();
+        w.set(seatsCol.doc('$i'), me);
+        for (var k = 0; k < kSeats; k++) {
+          final v = seats[k];
+          if (k == i || v == null || v['uid'] != myUid) continue;
+          if (v['micOff'] == true) {
+            w.set(seatsCol.doc('$k'), {'micOff': true, 'micOffBy': v['micOffBy'] ?? 1}); // its "permanently off" stays
+          } else {
+            w.delete(seatsCol.doc('$k'));
+          }
         }
-      } catch (_) {}
+        return w;
+      }
+
+      Future<void> send(Map<String, dynamic> me) => step(me).commit().timeout(const Duration(seconds: 8), onTimeout: () {}); // slow net: it is on its way
+      try {
+        await send(seat);
+      } catch (_) {
+        if (go != _seatGo) return;
+        await send(Map.of(seat)..remove('pic')..remove('hb')); // older server rules
+      }
+      if (go != _seatGo) return; // moved again meanwhile: that newer move does the rest
+      _moving = false;
+      if (Me.hidden && mounted) toast(context, 'You are on mic NO.${i + 1} - Hidden mode is ON, others see this mic empty');
       if (_lockMuted) muted = true;
       if (voiceJoin != null) await voiceJoin;
-      await Rtc.setSpeaker(true, muted: muted).timeout(const Duration(seconds: 5), onTimeout: () {});
-      await Rtc.mute(muted).timeout(const Duration(seconds: 5), onTimeout: () {});
+      if (go != _seatGo) return;
+      // from one mic to another the voice simply goes on; only a new sit-down (or a mic that is off) switches it
+      if (old == null || off || voiceJoin != null || Rtc.micMuted != muted) {
+        await Rtc.setSpeaker(true, muted: muted).timeout(const Duration(seconds: 5), onTimeout: () {});
+        await Rtc.mute(muted).timeout(const Duration(seconds: 5), onTimeout: () {});
+      }
+      // a seat still holding my ID from an old session or another phone - never the one I sit on now
+      try {
+        final q = await seatsCol.where('uid', isEqualTo: myUid).get().timeout(const Duration(seconds: 10));
+        for (final d in q.docs) {
+          final k = int.tryParse(d.id) ?? -1;
+          if (go == _seatGo && _mySeatIdx != null && k != _mySeatIdx) await _freeSeatDoc(k);
+        }
+      } catch (_) {}
     } catch (e) {
-      _mySeatIdx = old; // the move failed: stay on the old seat
+      if (go == _seatGo) _mySeatIdx = old; // the move failed: stay on the old seat
       if (mounted) toast(context, 'Seat not taken: $e');
+    } finally {
+      if (go == _seatGo) _moving = false;
     }
   }
+
+  int _seatGo = 0;
+  bool _moving = false; // my own mic change is on its way
+
+  /// a new wave, frame, name, badge ... shows on my mic at once (before: only after a minute or a mic change)
+  Timer? _tagT;
+  void _tagsChanged() {
+    _tagT?.cancel();
+    _tagT = Timer(const Duration(milliseconds: 500), () {
+      final m = mySeat;
+      if (!mounted || m == null || Me.hidden) return;
+      final now = seats[m] ?? const <String, dynamic>{};
+      final diff = <String, dynamic>{};
+      myPublic().forEach((k, v) {
+        if (k == 'uid' || k == 'sent' || k == 'recv') return; // totals go with the heartbeat
+        if ('$v' != '${now[k]}') diff[k] = v;
+      });
+      if (diff.isNotEmpty) seatsCol.doc('$m').update(diff).catchError((_) {});
+    });
+  }
+
+  static VoidCallback? _miniTags; // the same while the room is only the small bubble
 
   /// room owner (and the app owner in ANY room): make / remove admin and supervisor from any card
   /// (chat lines, entries, members) - not only from a mic. A supervisor can make / remove admins too
@@ -2846,6 +2931,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   Future<void> _leaveSeat() async {
     final s = mySeat;
+    _seatGo++;
+    _moving = false;
     _mySeatIdx = null;
     if (s == null) return;
     await _freeSeatDoc(s);
@@ -3629,6 +3716,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.cameBack.removeListener(_back);
     Rtc.joinedLater.removeListener(_voiceOn);
     _hb?.cancel();
+    Me.saved.removeListener(_tagsChanged);
+    _tagT?.cancel();
     _roomStack.removeWhere((r) => r == widget.roomId); // page gone (minimized rooms beat from the bubble)
     for (final s in subs) {
       s.cancel();
@@ -4341,8 +4430,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         ),
                       ),
                       Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      // game remote (owner 23 Dec): every game played with coins
-                      _imgBtn('rbtn_games', () => openCoinGames(context)),
+                      // game remote (owner 23 Dec): every game of the app, friends' games first, then the ones with coins
+                      _imgBtn('rbtn_games', () => openAllGames(context, room, roomOwner: iOwn)),
                       _imgBtn('rbtn_menu', _openMenu),
                       // mic: mute / unmute while on a seat; off the seat a tap takes a free seat
                       _imgBtn(on && !muted ? 'rbtn_mic' : 'rbtn_micoff', () {
