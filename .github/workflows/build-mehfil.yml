@@ -113,6 +113,9 @@ jobs:
           printf "// Microsoft Fluent 3D emojis (MIT), downloaded by the build.\nconst kF3d = <String>[%s];\n" "$ok" > lib/f3d_list.dart
           ls assets/f3d | wc -l; du -sh assets/f3d
 
+      - name: No pink in Mehfil
+        run: python3 ci/vibe/nopink.py
+
       - name: Get packages
         run: flutter pub get
 
