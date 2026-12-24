@@ -357,7 +357,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (u != null) {
         final isOwner = u['owner'] == true;
         card['sid'] = isOwner ? '143' : ((u['prettyId'] ?? '').toString().isNotEmpty ? u['prettyId'] : (u['shortId'] ?? card['sid'])).toString();
-        card['name'] = (u['name'] ?? card['name']);
+        final own = (u['oname'] ?? '').toString();
+        card['name'] = isOwner && own.isNotEmpty ? own : (u['name'] ?? card['name']);
       }
       card = await freshPublic(card);
     } catch (_) {}

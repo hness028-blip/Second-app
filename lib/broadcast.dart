@@ -80,7 +80,7 @@ class _BroadcastBannerState extends State<BroadcastBanner> {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  const Text('Announcement from SHUT UP (Owner)', style: TextStyle(fontSize: 11, color: Color(0xFFFFE08A), fontWeight: FontWeight.w900)),
+                  const Text('Announcement from the Owner', style: TextStyle(fontSize: 11, color: Color(0xFFFFE08A), fontWeight: FontWeight.w900)),
                   Text(_text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
                 ]),
               ),

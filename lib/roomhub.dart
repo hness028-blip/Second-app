@@ -174,7 +174,7 @@ class _RoomProfileState extends State<_RoomProfile> {
     final info = widget.info;
     final oid = (info['ownerId'] ?? '').toString();
     var card = <String, dynamic>{'name': info['ownerName'] ?? info['name'] ?? '', 'pic': info['ownerPic'] ?? info['pic'] ?? '', 'sid': info['ownerSid'] ?? ''};
-    // my own room: show me exactly as I am now (owner = SHUT UP, 143, my DP and badges)
+    // my own room: show me exactly as I am now (my newest name, ID, DP and badges)
     if (oid.isNotEmpty && oid == Cloud.user?.uid) return myPublic();
     try {
       if (oid.isNotEmpty) {
@@ -182,12 +182,23 @@ class _RoomProfileState extends State<_RoomProfile> {
         if (u != null) {
           final isOwner = u['owner'] == true;
           final sid = isOwner ? '143' : ((u['prettyId'] ?? '').toString().isNotEmpty ? u['prettyId'] : (u['shortId'] ?? '')).toString();
-          card = {...card, 'name': (u['name'] ?? card['name']), 'sid': sid, 'uid': oid};
+          // the app owner: the name he has chosen himself (owner 23 Dec: SHUT UP stayed here after he changed it)
+          final own = (u['oname'] ?? '').toString();
+          card = {...card, 'name': isOwner && own.isNotEmpty ? own : (u['name'] ?? card['name']), 'sid': sid, 'uid': oid};
         }
       }
     } catch (_) {}
     if ((card['sid'] ?? '').toString().isNotEmpty) card = await freshPublic(card);
-    if ((card['sid'] ?? '').toString() == '143') card['name'] = 'SHUT UP';
+    if ((card['sid'] ?? '').toString() == '143') {
+      if (Me.isOwner) {
+        card['name'] = Me.name;
+      } else {
+        // his public card has the newest name
+        final now = (await freshPublic({'sid': '143'}))['name'];
+        if ((now ?? '').toString().isNotEmpty) card['name'] = now;
+      }
+      if ((card['name'] ?? '').toString().isEmpty) card['name'] = 'SHUT UP';
+    }
     return card;
   }
 
@@ -195,6 +206,11 @@ class _RoomProfileState extends State<_RoomProfile> {
   void initState() {
     super.initState();
     fee = (widget.info['fee'] is num) ? (widget.info['fee'] as num).toInt() : 0;
+    // I changed my name since I joined: the member list gets the new one for everybody
+    final u = Cloud.user?.uid ?? '', me = ((widget.info['memInfo'] as Map?) ?? const {})[u];
+    if (u.isNotEmpty && me is Map && Me.name.isNotEmpty && me['name'] != Me.name) {
+      widget.room.update({'memInfo.$u.name': Me.name}).catchError((_) {});
+    }
     followedRooms().then((s) {
       if (mounted) setState(() => followed = s.contains(widget.room.id));
     });
@@ -512,8 +528,11 @@ class _RoomProfileState extends State<_RoomProfile> {
         final m = {...((infoMap[u] as Map?) ?? {'name': u}), 'uid': u};
         // here now: the newest picture is already with us
         for (final x in mem) {
-          if ((x['uid'] ?? '').toString() == u && (x['pic'] ?? '').toString().isNotEmpty) m['pic'] = x['pic'];
+          if ((x['uid'] ?? '').toString() != u) continue;
+          if ((x['pic'] ?? '').toString().isNotEmpty) m['pic'] = x['pic'];
+          if ((x['name'] ?? '').toString().isNotEmpty) m['name'] = x['name']; // the newest name too
         }
+        if (u == Cloud.user?.uid) m['name'] = Me.name;
         rows.add(row(m, online.contains(u), true));
       }
     }
