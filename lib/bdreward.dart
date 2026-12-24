@@ -4,13 +4,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
+import 'flavor.dart';
 import 'me.dart' show toast, fmt;
 import 'state.dart';
 import 'ui.dart';
 
 bool get isBd => Me.roles.contains('BD') || Me.roles.contains('Super BD') || Me.role == 'BD' || Me.role == 'Super BD';
 
-const kBdGold = 5000;
+const kBdGold = 5000 * kCoinX;
 const kBdDays = 30;
 const kBdItems = [
   ['xcar_ruby', 'Ruby Supercar entry'],
@@ -119,7 +120,7 @@ class _BdRewardBodyState extends State<BdRewardBody> {
           ListTile(
             dense: true,
             leading: const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD75A)),
-            title: Text('${fmt(kBdGold)} gold for gifts', style: const TextStyle(fontWeight: FontWeight.w800)),
+            title: Text('${fmt(kBdGold)} $kCoinName for gifts', style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
           const SizedBox(height: 10),
           FilledButton(

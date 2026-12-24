@@ -1,7 +1,7 @@
 name: Build Mehfil
 
-# Mehfil is paused (owner's decision 2026-12-19): it stays on its current build and only builds
-# when started by hand (Actions > Build Mehfil > Run workflow). Work goes into Second first.
+# Mehfil only builds when started by hand (owner). Same recipe as build.yml, with its own name, icon,
+# Firebase file and numbers. When build.yml changes, change this one too.
 on:
   workflow_dispatch:
 
@@ -33,19 +33,25 @@ jobs:
           rm -rf test
           # app name shown under the icon
           sed -i 's/android:label="mehfil"/android:label="Mehfil"/' android/app/src/main/AndroidManifest.xml
+          # ONE copy of the app only (owner 21 Dec: two Second windows were open at once - the room in one, Home in
+          # the other - so one ID sat in two places and joined twice). singleTask: every open goes to the same app.
+          sed -i 's/android:launchMode="singleTop"/android:launchMode="singleTask"/' android/app/src/main/AndroidManifest.xml
+          grep -n "launchMode" android/app/src/main/AndroidManifest.xml
           # internet + mic + camera for live streaming
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
-          # Mehfil's own Firebase app file when added, else a stand-in so the build still works
-          if [ -f firebase/google-services-mehfil.json ]; then cp firebase/google-services-mehfil.json android/app/google-services.json; else cp ci/vibe/google-services-temp.json android/app/google-services.json; fi
-          # Mehfil icon
+          cp firebase/google-services-mehfil.json android/app/google-services.json
+          # Mehfil's own icon
           cp -r ci/vibe/res/* android/app/src/main/res/
           # stay in the room with the app in the background (foreground service)
           kd=android/app/src/main/kotlin/com/shutup/mehfil
           mkdir -p $kd
           cp ci/MainActivity.kt ci/KeepAliveService.kt $kd/
           sed -i 's/^package com.shutup.second/package com.shutup.mehfil/' $kd/*.kt
-          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application#' android/app/src/main/AndroidManifest.xml
-          sed -i 's#</application>#    <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback"/>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#    <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          # Play asks a video for every foreground permission: the mic is always off in the background and there is no
+          # screen share (Agora brings that permission), so only media playback stays (23 Dec)
+          grep -q 'xmlns:tools' android/app/src/main/AndroidManifest.xml || sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' android/app/src/main/AndroidManifest.xml
           grep -n "KeepAlive\|FOREGROUND" android/app/src/main/AndroidManifest.xml
           # Firebase needs Android 7+ (minSdk 24)
           f=$(ls android/app/build.gradle* | head -1)
@@ -68,6 +74,45 @@ jobs:
           sh ci/fonts.sh
           ls -la fonts
 
+      - name: Animated emojis (Google Noto, CC BY 4.0)
+        run: |
+          mkdir -p assets/noto
+          ok=""
+          while read c; do
+            [ -z "$c" ] && continue
+            if curl -fsSL --max-time 20 -o "assets/noto/$c.webp" "https://fonts.gstatic.com/s/e/notoemoji/latest/$c/512.webp"; then
+              ok="$ok'$c', "
+            else
+              rm -f "assets/noto/$c.webp"
+            fi
+          done < ci/noto_codes.txt
+          printf "// Google Noto animated emojis (CC BY 4.0), downloaded by the build.\nconst kNoto = <String>[%s];\n" "$ok" > lib/noto_list.dart
+          cat lib/noto_list.dart; du -sh assets/noto
+
+      - name: 3D emojis (Microsoft Fluent Emoji, MIT)
+        run: |
+          mkdir -p assets/f3d
+          base="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets"
+          cat > /tmp/getone.sh <<'SH'
+          n="$1"; base="$2"
+          slug=$(echo "$n" | tr 'A-Z' 'a-z' | tr ' ' '_')
+          dir=$(echo "$n" | sed 's/ /%20/g')
+          out="assets/f3d/$slug.png"
+          curl -fsSL --max-time 20 -o "$out" "$base/$dir/3D/${slug}_3d.png" || curl -fsSL --max-time 20 -o "$out" "$base/$dir/Default/3D/${slug}_3d_default.png" || rm -f "$out"
+          SH
+          # 800+ pictures: fetched 12 at a time
+          grep -v '^$' ci/fluent3d.txt | tr -d '\r' | xargs -d '\n' -P 12 -I{} sh /tmp/getone.sh "{}" "$base"
+          # make them smaller (192 px) so the app stays light
+          if command -v mogrify >/dev/null; then mogrify -resize 192x192 assets/f3d/*.png || true; fi
+          ok=""
+          while IFS= read -r n; do
+            [ -z "$n" ] && continue
+            slug=$(echo "$n" | tr 'A-Z' 'a-z' | tr ' ' '_')
+            if [ -s "assets/f3d/$slug.png" ]; then ok="$ok'$slug', "; fi
+          done < ci/fluent3d.txt
+          printf "// Microsoft Fluent 3D emojis (MIT), downloaded by the build.\nconst kF3d = <String>[%s];\n" "$ok" > lib/f3d_list.dart
+          ls assets/f3d | wc -l; du -sh assets/f3d
+
       - name: Get packages
         run: flutter pub get
 
@@ -84,7 +129,7 @@ jobs:
 
       - name: Build APK
         run: |
-          # one APK per phone type = much smaller download (Second.apk = arm64, almost every phone)
+          # one APK per phone type = much smaller download (Mehfil.apk = arm64, almost every phone)
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-number=${{ env.BN }} --build-name=1.0.${{ env.BN }} --dart-define=BUILD=${{ env.BN }} --dart-define=APP=vibe
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Mehfil.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk Mehfil-old-phones.apk

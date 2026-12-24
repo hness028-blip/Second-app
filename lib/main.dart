@@ -152,7 +152,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     // (their gold / VIP / level are saved to their account first and come back after login)
     try {
       final sp = await SharedPreferences.getInstance();
-      if (sp.getBool('relogin_20dec') != true) {
+      if (!kVibe && sp.getBool('relogin_20dec') != true) { // Second only: Mehfil had no reset
         await sp.setBool('relogin_20dec', true);
         final owner = Owner.pass.isNotEmpty || Me.prettyId == '143';
         if (!owner && Cloud.user != null) await Cloud.logoutFully().timeout(const Duration(seconds: 15));

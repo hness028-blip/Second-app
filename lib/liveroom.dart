@@ -40,7 +40,7 @@ import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
-import 'gamesbox.dart' show openAllGames, GamesTile, openGamesBox, MusicTile, DragFloat;
+import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
@@ -1411,24 +1411,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final atmo = <MenuItem>[
       MenuItem('Lucky Box', Icons.card_giftcard_rounded, g1,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LuckyBoxPage())), pic: 'lucky'),
-      // every game is behind the game button of the bottom bar (owner 23 Dec); Mehfil keeps them here
-      if (kVibe) ...[
-      if (AppCfg.gameOn('Bounty Football')) MenuItem('Bounty Football', Icons.sports_soccer_rounded, g5, () => openWheel(context, kFootball)),
-      if (AppCfg.gameOn('Luxury Car')) MenuItem('Luxury Car', Icons.directions_car_filled_rounded, g3, () => openWheel(context, kLuxuryCar)),
-      if (AppCfg.gameOn('Speed Racing')) MenuItem('Speed Racing', Icons.sports_score_rounded, g1, () => openWheel(context, kSpeedRacing)),
-      if (AppCfg.gameOn('Greedy King')) MenuItem('Greedy King', Icons.lunch_dining_rounded, g6, () => openWheel(context, kGreedy)),
-      if (AppCfg.gameOn('Lucky 77')) MenuItem('Lucky 77', Icons.star_rounded, g4, () => openWheel(context, kLucky77)),
-      if (AppCfg.gameOn('Dragon Tiger')) MenuItem('Dragon Tiger', Icons.local_fire_department_rounded, g1, () => openWheel(context, kDragonTiger)),
-      if (AppCfg.gameOn('Super Lucky 777')) MenuItem('Super Lucky 777', Icons.auto_awesome_rounded, g3, () => openWheel(context, kSuper777)),
-      for (final g in kWheelGames.skip(7))
-        if (AppCfg.gameOn(wheelName(g))) MenuItem(wheelName(g), Icons.casino_rounded, g.icon, () => openWheel(context, g)),
-      MenuItem('Ludo', Icons.casino_rounded, g4, () => openLudo(context, room, roomOwner: iOwn), pic: 'game_ludo'),
-      MenuItem('Carrom', Icons.adjust_rounded, g6, () => openCarrom(context, room, roomOwner: iOwn), pic: 'game_carrom'),
-      MenuItem('Domino', Icons.view_agenda_rounded, g5, () => openDomino(context, room, roomOwner: iOwn)),
-      MenuItem('Colour Cards', Icons.style_rounded, g1, () => openCards(context, room, roomOwner: iOwn)),
-      MenuItem('Chess', Icons.grid_on_rounded, g3, () => openChess(context, room, roomOwner: iOwn), pic: 'game_chess'),
-      MenuItem('Snake', Icons.gesture_rounded, g5, () => openSnake(context), pic: 'game_snake'),
-      ],
+      // every game is behind the game button (Second: bottom bar, Mehfil: Games tile), none here (owner 23 Dec)
       MenuItem('PK', Icons.flash_on_rounded, g2, () => toast(context, 'Room PK: invite another room - coming next'), pic: 'pk'),
       MenuItem('Video', Icons.smart_display_rounded, g3, _shareVideo, pic: 'video'),
       MenuItem('Treasure Rocket', Icons.rocket_launch_rounded, g2, () => showRocket(context, room), pic: 'rocket'),
@@ -4514,10 +4497,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             Positioned(
               left: 8, // Mehfil: rocket + games on the left side
               bottom: 68, // low, just above the chat bar
-              child: GamesTile(onTap: () => openGamesBox(context, room, roomOwner: iOwn)),
-            )
-          else
-            DragFloat(
+              child: GamesTile(onTap: () => openAllGames(context, room, roomOwner: iOwn)),
+            ),
+          DragFloat(
               child: MusicTile(onTap: () => openRoomMusic(context, onMic: mySeat != null, onYouTube: _boss ? _shareVideo : null)),
             ),
           Positioned(

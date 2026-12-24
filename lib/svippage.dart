@@ -442,7 +442,7 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                     child: Text(
                         Me.svipFromPlayed(Me.sent) >= lv || Me.isOwner
                             ? 'SVIP$lv is open for you'
-                            : 'Play ${_short(Me.svipSteps[lv - 1])} gold in gifts in total to open SVIP$lv',
+                            : 'Play ${_short(Me.svipSteps[lv - 1])} $kCoinName in gifts in total to open SVIP$lv',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: kGold)),
                   ),
                 ]),

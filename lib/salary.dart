@@ -6,6 +6,7 @@ import 'fx.dart' show ShinyLevelBar;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'cloud.dart';
+import 'flavor.dart';
 import 'ownerplus.dart' show AppCfg;
 import 'state.dart';
 import 'ui.dart';
@@ -41,6 +42,8 @@ int get _daysTarget {
 const _monthRoles = ['Super BD', 'BD'];
 bool get paidMonthly => Me.roles.any(_monthRoles.contains) || _monthRoles.contains(Me.role);
 String get salaryWhen => paidMonthly ? 'BD salary is paid monthly, together with the BD reward (Rewards > BD).' : 'Agent and host salary is paid weekly (Monday to Sunday).';
+/// Mehfil (owner 23 Dec): the week counts by its HOURS (14 h a week; config micWeekHours can change it), not by days
+int get _weekTarget => kVibe ? ((AppCfg.c['micWeekHours'] as num?)?.toInt() ?? 14) * 3600 : _dayTarget * _daysTarget;
 int get _monthDays {
   final v = (AppCfg.c['micDays'] as num?)?.toInt() ?? 20;
   return v > 7 ? v : v * 4;
@@ -97,8 +100,8 @@ class MicTimePage extends StatelessWidget {
               );
           return ListView(children: [
             bar('Today on mic', today, _dayTarget, '${hm(today)} of ${hm(_dayTarget)} target${today >= _dayTarget ? '  -  done!' : ''}'),
-            if (showWeek) bar('Valid days this week', validDays, _daysTarget, '$validDays of $_daysTarget days (a day counts at ${hm(_dayTarget)})'),
-            if (showWeek) bar('This week', week, _dayTarget * _daysTarget, '${hm(week)} of ${hm(_dayTarget * _daysTarget)} target'),
+            if (showWeek && !kVibe) bar('Valid days this week', validDays, _daysTarget, '$validDays of $_daysTarget days (a day counts at ${hm(_dayTarget)})'),
+            if (showWeek) bar('This week', week, _weekTarget, '${hm(week)} of ${hm(_weekTarget)} target${week >= _weekTarget ? '  -  done!' : ''}'),
             if (showMonth) bar('Valid days this month', monthDays, _monthDays, '$monthDays of $_monthDays days (a day counts at ${hm(_dayTarget)})'),
             if (showMonth) bar('This month', month, _dayTarget * _monthDays, '${hm(month)} of ${hm(_dayTarget * _monthDays)} target'),
             Padding(

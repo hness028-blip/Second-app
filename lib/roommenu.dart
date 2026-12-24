@@ -123,7 +123,7 @@ List<String> get _f3dMore => [for (final f in kF3d) if (!_isLove(f) && !f.contai
 void openEmojiPanel(BuildContext context, void Function(String id) pick) {
   // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
   final tabs = kVibe
-      ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Live': kEmoGlow, 'Fun': kEmoStickers}
+      ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'New': [...kEmoBuddyMove, ...kEmoBuddy], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Fun': kEmoStickers}
       // Second (owner 20 Dec): the old Moving / Emoji / Love / Stickers tabs are gone - only real 3D emojis,
       // split into 3D (his 16), 3D Faces, 3D Love and 3D More, (the Live tab was removed 23 Dec)
       // his order: Faces, New, Love, 3D, More last

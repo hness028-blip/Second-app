@@ -91,3 +91,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - The app's name for people is AFFI Voice Chat (kAppName, notification); under the icon on the phone just AFFI. Inside (package, servers, repo) it stays Second.
 - Changing the mic: new seat taken and old one emptied in one step, only the newest tap counts (_seatGo); my only seat is never deleted by my own phone. A new wave / frame / name shows on the mic at once.
 - A song in the room: EVERY phone in the room goes to music mode (Rtc.roomSong), back to talk mode after it.
+- Mehfil (23 Dec): gets every Second feature, own colours and layout: emoji tab New, all games behind its Games tile, floating Music button.
+- Mehfil targets (23 Dec): salary week = 14 hours on mic in total; SVIP8 at 10 million coins (steps 100K, 300K, 750K, 1.5M, 3M, 5M, 7.5M, 10M). Second keeps its own.

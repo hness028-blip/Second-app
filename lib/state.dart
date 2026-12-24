@@ -92,8 +92,10 @@ class Me {
   static const vipWave = ['wave_peach', 'wave_gold', 'wave_purple', 'wave_bars_neon', 'wave_hearts', 'wave_flame', 'wave_rainbow', 'wave_galaxy'];
   /// SVIP opens by PLAYING (gold spent on gifts in total), not by buying (owner 20 Dec):
   /// SVIP1 3.2M, SVIP2 11.2M, SVIP3 31.2M, SVIP4 91.2M, SVIP5 251.2M, SVIP6 480M, SVIP7 490M, SVIP8 500M
-  static const svipSteps = [3200000 * kCoinX, 11200000 * kCoinX, 31200000 * kCoinX, 91200000 * kCoinX,
-    251200000 * kCoinX, 480000000 * kCoinX, 490000000 * kCoinX, 500000000 * kCoinX];
+  /// Mehfil (owner 23 Dec): SVIP8 opens at 10 million coins
+  static const svipSteps = kVibe
+      ? [100000, 300000, 750000, 1500000, 3000000, 5000000, 7500000, 10000000]
+      : [3200000, 11200000, 31200000, 91200000, 251200000, 480000000, 490000000, 500000000];
   static int svipFromPlayed(int g) {
     var v = 0;
     for (var i = 0; i < svipSteps.length; i++) {
