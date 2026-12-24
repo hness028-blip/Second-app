@@ -253,18 +253,29 @@ class SvgaFx extends StatelessWidget {
 // ------------------------------------------------------------------ zip frame animation (VIP frames)
 final Map<String, Future<List<ui.Image>>> _zips = {};
 
-Future<List<ui.Image>> loadZipFrames(String asset) => _zips.putIfAbsent(asset, () async {
+/// Moving VIP / SVIP frames are big clear pictures: only the last 10 used stay in memory, and small ones
+/// (mics, lists) are kept in a smaller size ([px] wide) so a full room stays light.
+Future<List<ui.Image>> loadZipFrames(String asset, {int? px}) {
+  final key = px == null ? asset : '$asset@$px';
+  final had = _zips.remove(key);
+  if (had != null) return _zips[key] = had; // newest at the end
+  final fr = _zips.keys.where((k) => k.contains('frame_pulse_')).toList();
+  if (asset.contains('frame_pulse_') && fr.length >= 10) _zips.remove(fr.first);
+  return _zips[key] = _readZip(asset, px);
+}
+
+Future<List<ui.Image>> _readZip(String asset, int? px) async {
       final d = await rootBundle.load(asset);
       final z = ZipDecoder().decodeBytes(d.buffer.asUint8List());
-      final files = z.files.where((f) => f.isFile && f.name.endsWith('.png')).toList()
+      final files = z.files.where((f) => f.isFile && (f.name.endsWith('.png') || f.name.endsWith('.webp'))).toList()
         ..sort((a, b) => a.name.compareTo(b.name));
       final out = <ui.Image>[];
       for (final f in files) {
-        final codec = await ui.instantiateImageCodec(Uint8List.fromList(f.content as List<int>));
+        final codec = await ui.instantiateImageCodec(Uint8List.fromList(f.content as List<int>), targetWidth: px);
         out.add((await codec.getNextFrame()).image);
       }
       return out;
-    });
+    }
 
 /// turns the colours of a picture / animation around the colour wheel (radians) - Mehfil's own colours
 Widget hueShift(Widget child, double a) => ColorFiltered(colorFilter: hueFilter(a), child: child);
@@ -284,6 +295,13 @@ ColorFilter hueFilter(double a) {
     ]);
 }
 
+/// owner 24 Dec: the new VIP1-8 / SVIP1-8 frames. They are drawn OVER the photo (the photo reaches under the ring),
+/// so the lion, the crown and the name plate are never covered.
+final kFrameOver = <String>{
+  for (var i = 1; i <= 8; i++) 'frame_pulse_vipx$i',
+  for (var i = 1; i <= 8; i++) 'frame_pulse_svip$i',
+};
+
 class ZipAnim extends StatefulWidget {
   final String asset;
   final double size;
@@ -301,7 +319,8 @@ class _ZipAnimState extends State<ZipAnim> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    loadZipFrames(widget.asset).then((v) {
+    final small = kFrameOver.any((f) => widget.asset == 'assets/$f.zip') && widget.size <= 130;
+    loadZipFrames(widget.asset, px: small ? 288 : null).then((v) {
       if (!mounted || v.isEmpty) return;
       a = AnimationController(vsync: this, duration: Duration(milliseconds: v.length * 1000 ~/ widget.fps))
         ..addListener(() => setState(() {}))

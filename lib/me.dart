@@ -140,22 +140,22 @@ const kFrameHole = {
   'frame_pulse_vip5': [-0.009, 0.054, 0.56],
   'frame_pulse_vip7': [0.0, 0.031, 0.53],
   'frame_pulse_vip8': [0.0, 0.031, 0.50],
-  'frame_pulse_vipx1': [-0.003, 0.093, 0.646],
-  'frame_pulse_vipx2': [-0.002, 0.037, 0.48],
-  'frame_pulse_vipx3': [-0.002, 0.021, 0.496],
-  'frame_pulse_vipx4': [-0.002, 0.01, 0.465],
-  'frame_pulse_vipx5': [-0.002, 0.006, 0.371],
-  'frame_pulse_vipx6': [-0.002, -0.008, 0.445],
-  'frame_pulse_vipx7': [0.002, -0.012, 0.391],
-  'frame_pulse_vipx8': [0.002, -0.008, 0.414],
-  'frame_pulse_svip1': [-0.002, 0.021, 0.543],
-  'frame_pulse_svip2': [-0.002, 0.031, 0.508],
-  'frame_pulse_svip3': [-0.002, -0.004, 0.555],
-  'frame_pulse_svip4': [-0.002, 0.0, 0.449],
-  'frame_pulse_svip5': [-0.002, 0.064, 0.426],
-  'frame_pulse_svip6': [-0.002, 0.004, 0.422],
-  'frame_pulse_svip7': [0.002, 0.002, 0.473],
-  'frame_pulse_svip8': [0.002, -0.012, 0.40],
+  'frame_pulse_vipx1': [0.0, 0.002, 0.788],
+  'frame_pulse_vipx2': [0.0, 0.003, 0.633],
+  'frame_pulse_vipx3': [0.0, -0.046, 0.508],
+  'frame_pulse_vipx4': [0.0, -0.016, 0.497],
+  'frame_pulse_vipx5': [0.0, -0.0, 0.481],
+  'frame_pulse_vipx6': [0.0, -0.023, 0.576],
+  'frame_pulse_vipx7': [0.0, -0.023, 0.576],
+  'frame_pulse_vipx8': [0.0, -0.059, 0.564],
+  'frame_pulse_svip1': [0.0, -0.019, 0.802],
+  'frame_pulse_svip2': [0.0, 0.014, 0.57],
+  'frame_pulse_svip3': [0.0, 0.003, 0.702],
+  'frame_pulse_svip4': [0.0, -0.016, 0.529],
+  'frame_pulse_svip5': [0.0, -0.014, 0.66],
+  'frame_pulse_svip6': [0.0, -0.007, 0.682],
+  'frame_pulse_svip7': [0.0, 0.015, 0.546],
+  'frame_pulse_svip8': [0.0, 0.006, 0.538],
 };
 const kSeats = [
   // his 20 room-theme seat designs + his gold ring sofa (2026-12-20)
@@ -494,6 +494,9 @@ class MyAvatar extends StatelessWidget {
     // the picture sits inside the frame's hole, never over its design
     final d = fr == null ? d0 : (fs * (hole?[2] ?? 0.6) * 0.96 < d0 ? fs * (hole?[2] ?? 0.6) * 0.96 : d0);
     final moving = fr != null && fr.startsWith('frame_pulse_');
+    if (fr != null && kFrameOver.contains(fr)) {
+      return HoleFrame(frame: fr, size: size, bigPhoto: true, child: (x) => FittedBox(fit: BoxFit.cover, child: MyPhoto(size: x, ring: false)));
+    }
     final box = SizedBox(
       width: size,
       height: size,
@@ -1422,17 +1425,21 @@ class _WalletPageState extends State<WalletPage> {
   int get exchPct => ((AppCfg.c['exchPct'] as num?) ?? 30).toInt().clamp(1, 100);
   int exchGold(int n) => n * exchPct ~/ 100;
 
-  void exchange(int n) {
-    if (Me.diamonds < n) {
-      toast(context, 'Not enough diamonds');
+  /// owner 24 Dec: the page shows only what can really be exchanged (30% of the diamonds), never the full number,
+  /// so what people see is what they get. [g] = gold wanted; the diamonds behind it are taken away.
+  int get exchLeft => exchGold(Me.diamonds);
+  void exchange(int g) {
+    final need = (g * 100 + exchPct - 1) ~/ exchPct;
+    if (g <= 0 || Me.diamonds < need) {
+      toast(context, 'You can exchange up to ${fmt(exchLeft)}');
       return;
     }
     setState(() {
-      Me.diaUsed += n;
-      Me.gold += exchGold(n);
+      Me.diaUsed += need;
+      Me.gold += g;
     });
     Me.save();
-    toast(context, '+${fmt(exchGold(n))} gold');
+    toast(context, '+${fmt(g)} gold');
   }
 
   // premium wallet card: Second = black + molten gold, Mehfil = royal wine + champagne (own look)
@@ -1605,14 +1612,14 @@ class _WalletPageState extends State<WalletPage> {
               ]);
             }),
           ] else ...[
-            head('Diamond balance', fmt(Me.diamonds), 'assets/dia_big.png',
+            head('Can be exchanged', fmt(exchLeft), 'assets/dia_big.png',
                 const [Color(0xFF6FA8FF), Color(0xFF2F5FD0)]),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text('Diamonds come from gifts people send you. Change them into gold ($exchPct%):',
+              child: Text('This is your share of the gifts people sent you. All of it can be changed into gold, 1 = 1 gold:',
                   style: const TextStyle(color: kSub)),
             ),
-            for (final n in const [50, 100, 500, 1000, 10000, 50000])
+            for (final n in [for (final k in const [50, 100, 500, 1000, 10000, 50000]) if (k != exchLeft) k, if (exchLeft > 0) exchLeft])
               Container(
                 margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 padding: const EdgeInsets.all(10),
@@ -1620,11 +1627,11 @@ class _WalletPageState extends State<WalletPage> {
                 child: Row(children: [
                   pic('assets/dia.png', 34),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(fmt(n), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+                  Expanded(child: Text(n == exchLeft ? 'All (${fmt(n)})' : fmt(n), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
                   FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Me.diamonds >= n ? const Color(0xFF3D7BFF) : kCard2),
+                    style: FilledButton.styleFrom(backgroundColor: exchLeft >= n ? const Color(0xFF3D7BFF) : kCard2),
                     onPressed: () => exchange(n),
-                    child: Text('${fmt(exchGold(n))} gold'),
+                    child: Text('${fmt(n)} gold'),
                   ),
                 ]),
               ),
@@ -3130,6 +3137,26 @@ class HoleFrame extends StatelessWidget {
     if (bigPhoto) {
       final d = size * 0.86;
       final fs = (d / h0[2]).clamp(size, size * 2.0);
+      if (kFrameOver.contains(frame)) {
+        final dd = fs * h0[2];
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            ClipOval(child: SizedBox(width: dd, height: dd, child: child(dd))),
+            IgnorePointer(
+              child: OverflowBox(
+                maxWidth: fs,
+                maxHeight: fs,
+                child: Transform.translate(
+                  offset: Offset(-h0[0] * fs, h0[1] * fs),
+                  child: SizedBox(width: fs, height: fs, child: ZipAnim('assets/$frame.zip', size: fs, fps: 12)),
+                ),
+              ),
+            ),
+          ]),
+        );
+      }
       return SizedBox(
         width: size,
         height: size,
@@ -3158,9 +3185,14 @@ class HoleFrame extends StatelessWidget {
       width: size,
       height: size,
       child: Stack(clipBehavior: Clip.none, children: [
+        if (kFrameOver.contains(frame))
+          Positioned(
+              left: size / 2 - d / 2 + h[0] * size,
+              top: size / 2 - d / 2 - h[1] * size,
+              child: ClipOval(child: SizedBox(width: d, height: d, child: child(d)))),
         Positioned.fill(child: IgnorePointer(child: ZipAnim('assets/$frame.zip', size: size, fps: 12))),
         // picture on top, always a perfect circle (the frame's hole can't cut it)
-        Positioned(
+        if (!kFrameOver.contains(frame)) Positioned(
             left: size / 2 - d / 2 + h[0] * size,
             top: size / 2 - d / 2 - h[1] * size,
             child: Container(

@@ -52,7 +52,7 @@ import 'roomplus.dart' show MiniRoom, MiniInfo, navKey;
 import 'svga.dart' show SvgaView, familyBadge;
 import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames, kCars, kWaves;
 import 'me.dart' as shop show kSeats;
-import 'svga.dart' show ZipAnim;
+import 'svga.dart' show ZipAnim, kFrameOver;
 import 'rtc.dart';
 import 'social.dart';
 import 'broadcast.dart' show ownerAnnounce;
@@ -4879,6 +4879,28 @@ class SeatFrame extends StatelessWidget {
     final fs = (want / h[2]).clamp(size, size * 1.5);
     final hole = fs * h[2] * 1.04;
     final ps = hole < want ? hole : want;
+    if (kFrameOver.contains(frame)) {
+      // the new frames lie over the photo: nothing of the design is covered
+      final pd = fs * h[2];
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          ClipOval(child: Container(color: Colors.black, width: pd, height: pd, child: FittedBox(fit: BoxFit.cover,
+              child: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: pd, ring: false)))),
+          IgnorePointer(
+            child: OverflowBox(
+              maxWidth: fs,
+              maxHeight: fs,
+              child: Transform.translate(
+                offset: Offset(-h[0] * fs, h[1] * fs),
+                child: SizedBox(width: fs, height: fs, child: ZipAnim('assets/$frame.zip', size: fs, fps: 12)),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
     return SizedBox(
       width: size,
       height: size,

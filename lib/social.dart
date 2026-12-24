@@ -76,9 +76,32 @@ Widget nameLine(Map<String, dynamic> d, {double size = 13, Color? color}) {
   ]);
 }
 
-/// Shining name for VIP6 and up (and every SVIP): a light sweeps across the letters,
-/// with its own colours for VIP6 / VIP7 / VIP8 / SVIP.
+/// owner 24 Dec: every VIP and SVIP level has its own bright moving name colours (the same family as its frame).
+const _kVipName = [
+  [Color(0xFFFF8A3C), Color(0xFFFFD08A), Color(0xFFC8622A), Color(0xFFFFB060), Color(0xFFFF8A3C)], // VIP1
+  [Color(0xFF30E8A0), Color(0xFFE8F4FF), Color(0xFF28B8C8), Color(0xFFA8FFD8), Color(0xFF30E8A0)], // VIP2
+  [Color(0xFF2F7DFF), Color(0xFF35E0FF), Color(0xFFFFE14A), Color(0xFFFFB52E), Color(0xFF2F7DFF)], // VIP3
+  [Color(0xFFFF8A2A), Color(0xFFFF4D8D), Color(0xFFFF8FD0), Color(0xFFFFB35C), Color(0xFFFF8A2A)], // VIP4
+  [Color(0xFFFFB020), Color(0xFFFFF04A), Color(0xFF3CFF8E), Color(0xFFFF5A3A), Color(0xFFFFB020)], // VIP5
+  [Color(0xFFA24BFF), Color(0xFF35D8FF), Color(0xFFE080FF), Color(0xFF7A5CFF), Color(0xFFA24BFF)], // VIP6
+  [Color(0xFF28E1FF), Color(0xFF6E78FF), Color(0xFFCD46FF), Color(0xFFFF9628), Color(0xFFFF3C28), Color(0xFFFFD73C), Color(0xFF28E1FF)], // VIP7
+  [Color(0xFFFF2446), Color(0xFFFF8214), Color(0xFFFFE632), Color(0xFF28EE78), Color(0xFF28BEFF), Color(0xFFBE50FF), Color(0xFFFF2446)], // VIP8
+];
+const _kSvipName = [
+  [Color(0xFFFF4D5E), Color(0xFFFFFFFF), Color(0xFFC9D2E4), Color(0xFFFF8A94), Color(0xFFFF4D5E)], // SVIP1
+  [Color(0xFFFF7A4A), Color(0xFFFFD0A8), Color(0xFFFF4A3A), Color(0xFFFFB27A), Color(0xFFFF7A4A)], // SVIP2
+  [Color(0xFF2F7DFF), Color(0xFF35E0FF), Color(0xFFFFE14A), Color(0xFFFFB52E), Color(0xFF2F7DFF)], // SVIP3
+  [Color(0xFFFF8A2A), Color(0xFFFF3D5A), Color(0xFFFF9AC0), Color(0xFFFFD04A), Color(0xFFFF8A2A)], // SVIP4
+  [Color(0xFFFFB020), Color(0xFFFFF04A), Color(0xFF3CFF8E), Color(0xFF30D8C8), Color(0xFFFFB020)], // SVIP5
+  [Color(0xFFA24BFF), Color(0xFF35D8FF), Color(0xFFE080FF), Color(0xFFFF7AD0), Color(0xFFA24BFF)], // SVIP6
+  [Color(0xFF28E1FF), Color(0xFF6E78FF), Color(0xFFCD46FF), Color(0xFFFF9628), Color(0xFFFF3C28), Color(0xFFFFD73C), Color(0xFF28E1FF)], // SVIP7
+  [Color(0xFFFF2446), Color(0xFFFF8214), Color(0xFFFFE632), Color(0xFF28EE78), Color(0xFF28BEFF), Color(0xFFBE50FF), Color(0xFFFF2446)], // SVIP8
+];
+
+/// The moving name colours of a level. Mehfil keeps its own.
 List<Color>? shineColors(int tier) {
+  if (!kVibe && tier > 10) return _kSvipName[(tier - 11).clamp(0, 7)];
+  if (!kVibe && tier > 0) return _kVipName[(tier - 1).clamp(0, 7)];
   if (tier > 10) return const [Color(0xFFFF4FD8), Color(0xFFFFE8FF), Color(0xFF9B5CFF), Color(0xFFFF4FD8)];
   if (tier >= 8) return const [Color(0xFF00E5FF), Color(0xFFFFFFFF), Color(0xFF7C4DFF), Color(0xFFFF4081), Color(0xFF00E5FF)];
   if (tier == 7) return const [Color(0xFFFF5C8A), Color(0xFFFFF0F5), Color(0xFFFF9A3C), Color(0xFFFF5C8A)];
@@ -148,7 +171,7 @@ class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(ShinyName o) {
     super.didUpdateWidget(o);
-    if (_paid != null && !a.isAnimating) a.repeat();
+    if ((_paid != null || shineColors(widget.tier) != null) && !a.isAnimating) a.repeat();
   }
 
   @override
