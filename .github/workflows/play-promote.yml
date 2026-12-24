@@ -1,0 +1,28 @@
+name: Give a Play version to the closed testers
+
+# by hand only: takes the version that is in internal testing and gives it to closed testing - no new upload
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "version, for example 5018"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+          CODE: ${{ inputs.code }}
+        run: |
+          pip install -q --break-system-packages google-auth requests
+          python3 ci/play_promote.py "$CODE"
