@@ -17,7 +17,7 @@ class ErrLog {
     _last[where] = now;
     try {
       await Cloud.db.collection('errlog').add({
-        'app': kAppName,
+        'app': kVibe ? 'Mehfil' : 'Second', // the inside name, Control lists by it
         'where': where,
         'msg': msg.length > 400 ? msg.substring(0, 400) : msg,
         'id': Me.shownId,

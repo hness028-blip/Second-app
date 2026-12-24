@@ -18,6 +18,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'flavor.dart' show kAppName;
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
@@ -73,7 +74,7 @@ class UserInfo {
         builder: (c) => AlertDialog(
           title: const Text('Your city'),
           content: const Text(
-              'Second would like to know your city and area (from your phone\'s location) '
+              '$kAppName would like to know your city and area (from your phone\'s location) '
               'to keep the app safe.\n\nOnly the app team can see it - other users never see it. '
               'No exact map position is saved.'),
           actions: [
@@ -227,7 +228,7 @@ Future<void> showUserInfo(BuildContext context, Map<String, dynamic> card) async
                 icon: const Icon(Icons.mail_rounded),
                 label: const Text('Send email to this user'),
                 onPressed: () => launchUrl(Uri(scheme: 'mailto', path: i['email'].toString(),
-                    queryParameters: {'subject': 'Second app - about your ID ${v(i['sid'] ?? card['sid'])}'})),
+                    queryParameters: {'subject': '$kAppName - about your ID ${v(i['sid'] ?? card['sid'])}'})),
               ),
             ),
           if (i.isEmpty)

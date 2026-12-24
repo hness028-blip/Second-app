@@ -2611,7 +2611,7 @@ class _SettingsPageState extends State<SettingsPage> {
           // About only shows the app info. The owner door is a long press (no more "tap 7 times" for everyone)
           GestureDetector(
             onLongPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerPage())),
-            child: row('About', () => _about(context), sub: 'Second - voice rooms & live', right: 'v0.3'),
+            child: row('About', () => _about(context), sub: '$kAppName - voice rooms & live', right: 'v0.3'),
           ),
           // which Gmail / number this ID is logged in with (each ID shows its own)
           // users never see their Gmail; only the owner sees which account he is on
@@ -2914,8 +2914,8 @@ void _about(BuildContext context) => showDialog(
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: kCard,
-        title: const Text('About Second'),
-        content: const Text('Second - voice rooms, live, gifts and families.\nVersion 0.3\n\nHelp: contact an official agent in the app.'),
+        title: const Text('About $kAppName'),
+        content: const Text('$kAppName - voice rooms, live, gifts and families.\nVersion 0.3\n\nHelp: contact an official agent in the app.'),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
       ),
     );
@@ -3018,7 +3018,7 @@ class _InvitePage extends StatelessWidget {
   const _InvitePage();
   @override
   Widget build(BuildContext context) {
-    final text = 'Join me on Second - voice rooms and live! My ID: ${Me.shownId}\nDownload: ${kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second'}';
+    final text = 'Join me on $kAppName - voice rooms and live! My ID: ${Me.shownId}\nDownload: ${kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second'}';
     return page(
         'Invite friends',
         ListView(padding: const EdgeInsets.all(16), children: [

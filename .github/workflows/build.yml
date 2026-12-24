@@ -37,7 +37,7 @@ jobs:
           flutter create --org com.shutup --project-name second --platforms android .
           rm -rf test
           # app name shown under the icon
-          sed -i 's/android:label="second"/android:label="Second"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="second"/android:label="AFFI"/' android/app/src/main/AndroidManifest.xml
           # ONE copy of the app only (owner 21 Dec: two Second windows were open at once - the room in one, Home in
           # the other - so one ID sat in two places and joined twice). singleTask: every open goes to the same app.
           sed -i 's/android:launchMode="singleTop"/android:launchMode="singleTask"/' android/app/src/main/AndroidManifest.xml

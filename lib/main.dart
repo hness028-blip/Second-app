@@ -199,7 +199,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.live_tv_rounded, size: 90, color: kGold),
               const SizedBox(height: 14),
-              GoldText(kAppName.toUpperCase(), size: 40),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(kAppName.toUpperCase(), size: 40))),
               const SizedBox(height: 6),
               const Text('Live  -  Rooms  -  Gifts', style: TextStyle(color: kSub, letterSpacing: 2)),
             ]),
@@ -333,7 +333,7 @@ class _LoginPageState extends State<LoginPage> {
             const Spacer(),
             const Icon(Icons.live_tv_rounded, size: 70, color: kGold),
             const SizedBox(height: 10),
-            GoldText(kAppName.toUpperCase(), size: 34),
+            FittedBox(fit: BoxFit.scaleDown, child: GoldText(kAppName.toUpperCase(), size: 34)),
             const SizedBox(height: 40),
             TextField(
               controller: ctl,
@@ -759,8 +759,7 @@ class _LiveTabState extends State<LiveTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
           child: Row(children: [
-            GoldText(kAppName.toUpperCase(), size: 24),
-            const Spacer(),
+            Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(kAppName.toUpperCase(), size: 24)))),
             IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())), icon: const Icon(Icons.search, color: kText)),
             IconButton(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardPage())),

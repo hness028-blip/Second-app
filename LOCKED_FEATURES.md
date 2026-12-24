@@ -88,3 +88,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - ID level 100 = 300 million.
 - The owner's (ID 143) name is his alone: nobody else can take the name he has now, he can take any (lib/ownername.dart). His own name shows everywhere, also in the room profile.
 - One name = one ID in the whole app (names/<key>, lib/ownername.dart): a name somebody has can not be taken again; changing or deleting frees it.
+- The app's name for people is AFFI Voice Chat (kAppName, notification); under the icon on the phone just AFFI. Inside (package, servers, repo) it stays Second.

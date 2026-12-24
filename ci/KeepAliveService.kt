@@ -43,7 +43,7 @@ class KeepAliveService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "room") else Notification.Builder(this)
-        val n = b.setContentTitle("Second")
+        val n = b.setContentTitle("AFFI Voice Chat")
             .setContentText("You are in a room - tap to go back, or Exit to leave the mic")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now) // plain mic; a full-colour app icon shows as a blank square here
             .setContentIntent(open)

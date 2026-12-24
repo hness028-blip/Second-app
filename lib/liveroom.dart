@@ -1523,7 +1523,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final sid = (info['sid'] ?? widget.roomId).toString();
         openShareSheet(context,
             what: 'room',
-            text: 'Join my room "${(info['title'] ?? 'Room')}" on Second - Room ID $sid\n$kAppLink',
+            text: 'Join my room "${(info['title'] ?? 'Room')}" on $kAppName - Room ID $sid\n$kAppLink',
             roomId: widget.roomId, roomSid: (info['sid'] ?? '').toString(), roomTitle: (info['title'] ?? 'Room').toString());
       }),
       MenuItem('Invite', Icons.person_add_alt_1_rounded, g6,
