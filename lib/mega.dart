@@ -23,7 +23,11 @@ const kMegaPalNames = ['Gold', 'Rose', 'Ice', 'Emerald', 'Amethyst', 'Fire', 'Oc
 const kMegaWaveStyles = [
   ['dots', 'Dancing Dots'], ['petals', 'Petal Bloom'], ['spiral', 'Spiral Light'], ['zigzag', 'Lightning Ring'],
   ['sparkle', 'Sparkle Halo'], ['notes', 'Music Notes'],
+  // owner 23 Dec: 8 more (80 waves)
+  ['comet', 'Comet Chase'], ['equal', 'Sound Crown'], ['fireworks', 'Fireworks'], ['lotus', 'Lotus Light'],
+  ['butterfly', 'Butterflies'], ['bubbles', 'Water Bubbles'], ['hexa', 'Crystal Pulse'], ['aurora', 'Aurora Ribbon'],
 ];
+const kMegaWaveOld = 6; // the first styles; what comes after is the new set (shown first in the Store)
 
 Map<String, List<Object>> megaWaveStyleMap() => {
       for (final s in kMegaWaveStyles)
@@ -31,8 +35,8 @@ Map<String, List<Object>> megaWaveStyleMap() => {
     };
 
 /// [key, name, price per day]
-List<List<Object>> megaWaveItems() => [
-      for (var si = 0; si < kMegaWaveStyles.length; si++)
+List<List<Object>> megaWaveItems([int from = 0, int? to]) => [
+      for (var si = from; si < (to ?? kMegaWaveStyles.length); si++)
         for (var i = 0; i < kMegaPal.length; i++)
           ['mw_${kMegaWaveStyles[si][0]}_$i', '${kMegaPalNames[i]} ${kMegaWaveStyles[si][1]}', 699 + si * 150 + i * 60],
     ];
@@ -104,6 +108,129 @@ bool paintMegaWave(Canvas c, Offset o, double r, double t, String style, Color c
         final col = Color.lerp(c1, Colors.white, 0.4)!.withValues(alpha: 1 - ph);
         c.drawLine(pt - Offset(s, 0), pt + Offset(s, 0), Paint()..color = col..strokeWidth = 1.6);
         c.drawLine(pt - Offset(0, s), pt + Offset(0, s), Paint()..color = col..strokeWidth = 1.6);
+      }
+      return true;
+    case 'comet':
+      // three comets with long tails chasing each other
+      for (var k = 0; k < 3; k++) {
+        final head = t * 2 * pi + k * 2 * pi / 3;
+        for (var j = 0; j < 16; j++) {
+          final a = head - j * 0.085;
+          final f = 1 - j / 16;
+          c.drawCircle(o + Offset(cos(a), sin(a)) * (r + 6), 0.8 + 3.2 * f, p..color = Color.lerp(c2, c1, f)!.withValues(alpha: 0.9 * f));
+        }
+        final h = o + Offset(cos(head), sin(head)) * (r + 6);
+        c.drawCircle(h, 2.2, p..color = Colors.white);
+      }
+      return true;
+    case 'equal':
+      // sound bars standing round the picture like a crown
+      for (var i = 0; i < 40; i++) {
+        final a = i / 40 * 2 * pi;
+        final len = 3 + 9 * (0.5 + 0.5 * sin(t * 2 * pi * 2 + i * 1.7)) * (0.55 + 0.45 * sin(i * 2.3 + t * 2 * pi));
+        final d = Offset(cos(a), sin(a));
+        c.drawLine(o + d * (r + 2), o + d * (r + 2 + len.abs()), Paint()
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..color = Color.lerp(c1, c2, (len.abs() / 12).clamp(0.0, 1.0))!);
+      }
+      return true;
+    case 'fireworks':
+      // small bursts, one after another, round the picture
+      for (var k = 0; k < 5; k++) {
+        final ph = (t + k / 5) % 1;
+        final a = k * 2.51 + 0.4;
+        final m = o + Offset(cos(a), sin(a)) * (r + 5);
+        for (var j = 0; j < 8; j++) {
+          final b = j / 8 * 2 * pi;
+          final q = m + Offset(cos(b), sin(b)) * (1 + 9 * ph);
+          c.drawCircle(q, 1.9 * (1 - ph) + 0.3, p..color = (j.isEven ? c1 : c2).withValues(alpha: 1 - ph));
+        }
+      }
+      c.drawCircle(o, r + 2, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = c1.withValues(alpha: 0.7));
+      return true;
+    case 'lotus':
+      // two layers of petals opening and closing
+      for (var l = 0; l < 2; l++) {
+        final open = 0.6 + 0.4 * sin(t * 2 * pi + l * pi);
+        for (var i = 0; i < 12; i++) {
+          final a = (i + l * 0.5) / 12 * 2 * pi;
+          final d = Offset(cos(a), sin(a)), n = Offset(-sin(a), cos(a));
+          final b = o + d * (r + 1), e = o + d * (r + 5 + 8 * open);
+          final path = Path()
+            ..moveTo(b.dx, b.dy)
+            ..quadraticBezierTo((b + d * 5 + n * 5).dx, (b + d * 5 + n * 5).dy, e.dx, e.dy)
+            ..quadraticBezierTo((b + d * 5 - n * 5).dx, (b + d * 5 - n * 5).dy, b.dx, b.dy);
+          c.drawPath(path, Paint()..color = (l == 0 ? c2 : c1).withValues(alpha: l == 0 ? 0.55 : 0.8));
+        }
+      }
+      return true;
+    case 'butterfly':
+      for (var i = 0; i < 5; i++) {
+        final a = i / 5 * 2 * pi + t * 2 * pi * (i.isEven ? 0.5 : -0.5);
+        final m = o + Offset(cos(a), sin(a)) * (r + 6 + 2 * sin(t * 2 * pi * 2 + i));
+        final flap = 0.35 + 0.65 * sin(t * 2 * pi * 4 + i).abs();
+        c.save();
+        c.translate(m.dx, m.dy);
+        c.rotate(a + pi / 2);
+        for (final sd in const [-1.0, 1.0]) {
+          c.drawOval(Rect.fromCenter(center: Offset(sd * 3.4 * flap, -1.6), width: 6.4 * flap, height: 6), p..color = c1.withValues(alpha: 0.95));
+          c.drawOval(Rect.fromCenter(center: Offset(sd * 2.6 * flap, 2.6), width: 4.6 * flap, height: 4.4), p..color = c2.withValues(alpha: 0.95));
+        }
+        c.drawLine(const Offset(0, -3.4), const Offset(0, 3.6), Paint()..color = Colors.white..strokeWidth = 1.2);
+        c.restore();
+      }
+      return true;
+    case 'bubbles':
+      for (var i = 0; i < 14; i++) {
+        final ph = (t + i * 0.37) % 1;
+        final a = i * 2.4;
+        final m = o + Offset(cos(a), sin(a)) * (r + 2 + ph * 11) - Offset(0, ph * 3);
+        final rr = 1.4 + (i % 4) * 0.8;
+        c.drawCircle(m, rr, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = (i.isEven ? c1 : c2).withValues(alpha: 1 - ph));
+        c.drawCircle(m - Offset(rr * 0.35, rr * 0.35), rr * 0.3, p..color = Colors.white.withValues(alpha: 1 - ph));
+      }
+      c.drawCircle(o, r + 2, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = c1.withValues(alpha: 0.55));
+      return true;
+    case 'hexa':
+      // crystal rings that grow out and turn
+      for (var k = 0; k < 3; k++) {
+        final ph = (t + k / 3) % 1;
+        final path = Path();
+        for (var i = 0; i <= 8; i++) {
+          final a = i / 8 * 2 * pi + t * pi * (k.isEven ? 1 : -1);
+          final q = o + Offset(cos(a), sin(a)) * (r + 2 + ph * 11);
+          i == 0 ? path.moveTo(q.dx, q.dy) : path.lineTo(q.dx, q.dy);
+        }
+        c.drawPath(path, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4 * (1 - ph) + 0.6
+          ..color = Color.lerp(c1, c2, ph)!.withValues(alpha: 1 - ph));
+      }
+      return true;
+    case 'aurora':
+      // soft ribbons that float round the picture
+      for (var k = 0; k < 3; k++) {
+        final path = Path();
+        for (var j = 0; j <= 60; j++) {
+          final a = j / 60 * 2 * pi;
+          final q = o + Offset(cos(a), sin(a)) * (r + 5 + 3.4 * sin(a * 3 + t * 2 * pi + k * 2.1));
+          j == 0 ? path.moveTo(q.dx, q.dy) : path.lineTo(q.dx, q.dy);
+        }
+        c.drawPath(path, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.4 - k * 0.8
+          ..color = Color.lerp(c1, c2, k / 2)!.withValues(alpha: 0.75)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2.5));
       }
       return true;
     case 'notes':

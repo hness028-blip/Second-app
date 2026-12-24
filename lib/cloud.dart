@@ -33,7 +33,13 @@ class Cloud {
     if (each <= 0) return;
     for (final u in uids) {
       if (u.isEmpty) continue;
-      db.collection('earn').doc(u).set({'t': FieldValue.increment(each)}, SetOptions(merge: true)).catchError((_) {});
+      final n = DateTime.now().toUtc();
+      final day = '${n.year}${n.month.toString().padLeft(2, '0')}${n.day.toString().padLeft(2, '0')}';
+      db.collection('earn').doc(u).set({
+        't': FieldValue.increment(each),
+        // per day, for the salary target. The owner's own gifts are free for him, so they never make a salary.
+        if (!Me.isOwner) 'dd': {day: FieldValue.increment(each)},
+      }, SetOptions(merge: true)).catchError((_) {});
     }
   }
 

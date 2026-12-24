@@ -117,7 +117,6 @@ class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMix
 bool _isLove(String f) => RegExp(r'heart|kiss|love|rose|cupid|bouquet|tulip|cherry|letter|ring').hasMatch(f);
 List<String> get _f3dLove => [for (final f in kF3d) if (_isLove(f)) f];
 List<String> get _f3dFaces => [for (final f in kF3d) if (!_isLove(f) && (f.contains('face') || f.contains('cat'))) f];
-List<String> get _f3dMore => [for (final f in kF3d) if (!_isLove(f) && !f.contains('face') && !f.contains('cat')) f];
 
 /// Half-screen emoji panel with tabs.
 void openEmojiPanel(BuildContext context, void Function(String id) pick) {
@@ -126,7 +125,7 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
       ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'New': [...kEmoBuddyMove, ...kEmoBuddy], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Fun': kEmoStickers}
       // Second (owner 20 Dec): the old Moving / Emoji / Love / Stickers tabs are gone - only real 3D emojis,
       // split into 3D (his 16), 3D Faces, 3D Love and 3D More, (the Live tab was removed 23 Dec)
-      // his order: Faces, New, Love, 3D, More last
+      // his order: Faces, New, Love, 3D
       : {
           // his 3D face emojis first (first row), then the other 3D faces
           'Faces': [...kEmoHisFaces, for (final f in _f3dFaces) 'f:$f'],
@@ -134,7 +133,7 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
           'New': [...kEmoBuddyMove, ...kEmoBuddy],
           if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
           '3D': [for (final e in kEmoHis) if (!kEmoHisFaces.contains(e)) e],
-          if (_f3dMore.isNotEmpty) 'More': [for (final f in _f3dMore) 'f:$f'],
+          // the More tab is gone (owner 23 Dec); emojis already sent from it still show in chats
         };
   var tab = tabs.keys.first;
   showModalBottomSheet(

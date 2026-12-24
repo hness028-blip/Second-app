@@ -40,6 +40,7 @@ import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
+import 'customgift.dart' show CustomGifts, CustomGiftGrid;
 import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
@@ -311,7 +312,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final fx = <Widget>[];
   final banners = <Widget>[];
   int fxKey = 0;
-  bool muted = false;
+  // back from the small bubble: the mic is exactly as I left it (owner 23 Dec: it came back unmuted)
+  late bool muted = Rtc.channel == 'room_${widget.roomId}' ? Rtc.micMuted : true;
   final ctl = TextEditingController();
   bool typing = false;
   bool _kbSeen = false;
@@ -954,7 +956,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
       });
       _checkTakenOff();
-      Rtc.roomSong(_songOn);
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
     _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots(), _onMsgs);
@@ -1047,7 +1048,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
       if (hbN % 8 == 0) _inRoomMark(); // members list: every 2 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
-      Rtc.roomSong(_songOn); // also when the voice connected later than the list
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
@@ -1143,9 +1143,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         () => LiveRoomPage(roomId: id));
     Navigator.pop(context);
   }
-
-  /// somebody in this room plays a song right now
-  bool get _songOn => (RoomMusic.playing && !RoomMusic.paused) || seats.any((v) => v != null && v['uid'] != null && v['music'] == true);
 
   bool _seatSeen = false; // the server showed me on a mic
   /// a boss took me off the mic: my voice stops right away on this phone too
@@ -1421,7 +1418,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               context,
               MaterialPageRoute(
                   builder: (_) => RoomThemesPage(
-                      roomId: widget.roomId, current: (info['theme'] ?? '').toString(), canSet: iOwn))),
+                      roomId: widget.roomId, current: (info['theme'] ?? '').toString(), canSet: _sup))), // supervisors too, in every room (owner 23 Dec)
           pic: 'theme'),
       MenuItem(showFx ? 'Animation: ON' : 'Animation: OFF', Icons.animation_rounded, g5, () {
         setState(() => showFx = !showFx);
@@ -2219,6 +2216,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           final who = (m['uid'] ?? m['sid'] ?? m['name'] ?? '').toString();
           if (!joined.add(who)) continue;
         }
+        if (m['cg'] == true && !kCustomGift.containsKey((m['gift'] ?? '').toString())) {
+          CustomGifts.fetch((m['gift'] ?? '').toString()).then((ok) {
+            if (mounted && ok) setState(() {});
+          });
+        }
         list.add({...m, '_id': d.id});
       }
       msgs
@@ -2296,6 +2298,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   void _playGift(Map<String, dynamic> m) {
     if (!showFx) return;
+    // a gift somebody made: get its picture first, then play it
+    if (m['cg'] == true && !kCustomGift.containsKey((m['gift'] ?? '').toString())) {
+      CustomGifts.fetch((m['gift'] ?? '').toString()).then((ok) {
+        if (mounted && ok) _playGift(m);
+      });
+      return;
+    }
     // rocket: launches from the bottom over the whole room screen (worldwide only gets the top banner)
     if ((m['gift'] ?? '').toString().toLowerCase().contains('rocket') && !(giftByName((m['gift'] ?? '').toString())?.pic.startsWith('ga_') ?? false)) {
       final ov = Overlay.of(context);
@@ -3392,7 +3401,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     // big expensive gifts are shown to everyone in the whole app
     // big gifts and every rocket go worldwide (the rocket launches on everyone's screen)
-    if (g.price >= kWorldGiftPrice || g.pic.contains('rocket')) {
+    if (g.tab != 'Custom' && (g.price >= kWorldGiftPrice || g.pic.contains('rocket'))) {
       WorldGifts.send(
           from: Me.name, gift: g.name, pic: g.path, count: count, to: label,
           roomId: widget.roomId, roomTitle: (info['title'] ?? '').toString());
@@ -3407,6 +3416,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
     _say('gift', 'sent ${g.name} x$count', {
       'gift': g.name,
+      if (g.tab == 'Custom') 'cg': true,
       'price': g.price,
       'count': count,
       'to': label,
@@ -3426,8 +3436,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     };
     // only tabs that still have gifts (emoji gifts were taken out, their tabs went empty)
     final tabs = [
-      for (final t in const ['Popular', 'Lucky', 'Exclusive', 'Couple', 'Relation', 'Luxury', 'Mega', 'Animals', 'Food', 'Travel', 'Nature', 'Fun', 'Bag'])
-        if (t == 'Bag' || t == 'Exclusive' || kGifts.any((g) => g.tab == t)) t
+      for (final t in const ['Popular', 'Lucky', 'Custom', 'Exclusive', 'Couple', 'Relation', 'Luxury', 'Mega', 'Animals', 'Food', 'Travel', 'Nature', 'Fun', 'Bag'])
+        if (t == 'Bag' || t == 'Exclusive' || t == 'Custom' || kGifts.any((g) => g.tab == t)) t
     ];
     var tab = 'Popular';
     Gift? sel;
@@ -3585,6 +3595,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ]);
                   }(),
                 )
+              else if (tab == 'Custom')
+                SizedBox(height: 250, child: CustomGiftGrid(sel: sel, pick: (g) => set(() => sel = g)))
               else
               SizedBox(
                 height: 250,
@@ -4115,6 +4127,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // keyboard opens OVER the room: seats, rocket and chat stay where they are
       resizeToAvoidBottomInset: false,
       body: RoomThemeBg(
+        roomId: widget.roomId,
         theme: (info['theme'] ?? '').toString(),
         child: SafeArea(
           child: Stack(key: overlayKey, children: [

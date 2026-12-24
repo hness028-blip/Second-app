@@ -39,6 +39,7 @@ import 'social.dart';
 import 'rtc.dart';
 import 'ownername.dart';
 import 'bdreward.dart' show BdReward;
+import 'salarypanel.dart' show SalaryData;
 import 'room.dart';
 import 'state.dart';
 import 'gamecenter.dart' show GameCenterTab;
@@ -169,7 +170,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         ok = Me.name.isNotEmpty; // no internet: use what is saved on the phone
       }
     }
-    unawaited(refreshMyRole());
+    unawaited(refreshMyRole().then((_) => kVibe || !ok ? null : SalaryData.syncTeam()));
     if (ok) unawaited(Names.keep()); // my name belongs to me in the whole app
     if (ok) unawaited(BdReward.touch().catchError((_) => <String, dynamic>{})); // the month a BD started
     if (!mounted) return;

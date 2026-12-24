@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'cloud.dart';
 import 'flavor.dart';
 import 'ownerplus.dart' show AppCfg;
+import 'salarypanel.dart' show weekMicTarget;
 import 'state.dart';
 import 'ui.dart';
 
@@ -33,11 +34,6 @@ String hm(int secs) => '${secs ~/ 3600}h ${(secs % 3600) ~/ 60}m';
 /// owner's targets (Control can put micDayMin / micDays in the app config); defaults 120 min a day, 5 days a week
 /// (an old monthly number, like 20 days, counts as a quarter of it for each week)
 int get _dayTarget => ((AppCfg.c['micDayMin'] as num?)?.toInt() ?? 120) * 60;
-int get _daysTarget {
-  final v = (AppCfg.c['micDays'] as num?)?.toInt() ?? 5;
-  return v > 7 ? (v / 4).ceil().clamp(1, 7) : v;
-}
-
 /// owner 23 Dec: only a BD is paid every MONTH (with the props pack, lib/bdreward.dart); agents and hosts every WEEK
 const _monthRoles = ['Super BD', 'BD'];
 bool get paidMonthly => Me.roles.any(_monthRoles.contains) || _monthRoles.contains(Me.role);
@@ -72,12 +68,11 @@ class MicTimePage extends StatelessWidget {
             month += v;
             if (v >= _dayTarget) monthDays++;
           }
-          var week = 0, validDays = 0;
+          var week = 0;
           // the salary week: Monday to Sunday
           for (var i = 0; i < now.weekday; i++) {
             final v = sec(dayKey(DateTime(now.year, now.month, now.day - i)));
             week += v;
-            if (v >= _dayTarget) validDays++;
           }
           Widget bar(String t, int v, int target, String txt) => Card(
                 color: kCard,
@@ -97,9 +92,12 @@ class MicTimePage extends StatelessWidget {
                 ),
               );
           return ListView(children: [
-            bar('Today on mic', today, _dayTarget, '${hm(today)} of ${hm(_dayTarget)} target${today >= _dayTarget ? '  -  done!' : ''}'),
-            if (showWeek && !kVibe) bar('Valid days this week', validDays, _daysTarget, '$validDays of $_daysTarget days (a day counts at ${hm(_dayTarget)})'),
-            if (showWeek && !kVibe) bar('This week', week, _dayTarget * _daysTarget, '${hm(week)} of ${hm(_dayTarget * _daysTarget)} target'),
+            if (showMonth || kVibe)
+              bar('Today on mic', today, _dayTarget, '${hm(today)} of ${hm(_dayTarget)} target${today >= _dayTarget ? '  -  done!' : ''}')
+            else
+              bar('Today on mic', today, weekMicTarget, hm(today)),
+            // owner 23 Dec: 4 hours in the whole week, no matter on which days
+            if (showWeek && !kVibe) bar('This week', week, weekMicTarget, '${hm(week)} of ${hm(weekMicTarget)}${week >= weekMicTarget ? '  -  done!' : '  -  ${hm(weekMicTarget - week)} left'}'),
             // Mehfil: salary by the DAY (owner 23 Dec) - the days before today, each complete or not
             if (showWeek && kVibe)
               Card(

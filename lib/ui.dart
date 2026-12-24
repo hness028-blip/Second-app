@@ -144,6 +144,10 @@ class Gift {
 // + 100 more 3D gifts with their own shows (lib/gifts100.dart), 4 coins up to 1,000,000
 final List<Gift> kGifts = [...kGiftsBase, ...kMoreGifts];
 
+/// gifts made by people (lib/customgift.dart): name -> gift, key -> its picture
+final Map<String, Gift> kCustomGift = {};
+final Map<String, Uint8List> kCustomGiftPic = {};
+
 const kGiftsBase = [
   // only gifts with a real moving animation are sold (flat / fake-looking ones were taken out)
   // Popular: every gift here has a real moving animation
@@ -204,6 +208,17 @@ const kGiftsBase = [
 Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.contain}) {
   // our live-drawn entries have no picture file: show their moving preview
   if (path.startsWith('assets/code_')) return codeEntryIcon(path.substring(12).replaceAll('.png', ''), size: size);
+  if (path.startsWith('assets/cg/')) {
+    final b = kCustomGiftPic[path.substring(10, path.length - 4)];
+    if (b == null) return Icon(Icons.card_giftcard_rounded, size: size * 0.8, color: kGold);
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * 0.22), border: Border.all(color: const Color(0xFFFFD45E), width: size > 60 ? 3 : 1.2)),
+      child: Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
+    );
+  }
   final im = Image.asset(path, width: size, height: size, fit: fit,
       errorBuilder: (_, __, ___) => Icon(Icons.image_not_supported, size: size * 0.5, color: kSub));
   return round ? ClipOval(child: im) : im;

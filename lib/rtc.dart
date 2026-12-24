@@ -78,7 +78,7 @@ class Rtc {
         // playing; the ID stays on the seat. Only unmuting takes the mic again.
         await e?.muteLocalAudioStream(true);
         await e?.enableLocalAudio(false);
-        await _scenario(false); // no "call mode" while muted, so other apps don't see a voice call
+        await _role(); // muted = only listening: full music sound, other apps don't see a voice call
         if (channel != null) keepAlive(true, mic: false);
       }
     } catch (_) {}
@@ -274,6 +274,10 @@ class Rtc {
     await e.initialize(const RtcEngineContext(
       appId: appId,
       channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+      // owner 23 Dec, second time: songs still sounded like a phone call. Agora's own table: "Chatroom" ALWAYS plays through
+      // the phone's CALL sound, also for listeners; "GameStreaming" plays through the MEDIA sound. Switching in the middle
+      // of a room did not take on phones, so the whole app now starts in it and never switches.
+      audioScenario: AudioScenarioType.audioScenarioGameStreaming,
     ));
     e.registerEventHandler(RtcEngineEventHandler(
       onJoinChannelSuccess: (RtcConnection c, int elapsed) {
@@ -326,7 +330,7 @@ class Rtc {
     // the phone mic, earbuds and hands-free alike - balanced, so the voice itself is not cut
     try {
       await e.setAudioProfile(
-          profile: AudioProfileType.audioProfileDefault, scenario: AudioScenarioType.audioScenarioChatroom);
+          profile: AudioProfileType.audioProfileMusicStandard, scenario: AudioScenarioType.audioScenarioGameStreaming);
     } catch (_) {}
     try {
       await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // never on: Agora counts it per minute and it costs money (owner 23 Dec)
@@ -440,18 +444,19 @@ class Rtc {
       // WhatsApp voice notes / calls / other apps keep their mic while I sit muted in a room
       await e.enableLocalAudio(onSeat && !micMuted);
       await e.muteLocalAudioStream(micMuted);
-      await _scenario(onSeat && !micMuted);
       await e.setDefaultAudioRouteToSpeakerphone(true);
       video = false;
       channel = ch;
+      _seat = onSeat;
+      _speaker = onSeat && !micMuted;
       remotes.value = [];
       await _joinSafe(e, () => e.joinChannel(
         token: token,
         channelId: ch,
         uid: uid,
         options: ChannelMediaOptions(
-          clientRoleType: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
-          publishMicrophoneTrack: onSeat,
+          clientRoleType: onSeat && !micMuted ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+          publishMicrophoneTrack: onSeat && !micMuted,
           publishCameraTrack: false,
           autoSubscribeAudio: true,
           autoSubscribeVideo: false,
@@ -495,6 +500,7 @@ class Rtc {
       micMuted = muted;
       return;
     }
+    _seat = onSeat;
     if (e == null || channel == null) return;
     _ourSwitch();
     if (onSeat) {
@@ -515,49 +521,33 @@ class Rtc {
     micOpen = onSeat && !muted;
     unawaited(noiseSync());
     if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
-    await _scenario(onSeat && (!muted || mixing));
     if (channel != null && !video) keepAlive(true, mic: onSeat); // background service: microphone type only on a mic
     try {
       if (!_gate) await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
     } catch (_) {}
-    await e.setClientRole(
-        role: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
-    await e.updateChannelMediaOptions(ChannelMediaOptions(
-      clientRoleType: onSeat ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
-      publishMicrophoneTrack: onSeat,
-    ));
+    await _role();
   }
 
   /// Only listening (not on a mic, or muted): play the room like music, so the phone is NOT put in
   /// call mode - a WhatsApp / phone / Claude voice call keeps its mic and sound. Talking: call mode
   /// (echo cancel etc.).
-  static bool? _talkMode;
-  static Future<void> _scenario(bool talk) async {
+  /// In a room I am a SPEAKER for Agora only while my mic is open (or my song plays). Sitting muted = listener:
+  /// with Bluetooth earbuds a speaker always gets call quality, a listener gets full music quality.
+  static bool _seat = false;
+  static bool? _speaker;
+  static Future<void> _role() async {
     final e = _e;
-    if (e == null || _talkMode == talk) return;
-    _talkMode = talk;
-    if (mixing || _song) return; // music playing: stay in music mode
+    if (e == null || channel == null || video) return;
+    final sp = _seat && (!micMuted || mixing);
+    if (_speaker == sp) return;
+    _speaker = sp;
     try {
-      // talking = chat-room (call) mode; muted / only listening = media mode, so the phone is NOT in a call
-      // and other apps (Muse, WhatsApp calls) can use the mic (owner 21 Dec). Never switched on minimize /
-      // return - only when the person mutes or unmutes.
-      await e.setAudioScenario(AudioScenarioType.audioScenarioChatroom); // switching scenario mid-room is risky on some phones (owner 21 Dec: app closing) - one scenario only
-    } catch (_) {}
-  }
-
-  /// Somebody in the room plays a song (owner 23 Dec: it came out like a phone call, no bass). Only the phone that played
-  /// it was in music mode - everybody who LISTENED stayed in call mode. Now every phone in the room goes to music mode
-  /// while the song runs, and back to talk mode after it.
-  static bool _song = false;
-  static Future<void> roomSong(bool on) async {
-    final e = _e;
-    if (e == null || channel == null || video || _song == on) return;
-    _song = on;
-    if (mixing) return; // the one who plays it is switched by musicOn
-    _ourSwitch();
-    try {
-      await e.setAudioScenario(on ? AudioScenarioType.audioScenarioGameStreaming : AudioScenarioType.audioScenarioChatroom);
-    } catch (_) {}
+      final r = sp ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience;
+      await e.setClientRole(role: r);
+      await e.updateChannelMediaOptions(ChannelMediaOptions(clientRoleType: r, publishMicrophoneTrack: sp));
+    } catch (_) {
+      _speaker = null;
+    }
   }
 
   /// true while my mic is open (on a seat and unmuted)
@@ -683,13 +673,13 @@ class Rtc {
       _micRetry?.cancel();
       await e.muteLocalAudioStream(true);
       await e.enableLocalAudio(false); // mic let go at once
-      await _scenario(false);
+      await _role();
       if (channel != null) keepAlive(true, mic: false);
     } else {
       try {
         await e.muteRecordingSignal(false);
       } catch (_) {}
-      await _scenario(true);
+      await _role(); // speaker again
       await e.enableLocalAudio(true); // mic taken only now
       await e.muteLocalAudioStream(false);
       if (channel != null) keepAlive(true, mic: true);
@@ -714,7 +704,7 @@ class Rtc {
           await e.setAdvancedAudioOptions(options: const AdvancedAudioOptions(audioProcessingChannels: 2)); // real stereo
         } catch (_) {}
         await e.setAudioProfile(profile: AudioProfileType.audioProfileMusicHighQualityStereo);
-        await e.setAudioScenario(AudioScenarioType.audioScenarioGameStreaming);
+        await _role(); // the song goes out, also while my voice is muted
         await e.enableLocalAudio(true);
         await e.muteLocalAudioStream(false);
         await e.muteRecordingSignal(micMuted);
@@ -722,14 +712,13 @@ class Rtc {
         try {
           await e.setAdvancedAudioOptions(options: const AdvancedAudioOptions(audioProcessingChannels: 1));
         } catch (_) {}
-        await e.setAudioProfile(profile: AudioProfileType.audioProfileDefault);
-        // another person's song may still run: stay in music mode then
-        await e.setAudioScenario(_song ? AudioScenarioType.audioScenarioGameStreaming : AudioScenarioType.audioScenarioChatroom);
+        await e.setAudioProfile(profile: AudioProfileType.audioProfileMusicStandard);
         await e.muteRecordingSignal(false);
         if (micMuted) {
           await e.muteLocalAudioStream(true);
           await e.enableLocalAudio(false);
         }
+        await _role();
       }
     } catch (_) {}
   }
@@ -885,8 +874,8 @@ class Rtc {
     // a newer room may already have made a new engine while this one was closing: never wipe that one
     if (identical(_e, e)) {
       _e = null;
-      _talkMode = null;
-      _song = false;
+      _speaker = null;
+      _seat = false;
       channel = null;
       video = false;
       liveHidden = false;

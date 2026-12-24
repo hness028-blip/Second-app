@@ -74,7 +74,23 @@ List<BubbleSkin> _megaBubbles() {
   return out;
 }
 
-final kBubbleSkins = <BubbleSkin>[..._kBubbleSkins0, ..._megaBubbles()];
+/// 60 more (owner 23 Dec): 10 colour pairs x 6 new moving looks
+List<BubbleSkin> _newBubbles() {
+  const cols = [
+    ['Royal Violet', 0xE67A2CFF, 0xE62A0E66, 0xFFE0C8FF], ['Deep Sea', 0xE60A8DFF, 0xE6052A5C, 0xFFAEE3FF], ['Jade Night', 0xE600A884, 0xE6033B30, 0xFF9CF5DC],
+    ['Golden Hour', 0xE6E0982A, 0xE65A2E06, 0xFFFFF0B8], ['Red Velvet', 0xE6D0203A, 0xE64A0612, 0xFFFFC4C4], ['Black Gold', 0xF0282018, 0xF0080605, 0xFFFFD45E],
+    ['Ice White', 0xE67FA8D8, 0xE62A4468, 0xFFFFFFFF], ['Lava', 0xE6FF5A1F, 0xE65A0A05, 0xFFFFD08A], ['Forest', 0xE64C9A2A, 0xE6123A10, 0xFFD6FFA8], ['Midnight', 0xF02A3CA8, 0xF00A0F33, 0xFFB8C6FF],
+  ];
+  const looks = [['music', 'Music'], ['diamond', 'Diamonds'], ['thunder', 'Thunder'], ['petals', 'Petals'], ['water', 'Water'], ['aurora', 'Aurora']];
+  return [
+    for (var i = 0; i < cols.length; i++)
+      for (var k = 0; k < looks.length; k++)
+        BubbleSkin('n_${i}_$k', '${cols[i][0]} ${looks[k][1]}', [Color(cols[i][1] as int), Color(cols[i][2] as int)], Color(cols[i][3] as int),
+            price: 9000 + k * 3000 + i * 500, shine: true, fx: looks[k][0]),
+  ];
+}
+
+final kBubbleSkins = <BubbleSkin>[..._kBubbleSkins0, ..._megaBubbles(), ..._newBubbles()];
 
 const _kBubbleSkins0 = <BubbleSkin>[
   // free
@@ -357,14 +373,74 @@ class _FxPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2
           ..color = const Color(0xFFFF2BD6).withValues(alpha: 0.5 + 0.5 * (1 - p)));
+      case 'thunder':
+        // lightning that jumps along the edge
+        for (var k = 0; k < 2; k++) {
+          final x0 = ((t * 1.3 + k * 0.5) % 1) * s.width;
+          final y = k == 0 ? 0.0 : s.height;
+          final path = Path()..moveTo(x0, y);
+          for (var j = 1; j <= 5; j++) {
+            path.lineTo(min(s.width, x0 + j * 7.0), y + (j.isEven ? -3.5 : 3.5) * (0.5 + 0.5 * sin(t * 40 + j)));
+          }
+          c.drawPath(path, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8
+            ..color = Colors.white
+            ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 3));
+        }
+        c.drawRRect(r, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = edge.withValues(alpha: 0.5 + 0.5 * sin(t * 2 * pi * 3).abs()));
+      case 'water':
+        // waves at the bottom and air bubbles going up
+        c.save();
+        c.clipRRect(r);
+        for (var k = 0; k < 2; k++) {
+          final path = Path()..moveTo(0, s.height);
+          for (var x = 0.0; x <= s.width + 4; x += 4) {
+            path.lineTo(x, s.height - 4 - 2.2 * sin(x / 11 + t * 2 * pi * (k == 0 ? 1 : -1) + k * 2));
+          }
+          path
+            ..lineTo(s.width + 4, s.height)
+            ..close();
+          c.drawPath(path, Paint()..color = edge.withValues(alpha: 0.28));
+        }
+        for (var k = 0; k < 6; k++) {
+          final ph = (t + k / 6) % 1;
+          c.drawCircle(Offset(s.width * (0.1 + 0.16 * k), s.height * (1 - ph)), 1.4 + (k % 3) * 0.7, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = Colors.white.withValues(alpha: 0.7 * (1 - ph)));
+        }
+        c.restore();
+      case 'aurora':
+        // soft coloured light that flows through the bubble
+        c.save();
+        c.clipRRect(r);
+        final rect = Offset.zero & s;
+        c.drawRect(rect, Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = LinearGradient(
+              begin: Alignment(-1 + 2 * sin(t * 2 * pi), -1), end: Alignment(1 + 2 * sin(t * 2 * pi), 1),
+              colors: const [Color(0x0063FFB4), Color(0x4463FFB4), Color(0x446A9CFF), Color(0x44B06CFF), Color(0x00B06CFF)]).createShader(rect));
+        c.restore();
+        c.drawRRect(r, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..shader = SweepGradient(colors: const [Color(0xFF63FFB4), Color(0xFF6A9CFF), Color(0xFFB06CFF), Color(0xFF63FFB4)], transform: GradientRotation(t * 2 * pi)).createShader(rect));
       default:
         final icon = switch (fx) {
+          'music' => Icons.music_note_rounded,
+          'diamond' => Icons.diamond_rounded,
+          'petals' => Icons.local_florist_rounded,
           'hearts' => Icons.favorite_rounded,
           'fire' => Icons.local_fire_department_rounded,
           'snow' => Icons.ac_unit_rounded,
           _ => Icons.star_rounded,
         };
         final col = switch (fx) {
+          'music' || 'diamond' || 'petals' => edge,
           'hearts' => const Color(0xFFFFB3CF),
           'fire' => const Color(0xFFFFB300),
           'snow' => Colors.white,

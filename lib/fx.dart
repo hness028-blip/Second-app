@@ -845,7 +845,7 @@ class _EntryBannerState extends State<EntryBanner> with SingleTickerProviderStat
   }
 }
 
-Gift giftByName(String n) => kGifts.firstWhere((g) => g.name == n, orElse: () => kGifts.first);
+Gift giftByName(String n) => kGifts.firstWhere((g) => g.name == n, orElse: () => kCustomGift[n] ?? kGifts.first);
 
 
 /// A nameplate with its empty middle filled (no background showing through) and the name written in it.

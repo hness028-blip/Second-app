@@ -1,11 +1,20 @@
 // Moving room themes: the room owner picks one, everybody in the room sees it.
 // Drawn by code (no video files), so the app stays light.
 import 'dart:math';
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'fx.dart' show SkinBg;
 import 'cloud.dart';
+import 'cropper.dart' show cropPicture;
 import 'flavor.dart';
+import 'gifpic.dart';
+import 'picguard.dart' show pictureIsClean;
+import 'state.dart';
 
 class RoomTheme {
   final String id, name;
@@ -95,12 +104,13 @@ RoomTheme? roomThemeOf(String id) {
 
 /// Room background: the chosen moving theme, or the app skin when none is set.
 class RoomThemeBg extends StatelessWidget {
-  final String theme;
+  final String theme, roomId;
   final Widget child;
-  const RoomThemeBg({super.key, required this.theme, required this.child});
+  const RoomThemeBg({super.key, required this.theme, required this.child, this.roomId = ''});
   @override
   Widget build(BuildContext context) {
     final t = roomThemeOf(theme);
+    if (theme.startsWith('custom:') && roomId.isNotEmpty) return _CustomBg(roomId: roomId, theme: theme, child: child);
     if (t == null) {
       if (kVibe) return SkinBg(child: child);
       // no theme picked: his royal black-gold room picture
@@ -114,6 +124,63 @@ class RoomThemeBg extends StatelessWidget {
       Positioned.fill(child: child),
     ]);
   }
+}
+
+/// the room's own picture or GIF behind everything (owner 23 Dec): rooms/<id>/bg/now {pic}. The room itself only
+/// carries 'custom:<time>', so the big picture is loaded once per phone and not with every change of the room.
+class _CustomBg extends StatefulWidget {
+  final String roomId, theme;
+  final Widget child;
+  const _CustomBg({required this.roomId, required this.theme, required this.child});
+  @override
+  State<_CustomBg> createState() => _CustomBgState();
+}
+
+class _CustomBgState extends State<_CustomBg> {
+  static String _key = '';
+  static Uint8List? _pic;
+  String get _want => '${widget.roomId}|${widget.theme}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_CustomBg o) {
+    super.didUpdateWidget(o);
+    if (o.theme != widget.theme || o.roomId != widget.roomId) _load();
+  }
+
+  Future<void> _load([int n = 0]) async {
+    final want = _want;
+    if (_key == want && _pic != null) return;
+    try {
+      final d = await Cloud.db.collection('rooms').doc(widget.roomId).collection('bg').doc('now').get().timeout(const Duration(seconds: 15));
+      final b = base64Decode((d.data()?['pic'] ?? '').toString());
+      if (b.isEmpty) return;
+      if (!mounted || want != _want) return;
+      setState(() {
+        _key = want;
+        _pic = b;
+      });
+    } catch (_) {
+      if (n < 4) Future.delayed(const Duration(seconds: 5), () => mounted && want == _want ? _load(n + 1) : null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(
+          child: _key == _want && _pic != null
+              ? RepaintBoundary(child: Image.memory(_pic!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF15101F))))
+              : const ColoredBox(color: Color(0xFF15101F)),
+        ),
+        // a soft veil, so names and chat stay readable on any picture
+        const Positioned.fill(child: ColoredBox(color: Color(0x47000000))),
+        Positioned.fill(child: widget.child),
+      ]);
 }
 
 class _P {
@@ -597,7 +664,7 @@ class RoomThemesPage extends StatelessWidget {
 
   Future<void> _set(BuildContext context, String id) async {
     if (!canSet) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only the room owner can change the theme')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only the room owner and supervisors can change the theme')));
       return;
     }
     try {
@@ -605,6 +672,69 @@ class RoomThemesPage extends StatelessWidget {
     } catch (_) {}
     if (context.mounted) Navigator.pop(context);
   }
+
+  /// own picture (everybody) or own GIF (VIP6+ / SVIP) as the room background
+  Future<void> _custom(BuildContext context, bool gif) async {
+    void say(String t) {
+      if (context.mounted) ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(t)));
+    }
+
+    if (!canSet) return say('Only the room owner and supervisors can change the theme');
+    if (gif && !Me.canGif) return say('A moving (GIF) theme opens at VIP6 or any SVIP');
+    Uint8List? out;
+    if (gif) {
+      final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
+      final d = r?.files.single.bytes;
+      if (d == null) return;
+      if (d.length > 10 * 1024 * 1024) return say('GIF too big (max 10 MB)');
+      say('Making your theme...');
+      out = await compute(gifWhole, (d, 600 * 1024));
+    } else {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 92);
+      if (x == null || !context.mounted) return;
+      final cut = await cropPicture(context, await x.readAsBytes(), aspect: 0.5, outWidth: 720);
+      if (cut == null) return;
+      say('Making your theme...');
+      out = await compute(photoJpeg, (cut, 720, 320 * 1024));
+    }
+    if (out == null) return say(gif ? 'This GIF is too long - try a shorter one' : 'This picture could not be used - try another one');
+    if (!context.mounted || !await pictureIsClean(context, out, where: 'room theme')) return;
+    try {
+      final room = Cloud.db.collection('rooms').doc(roomId);
+      await room.collection('bg').doc('now').set({'pic': base64Encode(out), 'by': Me.shownId, 'at': FieldValue.serverTimestamp()}).timeout(const Duration(seconds: 25));
+      await room.update({'theme': 'custom:${DateTime.now().millisecondsSinceEpoch}'}).timeout(const Duration(seconds: 12));
+      if (context.mounted) Navigator.pop(context);
+    } catch (_) {
+      say('Not saved - no answer from the server, try again');
+    }
+  }
+
+  void _pickCustom(BuildContext context) => showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF1C1826),
+        builder: (c) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(padding: EdgeInsets.all(14), child: Text('My own room theme', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+            ListTile(
+              leading: const Icon(Icons.photo_rounded, color: Color(0xFFF5C04A)),
+              title: const Text('Photo from my gallery'),
+              onTap: () {
+                Navigator.pop(c);
+                _custom(context, false);
+              },
+            ),
+            ListTile(
+              leading: Icon(Me.canGif ? Icons.gif_box_rounded : Icons.lock_rounded, color: const Color(0xFFF5C04A)),
+              title: const Text('Moving GIF'),
+              subtitle: const Text('VIP6+ and every SVIP'),
+              onTap: () {
+                Navigator.pop(c);
+                _custom(context, true);
+              },
+            ),
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -617,6 +747,13 @@ class RoomThemesPage extends StatelessWidget {
           crossAxisSpacing: 12,
           childAspectRatio: 0.72,
           children: [
+            GestureDetector(
+              onTap: () => _pickCustom(context),
+              child: _card('Custom', current.startsWith('custom:'),
+                  const DecoratedBox(
+                      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7A2CFF), Color(0xFF0A8DFF), Color(0xFF00B7A8)])),
+                      child: Center(child: Icon(Icons.add_photo_alternate_rounded, size: 54, color: Colors.white)))),
+            ),
             GestureDetector(
               onTap: () => _set(context, ''),
               child: _card('Default', current.isEmpty, const ColoredBox(color: Color(0xFF2A2236), child: Center(child: Icon(Icons.palette_rounded, size: 40)))),

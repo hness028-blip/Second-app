@@ -15,6 +15,7 @@ import 'state.dart';
 import 'svga.dart';
 import 'ui.dart';
 import 'flavor.dart';
+import 'royalpanel.dart';
 import 'roomlock.dart' show askRoomUnlock;
 import 'fx.dart' show tierOf, tagsOf, ShinyLevelBar;
 import 'social.dart' show ShinyName, freshPublic, showUserCard, myPublic;
@@ -248,16 +249,15 @@ class _RoomProfileState extends State<_RoomProfile> {
   @override
   Widget build(BuildContext context) {
     final info = widget.info;
-    // AYOME-style white sheet: tabs Room Info / Member(N)
+    // tabs Room Info / Member(N) on leather with gold (owner 23 Dec, his picture, a bit richer)
     return Container(
-      height: MediaQuery.of(context).size.height * 0.62,
-      // rich dark sheet with a gold edge (the old plain white one looked fake)
+      height: MediaQuery.of(context).size.height * 0.66,
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1B4A), Color(0xFF140E26), Color(0xFF0B0816)]),
-        border: const Border(top: BorderSide(color: Color(0xFFFFD36A), width: 1.5)),
-        boxShadow: [BoxShadow(color: const Color(0xFFFFB300).withValues(alpha: 0.25), blurRadius: 20)],
+        boxShadow: [BoxShadow(color: const Color(0xFFFFB300).withValues(alpha: 0.3), blurRadius: 22)],
       ),
+      child: RoyalPanel(
+      tab: tab,
       child: SafeArea(
         top: false,
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -279,8 +279,7 @@ class _RoomProfileState extends State<_RoomProfile> {
                 final joinedN = ((d['members'] as List?) ?? const []).length;
                 final n = joinedN > 0 ? joinedN : (mem.isEmpty ? widget.online : mem.length);
                 return Column(children: [
-                  const SizedBox(height: 10),
-                  Row(children: [
+                  SizedBox(height: 54, child: Row(children: [
                     _tabBtn('Room Info', 0),
                     _tabBtn('Member($n)', 1),
                     // the spinning Room Rewards coin lives here now (taken out of the room's top bar)
@@ -288,14 +287,14 @@ class _RoomProfileState extends State<_RoomProfile> {
                       padding: const EdgeInsets.only(right: 12),
                       child: RoomRewardCoin(roomId: widget.room.id, size: 38),
                     ),
-                  ]),
-                  const Divider(height: 1, color: Colors.white12),
+                  ])),
                   Expanded(child: tab == 0 ? _info(d) : _members(mem, d)),
                 ]);
               },
             );
           },
         ),
+      ),
       ),
     );
   }
@@ -304,12 +303,10 @@ class _RoomProfileState extends State<_RoomProfile> {
         child: GestureDetector(
           onTap: () => setState(() => tab = i),
           behavior: HitTestBehavior.opaque,
-          child: Column(children: [
-            Text(t, style: TextStyle(fontSize: 17, fontWeight: tab == i ? FontWeight.w800 : FontWeight.w500,
-                color: tab == i ? const Color(0xFFFFE08A) : Colors.white54)),
-            const SizedBox(height: 6),
-            Container(width: 34, height: 4, decoration: BoxDecoration(gradient: tab == i ? const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFE09E1A)]) : null, borderRadius: BorderRadius.circular(3))),
-            const SizedBox(height: 6),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Opacity(opacity: tab == i ? 1 : 0.62, child: MetalText(t, size: tab == i ? 19 : 17, silver: tab != i)),
+            const SizedBox(height: 4),
+            Container(width: 44, height: 4, decoration: BoxDecoration(gradient: tab == i ? kRoyalGold : null, borderRadius: BorderRadius.circular(3), boxShadow: tab == i ? const [BoxShadow(color: Color(0x88FFC23A), blurRadius: 6)] : null)),
           ]),
         ),
       );
@@ -320,15 +317,13 @@ class _RoomProfileState extends State<_RoomProfile> {
     final step = 50000 * kCoinX;
     final into = lv >= 100 ? step : week - lv * step;
     final notice = (d['notice'] ?? '').toString();
-    const dark = Colors.white;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        RoomPic(d, size: 70),
+        RoomPic(d, size: 78),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text((d['title'] ?? 'Room').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: dark)),
+            MetalText((d['title'] ?? 'Room').toString(), size: 21, silver: true),
             const SizedBox(height: 6),
             Row(children: [
               RoomLvBadge(lv),
@@ -343,10 +338,10 @@ class _RoomProfileState extends State<_RoomProfile> {
               Navigator.pop(context);
               editRoom(context, widget.room, d);
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(color: const Color(0xFF2EC4B6), borderRadius: BorderRadius.circular(20)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            child: const RoyalButton(
+              padding: EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              glass: [Color(0xFF7FF3E6), Color(0xFF17A79B), Color(0xFF0A6E68)],
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.edit_rounded, size: 16, color: Colors.white),
                 SizedBox(width: 4),
                 Text('Settings', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
@@ -359,13 +354,13 @@ class _RoomProfileState extends State<_RoomProfile> {
               await setFollowRoom(widget.room.id, !followed);
               if (mounted) setState(() => followed = !followed);
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(color: followed ? const Color(0xFFEDEDED) : const Color(0xFFFF3D7F), borderRadius: BorderRadius.circular(20)),
+            child: RoyalButton(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              glass: followed ? const [Color(0xFF8E86A8), Color(0xFF4A4264), Color(0xFF2A2440)] : const [Color(0xFFFF9A9A), Color(0xFFE0303F), Color(0xFF8E0F22)],
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(followed ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 16, color: followed ? const Color(0xFFFF3D7F) : Colors.white),
+                Icon(followed ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 16, color: Colors.white),
                 const SizedBox(width: 4),
-                Text(followed ? 'Following' : 'Follow', style: TextStyle(color: followed ? dark : Colors.white, fontWeight: FontWeight.w800)),
+                Text(followed ? 'Following' : 'Follow', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
               ]),
             ),
           ),
@@ -375,7 +370,8 @@ class _RoomProfileState extends State<_RoomProfile> {
       Builder(builder: (_) {
         final myU = Cloud.user?.uid ?? '';
         final joined = ((d['members'] as List?) ?? const []).contains(myU);
-        return GestureDetector(
+        return RoyalButton(
+          glass: joined ? const [Color(0xFF6E5A9A), Color(0xFF3A2A60), Color(0xFF241840)] : null,
           onTap: () async {
             if (myU.isEmpty) return;
             try {
@@ -392,32 +388,33 @@ class _RoomProfileState extends State<_RoomProfile> {
               if (context.mounted) toast(context, 'Not saved: $e');
             }
           },
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              gradient: joined ? null : const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFE09E1A)]),
-              color: joined ? Colors.white10 : null,
-              border: Border.all(color: const Color(0xFFFFD36A), width: 1.2),
-            ),
+          child: Center(
             child: Text(joined ? 'Joined  ✓  (tap to leave)' : 'Join as member  (${((d['members'] as List?) ?? const []).length})',
-                style: TextStyle(fontWeight: FontWeight.w900, color: joined ? const Color(0xFFFFE08A) : Colors.black)),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: joined ? const Color(0xFFFFE08A) : const Color(0xFF3A2206), shadows: joined ? null : const [Shadow(color: Color(0x88FFF6D0), offset: Offset(0, 1))])),
           ),
         );
       }),
       const SizedBox(height: 18),
-      const Text('Room Level', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: dark)),
+      const MetalText('Room Level', size: 20, silver: true),
       const SizedBox(height: 8),
       Row(children: [
-        Text('Lv.$lv', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFB8862B))),
+        MetalText('Lv.$lv', size: 20),
         const SizedBox(width: 10),
         Expanded(
           // shines more as the room level goes up (colour band + sliding light line)
-          child: ShinyLevelBar(value: (into / step).clamp(0.0, 1.0).toDouble(), level: lv, height: 10),
+          child: Container(
+            padding: const EdgeInsets.all(2.5),
+            decoration: const BoxDecoration(
+                borderRadius: BorderRadius.all(Radius.circular(20)), gradient: kRoyalGold, boxShadow: [BoxShadow(color: Color(0x66B46CFF), blurRadius: 14), BoxShadow(color: Color(0x55FFC23A), blurRadius: 8)]),
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: const Color(0xFF12081F)),
+              child: ShinyLevelBar(value: (into / step).clamp(0.0, 1.0).toDouble(), level: lv, height: 13),
+            ),
+          ),
         ),
         const SizedBox(width: 10),
-        Text('Lv.${(lv + 1).clamp(0, 100)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFB8862B))),
+        MetalText('Lv.${(lv + 1).clamp(0, 100)}', size: 20),
       ]),
       const SizedBox(height: 4),
       Center(
@@ -433,21 +430,15 @@ class _RoomProfileState extends State<_RoomProfile> {
         builder: (_, os) {
           final o = os.data ?? const <String, dynamic>{};
           final sid = (o['sid'] ?? '').toString();
-          return GestureDetector(
-            onTap: o.isEmpty ? null : () => showUserCard(context, o),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                gradient: const LinearGradient(colors: [Color(0xFF3B2A12), Color(0xFF1E1530), Color(0xFF2A1640)]),
-                border: Border.all(color: const Color(0xFFFFD36A), width: 1.3),
-                boxShadow: [BoxShadow(color: const Color(0xFFFFB300).withValues(alpha: 0.2), blurRadius: 14)],
-              ),
+          return RoyalBox(
+              onTap: o.isEmpty ? null : () => showUserCard(context, o),
+              padding: const EdgeInsets.all(16),
+              radius: 22,
               child: Row(children: [
                 Container(
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFB8862B)])),
-                  child: Avatar((o['name'] ?? '?').toString(), pic: (o['pic'] ?? '').toString(), size: 56, ring: false),
+                  padding: const EdgeInsets.all(3.5),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: kRoyalGold, boxShadow: [BoxShadow(color: Color(0x88FFC23A), blurRadius: 10)]),
+                  child: Avatar((o['name'] ?? '?').toString(), pic: (o['pic'] ?? '').toString(), size: 60, ring: false),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -465,14 +456,13 @@ class _RoomProfileState extends State<_RoomProfile> {
                           Text('Room owner  ·  ID $sid', style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 12, fontWeight: FontWeight.w700)),
                         ]),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+                const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFD45E)),
               ]),
-            ),
           );
         },
       ),
       const SizedBox(height: 16),
-      const Text('Announcement', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: dark)),
+      const MetalText('Announcement', size: 20, silver: true),
       const SizedBox(height: 6),
       Text(notice.isEmpty ? 'Welcome everyone!' : notice, style: const TextStyle(fontSize: 15, color: Colors.white70)),
       const SizedBox(height: 16),
@@ -485,21 +475,19 @@ class _RoomProfileState extends State<_RoomProfile> {
   }
 
   Widget _lightStat(IconData i, String t, String v, VoidCallback? tap) => Expanded(
-        child: GestureDetector(
-          onTap: tap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2C2148), Color(0xFF17122A)]),
-              border: Border.all(color: Colors.white12),
-            ),
+        child: RoyalBox(
+            onTap: tap,
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
             child: Column(children: [
-              Icon(i, color: const Color(0xFFFFC23A), size: 20),
-              Text(v, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
-              Text(tap != null ? '$t (tap to change)' : t, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+              ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (r) => kRoyalGold.createShader(r),
+                  child: Icon(i, color: Colors.white, size: 34)),
+              const SizedBox(height: 4),
+              MetalText(v, size: 19, silver: true),
+              const SizedBox(height: 2),
+              Text(tap != null ? '$t (tap to change)' : t, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
             ]),
-          ),
         ),
       );
 
@@ -519,7 +507,8 @@ class _RoomProfileState extends State<_RoomProfile> {
                   child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFF3DDC97), shape: BoxShape.circle, border: Border.all(color: Colors.black, width: 2)))),
           ]),
           title: ShinyName((m['name'] ?? '').toString(), font: (m['nf'] ?? '').toString(), tier: (m['sid'] ?? '').toString() == '143' ? 18 : tierOf(Map<String, dynamic>.from(m)), size: 14, color: Colors.white),
-          subtitle: Text('ID ${m['sid'] ?? ''}${member ? '  ·  member' : ''}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          subtitle: Text('ID ${m['sid'] ?? ''}${member ? '  ·  member' : ''}', style: const TextStyle(color: Color(0xFFE9C58E), fontSize: 12)),
+          shape: const Border(bottom: BorderSide(color: Color(0x33FFD45E), width: 0.6)),
           onTap: () => showUserCard(context, Map<String, dynamic>.from(m)),
         );
     if (joined.isNotEmpty) {

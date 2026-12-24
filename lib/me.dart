@@ -29,6 +29,7 @@ import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
 import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage, RoomPowersPage, BlockFinderPage;
 import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
+import 'salarypanel.dart' show SalaryPanelPage;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -192,8 +193,10 @@ const kSeats = [
   Item('seat_throne_violet', 'Violet Throne', 'seatskin_throne_violet', 999),
 ];
 final kWaves = [
+  // the newest 80 first (owner 23 Dec)
+  for (final e in megaWaveItems(kMegaWaveOld)) Item(e[0] as String, e[1] as String, 'ring_wave', e[2] as int),
   ..._kWaves0,
-  for (final e in megaWaveItems()) Item(e[0] as String, e[1] as String, 'ring_wave', e[2] as int),
+  for (final e in megaWaveItems(0, kMegaWaveOld)) Item(e[0] as String, e[1] as String, 'ring_wave', e[2] as int),
 ];
 const _kWaves0 = [
   Item('wave_gold', 'Golden Ripple', 'ring_wave', 777),
@@ -800,6 +803,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.home_outlined, 'Family', const FamilyPage()],
       [Icons.favorite_border_rounded, 'CP', const CpPage()],
       [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
+      if (!kVibe) [Icons.savings_rounded, 'Salary & target (what is done, what is left)', const SalaryPanelPage()],
       [Icons.timer_rounded, 'My mic time (today, days, target)', const MicTimePage()],
       [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()],
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
@@ -1842,8 +1846,9 @@ class _StorePageState extends State<StorePage> {
           ),
         ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      section('New - 100 bubbles', kBubbleSkins.where((b) => b.id.startsWith('m_')).toList()),
-      section('Unique', kBubbleSkins.where((b) => b.fx.isNotEmpty && !b.id.startsWith('m_')).toList()),
+      section('New', kBubbleSkins.where((b) => b.id.startsWith('n_')).toList()),
+      section('100 bubbles', kBubbleSkins.where((b) => b.id.startsWith('m_')).toList()),
+      section('Unique', kBubbleSkins.where((b) => b.fx.isNotEmpty && !b.id.startsWith('m_') && !b.id.startsWith('n_')).toList()),
       section('Free', kBubbleSkins.where((b) => b.price == 0 && b.vip == 0 && b.svip == 0).toList()),
       section('Gold', kBubbleSkins.where((b) => b.price > 0 && b.fx.isEmpty && !b.id.startsWith('m_')).toList()),
       section('VIP', kBubbleSkins.where((b) => b.vip > 0).toList()),
@@ -2586,6 +2591,8 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
             head('  AGENCIES, BDs, SALARY'),
+            if (!kVibe) row('Salary & target of everyone', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryPanelPage())),
+                sub: 'Hosts, agents, BDs: gifts, mic hours, what is left, salary to pay - open a person to mark paid'),
             row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
                 sub: 'Who sent how many diamonds to whom - mark paid'),
             head('  SECURITY: BLOCKS, ID CHECK'),

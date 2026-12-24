@@ -84,13 +84,18 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - PM: Sent / Seen under my own messages.
 - Old Gmails without a number get their ID again; a login ended on the server is cleared by itself; the 20 Dec "log in again" happens only once.
 - Noise cancel, FREE only (never Agora's paid AI filter): open mic goes low while nobody speaks into it; Normal / Strong / Off in the room Menu (Rtc.noiseSync).
-- Salary: agents and hosts WEEKLY (Monday-Sunday, 5 valid days); BD MONTHLY with a props pack once a month (Rewards > BD, lib/bdreward.dart).
+- Salary: agents and hosts WEEKLY (Monday-Sunday, 4 hours on a mic in the week + a gift target); BD MONTHLY with a props pack once a month (Rewards > BD, lib/bdreward.dart).
 - ID level 100 = 300 million.
 - The owner's (ID 143) name is his alone: nobody else can take the name he has now, he can take any (lib/ownername.dart). His own name shows everywhere, also in the room profile.
 - One name = one ID in the whole app (names/<key>, lib/ownername.dart): a name somebody has can not be taken again; changing or deleting frees it.
 - The app's name for people is AFFI Voice Chat (kAppName, notification); under the icon on the phone just AFFI. Inside (package, servers, repo) it stays Second.
 - Changing the mic: new seat taken and old one emptied in one step, only the newest tap counts (_seatGo); my only seat is never deleted by my own phone. A new wave / frame / name shows on the mic at once.
-- A song in the room: EVERY phone in the room goes to music mode (Rtc.roomSong), back to talk mode after it.
+- Voice engine: GameStreaming (media sound) from the start, never Chatroom (that is call sound) and never switched in a room; muted on a mic = listener for Agora (Rtc._role).
 - Mehfil (23 Dec): gets every Second feature, own colours and layout: emoji tab New, all games behind its Games tile, floating Music button.
 - Mehfil targets (23 Dec): agents and hosts are paid by the DAY (a day counts at 2 h on mic, config micDayMin; last 7 days listed), BD stays monthly; SVIP8 at 10 million coins (steps 100K, 300K, 750K, 1.5M, 3M, 5M, 7.5M, 10M). Second keeps its own.
 - Mehfil's look (23 Dec): emerald + gold, NO pink anywhere (kVibeTurn, _sceneTurn, _app); own places: floating bottom bar Home/Chat/Games/Me, Games page with Friends first, room bar gift left - mic right. Game chips x10 like all its coins.
+- 23 Dec night: moving (GIF) room picture for VIP6+ / SVIP; own room theme (photo for all, GIF VIP6+ / SVIP, rooms/<id>/bg/now); room supervisors may change the theme in every room.
+- Coming back from the small bubble the mic is as it was left (muted stays muted).
+- Custom gifts: ID level 20, 20,000 gold, one name = one gift, gift panel > Custom (lib/customgift.dart).
+- Room Info / Member panel: leather + gold (lib/royalpanel.dart). 80 more mic waves, 60 more bubbles. Emoji tab More is gone.
+- Salary & target page for everyone (lib/salarypanel.dart): target, done, left, salary bills; the owner sees everybody and marks paid.

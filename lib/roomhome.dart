@@ -2,6 +2,11 @@ import 'flavor.dart';
 // Home: the rooms list like the big apps - warm light theme, My / Popular / New / Video tabs,
 // gift banner, Wealth / CP / Family TOP cards, country chips, framed room rows with flag,
 // room level, Room:ID, notice line and a fire count.
+import 'dart:convert' show base64Encode;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show compute;
+import 'gifpic.dart' show gifSquare;
+import 'picguard.dart' show pictureIsClean;
 import 'launchhue.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -613,6 +618,30 @@ class RoomPic extends StatelessWidget {
   }
 }
 
+/// a GIF for the room picture, made small so it moves for everybody ('' levels: like the profile GIF). null = nothing picked
+Future<String?> pickRoomGif(BuildContext context) async {
+  if (!Me.canGif) {
+    toast(context, 'A moving (GIF) room picture opens at VIP6 or any SVIP');
+    return null;
+  }
+  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
+  final data = r?.files.single.bytes;
+  if (data == null || !context.mounted) return null;
+  if (data.length > 8 * 1024 * 1024) {
+    toast(context, 'GIF too big (max 8 MB)');
+    return null;
+  }
+  toast(context, 'Making your moving room picture...');
+  final g = await compute(gifSquare, (data, 120 * 1024));
+  if (g == null) {
+    if (context.mounted) toast(context, 'This GIF is too long - try a shorter one');
+    return null;
+  }
+  if (context.mounted && !await pictureIsClean(context, g, where: 'room picture')) return null;
+  if (context.mounted) toast(context, 'Ready - now tap Save');
+  return base64Encode(g);
+}
+
 /// Room owner: change the room picture, name and frame.
 void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room, Map<String, dynamic> info) {
   final name = TextEditingController(text: (info['title'] ?? '').toString());
@@ -643,6 +672,11 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
               }
               set(() => rpic = t);
             },
+            // moving room picture: same levels as a moving profile picture (owner 23 Dec)
+            onLongPress: () async {
+              final g = await pickRoomGif(c);
+              if (g != null && c.mounted) set(() => rpic = g);
+            },
             child: Stack(clipBehavior: Clip.none, children: [
               RoomPic({...info, 'rpic': rpic, 'frame': frame, 'title': name.text}, size: 110),
               const Positioned(
@@ -651,6 +685,15 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
                 child: CircleAvatar(radius: 14, backgroundColor: Colors.black87, child: Icon(Icons.edit_rounded, size: 16, color: kGold)),
               ),
             ]),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final g = await pickRoomGif(c);
+              if (g != null && c.mounted) set(() => rpic = g);
+            },
+            icon: Icon(Me.canGif ? Icons.gif_box_rounded : Icons.lock_rounded, color: kGold),
+            label: Text(Me.canGif ? 'Moving room picture (GIF)' : 'Moving room picture - VIP6+ or SVIP'),
           ),
           const SizedBox(height: 12),
           TextField(
