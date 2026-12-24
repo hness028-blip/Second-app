@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'state.dart';
+import 'ownername.dart' show Names;
 
 class Cloud {
   /// gifts others send me (even while I'm not in that room) land in earn/<myUid>.t; add the new part to my
@@ -357,6 +358,7 @@ class Cloud {
     final u = ready ? auth.currentUser : null;
     if (delete && u != null) {
       final sid = Me.uid;
+      await Names.free(Me.name); // the name is open for others again
       try {
         await db.collection('users').doc(u.uid).delete().timeout(const Duration(seconds: 8));
       } catch (_) {}

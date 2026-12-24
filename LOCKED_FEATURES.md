@@ -87,3 +87,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Salary: agents and hosts WEEKLY (Monday-Sunday, 5 valid days); BD MONTHLY with a props pack once a month (Rewards > BD, lib/bdreward.dart).
 - ID level 100 = 300 million.
 - The owner's (ID 143) name is his alone: nobody else can take the name he has now, he can take any (lib/ownername.dart). His own name shows everywhere, also in the room profile.
+- One name = one ID in the whole app (names/<key>, lib/ownername.dart): a name somebody has can not be taken again; changing or deleting frees it.

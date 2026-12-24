@@ -170,6 +170,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       }
     }
     unawaited(refreshMyRole());
+    if (ok) unawaited(Names.keep()); // my name belongs to me in the whole app
     if (ok) unawaited(BdReward.touch().catchError((_) => <String, dynamic>{})); // the month a BD started
     if (!mounted) return;
     if (ok && Cloud.needProfile && Owner.pass.isEmpty) {
@@ -1987,11 +1988,13 @@ class _NewProfilePageState extends State<NewProfilePage> {
     if (n.length > 20) return _say('Name: 20 letters at most');
     if (!widget.owner && n.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '').contains('shutup')) return _say('This name is reserved');
     if (gender.isEmpty) return _say('Please choose Male or Female');
-    if (!widget.owner && await OwnerName.taken(n)) {
-      if (mounted) _say('This name belongs to the owner - choose another');
-      return;
+    if (!widget.owner && !(widget.redo && n == Me.name)) {
+      setState(() => busy = true);
+      final e = await Names.take(n, strict: false, old: widget.redo ? Me.name : '');
+      if (!mounted) return;
+      setState(() => busy = false);
+      if (e.isNotEmpty) return _say(e);
     }
-    if (!mounted) return;
     final out = <String, String>{
       'name': n,
       'gender': gender,

@@ -1,5 +1,7 @@
 // The app owner's name belongs to him alone (owner 23 Dec): whatever name he sets, nobody else can take it - and when
 // he changes it, the old one is free again. He himself can always take any name. "SHUT UP" stays reserved for good.
+// And one name = one ID in the whole app (owner 23 Dec): names/<key> holds who has it. Names that two people already had
+// before stay as they are; nobody new can take them.
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'cloud.dart';
@@ -26,5 +28,70 @@ class OwnerName {
       if (v.isNotEmpty) _now = v;
     } catch (_) {}
     return _same(n);
+  }
+}
+
+class Names {
+  static CollectionReference<Map<String, dynamic>> get _all => Cloud.db.collection('names');
+
+  /// big / small letters, spaces, dots and emojis make no difference; other letters or a number do (Ali, Ali 7)
+  static String _key(String n) {
+    final k = n.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+    return k.isNotEmpty ? k : 'x_${n.trim().runes.map((r) => r.toRadixString(16)).join('_')}'; // only emojis
+  }
+
+  /// takes the name for me. '' = it is mine now, else the reason in clear words.
+  /// strict = without an answer from the server say so; else let the person go on (making a new ID must never get stuck)
+  static Future<String> take(String n, {bool strict = true, String old = ''}) async {
+    final u = Cloud.user?.uid ?? '';
+    if (u.isEmpty || Me.isOwner) return '';
+    if (await OwnerName.taken(n)) return 'This name belongs to the owner - choose another';
+    const no = 'Somebody already has this name - choose another';
+    try {
+      // people whose app has not written its name into the list yet
+      final q = await Cloud.db.collection('pub').where('name', isEqualTo: n.trim()).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+      if (q.docs.any((d) => (d.data()['uid'] ?? '').toString() != u && d.id != Me.shownId)) return no;
+      final ref = _all.doc(_key(n));
+      final ok = await Cloud.db.runTransaction<bool>((t) async {
+        final d = (await t.get(ref)).data();
+        if (d != null && (d['uid'] ?? '').toString() != u) return false;
+        t.set(ref, {'uid': u, 'name': n.trim(), 'at': FieldValue.serverTimestamp()});
+        return true;
+      }).timeout(const Duration(seconds: 10));
+      if (!ok) return no;
+      if (old.trim().isNotEmpty && _key(old) != _key(n)) await free(old); // my old name is open for others again
+      return '';
+    } catch (_) {
+      return strict ? 'Could not check the name - look at your internet and try again' : '';
+    }
+  }
+
+  static Future<void> free(String n) async {
+    final u = Cloud.user?.uid ?? '';
+    if (u.isEmpty || n.trim().isEmpty) return;
+    try {
+      final ref = _all.doc(_key(n));
+      await Cloud.db.runTransaction<void>((t) async {
+        final d = (await t.get(ref)).data();
+        if (d != null && d['uid'] == u) t.delete(ref);
+      }).timeout(const Duration(seconds: 6));
+    } catch (_) {}
+  }
+
+  static String _kept = '';
+
+  /// at the start of the app: the name I already have goes into the list when nobody holds it
+  static Future<void> keep() async {
+    final u = Cloud.user?.uid ?? '', n = Me.name.trim();
+    if (u.isEmpty || n.length < 2 || _kept == '$u$n') return;
+    _kept = '$u$n';
+    try {
+      final ref = _all.doc(_key(n));
+      await Cloud.db.runTransaction<void>((t) async {
+        if (!(await t.get(ref)).exists) t.set(ref, {'uid': u, 'name': n, 'at': FieldValue.serverTimestamp()});
+      }).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      _kept = '';
+    }
   }
 }

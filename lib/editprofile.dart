@@ -62,16 +62,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final n = name.text.trim();
     if (!Me.isOwner) {
       if (n.length < 2) return setState(() => err = 'Name must have at least 2 letters');
-      if (n != Me.name && await OwnerName.taken(n)) {
-        if (mounted) setState(() => err = 'This name belongs to the owner - choose another');
-        return;
-      }
-      if (!mounted) return;
     }
     setState(() {
       saving = true;
       err = '';
     });
+    final cut = n.length > 20 ? n.substring(0, 20) : n;
+    if (!Me.isOwner && cut != Me.name) {
+      final e = await Names.take(cut, old: Me.name);
+      if (!mounted) return;
+      if (e.isNotEmpty) {
+        return setState(() {
+          saving = false;
+          err = e;
+        });
+      }
+    }
     if (Me.isOwner) {
       Me.ownerName = n.length > 20 ? n.substring(0, 20) : n; // the owner can change his name too
     } else {
