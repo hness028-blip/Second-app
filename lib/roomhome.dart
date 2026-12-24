@@ -1013,7 +1013,8 @@ class ShinyRoomName extends StatefulWidget {
   final bool dark; // on a light card use deeper colours
   final int shine; // 0 plain, 1 gold, 2 three colours, 3 full rainbow
   final List<Color>? theme; // room theme colours: the name takes the theme's look (like AYOME)
-  const ShinyRoomName(this.text, {super.key, this.size = 16, this.dark = false, this.shine = 3, this.theme});
+  final bool gloss; // room header: slow flow + a white light crossing the letters + soft glow
+  const ShinyRoomName(this.text, {super.key, this.size = 16, this.dark = false, this.shine = 3, this.theme, this.gloss = false});
   @override
   State<ShinyRoomName> createState() => _ShinyRoomNameState();
 }
@@ -1021,7 +1022,7 @@ class ShinyRoomName extends StatefulWidget {
 class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProviderStateMixin {
   // the higher the shine, the faster the light moves
   late final AnimationController a =
-      AnimationController(vsync: this, duration: Duration(milliseconds: const [5000, 5000, 3800, 2600][widget.shine.clamp(0, 3)]))..repeat();
+      AnimationController(vsync: this, duration: Duration(milliseconds: widget.gloss ? 6000 : const [5000, 5000, 3800, 2600][widget.shine.clamp(0, 3)]))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -1032,7 +1033,7 @@ class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProvider
   Widget build(BuildContext context) {
     final style = TextStyle(fontSize: widget.size, fontWeight: FontWeight.w900, letterSpacing: 0.3,
         color: widget.dark ? const Color(0xFF2A1A10) : Colors.white);
-    if (widget.shine <= 0) return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style); // low level: plain
+    if (widget.shine <= 0 && !widget.gloss) return Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style); // low level: plain
     final all = widget.dark
         ? const [Color(0xFF8A5A00), Color(0xFF0E7FA8), Color(0xFFB0127A), Color(0xFF6A22D8), Color(0xFF8A5A00)]
         : const [Color(0xFFFFE9A8), Color(0xFF7FE8FF), Color(0xFFFF8AD8), Color(0xFFFFFFFF), Color(0xFFFFE9A8)];
@@ -1051,6 +1052,8 @@ class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProvider
           _maybeFlex(hasEmoji,
             p.$2
                 ? Text(p.$1, maxLines: 1, overflow: TextOverflow.clip, style: st.copyWith(color: null))
+                : widget.gloss
+                ? _glossy(p.$1, st, cols)
                 : ShaderMask(
                     blendMode: BlendMode.srcIn,
                     shaderCallback: (r) => LinearGradient(
@@ -1065,8 +1068,29 @@ class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProvider
       ]),
     );
   }
-}
 
+  /// colours flowing slowly, a white light crossing twice per round, and a soft glow of the same colours
+  Widget _glossy(String s, TextStyle st, List<Color> cols) {
+    final v = a.value;
+    final glow = cols[(v * (cols.length - 1)).floor().clamp(0, cols.length - 2)];
+    Widget masked(Gradient g, TextStyle ts) => ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (r) => g.createShader(r),
+          child: Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts),
+        );
+    final x = ((v * 2) % 1) * 5 - 2.5; // the light goes from left of the word to right of it
+    return Stack(children: [
+      Text(s, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: st.copyWith(color: Colors.transparent, shadows: [
+            const Shadow(color: Color(0xCC000000), blurRadius: 2, offset: Offset(0, 1)),
+            Shadow(color: glow.withValues(alpha: 0.55), blurRadius: 9),
+          ])),
+      masked(LinearGradient(begin: Alignment(-1 - v * 2, 0), end: Alignment(1 - v * 2, 0), tileMode: TileMode.repeated, colors: cols), st),
+      masked(LinearGradient(begin: Alignment(x - 0.35, -0.6), end: Alignment(x + 0.35, 0.6),
+          colors: const [Color(0x00FFFFFF), Color(0xE6FFFFFF), Color(0x00FFFFFF)]), st),
+    ]);
+  }
+}
 
 /// plain names keep one piece (safe anywhere); names with emojis are drawn piece by piece
 Widget _maybeFlex(bool emoji, Widget w) => w;

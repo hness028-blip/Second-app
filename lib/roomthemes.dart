@@ -77,6 +77,37 @@ const kDeepCols = [
   Color(0xFFA31EFF), Color(0xFFFF1E8C), Color(0xFF6A35FF), Color(0xFF0A8DFF), Color(0xFF00B7A8), Color(0xFF14C45A), Color(0xFFA31EFF),
 ];
 
+/// Colours for the top of the room (room name, Room ID, gift total, family name). Bright and shiny, flowing slowly
+/// (owner 24 Dec). The room owner / supervisors pick one in Menu > Header colours; saved on the room as 'headCol'.
+class HeadCol {
+  final String id, name;
+  final List<Color> cols; // first and last are the same, so the flow has no edge
+  const HeadCol(this.id, this.name, this.cols);
+}
+
+const kHeadCols = [
+  HeadCol('aurora', 'Aurora', [Color(0xFFC79BFF), Color(0xFF6FA8FF), Color(0xFF2FE0E0), Color(0xFF35E86B), Color(0xFF8FE38A), Color(0xFFC79BFF)]),
+  HeadCol('rainbow', 'Rainbow', [Color(0xFFFF3B5C), Color(0xFFFF9A2E), Color(0xFFFFE84D), Color(0xFF3DF08A), Color(0xFF35C6FF), Color(0xFFB46BFF), Color(0xFFFF3B5C)]),
+  HeadCol('neon', 'Neon', [Color(0xFF28E1FF), Color(0xFF7C7BFF), Color(0xFFD94DFF), Color(0xFFFF4FA3), Color(0xFF28E1FF)]),
+  HeadCol('fire', 'Fire', [Color(0xFFFF4A2E), Color(0xFFFF9628), Color(0xFFFFE27A), Color(0xFFFF9628), Color(0xFFFF4A2E)]),
+  HeadCol('gold', 'Gold', [Color(0xFFFFB52E), Color(0xFFFFE27A), Color(0xFFFFFBE8), Color(0xFFFFD75C), Color(0xFFFFB52E)]),
+  HeadCol('ocean', 'Ocean', [Color(0xFF3D8BFF), Color(0xFF2FE0FF), Color(0xFFD6FBFF), Color(0xFF2FE0FF), Color(0xFF3D8BFF)]),
+  HeadCol('emerald', 'Emerald', [Color(0xFF1FD67A), Color(0xFF9CFFC4), Color(0xFFE9FFF2), Color(0xFF3CFFB0), Color(0xFF1FD67A)]),
+  HeadCol('rose', 'Rose', [Color(0xFFFF4D8D), Color(0xFFFFA3CF), Color(0xFFFFE6F2), Color(0xFFFF7AB8), Color(0xFFFF4D8D)]),
+  HeadCol('royal', 'Royal purple', [Color(0xFF9A4DFF), Color(0xFFD79BFF), Color(0xFFF6E9FF), Color(0xFFB46BFF), Color(0xFF9A4DFF)]),
+  HeadCol('silver', 'Silver', [Color(0xFFB9C6DA), Color(0xFFFFFFFF), Color(0xFFDCE6F5), Color(0xFFFFFFFF), Color(0xFFB9C6DA)]),
+  HeadCol('deep', 'Deep colours', kDeepCols),
+];
+
+/// the colours a room uses on top (Aurora when nothing was picked)
+List<Color> headColsOf(Map<String, dynamic> info) {
+  final id = (info['headCol'] ?? '').toString();
+  for (final h in kHeadCols) {
+    if (h.id == id) return [for (final c in h.cols) _app(c)];
+  }
+  return [for (final c in kHeadCols.first.cols) _app(c)];
+}
+
 /// the room name in the header takes the theme's colours (bright and solid, never see-through)
 List<Color>? roomNameCols(String id) {
   final t = roomThemeOf(id);

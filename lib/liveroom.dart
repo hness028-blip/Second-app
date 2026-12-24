@@ -62,7 +62,7 @@ import 'search.dart' show SearchPage;
 import 'swipereply.dart';
 import 'salary.dart' show addMicMinute;
 import 'share.dart' show openShareSheet, kAppLink;
-import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName, roomShine;
+import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName;
 import 'state.dart';
 import 'ui.dart';
 import 'vibe.dart' show missionStep, LuckyBoxPage, myFamLevel;
@@ -1551,6 +1551,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (_sup) MenuItem('Edit room', Icons.edit_rounded, g6, () => editRoom(context, room, info)),
       if (_sup) MenuItem('Seats', Icons.event_seat_rounded, g1, _pickSeats, pic: 'seats'),
       if (_sup) MenuItem('Seat style', Icons.chair_rounded, g6, _seatStyle),
+      if (_sup) MenuItem('Header colours', Icons.palette_rounded, g4, _headColours),
       if (_boss) MenuItem((info['pin'] ?? '').toString().isNotEmpty ? 'Room: Locked' : 'Room: Unlocked', (info['pin'] ?? '').toString().isNotEmpty ? Icons.lock_rounded : Icons.lock_open_rounded, g2, _roomLock,
           state: (info['pin'] ?? '').toString().isNotEmpty ? 'ON' : 'OFF'),
       if (_sup) MenuItem('Administrator', Icons.admin_panel_settings_rounded, g4, _admins),
@@ -1631,6 +1632,55 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// room owner / supervisor: put a seat frame they bought on every empty mic of the room
+  /// colours of the top of the room (name, Room ID, gift total, family name): every row shows the real moving colours
+  Future<void> _headColours() async {
+    final now = (info['headCol'] ?? '').toString();
+    final title = (info['title'] ?? 'Room').toString();
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: kCard,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (c) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(c).size.height * 0.62,
+          child: Column(children: [
+            const Padding(padding: EdgeInsets.all(14), child: Text('Header colours', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+                for (final h in kHeadCols)
+                  GestureDetector(
+                    onTap: () => Navigator.pop(c, h.id),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFF0B0A14),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: (now.isEmpty ? kHeadCols.first.id : now) == h.id ? kGold : Colors.white12, width: 1.5)),
+                      child: Row(children: [
+                        Expanded(child: SlideLine(child: ShinyRoomName(title, size: 17, theme: headColsOf({'headCol': h.id}), gloss: true))),
+                        const SizedBox(width: 10),
+                        Text(h.name, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null) return;
+    try {
+      await room.update({'headCol': pick});
+      if (mounted) setState(() => info['headCol'] = pick);
+      if (mounted) toast(context, 'Header colours changed for everyone in this room');
+    } catch (e) {
+      if (mounted) toast(context, 'Not saved: $e');
+    }
+  }
+
   Future<void> _seatStyle() async {
     final mine = shop.kSeats.where((it) => Me.owned(it.key)).toList();
     final pick = await showModalBottomSheet<String>(
@@ -4165,13 +4215,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           owner: iOwn, online: seats.where((e) => e != null && e['uid'] != null && e['ghost'] != true).length + (Me.hidden ? 0 : 1)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         for (final line in _titleLines((info['title'] ?? 'Room').toString()))
-                          SlideLine(child: ShinyRoomName(line, size: 17, shine: roomShine(info), theme: kDeepCols)),
+                          SlideLine(child: ShinyRoomName(line, size: 17, theme: headColsOf(info), gloss: true)),
                       ]),
                     ),
                     GestureDetector(
                       onTap: () => copyId(context, (info['sid'] ?? '').toString(), what: 'Room ID'),
                       child: Row(children: [
-                        Flexible(child: ShinyRoomName('Room ID ${info['sid'] ?? ''}', size: 13, theme: kDeepCols)),
+                        Flexible(child: ShinyRoomName('Room ID ${info['sid'] ?? ''}', size: 13, theme: headColsOf(info), gloss: true)),
                         const SizedBox(width: 4),
                         const Icon(Icons.copy_rounded, size: 12, color: kSub),
                         const SizedBox(width: 6),
@@ -4185,7 +4235,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: familyBadge(info['ownerFam'].toString(), height: 18, lv: ((info['ownerFlv'] as num?) ?? 1).toInt(), cols: kDeepCols),
+                          child: familyBadge(info['ownerFam'].toString(), height: 18, lv: ((info['ownerFlv'] as num?) ?? 1).toInt(), cols: headColsOf(info)),
                         ),
                       ),
                   ]),
@@ -4219,7 +4269,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFC93C), size: 18),
                       const SizedBox(width: 5),
-                      ShinyRoomName(fmt(((info['giftsAll'] as num?) ?? 0).toInt()), size: 14, theme: kDeepCols),
+                      ShinyRoomName(fmt(((info['giftsAll'] as num?) ?? 0).toInt()), size: 14, theme: headColsOf(info), gloss: true),
                       const SizedBox(width: 2),
                       const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 16),
                     ]),
