@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'cloud.dart';
 import 'flavor.dart';
+import 'me.dart' show fmt;
 import 'ownerplus.dart' show AppCfg;
 import 'salarypanel.dart' show weekMicTarget;
 import 'state.dart';
@@ -146,7 +147,7 @@ class _SendSalaryPageState extends State<SendSalaryPage> {
   Future<void> _send(Map x) async {
     final n = int.tryParse(amt.text.trim()) ?? 0;
     if (n <= 0 || n > Me.diamonds) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Put an amount up to ${Me.diamonds} diamonds')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Put an amount up to ${Me.diamonds} (${fmt(Me.diamonds)}) diamonds')));
       return;
     }
     try {
@@ -186,7 +187,7 @@ class _SendSalaryPageState extends State<SendSalaryPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Send salary')),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        Text('Your diamonds: ${Me.diamonds}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kGold)),
+        Text('Your diamonds: ${fmt(Me.diamonds)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kGold)),
         const SizedBox(height: 8),
         TextField(controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'How many diamonds to send')),
         const SizedBox(height: 8),
@@ -223,7 +224,7 @@ class SalaryRequestsPage extends StatelessWidget {
               for (final r in docs)
                 ListTile(
                   title: Text('${r['from']} (ID ${r['fromSid']}) -> ${r['to']} (ID ${r['toSid']})'),
-                  subtitle: Text('${r['diamonds']} diamonds  ·  ${r['status']}', style: const TextStyle(color: kSub)),
+                  subtitle: Text('${fmt(int.tryParse('${r['diamonds']}') ?? 0)} diamonds  ·  ${r['status']}', style: const TextStyle(color: kSub)),
                   trailing: r['status'] == 'paid'
                       ? const Icon(Icons.check_circle_rounded, color: Colors.green)
                       : TextButton(onPressed: () => r.reference.update({'status': 'paid'}), child: const Text('Mark paid')),

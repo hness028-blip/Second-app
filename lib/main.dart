@@ -141,6 +141,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         }
       } catch (_) {}
     }
+    Timer(const Duration(seconds: 12), freshenGifDp); // old grainy moving DP -> clear one
     // the owner (logged in once with the owner password): ID 143 + OWNER / CEO / Official, always
     await Owner.load();
     if (Owner.pass.isNotEmpty && Me.prettyId != '143') {
@@ -1550,7 +1551,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
             const Text('Gifts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const Spacer(),
             const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-            Text(' ${Me.gold}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+            Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 10),
           GridView.count(
@@ -1571,7 +1572,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       pic(g.path, 40),
                       Text(g.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      Text('${g.price}', style: const TextStyle(fontSize: 10, color: kGold)),
+                      Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
                     ]),
                   ),
                 ),

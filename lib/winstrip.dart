@@ -1,6 +1,7 @@
 // Winnings / gift strip above the mics: shows who played which gift (and lucky wins) one after another.
 // The banner glows brighter and softer like a light on a dimmer. When his own banner art arrives it goes
 // in assets/win_banner.webp and is used behind the text automatically.
+import 'me.dart' show fmt;
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'giftfly.dart' show giftPic;
@@ -179,12 +180,4 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
   }
 }
 
-String fmtWin(int n) {
-  final s = n.toString();
-  final b = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-    b.write(s[i]);
-  }
-  return b.toString();
-}
+String fmtWin(int n) => fmt(n); // 20K, 1.25M (owner 25 Dec)

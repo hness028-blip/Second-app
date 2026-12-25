@@ -423,7 +423,7 @@ class _WheelSheetState extends State<WheelSheet> {
     }
     if (won > 0 && Cloud.user != null && !Me.hidden) {
       _doc(round).set({
-        'w': {Cloud.user!.uid: {'n': Me.name, 'x': won, 'sid': Me.shownId}}
+        'w': {Cloud.user!.uid: {'n': Me.name, 'x': won, 'sid': Me.shownId}} // the DP is looked up by ID (WinDp)
       }, SetOptions(merge: true)).catchError((_) {});
     }
   }
@@ -1605,7 +1605,7 @@ class _WheelSheetState extends State<WheelSheet> {
                         width: 30,
                         child: Column(children: [
                           if (i < u.length)
-                            Avatar('${u[i]['n'] ?? '?'}', size: 24)
+                            WinDp('${u[i]['n'] ?? '?'}', '${u[i]['sid'] ?? ''}', size: 24)
                           else
                             Container(width: 24, height: 24, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white54))),
                           Text(i < u.length ? '${u[i]['n'] ?? ''}' : '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9, height: 1.3)),
@@ -2109,7 +2109,7 @@ class _WheelSheetState extends State<WheelSheet> {
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               for (final w in winners)
                 Column(children: [
-                  Avatar('${w['n'] ?? '?'}'.isEmpty ? '?' : '${w['n']}', size: 36),
+                  WinDp('${w['n'] ?? '?'}'.isEmpty ? '?' : '${w['n']}', '${w['sid'] ?? ''}', size: 36),
                   SizedBox(width: 90, child: Text('${w['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12))),
                   Text(fmt(((w['x'] ?? 0) as num).toInt()), style: const TextStyle(color: Color(0xFFFFE04A), fontWeight: FontWeight.w900, fontSize: 13)),
                 ]),
@@ -2785,6 +2785,41 @@ class WheelIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset('assets/wg_g_${g.key}.webp', width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true);
+  }
+}
+
+/// DP of a winner, by ID. Owner 25 Dec: the win card showed only the first letter of the name.
+/// Read once per person and kept for 20 minutes (Firebase reads).
+class WinDp extends StatelessWidget {
+  final String name, sid;
+  final double size;
+  const WinDp(this.name, this.sid, {super.key, this.size = 36});
+
+  static final _kept = <String, (DateTime, Future<String>)>{};
+  static final _got = <String, String>{};
+
+  static Future<String> _load(String sid) {
+    final k = _kept[sid];
+    if (k != null && DateTime.now().difference(k.$1).inMinutes < 20) return k.$2;
+    final f = Cloud.db.collection('pub').doc(sid).get().timeout(const Duration(seconds: 8)).then((d) {
+      return _got[sid] = (d.data()?['pic'] ?? '').toString();
+    }).catchError((_) {
+      _kept.remove(sid); // no internet: asked again next time
+      return _got[sid] ?? '';
+    });
+    _kept[sid] = (DateTime.now(), f);
+    return f;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (sid.isEmpty) return Avatar(name, size: size);
+    if (sid == Me.shownId) return Avatar(name, pic: Me.thumb, size: size);
+    return FutureBuilder<String>(
+      future: _load(sid),
+      initialData: _got[sid] ?? '',
+      builder: (_, s) => Avatar(name, pic: s.data ?? '', size: size),
+    );
   }
 }
 

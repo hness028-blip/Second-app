@@ -119,7 +119,10 @@ List<String> get _f3dLove => [for (final f in kF3d) if (_isLove(f)) f];
 List<String> get _f3dFaces => [for (final f in kF3d) if (!_isLove(f) && (f.contains('face') || f.contains('cat'))) f];
 
 /// Half-screen emoji panel with tabs.
-void openEmojiPanel(BuildContext context, void Function(String id) pick) {
+/// remembered while the app is open: my emojis go over all the mics
+bool _emoAllMics = false;
+
+void openEmojiPanel(BuildContext context, void Function(String id, bool all) pick) {
   // Mehfil: its own panel (different order, names, colours and a 4-wide grid of bigger emojis)
   final tabs = kVibe
       ? {'3D': [...kEmoHis, for (final f in kF3d) 'f:$f'], 'New': [...kEmoBuddyMove, ...kEmoBuddy], 'Love': kEmoMore, 'Faces': kEmoFaces, 'Fun': kEmoStickers}
@@ -165,6 +168,27 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
                 ),
               ),
           ]),
+          // owner 25 Dec: my mic only, or over all the mics
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => set(() => _emoAllMics = !_emoAllMics),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  color: _emoAllMics ? (kVibe ? const Color(0xFFA3E9D6) : const Color(0xFFFFD45E)) : Colors.white10,
+                  border: Border.all(color: _emoAllMics ? Colors.white70 : Colors.white24),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(_emoAllMics ? Icons.check_circle_rounded : Icons.groups_rounded, size: 16, color: _emoAllMics ? Colors.black : Colors.white70),
+                  const SizedBox(width: 5),
+                  Text('All mic', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _emoAllMics ? Colors.black : Colors.white70)),
+                ]),
+              ),
+            ),
+          ),
           Expanded(
             child: GridView.count(
               crossAxisCount: kVibe ? 4 : 5,
@@ -175,7 +199,7 @@ void openEmojiPanel(BuildContext context, void Function(String id) pick) {
                 for (final e in tabs[tab]!)
                   GestureDetector(
                     // the panel stays open: send emoji after emoji; tap anywhere else on the screen to close it
-                    onTap: () => pick(e.startsWith('zip:') ? e : 'img:$e'),
+                    onTap: () => pick(e.startsWith('zip:') ? e : 'img:$e', _emoAllMics),
                     child: Center(child: emoPic(e, kVibe ? 54 : 46)),
                   ),
               ],

@@ -5,19 +5,17 @@ import 'dart:async';
 
 import 'cloud.dart';
 import 'dm.dart' show sendPmAs;
+import 'me.dart' show fmt;
 import 'state.dart';
 
 const kReceiptId = 'COINS';
 const kReceiptName = 'Coin receipts';
 
+/// 20K, 1.25M; when the short number leaves something out, the exact one stands behind it (this is the proof of coins)
 String _n(num v) {
-  final t = v.abs().round().toString();
-  final b = StringBuffer();
-  for (var i = 0; i < t.length; i++) {
-    if (i > 0 && (t.length - i) % 3 == 0) b.write(',');
-    b.write(t[i]);
-  }
-  return b.toString();
+  final n = v.abs().round(), k = fmt(n);
+  final whole = n < 1000 || n % (n >= 1000000 ? 10000 : 10) == 0 && n < 100000000;
+  return whole && !(n >= 100000 && n < 1000000 && n % 1000 != 0) && !(n >= 100000000 && n % 1000000 != 0) ? k : '$k ($n)';
 }
 
 String _now() {

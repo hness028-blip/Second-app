@@ -102,3 +102,8 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - VIP1-8 and SVIP1-8 frames (24 Dec): 16 new moving frames, each level its own design (assets/frame_pulse_vipx1-8, frame_pulse_svip1-8; 448 px, 32 pictures). They lie OVER the photo (lib/svga.dart kFrameOver). VIP 6-8 = lions, SVIP = his own 8 frames.
 - Every VIP / SVIP level has its own moving name colours (lib/social.dart _kVipName / _kSvipName); Mehfil keeps its own.
 - Wallet > Diamonds shows only what can really be exchanged (30%), 1 = 1 gold; never the full number.
+
+- Moving pictures (GIF DP, room picture, themes, custom gifts) are shared as animated WebP (movingpic.dart), never as a small GIF.
+- Coins, Beans and prices are short everywhere (1K, 1.25M) through fmt(); receipts also keep the exact number.
+- Locking / unlocking mics never writes over a seat with a person on it (_emptySeat). A silent ID leaves the mic only after the server confirms it (_dropDead). The app owner's ID 143 sits down again by itself (_comeBack).
+- Emojis have an "All mic" switch. The win card shows the winners' DPs (WinDp).

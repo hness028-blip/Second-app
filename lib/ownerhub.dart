@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
+import 'me.dart' show fmt;
 import 'owner.dart' show Owner;
 import 'ownerplus.dart';
 import 'powers.dart' show PowerPicker;
@@ -285,7 +286,7 @@ class _CoinsBoxState extends _IdBoxState<_CoinsBox> {
           if (c <= 0) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('These coins = ${coinMoney(c, pkr)}   (US\$1 = Rs ${pkr.toStringAsFixed(0)})',
+            child: Text('${fmt(c)} coins = ${coinMoney(c, pkr)}   (US\$1 = Rs ${pkr.toStringAsFixed(0)})',
                 style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 15)),
           );
         }),

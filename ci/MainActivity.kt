@@ -54,6 +54,27 @@ class MainActivity : FlutterActivity() {
                 result.success(mapOf("mode" to am.mode, "rec" to rec))
                 return@setMethodCallHandler
             }
+            if (call.method == "webpFrame") {
+                // one picture (RGBA) -> WebP, in the background: frames of moving DPs (lib/movingpic.dart)
+                val rgba = call.argument<ByteArray>("rgba")
+                val w = call.argument<Int>("w") ?: 0
+                val h = call.argument<Int>("h") ?: 0
+                val q = call.argument<Int>("q") ?: 60
+                Thread {
+                    var out: ByteArray? = null
+                    try {
+                        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                        b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(rgba!!))
+                        val s = java.io.ByteArrayOutputStream()
+                        @Suppress("DEPRECATION")
+                        val f = if (Build.VERSION.SDK_INT >= 30) android.graphics.Bitmap.CompressFormat.WEBP_LOSSY else android.graphics.Bitmap.CompressFormat.WEBP
+                        if (b.compress(f, q, s)) out = s.toByteArray()
+                        b.recycle()
+                    } catch (e: Throwable) { }
+                    Handler(Looper.getMainLooper()).post { result.success(out) }
+                }.start()
+                return@setMethodCallHandler
+            }
             if (call.method == "copyPic") {
                 // a chat picture on the phone's clipboard: other apps can paste it
                 var ok = false

@@ -850,6 +850,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         for (var i = 0; i < kSeats; i++) {
           seats[i] = null;
         }
+        ghosts.clear();
         for (final d in q.docs) {
           final i = int.tryParse(d.id);
           if (i != null && i >= 0 && i < kSeats) {
@@ -877,10 +878,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             // kicked / blacklisted IDs never stay on a mic (owner 21 Dec: kicked ID still showed on the mic)
             final gone = v['uid'] != null && v['uid'] != myUid && (v['sid'] ?? '').toString() != '143' &&
                 (kickedUntil(info, v['uid'].toString()) != null || ((info['black'] as List?) ?? const []).contains(v['uid']));
-            if (stale || leftover || gone) {
-              d.reference.delete().catchError((_) {}); // that phone left without leaving the mic
+            if (stale) _dropDead(i, v['uid'].toString()); // asks the server first; until then the ID stays on the mic
+            if (leftover || gone) {
+              d.reference.delete().catchError((_) {});
             } else if (v['ghost'] == true && v['uid'] != myUid) {
-              // the owner in hidden mode: his seat looks empty to everyone else
+              // the owner in hidden mode: his seat looks empty to everyone else (or locked, when somebody locks it)
+              ghosts.add(i);
+              if (v['locked'] == true) seats[i] = {'locked': true};
             } else if (v['uid'] == null && v['locked'] == true && ((v['lockUntil'] as num?) ?? 0) > 0 &&
                 ((v['lockUntil'] as num?) ?? 0) < DateTime.now().millisecondsSinceEpoch) {
               d.reference.delete().catchError((_) {}); // a timed mic lock ran out: the mic opens by itself
@@ -1156,6 +1160,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // moving to another mic is empty for a moment: look again before switching off
     Future.delayed(const Duration(milliseconds: 1500), () async {
       if (!mounted || _left || _moving || on() || _mySeatIdx == null || !_seatSeen) return;
+      if (Me.isOwner) {
+        await _comeBack(); // the app owner's ID never falls off
+        return;
+      }
       _seatSeen = false;
       setState(() {
         _mySeatIdx = null;
@@ -1241,19 +1249,92 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// The seat list only refreshed when some mic changed, so a dead ID could sit there for ever.
   void _sweepSeats() {
     final now = DateTime.now();
-    var changed = false;
     for (var i = 0; i < kSeats; i++) {
       final v = seats[i];
       final u = v?['uid'];
       if (v == null || u == null || u == myUid || v['ghost'] == true) continue;
       final prev = _hbSeen['$i|$u'];
       if (prev != null && now.difference(prev.$2).inSeconds > 300) {
-        seatsCol.doc('$i').delete().catchError((_) {});
-        seats[i] = null;
-        changed = true;
+        _dropDead(i, u.toString());
       }
     }
-    if (changed && mounted) setState(() {});
+  }
+
+  final _dropping = <int>{};
+
+  /// Take a dead ID off mic [i] - only after the SERVER says it really stopped beating.
+  /// Owner 25 Dec: IDs sometimes vanished from the mic. A phone that slept (or had no internet) for 5 minutes had seen no
+  /// beats, and when it woke up it threw everybody off, although they were all still sitting there.
+  Future<void> _dropDead(int i, String u) async {
+    if (!_dropping.add(i)) return;
+    final key = '$i|$u';
+    final seen = _hbSeen[key];
+    try {
+      if (seen == null) return;
+      final ref = seatsCol.doc('$i');
+      final beats = await Cloud.db.runTransaction<int?>((t) async {
+        final v = (await t.get(ref)).data();
+        if (v == null || v['uid'] != u) return null;
+        final hb = v['hb'];
+        final mark = hb is Timestamp ? hb.millisecondsSinceEpoch : -1;
+        if (mark != seen.$1) return mark; // still alive: it was this phone that was asleep
+        // the app owner's ID gets half an hour of silence, not five minutes
+        if ((v['sid'] ?? '').toString() == '143' && DateTime.now().difference(seen.$2).inSeconds < 1800) return mark;
+        if (v['micOff'] == true) {
+          t.set(ref, {'micOff': true, 'micOffBy': v['micOffBy'] ?? 1});
+        } else {
+          t.delete(ref);
+        }
+        return null;
+      }).timeout(const Duration(seconds: 10));
+      if (beats != null && beats != seen.$1) _hbSeen[key] = (beats, DateTime.now());
+    } catch (_) {
+      // no internet: nobody is taken off
+    } finally {
+      // not asked again for a minute
+      Future.delayed(const Duration(seconds: 60), () => _dropping.remove(i));
+    }
+  }
+
+  bool _backing = false;
+
+  /// The app owner's ID never falls off a mic: if anybody's phone took it off and he did not leave himself, it sits down again.
+  Future<void> _comeBack() async {
+    final i = _mySeatIdx;
+    if (_backing || i == null || _left || !mounted) return;
+    _backing = true;
+    try {
+      var ok = false;
+      for (final k in [i, for (var n = 0; n < nSeats; n++) if (n != i) n]) {
+        if (_left || _mySeatIdx == null || _moving) return;
+        final ref = seatsCol.doc('$k');
+        ok = await Cloud.db.runTransaction<bool>((t) async {
+          final v = (await t.get(ref)).data();
+          if (v != null && v['uid'] != null && v['uid'] != myUid) return false;
+          t.set(ref, {
+            ...myPublic(),
+            'aid': Rtc.myUid,
+            'muted': muted,
+            'locked': false,
+            'hb': FieldValue.serverTimestamp(),
+            if (Me.hidden) 'ghost': true,
+          });
+          return true;
+        }).timeout(const Duration(seconds: 10));
+        if (ok) {
+          if (_left || _mySeatIdx == null) {
+            await _freeSeatDoc(k); // he left in that very moment
+          } else {
+            _mySeatIdx = k;
+          }
+          break;
+        }
+      }
+    } catch (_) {
+      // no internet: tried again with the next change in the room
+    } finally {
+      _backing = false;
+    }
   }
 
   Future<void> _clearMyOldSeats() async {
@@ -2613,6 +2694,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final cur = seats[i];
     // a seat holding an old copy of me (not the seat I sit on now) can be taken again
     if (cur != null && cur['uid'] != null && !(cur['uid'] == myUid && _mySeatIdx != i)) return;
+    if (ghosts.contains(i) && !Me.isOwner) {
+      toast(context, 'This mic is busy - take another one');
+      return;
+    }
     if (cur != null && cur['ownerLock'] == true && !Me.isOwner) {
       toast(context, 'This mic is locked by the app owner');
       return;
@@ -2775,11 +2860,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               onTap: () {
                 Navigator.pop(c);
                 final mins = o[1] as int;
-                seatsCol.doc('$i').set({
+                _emptySeat(i, {
                   'locked': true,
                   'lockUntil': mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000,
                   if (o[2] as bool) 'ownerLock': true,
-                }).catchError((_) {});
+                });
                 toast(context, 'Mic NO.${i + 1} locked (${o[0]})');
               },
             ),
@@ -2951,6 +3036,35 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
   }
 
+  /// mics where the hidden app owner sits (they look empty here)
+  final ghosts = <int>{};
+
+  /// lock / unlock / open an EMPTY mic. Owner 25 Dec: somebody locked a mic he had just sat on (or sat on hidden) and his
+  /// ID fell off, because the lock was written over the seat. Now the server is looked at first, in one step:
+  /// a mic with a person on it is never written over. {} = open the mic again.
+  Future<void> _emptySeat(int i, Map<String, dynamic> put, {bool quiet = false}) async {
+    try {
+      final ref = seatsCol.doc('$i');
+      final done = await Cloud.db.runTransaction<bool>((t) async {
+        final v = (await t.get(ref)).data();
+        if (v != null && v['uid'] != null) {
+          if (v['ghost'] != true) return false;
+          t.set(ref, {'locked': put['locked'] == true}, SetOptions(merge: true)); // hidden owner stays, the mic looks locked
+          return true;
+        }
+        if (put.isEmpty) {
+          t.delete(ref);
+        } else {
+          t.set(ref, put);
+        }
+        return true;
+      }).timeout(const Duration(seconds: 10));
+      if (!done && !quiet && mounted) toast(context, 'Somebody is sitting on this mic now');
+    } catch (_) {
+      if (!quiet && mounted) toast(context, 'Not saved - check the internet and try again');
+    }
+  }
+
   /// empty a seat: delete it, or if the server refuses, overwrite it as an empty seat
   Future<void> _freeSeatDoc(int i) async {
     if (i < 0 || i >= kSeats) return;
@@ -3083,14 +3197,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             } else if (Me.isOwner && d?['locked'] != true) {
               _ownerLockSeat(i);
             } else {
-              seatsCol.doc('$i').set({'locked': !(d?['locked'] == true)});
+              _emptySeat(i, {'locked': !(d?['locked'] == true)});
             }
           }
           if (v == 'lockall') {
             for (var k = 0; k < nSeats; k++) {
               // the app owner's "lock all" is his own lock: nobody but him can open these mics again
               if (seats[k] == null || seats[k]!['uid'] == null) {
-                seatsCol.doc('$k').set({'locked': true, if (Me.isOwner) 'ownerLock': true}).catchError((_) {});
+                _emptySeat(k, {'locked': true, if (Me.isOwner) 'ownerLock': true}, quiet: true);
               }
             }
             toast(context, Me.isOwner ? 'All empty mics locked - only you can open them' : 'All empty mics locked');
@@ -3098,7 +3212,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (v == 'unlockall') {
             for (var k = 0; k < nSeats; k++) {
               if (seats[k] != null && seats[k]!['uid'] == null && seats[k]!['locked'] == true && (seats[k]!['ownerLock'] != true || Me.isOwner)) {
-                seatsCol.doc('$k').delete().catchError((_) {});
+                _emptySeat(k, const {}, quiet: true);
               }
             }
             toast(context, 'All mics unlocked');
@@ -3110,7 +3224,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             if (isOff && _myRank < by) {
               toast(context, 'Only ${_rankName(by)} (or higher) can turn this mic back on');
             } else if (isOff) {
-              seatsCol.doc('$i').delete().catchError((_) {});
+              _emptySeat(i, const {});
               toast(context, 'Mic NO.${i + 1} is on again');
             } else {
               seatsCol.doc('$i').set({'micOff': true, 'micOffBy': _myRank}, SetOptions(merge: true)).catchError((_) {});
@@ -3378,8 +3492,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       toast(context, 'Take a seat first');
       return;
     }
-    openEmojiPanel(context, (e) {
-      seatsCol.doc('$s').update({'emo': e, 'emoAt': DateTime.now().millisecondsSinceEpoch});
+    openEmojiPanel(context, (e, all) {
+      // All mic: only MY seat is written, every phone then shows the emoji over all the mics with people on them
+      seatsCol.doc('${mySeat ?? s}').update({'emo': e, 'emoAt': DateTime.now().millisecondsSinceEpoch, 'emoAll': all}).catchError((_) {});
     });
   }
 
@@ -3394,7 +3509,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final n = to.isEmpty ? 1 : to.length;
     final total = g.price * count * n;
     if (!Me.spend(total)) {
-      toast(context, 'Not enough gold (needs $total)');
+      toast(context, 'Not enough gold (needs ${fmt(total)})');
       setState(() => comboGift = null);
       return;
     }
@@ -3697,7 +3812,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                            Text('${g.price}', style: const TextStyle(fontSize: 10, color: kGold)),
+                            Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
                           ]),
                         ),
                       ),
@@ -3707,7 +3822,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               const SizedBox(height: 6),
               Row(children: [
                 const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-                Text(' ${Me.gold}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
                 const Spacer(),
                 for (final n in const [1, 10, 99])
                   GestureDetector(
@@ -3736,7 +3851,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           Navigator.pop(c);
                           _sendGift(sel!, chosen, count);
                         },
-                  child: Text(sel == null ? 'Send' : 'Send $total',
+                  child: Text(sel == null ? 'Send' : 'Send ${fmt(total)}',
                       style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
               ]),
@@ -3796,9 +3911,21 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final speaking = taken &&
         (playingMusic ||
             (d['muted'] != true && (mine ? talking.contains(0) : talking.contains(ii(d['aid'], -1)))));
-    final emoFresh = taken &&
-        d['emo'] != null &&
-        DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < (d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:') ? 4500 : 3500);
+    // the newest emoji for this mic: its own, or one somebody sent to all mics
+    var emo = '';
+    if (taken) {
+      var best = 0;
+      for (final v in [d, for (final x in seats) if (x != null && x['emoAll'] == true && x['uid'] != null) x]) {
+        final e = (v['emo'] ?? '').toString();
+        final at = ii(v['emoAt']);
+        if (e.isEmpty || at <= best) continue;
+        if (DateTime.now().millisecondsSinceEpoch - at < (e.startsWith('n:') || e.startsWith('f:') ? 4500 : 3500)) {
+          best = at;
+          emo = e;
+        }
+      }
+    }
+    final emoFresh = emo.isNotEmpty;
     // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
     // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
     final colW = (w / perRow).floorToDouble();
@@ -3904,10 +4031,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             ),
           if (emoFresh)
-            (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:') || d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:'))
-                ? EmoImgPop(d['emo'].toString().startsWith('img:') ? d['emo'].toString().substring(4) : d['emo'].toString(),
-                    size: sz * 0.85)
-                : EmoPop((d['emo']).toString(), size: 40),
+            (emo.startsWith('img:') || emo.startsWith('zip:') || emo.startsWith('n:') || emo.startsWith('f:'))
+                ? EmoImgPop(emo.startsWith('img:') ? emo.substring(4) : emo, size: sz * 0.85)
+                : EmoPop(emo, size: 40),
         ]))),
         const SizedBox(height: 2),
         SizedBox(

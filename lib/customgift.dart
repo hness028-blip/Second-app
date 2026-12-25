@@ -13,6 +13,7 @@ import 'cloud.dart';
 import 'cropper.dart' show cropPicture;
 import 'flavor.dart';
 import 'gifpic.dart';
+import 'movingpic.dart';
 import 'me.dart' show fmt, toast;
 import 'picguard.dart' show pictureIsClean;
 import 'state.dart';
@@ -232,7 +233,7 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
       return;
     }
     setState(() => note = 'Making it small...');
-    final g = await compute(gifSquare, (data, 110 * 1024));
+    final g = await movingSquare(data, 110 * 1024);
     if (mounted) {
       setState(() {
         note = g == null ? 'This GIF is too long - try a shorter one' : '';
@@ -253,9 +254,13 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
       note = '';
     });
     try {
-      if (!await pictureIsClean(context, art!, where: 'custom gift')) {
-        if (mounted) setState(() => busy = false);
-        return;
+      final stills = await gifStills(art!); // a moving picture is checked by two of its frames
+      for (final p in stills.isEmpty ? [art!] : stills) {
+        if (!mounted) return;
+        if (!await pictureIsClean(context, p, where: 'custom gift')) {
+          if (mounted) setState(() => busy = false);
+          return;
+        }
       }
       final ref = Cloud.db.collection('cgifts').doc(CustomGifts.keyOf(n));
       final ok = await Cloud.db.runTransaction<bool>((t) async {

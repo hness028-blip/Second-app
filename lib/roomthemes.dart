@@ -13,6 +13,7 @@ import 'cloud.dart';
 import 'cropper.dart' show cropPicture;
 import 'flavor.dart';
 import 'gifpic.dart';
+import 'movingpic.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'state.dart';
 
@@ -713,13 +714,15 @@ class RoomThemesPage extends StatelessWidget {
     if (!canSet) return say('Only the room owner and supervisors can change the theme');
     if (gif && !Me.canGif) return say('A moving (GIF) theme opens at VIP6 or any SVIP');
     Uint8List? out;
+    var stills = const <Uint8List>[];
     if (gif) {
       final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
       final d = r?.files.single.bytes;
       if (d == null) return;
       if (d.length > 10 * 1024 * 1024) return say('GIF too big (max 10 MB)');
       say('Making your theme...');
-      out = await compute(gifWhole, (d, 600 * 1024));
+      stills = await gifStills(d);
+      out = d.length <= 600 * 1024 ? d : await movingSmall(d, 600 * 1024, square: false, maxW: 420) ?? await compute(gifWhole, (d, 600 * 1024));
     } else {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 92);
       if (x == null || !context.mounted) return;
@@ -729,7 +732,9 @@ class RoomThemesPage extends StatelessWidget {
       out = await compute(photoJpeg, (cut, 720, 320 * 1024));
     }
     if (out == null) return say(gif ? 'This GIF is too long - try a shorter one' : 'This picture could not be used - try another one');
-    if (!context.mounted || !await pictureIsClean(context, out, where: 'room theme')) return;
+    for (final p in stills.isEmpty ? [out] : stills) {
+      if (!context.mounted || !await pictureIsClean(context, p, where: 'room theme')) return;
+    }
     try {
       final room = Cloud.db.collection('rooms').doc(roomId);
       await room.collection('bg').doc('now').set({'pic': base64Encode(out), 'by': Me.shownId, 'at': FieldValue.serverTimestamp()}).timeout(const Duration(seconds: 25));

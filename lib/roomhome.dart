@@ -4,8 +4,7 @@ import 'flavor.dart';
 // room level, Room:ID, notice line and a fire count.
 import 'dart:convert' show base64Encode;
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show compute;
-import 'gifpic.dart' show gifSquare;
+import 'movingpic.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'launchhue.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -632,12 +631,14 @@ Future<String?> pickRoomGif(BuildContext context) async {
     return null;
   }
   toast(context, 'Making your moving room picture...');
-  final g = await compute(gifSquare, (data, 120 * 1024));
+  final g = await movingSquare(data, 120 * 1024);
   if (g == null) {
     if (context.mounted) toast(context, 'This GIF is too long - try a shorter one');
     return null;
   }
-  if (context.mounted && !await pictureIsClean(context, g, where: 'room picture')) return null;
+  for (final p in await gifStills(data)) {
+    if (!context.mounted || !await pictureIsClean(context, p, where: 'room picture')) return null;
+  }
   if (context.mounted) toast(context, 'Ready - now tap Save');
   return base64Encode(g);
 }
