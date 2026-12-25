@@ -6,11 +6,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'posts.dart' show Posts;
 import 'cloud.dart';
 import 'fx.dart' show ShinyLevelBar;
 import 'guard.dart' show Guard;
 import 'me.dart' show fmt, toast;
-import 'owner.dart' show Owner, kChain;
+import 'owner.dart' show MyTeamPage, Owner, kChain;
 import 'ownerplus.dart' show ResellerPage, can;
 import 'salary.dart' show dayKey, hm;
 import 'state.dart';
@@ -192,6 +193,11 @@ class SalaryData {
             all[k] = '${roles[k] ?? ''}';
             next.add(k);
           }
+          for (final k in await Posts.under(id)) {
+            if (all.containsKey(k)) continue;
+            all[k] = '';
+            next.add(k);
+          }
         } catch (_) {}
       }
       step = next;
@@ -319,6 +325,9 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
         } else {
           for (final x in await SalaryData.loadTeam()) {
             first['${x['id']}'] = '${x['role']}';
+          }
+          for (final x in await Posts.under(Me.shownId)) {
+            first.putIfAbsent(x, () => ''); // came in through an approved request
           }
         }
       }
@@ -611,5 +620,263 @@ class SalaryBillsPage extends StatelessWidget {
           child: FilledButton(onPressed: () => _pay(context, dayKey(mon), rs), child: Text(done ? 'Change the mark' : 'Mark paid')),
         ),
     ]));
+  }
+}
+
+
+/// Centers (owner 25 Dec): Agency, BD and Manager center open by themselves for whoever has that post (a big post has them all).
+/// Each shows the people under me on that level with this week's gifts, mic time and target.
+enum TeamCenter { agency, bd, manager }
+
+const _kAgencyPosts = {'Super Agency', 'Agency', 'Agent'};
+const _kBdPosts = {'Super BD', 'BD'};
+const _kManagerPosts = {'CEO', 'Co-Owner', 'Super Admin', 'Super Manager', 'Manager'};
+
+/// which centers these posts open
+Set<TeamCenter> centersOf(Iterable<String> roles) => {
+      if (Me.isOwner || roles.any((r) => _kManagerPosts.contains(r))) ...TeamCenter.values,
+      if (roles.any((r) => _kBdPosts.contains(r))) ...{TeamCenter.agency, TeamCenter.bd},
+      if (roles.any((r) => _kAgencyPosts.contains(r))) TeamCenter.agency,
+    };
+
+String centerName(TeamCenter c) => switch (c) { TeamCenter.agency => 'Agency center', TeamCenter.bd => 'BD center', TeamCenter.manager => 'Manager center' };
+
+class CenterPage extends StatefulWidget {
+  final TeamCenter center;
+  final String forId, forName; // the owner looks into somebody's team
+  const CenterPage(this.center, {super.key, this.forId = '', this.forName = ''});
+  @override
+  State<CenterPage> createState() => _CenterPageState();
+}
+
+class _CenterPageState extends State<CenterPage> {
+  List<PersonWeek> all = [];
+  bool loading = true;
+  String err = '';
+  int back = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      err = '';
+    });
+    await SalaryCfg.pull();
+    try {
+      final first = <String, String>{};
+      final own = widget.forId.isEmpty;
+      if (!own) {
+        first[widget.forId] = '';
+      } else if (Me.isOwner) {
+        for (final e in (await Posts.staff() ?? const <String, List<String>>{}).entries) {
+          first[e.key] = e.value.join(', ');
+        }
+      } else {
+        for (final x in await SalaryData.loadTeam()) {
+          first['${x['id']}'] = '${x['role']}';
+        }
+        for (final x in await Posts.under(Me.shownId)) {
+          first.putIfAbsent(x, () => '');
+        }
+      }
+      final m = Me.isOwner && own ? first : await SalaryData.below(first);
+      m
+        ..remove(widget.forId)
+        ..remove(Me.shownId)
+        ..remove('143');
+      all = m.isEmpty ? [] : await SalaryData.of(m.keys.take(300).toList(), roles: m);
+      all.sort((a, b) => b.total(back).compareTo(a.total(back)));
+    } catch (e) {
+      err = 'Not loaded - pull down to try again';
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  /// a person stands under the highest post it has
+  static String _group(PersonWeek p) {
+    if (p.roles.any(_kManagerPosts.contains)) return 'Managers';
+    if (p.roles.any(_kBdPosts.contains)) return 'BDs';
+    if (p.roles.any(_kAgencyPosts.contains)) return 'Agencies and agents';
+    if (p.roles.any((r) => r.contains('Reseller'))) return 'Resellers';
+    return p.host ? 'Hosts' : 'Others';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = switch (widget.center) {
+      TeamCenter.agency => const ['Hosts'],
+      TeamCenter.bd => const ['Agencies and agents', 'Hosts'],
+      TeamCenter.manager => const ['Managers', 'BDs', 'Agencies and agents', 'Resellers', 'Hosts', 'Others'],
+    };
+    final list = [for (final p in all) if (groups.contains(_group(p))) p];
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.forId.isEmpty ? centerName(widget.center) : 'Team of ${widget.forName.isEmpty ? widget.forId : widget.forName}')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final e in const ['This week', 'Last week'].asMap().entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: ChoiceChip(label: Text(e.value), selected: back == e.key, onSelected: (_) => setState(() => back = e.key)),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          // how many of each stand under this person
+          _card(Wrap(spacing: 8, runSpacing: 8, children: [
+            Text('Team: ${list.length} people', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            for (final g in groups)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: Colors.white10),
+                child: Text('$g: ${list.where((p) => _group(p) == g).length}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
+              ),
+          ])),
+          _card(Row(children: [
+            _num('Gifts', fmt(list.fold(0, (a, p) => a + p.got(back))), kGold),
+            _num('Mic hours', hm(list.fold(0, (a, p) => a + p.secs(back)))),
+            _num('Target reached', '${list.where((p) => p.rupees(back) > 0).length}', const Color(0xFF3DDC97)),
+          ])),
+          if (!Me.isOwner && widget.forId.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyTeamPage())),
+                icon: const Icon(Icons.person_add_alt_1_rounded),
+                label: const Text('Add a person (the owner approves)'),
+              ),
+            ),
+          if (loading) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
+          if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
+          if (!loading && err.isEmpty && list.isEmpty)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nobody here yet', style: TextStyle(color: kSub)))),
+          for (final g in groups)
+            if (list.any((p) => _group(p) == g)) ...[
+              Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 8), child: Text('$g (${list.where((p) => _group(p) == g).length})', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900))),
+              for (final p in list)
+                if (_group(p) == g)
+                  Card(
+                    color: kCard,
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: ListTile(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SalaryPanelPage(id: p.id))),
+                      title: Text('${p.name.isEmpty ? 'ID' : p.name}  ${p.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text('${p.roles.take(2).join(', ')}\n${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))}', style: const TextStyle(color: kSub, fontSize: 12)),
+                      trailing: p.rupees(back) > 0 ? const Icon(Icons.check_circle_rounded, color: Color(0xFF3DDC97)) : null,
+                    ),
+                  ),
+            ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// owner: whose team is how big - every leader with the number of managers, BDs, agencies, resellers and hosts under him
+class TeamsPage extends StatefulWidget {
+  const TeamsPage({super.key});
+  @override
+  State<TeamsPage> createState() => _TeamsPageState();
+}
+
+class _TeamsPageState extends State<TeamsPage> {
+  Map<String, Set<String>> kids = {};
+  Map<String, List<String>> roles = {};
+  final names = <String, String>{};
+  bool loading = true;
+  String err = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      err = '';
+    });
+    try {
+      final s = await Posts.staff();
+      if (s == null) throw 'Open the Owner Panel once and check your password';
+      roles = s;
+      final k = <String, Set<String>>{};
+      final a = await Cloud.db.collection('teams').get().timeout(const Duration(seconds: 20));
+      for (final d in a.docs) {
+        names[d.id] = (d.data()['name'] ?? '').toString();
+        k.putIfAbsent(d.id, () => {}).addAll([for (final x in (d.data()['ids'] as List?) ?? const []) '$x']);
+      }
+      final b = await Cloud.db.collection('teamapp').get().timeout(const Duration(seconds: 20));
+      for (final d in b.docs) {
+        k.putIfAbsent(d.id, () => {}).addAll([for (final e in ((d.data()['ids'] as Map?) ?? const {}).entries) if (e.value != null) '${e.key}']);
+      }
+      for (final v in k.values) {
+        v.removeWhere((x) => !roles.containsKey(x)); // power was taken away
+      }
+      k.removeWhere((id, v) => v.isEmpty || id == '143');
+      kids = k;
+      for (final id in k.keys.where((x) => (names[x] ?? '').isEmpty).toList()) {
+        names[id] = ((await Posts.card(id).catchError((_) => null))?['name'] ?? '').toString();
+      }
+    } catch (e) {
+      err = e is String ? e : 'Not loaded - pull down to try again';
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  /// everybody under [id], all steps down
+  Set<String> _all(String id) {
+    final out = <String>{};
+    final todo = [...?kids[id]];
+    while (todo.isNotEmpty) {
+      final x = todo.removeLast();
+      if (x == id || !out.add(x)) continue;
+      todo.addAll(kids[x] ?? const {});
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sizes = {for (final id in kids.keys) id: _all(id)};
+    final l = sizes.keys.toList()..sort((a, b) => sizes[b]!.length.compareTo(sizes[a]!.length));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Teams: who has whom')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
+          if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+          if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
+          if (!loading && err.isEmpty && l.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No teams yet', style: TextStyle(color: kSub)))),
+          for (final id in l)
+            GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CenterPage(TeamCenter.manager, forId: id, forName: names[id] ?? ''))),
+              child: _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text('${names[id] ?? ''}  ID $id', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
+                  Text('${sizes[id]!.length} people', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+                  const Icon(Icons.chevron_right_rounded, color: kSub),
+                ]),
+                Text((roles[id] ?? const []).take(3).join(', '), style: const TextStyle(color: kSub, fontSize: 12)),
+                const SizedBox(height: 8),
+                Builder(builder: (_) {
+                  final n = <String, int>{};
+                  for (final x in sizes[id]!) {
+                    final g = _CenterPageState._group(PersonWeek(x)..roles = roles[x] ?? const []);
+                    n[g] = (n[g] ?? 0) + 1;
+                  }
+                  return Text([for (final e in n.entries) '${e.key}: ${e.value}'].join('   '), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13));
+                }),
+              ])),
+            ),
+        ]),
+      ),
+    );
   }
 }

@@ -115,3 +115,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Deleted room messages move to rooms/<id>/deleted: only the owner sees them. Chat search = tap a day.
 - Salary targets: gifts above a completed target (gifts + mic time) go on into the next week; a week without a completed target carries nothing.
 - Salary targets are only for IDs with the Host / Super Host power.
+- Posts (posts.dart, 25 Dec): nobody gives a power except the owner. People apply with the ID of the person above, staff only send requests, the owner approves. Every post also puts the ID on hosting (Host).
+- A post brings the smaller posts and their centers (Host / Agency / BD / Manager center) by itself; each center shows the whole team with counts; the owner sees all teams (Teams: who has whom).

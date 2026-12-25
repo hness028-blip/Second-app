@@ -1,3 +1,4 @@
+import 'posts.dart';
 import 'svga.dart' show SvgaView;
 import 'dart:math';
 // Owner-only area: unlocked with the owner password (checked by the second-ai server).
@@ -351,8 +352,18 @@ class _MyTeamPageState extends State<MyTeamPage> {
     try {
       final r = await Guard.post('/ban/team', _who());
       if (r['ok'] == true) {
-        team = (r['team'] as List?) ?? [];
-        pending = [];
+        team = [...(r['team'] as List?) ?? const []];
+        for (final id in await Posts.under(Me.shownId)) {
+          if (team.any((x) => '${x['id']}' == id)) continue;
+          final roles = ((await Posts.card(id).catchError((_) => null))?['roles'] as List?) ?? const [];
+          if (roles.isNotEmpty) team.add({'id': id, 'role': roles.join(', '), 'app': true});
+        }
+        try {
+          pending = [
+            for (final d in (await Posts.all.where('up', isEqualTo: Me.shownId).get().timeout(const Duration(seconds: 8))).docs)
+              if (d.data()['st'] == 'wait') d.data()
+          ];
+        } catch (_) {}
         final role = (r['role'] ?? '').toString();
         if (role.isNotEmpty && role != Me.role) {
           Me.role = role;
@@ -379,27 +390,16 @@ class _MyTeamPageState extends State<MyTeamPage> {
     await _load();
   }
 
+  /// owner 25 Dec: nobody puts a post on an ID any more except the owner - this sends him the request
   Future<void> _give(String role) async {
     final id = idCtl.text.trim();
     if (id.isEmpty) {
       setState(() => note = 'Write the user ID');
       return;
     }
-    try {
-      final r = await Guard.post('/ban/team', {..._who(), 'give': id, 'role': role});
-      note = r['ok'] == true ? 'ID $id is now $role (reaches their phone in a few seconds)' : (r['error'] ?? 'error').toString();
-      // the badge shows to everyone at once, also when that person's app is closed
-      if (r['ok'] == true) {
-        for (final t in (r['team'] as List?) ?? const []) {
-          if (t is Map && '${t['id']}' == id) {
-            final all = '${t['role'] ?? ''}'.split(', ').where((e) => e.isNotEmpty).toList();
-            if (all.isNotEmpty) Cloud.db.collection('pub').doc(id).set({'roles': all}, SetOptions(merge: true)).catchError((_) {});
-          }
-        }
-      }
-    } catch (e) {
-      note = 'Server: $e';
-    }
+    setState(() => note = 'Sending...');
+    final e = await Posts.ask(id: id, role: role, up: Me.shownId, byUp: true);
+    note = e.isEmpty ? 'Sent: ID $id to be $role. The owner has to approve it.' : e;
     await _load();
   }
 
@@ -410,7 +410,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${mine.join(', ')})')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can give: ${can.join(', ')}  (no limit)',
+        Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can ask for: ${can.join(', ')}. The owner approves every post.',
             style: const TextStyle(color: kSub)),
         const SizedBox(height: 10),
         TextField(
@@ -427,10 +427,14 @@ class _MyTeamPageState extends State<MyTeamPage> {
         ),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final r in can) ActionChip(label: Text('Give $r'), onPressed: () => _give(r)),
+          for (final r in can) ActionChip(label: Text('Ask: $r'), onPressed: () => _give(r)),
         ]),
         const SizedBox(height: 8),
         Text(note, style: const TextStyle(color: kGold)),
+        const SizedBox(height: 10),
+        OutlinedButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage(role: 'BD'))),
+            child: const Text('Apply for a higher post for myself')),
         const SizedBox(height: 14),
         Text('Waiting for approval (${pending.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
         for (final q in pending)
@@ -441,7 +445,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
         for (final x in team)
           ListTile(dense: true, title: Text('ID ${x['id']}', style: const TextStyle(color: kText)),
               subtitle: Text('${x['role']}', style: const TextStyle(color: kGold)),
-              trailing: TextButton(onPressed: () => _remove('${x['id']}'), child: const Text('Remove', style: TextStyle(color: Colors.redAccent)))),
+              trailing: x['app'] == true ? null : TextButton(onPressed: () => _remove('${x['id']}'), child: const Text('Remove', style: TextStyle(color: Colors.redAccent)))),
       ]),
     );
   }

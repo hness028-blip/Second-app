@@ -1,3 +1,4 @@
+import 'posts.dart' show ApplyPage, PostRequestsPage;
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
 import 'launchhue.dart';
@@ -29,7 +30,7 @@ import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
 import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage, RoomPowersPage, BlockFinderPage;
 import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
-import 'salarypanel.dart' show SalaryPanelPage;
+import 'salarypanel.dart' show CenterPage, SalaryPanelPage, TeamCenter, TeamsPage, centerName, centersOf;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -815,7 +816,11 @@ class _MeTabState extends State<MeTab> {
       [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
       [Icons.shopping_bag_outlined, 'Bag', const BagPage()],
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
-      [Icons.support_agent_rounded, 'BD center', myRoles().any(kChain.containsKey) ? const MyTeamPage() : const _BdCenterPage()],
+      // centers open by themselves with the post (owner 25 Dec)
+      if (myRoles().contains('Host') || myRoles().contains('Super Host')) [Icons.mic_rounded, 'Host center (my target)', const SalaryPanelPage()],
+      for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
+      if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
+      if (!Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
       [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
@@ -2610,6 +2615,8 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
                 sub: 'Name, picture, backgrounds, font'),
             head('  GIVE: VIP, COINS, BADGES, POWERS'),
+            row('Requests for posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage())),
+                sub: 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse'),
             row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
             row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
@@ -2617,6 +2624,8 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
             head('  AGENCIES, BDs, SALARY'),
+            row('Teams: who has whom', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamsPage())),
+                sub: 'Every manager, BD, agency ... and how many people are in the team'),
             if (!kVibe) row('Salary & target of everyone', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryPanelPage())),
                 sub: 'Hosts, agents, BDs: gifts, mic hours, what is left, salary to pay - open a person to mark paid'),
             row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
@@ -2639,8 +2648,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'How many people are online and which rooms are full right now'),
             row('Announce to whole app', () => ownerAnnounce(context), sub: 'A message on every phone in the app'),
           ],
-          head('HOSTS'),
-          row('Apply to be host', () => _applyHost(context), sub: 'Hosts get diamonds from gifts'),
+          head('HOSTS, AGENTS, BDs, STAFF'),
+          if (!Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
           head('ACCOUNT'),
           // About only shows the app info. The owner door is a long press (no more "tap 7 times" for everyone)
           GestureDetector(
@@ -2993,43 +3002,6 @@ Future<void> _cleanCache(BuildContext context) async {
   if (context.mounted) toast(context, 'Cache cleaned - ${(bytes / 1048576).toStringAsFixed(1)} MB freed');
 }
 
-void _applyHost(BuildContext context) {
-  if (myRoles().contains('Host')) {
-    toast(context, 'You are already a host');
-    return;
-  }
-  final note = TextEditingController();
-  showDialog(
-    context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: kCard,
-      title: const Text('Apply to be host'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Name: ${Me.name}\nID: ${Me.shownId}', style: const TextStyle(color: kSub)),
-        const SizedBox(height: 8),
-        TextField(
-            controller: note,
-            maxLines: 3,
-            decoration: const InputDecoration(hintText: 'About you: country, language, when you go live')),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () async {
-            Navigator.pop(c);
-            final r = await Guard.post('/ban/hostapply', {'id': Me.uid, 'name': Me.name, 'note': note.text.trim()});
-            if (context.mounted) {
-              toast(context, r['ok'] == true ? 'Request sent - the owner will make you a host' : 'No internet - try again');
-            }
-          },
-          child: const Text('Send'),
-        ),
-      ],
-    ),
-  );
-}
-
-
 // ------------------------------------------------------------------ small pages of the Me list
 class _BdCenterPage extends StatelessWidget {
   const _BdCenterPage();
@@ -3043,8 +3015,8 @@ class _BdCenterPage extends StatelessWidget {
             'Apply below - the owner checks every request.', style: TextStyle(color: kSub, fontSize: 15)),
         const SizedBox(height: 16),
         FilledButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())),
-            child: const Text('Apply to be host (Settings > Apply to be host)')),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())),
+            child: const Text('Apply to be Host, Agent, BD ...')),
       ]));
 }
 
@@ -3607,3 +3579,16 @@ class _AnnouncePageState extends State<_AnnouncePage> {
 final kNameColorItems = [
   for (final e in nameColorItems()) Item(e[0] as String, e[1] as String, e[2] as String, e[3] as int),
 ];
+
+
+/// menu lines of the centers these posts open: icon, name, page
+class Center2 {
+  static List<(IconData, String, Widget)> of(List<String> roles) => [
+        for (final c in centersOf(roles))
+          (
+            switch (c) { TeamCenter.agency => Icons.storefront_rounded, TeamCenter.bd => Icons.support_agent_rounded, TeamCenter.manager => Icons.manage_accounts_rounded },
+            centerName(c),
+            CenterPage(c)
+          )
+      ];
+}
