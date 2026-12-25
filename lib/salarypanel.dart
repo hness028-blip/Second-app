@@ -69,9 +69,26 @@ class PersonWeek {
   int got(int back) => _sum(gifts, mondayOf(DateTime.now(), back));
   int secs(int back) => _sum(mic, mondayOf(DateTime.now(), back));
 
+  /// gifts above a COMPLETED target of the week before (gifts and mic time both done) go on into this week: 25K on the
+  /// 20K target = this week starts with 5K. A week without a completed target gives nothing (owner 25 Dec).
+  /// Counted from the week of Monday 21 Dec 2026.
+  static final _first = DateTime(2026, 12, 21);
+  final _carry = <DateTime, int>{};
+  int carry(int back) {
+    final m = mondayOf(DateTime.now(), back);
+    if (!m.isAfter(_first)) return 0;
+    return _carry[m] ??= () {
+      final l = level(back + 1);
+      return l < 0 || !timeOk(back + 1) ? 0 : total(back + 1) - kWeekTargets[l][0];
+    }();
+  }
+
+  /// what counts for the target of that week
+  int total(int back) => got(back) + carry(back);
+
   /// which target is reached with the gifts (-1 = none yet)
   int level(int back) {
-    final g = got(back);
+    final g = total(back);
     var l = -1;
     for (var i = 0; i < kWeekTargets.length; i++) {
       if (g >= kWeekTargets[i][0]) l = i;
@@ -200,7 +217,8 @@ class _WeekCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = p.got(back), s = p.secs(back), lv = p.level(back);
+    final g = p.total(back), s = p.secs(back), lv = p.level(back), extra = p.carry(back);
+    final over = lv < 0 ? 0 : g - kWeekTargets[lv][0];
     final next = lv + 1 < kWeekTargets.length ? kWeekTargets[lv + 1] : null;
     final from = lv < 0 ? 0 : kWeekTargets[lv][0];
     final part = next == null ? 1.0 : ((g - from) / (next[0] - from)).clamp(0.0, 1.0).toDouble();
@@ -218,6 +236,8 @@ class _WeekCard extends StatelessWidget {
       ShinyLevelBar(value: part, level: 65, height: 13),
       const SizedBox(height: 5),
       Text(next == null || back > 0 ? '${fmt(g)} gifts' : '${fmt(g)} done  ·  ${fmt(next[0] - g)} left', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+      if (extra > 0) Text('${fmt(extra)} of it came over from the week before', style: const TextStyle(color: kSub, fontSize: 12)),
+      if (over > 0) Text(pay > 0 ? '${fmt(over)} above the target ${back == 0 ? 'go' : 'went'} on into the next week' : (back == 0 ? '${fmt(over)} above the target go on into the next week when the mic time is complete' : ''), style: const TextStyle(color: Color(0xFF3DDC97), fontSize: 12)),
       const SizedBox(height: 14),
       Text('Time on mic: ${hm(weekMicTarget)} in the week', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
       const SizedBox(height: 6),
@@ -409,6 +429,7 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
             padding: EdgeInsets.fromLTRB(16, 4, 16, 30),
             child: Text(
                 'A week is Monday to Sunday. The salary counts when BOTH are complete: the gifts of a target and the mic time. '
+                'Gifts above a completed target are not lost: they go on into the next week. '
                 'Gifts are counted since 24 Dec 2026. The owner checks every bill before paying.',
                 style: TextStyle(color: kSub, fontSize: 12)),
           ),
@@ -429,7 +450,7 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SalaryPanelPage(id: p.id))),
         title: Text('${p.name.isEmpty ? 'ID' : p.name}  ${p.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(
-            '${p.roles.isEmpty ? '' : '${p.roles.take(2).join(', ')}\n'}${fmt(p.got(back))} gifts${next > 0 && back == 0 ? ' (${fmt(next - p.got(back))} left)' : ''}  ·  ${hm(p.secs(back))}${left > 0 && back == 0 ? ' (${hm(left)} left)' : ''}',
+            '${p.roles.isEmpty ? '' : '${p.roles.take(2).join(', ')}\n'}${fmt(p.total(back))} gifts${next > 0 && back == 0 ? ' (${fmt(next - p.total(back))} left)' : ''}  ·  ${hm(p.secs(back))}${left > 0 && back == 0 ? ' (${hm(left)} left)' : ''}',
             style: const TextStyle(color: kSub, fontSize: 12)),
         trailing: Text(pay > 0 ? _rs(pay) : '-', style: TextStyle(fontWeight: FontWeight.w900, color: pay > 0 ? const Color(0xFF3DDC97) : kSub)),
       ),
@@ -560,7 +581,7 @@ class SalaryBillsPage extends StatelessWidget {
       Text('${_rs(rs)}  (\$${(rs / _rate).toStringAsFixed(2)})', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
       const SizedBox(height: 14),
       Row(children: [
-        _num('Gifts', fmt(p.got(back))),
+        _num('Gifts', fmt(p.total(back))),
         _num('Mic time', hm(p.secs(back))),
         _num('Paid by', done ? '${bill?['method'] ?? ''}' : '-'),
       ]),

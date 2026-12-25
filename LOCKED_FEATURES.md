@@ -113,3 +113,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Light DPs (movdp.dart): only a small still picture travels; a moving one is stored once in mpic. Never send Me.thumb to the server, use Me.pic.
 - "Shut Up" and 143 belong to the owner (words.dart): stars for everybody else. Public places also tell the owner ("Alerts" chat), also the word "official". Private messages are never sent to anybody; the person who got one can report it.
 - Deleted room messages move to rooms/<id>/deleted: only the owner sees them. Chat search = tap a day.
+- Salary targets: gifts above a completed target (gifts + mic time) go on into the next week; a week without a completed target carries nothing.
