@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'beangifts.dart';
 import 'flavor.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:typed_data';
@@ -32,7 +31,7 @@ import 'roomlock.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
-import 'wheelgames.dart' show BeanCoin, openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
+import 'wheelgames.dart' show openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -2667,7 +2666,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (type == 'text' && mounted) toast(context, 'Hidden mode: nobody can see your messages');
       return;
     }
-    if (extra['beans'] != true) missionStep(type == 'text' ? 'chat' : type); // daily missions (join / gift / chat); Beans gifts don't count
+    missionStep(type == 'text' ? 'chat' : type); // daily missions (join / gift / chat)
     final m = {
       ...myPublic(),
       'pic': await _smallPic(),
@@ -3593,35 +3592,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     });
   }
 
-  /// Beans gift: the show only. No diamonds, salary, levels, room total, charm or ranking for anybody (see beangifts.dart).
-  void _sendBeansGift(Gift g, List<Map<String, dynamic>> to, int count) {
-    if (Restrict.blocked(context, 'gifts', 'gifts')) return;
-    final total = beanPrice(g) * count * (to.isEmpty ? 1 : to.length);
-    if (total <= 0) return;
-    if (Me.beans < total) {
-      toast(context, 'Not enough Beans (needs ${fmt(total)})');
-      return;
-    }
-    Me.beans -= total;
-    Me.save();
-    setState(() => comboGift = null);
-    _say('gift', 'sent ${g.name} x$count (Beans gift)', {
-      'gift': g.name,
-      'beans': true,
-      'price': 0,
-      'count': count,
-      'to': to.isEmpty
-          ? ''
-          : to.length > 1 && to.length == _onMic.length
-              ? 'All mic'
-              : to.length <= 2
-                  ? to.map((e) => e['uid'] == myUid ? 'self' : (e['name'] ?? '').toString()).join(', ')
-                  : '${to.length} people',
-      'toUids': [for (final e in to) (e['uid'] ?? '').toString()],
-      'combo': 1,
-    });
-  }
-
   void _openGifts([Map<String, dynamic>? to]) {
     if (Restrict.blocked(context, 'gifts', 'gifts')) return;
     final mic = _onMic;
@@ -3631,8 +3601,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     };
     // only tabs that still have gifts (emoji gifts were taken out, their tabs went empty)
     final tabs = [
-      for (final t in const ['Popular', 'Lucky', 'Custom', 'Exclusive', 'Couple', 'Relation', 'Luxury', 'Mega', 'Animals', 'Food', 'Travel', 'Nature', 'Fun', 'Beans', 'Bag'])
-        if ((t == 'Beans' && !kVibe) || t == 'Bag' || t == 'Exclusive' || t == 'Custom' || kGifts.any((g) => g.tab == t)) t
+      for (final t in const ['Popular', 'Lucky', 'Custom', 'Exclusive', 'Couple', 'Relation', 'Luxury', 'Mega', 'Animals', 'Food', 'Travel', 'Nature', 'Fun', 'Bag'])
+        if (t == 'Bag' || t == 'Exclusive' || t == 'Custom' || kGifts.any((g) => g.tab == t)) t
     ];
     var tab = 'Popular';
     Gift? sel;
@@ -3646,9 +3616,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       builder: (c) => StatefulBuilder(builder: (c, set) {
         final chosen = mic.where((e) => picked.contains((e['uid'] ?? '').toString())).toList();
         final allOn = mic.isNotEmpty && chosen.length == mic.length;
-        final bean = tab == 'Beans';
-        int cost(Gift g) => bean ? beanPrice(g) : g.price;
-        final total = (sel == null ? 0 : cost(sel!)) * count * (chosen.isEmpty ? 1 : chosen.length);
+        final total = (sel?.price ?? 0) * count * (chosen.isEmpty ? 1 : chosen.length);
         Widget who(Map<String, dynamic> d) {
           final id = (d['uid'] ?? '').toString();
           final on = picked.contains(id);
@@ -3732,10 +3700,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 child: ListView(scrollDirection: Axis.horizontal, children: [
                   for (final t in tabs)
                     GestureDetector(
-                      onTap: () => set(() {
-                        if ((t == 'Beans') != bean) sel = null; // other money: pick again
-                        tab = t;
-                      }),
+                      onTap: () => set(() => tab = t),
                       child: Padding(
                         padding: const EdgeInsets.only(right: 16),
                         child: Text(t,
@@ -3747,10 +3712,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     ),
                 ]),
               ),
-              if (bean)
-                const Padding(
-                    padding: EdgeInsets.only(bottom: 4),
-                    child: Text('Paid with Beans from the games. Only for fun: no diamonds or levels for anybody', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
               if (tab == 'Lucky')
                 Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -3810,7 +3771,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   crossAxisSpacing: 8,
                   childAspectRatio: 0.82,
                   children: [
-                    for (final g in (bean ? kBeanGifts : kGifts.where((g) => g.tab == tab)).where((g) => AppCfg.giftOn(g.name)))
+                    for (final g in kGifts.where((g) => g.tab == tab && AppCfg.giftOn(g.name)))
                       GestureDetector(
                         onTap: () => set(() => sel = g),
                         child: AnimatedContainer(
@@ -3851,7 +3812,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                            Text('${fmt(cost(g))}${bean ? ' Beans' : ''}', style: const TextStyle(fontSize: 10, color: kGold)),
+                            Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
                           ]),
                         ),
                       ),
@@ -3860,8 +3821,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
               const SizedBox(height: 6),
               Row(children: [
-                if (bean) const BeanCoin(size: 20) else const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-                Text(' ${fmt(bean ? Me.beans : Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
+                Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
                 const Spacer(),
                 for (final n in const [1, 10, 99])
                   GestureDetector(
@@ -3888,7 +3849,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       ? null
                       : () {
                           Navigator.pop(c);
-                          bean ? _sendBeansGift(sel!, chosen, count) : _sendGift(sel!, chosen, count);
+                          _sendGift(sel!, chosen, count);
                         },
                   child: Text(sel == null ? 'Send' : 'Send ${fmt(total)}',
                       style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),

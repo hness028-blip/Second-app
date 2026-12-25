@@ -108,5 +108,3 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Locking / unlocking mics never writes over a seat with a person on it (_emptySeat). A silent ID leaves the mic only after the server confirms it (_dropDead). The app owner's ID 143 sits down again by itself (_comeBack).
 - Emojis have an "All mic" switch. The win card shows the winners' DPs (WinDp).
 - Coin games take coins from the owner's ID 143 too (Me.spend game: true); everything else stays free for him.
-- Games (not Mehfil): a win with coins gives few Beans by the table in beansFor (1K=100, 10K=300, 50K=700, 100K=1,000, above 1%), a win with Beans gives full Beans. This is always written in the game (top left, ? page, win card).
-- Beans gifts (beangifts.dart, tab Beans): only the show; never diamonds, salary, levels or rankings.
