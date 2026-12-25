@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'codeentry.dart' show codeEntryIcon;
 import 'gifts100.dart' show kMoreGifts;
+import 'movdp.dart' show MoveDp;
 import 'package:flutter/material.dart';
 import 'flavor.dart';
 
@@ -83,6 +84,13 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final b = picBytes(pic);
+    // the moving picture is still on its way: starts to move by itself when it is there
+    if (b != null && MoveDp.idOf(b).isNotEmpty) return ValueListenableBuilder<int>(valueListenable: MoveDp.tick, builder: (_, __, ___) => _face());
+    return _face();
+  }
+
+  Widget _face() {
     final c = Colors.primaries[(name.hashCode + seed).abs() % Colors.primaries.length];
     final bytes = picBytes(pic);
     final inner = bytes != null
@@ -227,15 +235,30 @@ Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.co
 
 // decoded small pictures, kept so the chat does not decode them again on every frame
 final Map<int, Uint8List?> _picCache = {};
+final Map<int, String> _picMove = {}; // light pictures that have a moving one (movdp.dart)
 Uint8List? picBytes(String b64) {
   if (b64.length < 40) return null;
   // cheap key (length + start + end): hashing a whole 100 KB picture string on every frame made the room stall
-  final k = Object.hash(b64.length, b64.substring(0, 48), b64.substring(b64.length - 48));
+  // (a light DP starts with its hidden id, so more of the start is looked at)
+  final k = Object.hash(b64.length, b64.substring(0, min(120, b64.length)), b64.substring(b64.length - 48));
+  final mv = _picMove[k];
+  if (mv != null) {
+    final m = MoveDp.get(mv);
+    if (m != null) return m; // its moving picture is on this phone
+  }
   if (_picCache.containsKey(k)) return _picCache[k];
   Uint8List? out;
   try {
     out = base64Decode(b64);
   } catch (_) {}
+  if (out != null) {
+    final id = MoveDp.idOf(out);
+    if (id.isNotEmpty) {
+      _picMove[k] = id;
+      final m = MoveDp.get(id);
+      if (m != null) return m;
+    }
+  }
   if (_picCache.length > 300) _picCache.clear();
   return _picCache[k] = out;
 }

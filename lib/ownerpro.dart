@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dm.dart' show sendPmAs;
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
@@ -37,7 +38,7 @@ void logMod(String action, Map<String, dynamic> target, {String room = ''}) {
 }
 
 /// anyone: report a person to the app owner
-Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String room = ''}) async {
+Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String room = '', Map<String, dynamic>? msg}) async {
   const reasons = ['Child safety (someone under 18)', 'Bad / dirty picture', 'Abuse / bad words', 'Fake ID / cheating', 'Spam', 'Other'];
   final pick = await showModalBottomSheet<String>(
     context: context,
@@ -51,17 +52,29 @@ Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String ro
   );
   if (pick == null) return;
   try {
+    var uid = (d['uid'] ?? '').toString();
+    if (uid.isEmpty && msg != null) {
+      try {
+        uid = ((await Cloud.db.collection('pub').doc((d['sid'] ?? '').toString()).get().timeout(const Duration(seconds: 6))).data()?['uid'] ?? '').toString();
+      } catch (_) {}
+    }
     await Cloud.db.collection('reports').add({
+      if (msg != null) 'msg': (msg['text'] ?? '').toString(),
+      if (msg != null && msg['type'] == 'image') 'img': (msg['img'] ?? '').toString(),
+      if (msg != null && msg['at'] != null) 'msgAt': msg['at'],
       'from': Me.name,
       'fromSid': Me.shownId,
       'name': (d['name'] ?? '').toString(),
       'sid': (d['sid'] ?? '').toString(),
-      'uid': (d['uid'] ?? '').toString(),
+      'uid': uid,
       'pic': (d['pic'] ?? '').toString().length > 2000 ? '' : (d['pic'] ?? '').toString(),
       'reason': pick,
       'room': room,
       'at': FieldValue.serverTimestamp(),
     });
+    if (msg != null) {
+      sendPmAs('ALERTS', 'Alerts', '143', '', '${Me.name} (ID ${Me.shownId}) reported a private message of ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick\n\n"${(msg['text'] ?? '').toString().isEmpty ? '[picture - see Reports inbox]' : msg['text']}"').catchError((_) {});
+    }
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report sent to the app owner')));
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e')));
@@ -88,6 +101,10 @@ class ReportsPage extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${r['name']} (ID ${r['sid']})  -  ${r['reason']}', style: const TextStyle(fontWeight: FontWeight.w900)),
                       Text('by ${r['from']} (ID ${r['fromSid']})  ${_when(r['at'])}', style: const TextStyle(color: kSub, fontSize: 12)),
+                      if ((r.data()['msg'] ?? '').toString().isNotEmpty)
+                        Padding(padding: const EdgeInsets.only(top: 4), child: SelectableText('"${r.data()['msg']}"', style: const TextStyle(color: kGold))),
+                      if (picBytes((r.data()['img'] ?? '').toString()) != null)
+                        Padding(padding: const EdgeInsets.only(top: 4), child: Image.memory(picBytes(r.data()['img'].toString())!, width: 180)),
                       Wrap(spacing: 6, children: [
                         TextButton(onPressed: () => ownerWarn(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Warn')),
                         TextButton(onPressed: () => ownerStopSheet(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Owner tools')),

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'words.dart';
 import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
@@ -135,7 +136,7 @@ class _FamilyPageState extends State<FamilyPage> {
       toast(context, 'Making a family costs 5,000 gold');
       return;
     }
-    Me.family = n;
+    Me.family = Words.open(n, where: 'Family name');
     await Me.save();
     VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
     VStore.d['famExp'] = 0;
@@ -186,11 +187,11 @@ class _FamilyPageState extends State<FamilyPage> {
         if (!Me.isOwner && left > 0) {
           if (mounted) toast(context, 'Name can change once a week - wait ${(left / 86400000).ceil()} more day(s)');
         } else {
-          Me.family = n;
+          Me.family = Words.open(n, where: 'Family name');
           VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
         }
       }
-      VStore.d['famNote'] = note.text.trim();
+      VStore.d['famNote'] = Words.open(note.text.trim(), where: 'Family note');
       await Me.save();
       await VStore.save();
     }

@@ -719,7 +719,7 @@ class RoomThemesPage extends StatelessWidget {
       final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
       final d = r?.files.single.bytes;
       if (d == null) return;
-      if (d.length > 10 * 1024 * 1024) return say('GIF too big (max 10 MB)');
+      if (d.length > 40 * 1024 * 1024) return say('GIF too big (max 40 MB)');
       say('Making your theme...');
       stills = await gifStills(d);
       out = d.length <= 600 * 1024 ? d : await movingSmall(d, 600 * 1024, square: false, maxW: 420) ?? await compute(gifWhole, (d, 600 * 1024));

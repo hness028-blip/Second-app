@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'dart:math';
+import 'movdp.dart' show MoveDp;
 import 'dm.dart' show openDm;
 import 'liveroom.dart' show LiveRoomPage;
 // Who-is-who: my public data for rooms/lives, the small bottom user card, ID copy.
@@ -44,7 +45,7 @@ int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 Map<String, dynamic> myPublic() => {
       'uid': Cloud.user?.uid ?? '',
       'name': Me.name,
-      'pic': Me.thumb,
+      'pic': Me.pic,
       'sid': Me.shownId,
       'roles': myRoles(),
       'pretty': Me.prettyId.isNotEmpty, // special (bought) ID: rainbow waving name + ID
@@ -535,6 +536,7 @@ void startPublishing() {
       if (changed) await Me.save();
     } catch (_) {}
   }
+  MoveDp.start();
   Future.delayed(const Duration(seconds: 4), () {
     push();
     cpEnds();

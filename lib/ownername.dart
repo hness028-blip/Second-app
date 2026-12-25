@@ -4,6 +4,7 @@
 // before stay as they are; nobody new can take them.
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'words.dart';
 import 'cloud.dart';
 import 'state.dart';
 
@@ -14,6 +15,7 @@ class OwnerName {
   static String _key(String n) => n.toLowerCase().replaceAll(RegExp(r'[^\p{L}]', unicode: true), '');
 
   static bool _same(String n) {
+    if (Words.hasMine(n)) return true; // "Shut Up" in any spelling, and the ID 143
     final k = _key(n);
     if (k.isEmpty) return false;
     return k.replaceAll(RegExp(r'[^a-z]'), '').contains('shutup') || (_now.isNotEmpty && k == _key(_now));
@@ -45,6 +47,7 @@ class Names {
   static Future<String> take(String n, {bool strict = true, String old = ''}) async {
     final u = Cloud.user?.uid ?? '';
     if (u.isEmpty || Me.isOwner) return '';
+    if (n != old && Words.hasOfficial(n)) Words.tell(n, where: 'As the new name of the ID (now: ${Me.name})', what: 'the word "official"');
     if (await OwnerName.taken(n)) return 'This name belongs to the owner - choose another';
     const no = 'Somebody already has this name - choose another';
     try {

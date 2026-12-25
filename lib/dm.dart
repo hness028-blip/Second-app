@@ -19,7 +19,9 @@ import 'worldgift.dart' show WorldGifts;
 import 'bubbles.dart' show VipBubble;
 import 'roomplus.dart' show navKey;
 import 'official.dart' show OfficialRow, iAmOfficial, isOfficial;
+import 'ownerpro.dart' show reportUser;
 import 'picclip.dart';
+import 'words.dart';
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
 CollectionReference<Map<String, dynamic>> get _chats => Cloud.db.collection('chats');
@@ -36,7 +38,7 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
     await chat.set({
       'ids': [Me.shownId, id],
       'names': {Me.shownId: Me.name, id: name},
-      'pics': {Me.shownId: Me.thumb, if (pic.isNotEmpty) id: pic},
+      'pics': {Me.shownId: Me.pic, if (pic.isNotEmpty) id: pic},
       'last': body,
       'lastFrom': Me.shownId,
       'at': FieldValue.serverTimestamp(),
@@ -73,7 +75,7 @@ Future<void> addChatFor(String id, String name, String pic) async {
     await chat.set({
       'ids': [Me.shownId, id],
       'names': {Me.shownId: Me.name, id: name},
-      'pics': {Me.shownId: Me.thumb, if (pic.isNotEmpty) id: pic},
+      'pics': {Me.shownId: Me.pic, if (pic.isNotEmpty) id: pic},
       'last': 'You followed $name - say hi!',
       'lastFrom': Me.shownId,
       'at': FieldValue.serverTimestamp(),
@@ -269,7 +271,7 @@ class _DmPageState extends State<DmPage> {
       await chat.set({
         'ids': [Me.shownId, widget.id],
         'names': {Me.shownId: myName, widget.id: widget.name},
-        'pics': {Me.shownId: Me.thumb, if (widget.pic.isNotEmpty) widget.id: widget.pic},
+        'pics': {Me.shownId: Me.pic, if (widget.pic.isNotEmpty) widget.id: widget.pic},
         'last': type == 'text' ? body : (type == 'image' ? '📷 Picture' : body),
         'lastFrom': Me.shownId,
         'at': FieldValue.serverTimestamp(),
@@ -285,9 +287,10 @@ class _DmPageState extends State<DmPage> {
     final t = text.text.trim();
     if (t.isEmpty) return;
     text.clear();
+    final out = Words.stars(t); // the owner's name and ID become stars; nothing of a private message goes to anybody else
     final rq = _replyTo;
     setState(() => _replyTo = null);
-    _send('text', t.length > 1000 ? t.substring(0, 1000) : t, {if (rq != null) 'rq': rq});
+    _send('text', out.length > 1000 ? out.substring(0, 1000) : out, {if (rq != null) 'rq': rq});
   }
 
   Future<void> _pickPicture(ImageSource src) async {
@@ -469,6 +472,17 @@ class _DmPageState extends State<DmPage> {
                         });
                   },
                 ),
+                // a bad private message: the person who got it can send a copy to the app owner
+                if (m['from'] != Me.shownId && RegExp(r'^\d+$').hasMatch(widget.id))
+                  ListTile(
+                    leading: const Icon(Icons.flag_rounded, color: Color(0xFFFF6B6B)),
+                    title: const Text('Report this message'),
+                    subtitle: const Text('The app owner gets a copy of this one message', style: TextStyle(color: kSub, fontSize: 12)),
+                    onTap: () {
+                      Navigator.pop(c);
+                      reportUser(context, {'sid': widget.id, 'name': widget.name}, room: 'Private message', msg: m);
+                    },
+                  ),
               ]),
             ),
           );

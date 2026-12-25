@@ -1,3 +1,5 @@
+import 'movdp.dart' show MoveDp, isMovingPic;
+import 'words.dart';
 import 'flavor.dart';
 // Home: the rooms list like the big apps - warm light theme, My / Popular / New / Video tabs,
 // gift banner, Wealth / CP / Family TOP cards, country chips, framed room rows with flag,
@@ -575,13 +577,17 @@ class _VideoNote extends StatelessWidget {
 class RoomPic extends StatelessWidget {
   final Map<String, dynamic> d;
   final double size;
-  const RoomPic(this.d, {super.key, this.size = 60});
+  final bool _moved; // inside the listener for the moving picture
+  const RoomPic(this.d, {super.key, this.size = 60, bool moved = false}) : _moved = moved;
   @override
   Widget build(BuildContext context) {
     final fr = roomFrame(d);
     final inner = size * 0.84;
     // room picture; if the owner never set one, the owner's own DP is the room picture
     final bytes = picBytes((d['rpic'] ?? '').toString()) ?? picBytes((d['pic'] ?? '').toString());
+    if (bytes != null && !_moved && MoveDp.idOf(bytes).isNotEmpty) {
+      return ValueListenableBuilder<int>(valueListenable: MoveDp.tick, builder: (_, __, ___) => RoomPic(d, size: size, moved: true));
+    }
     final title = (d['title'] ?? d['name'] ?? '?').toString();
     final c = Colors.primaries[title.hashCode.abs() % Colors.primaries.length];
     return SizedBox(
@@ -623,15 +629,15 @@ Future<String?> pickRoomGif(BuildContext context) async {
     toast(context, 'A moving (GIF) room picture opens at VIP6 or any SVIP');
     return null;
   }
-  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
+  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif', 'webp'], withData: true);
   final data = r?.files.single.bytes;
   if (data == null || !context.mounted) return null;
-  if (data.length > 8 * 1024 * 1024) {
-    toast(context, 'GIF too big (max 8 MB)');
+  if (data.length > 40 * 1024 * 1024 || !isMovingPic(data)) {
+    toast(context, isMovingPic(data) ? 'GIF too big (max 40 MB)' : 'This file does not move - pick a GIF');
     return null;
   }
   toast(context, 'Making your moving room picture...');
-  final g = await movingSquare(data, 120 * 1024);
+  final g = await movingSquare(data, 220 * 1024);
   if (g == null) {
     if (context.mounted) toast(context, 'This GIF is too long - try a shorter one');
     return null;
@@ -733,8 +739,14 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
             child: FilledButton(
               onPressed: () async {
                 try {
+                  // a moving picture goes to the server once; the room carries only a small one (movdp.dart)
+                  if (rpic.length > 30000) {
+                    final l = await MoveDp.light(rpic, px: 220);
+                    if (l.isEmpty) throw 'no answer from the server - try again';
+                    rpic = l;
+                  }
                   await room.update({
-                    'title': name.text.trim().isEmpty ? (info['title'] ?? 'Room') : name.text.trim(),
+                    'title': name.text.trim().isEmpty ? (info['title'] ?? 'Room') : Words.open(name.text.trim(), where: 'Room name'),
                     if (frame.isNotEmpty) 'frame': frame,
                     if (rpic.isNotEmpty) 'rpic': rpic,
                   });

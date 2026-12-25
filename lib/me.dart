@@ -42,6 +42,7 @@ import 'main.dart' show LoginPage;
 import 'sheetfx.dart';
 import 'state.dart';
 import 'rewards.dart' show RewardsPage;
+import 'movdp.dart' show isMovingPic;
 import 'movingpic.dart';
 import 'svga.dart';
 import 'ui.dart';
@@ -577,11 +578,16 @@ Future<void> pickMyGif(BuildContext context) async {
     return;
   }
   if (Restrict.blocked(context, 'dp', 'profile picture')) return;
-  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
+  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif', 'webp'], withData: true);
   final data = r?.files.single.bytes;
   if (data == null) return;
-  if (data.length > 6 * 1024 * 1024) {
-    if (context.mounted) toast(context, 'GIF too big (max 6 MB)');
+  // any GIF works now, also a big or long one: it is made small on the phone (owner 25 Dec)
+  if (data.length > 40 * 1024 * 1024) {
+    if (context.mounted) toast(context, 'GIF too big (max 40 MB)');
+    return;
+  }
+  if (!isMovingPic(data)) {
+    if (context.mounted) toast(context, 'This file does not move - pick a GIF');
     return;
   }
   if (context.mounted) toast(context, 'Making your moving picture...');
@@ -592,7 +598,7 @@ Future<void> pickMyGif(BuildContext context) async {
   Me.photo = path;
   await Me.save();
   if (context.mounted) {
-    toast(context, small != null ? 'Moving picture set - everyone sees it move' : 'Moving picture set (this GIF is too long to move for others - try a shorter one)');
+    toast(context, small != null ? 'Moving picture set - everyone sees it move' : 'Moving picture set (this phone could not make it move for others - try another GIF)');
   }
 }
 
@@ -601,12 +607,13 @@ Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource
   if (Restrict.blocked(context, 'dp', 'profile picture')) return;
   final x = await ImagePicker().pickImage(source: source, imageQuality: 92);
   if (x == null) return;
-  final gif = x.path.toLowerCase().endsWith('.gif') || x.name.toLowerCase().endsWith('.gif');
+  var data = await x.readAsBytes();
+  final gif = isMovingPic(data); // looked at inside: the gallery often gives a GIF another name, and it stood still
+  if (!context.mounted) return;
   if (gif && !Me.canGif) {
     if (context.mounted) toast(context, 'Moving (GIF) picture unlocks at VIP6, VIP7 and VIP8');
     return;
   }
-  var data = await x.readAsBytes();
   if (!gif) {
     // crop the picture round before using it
     if (!context.mounted) return;
@@ -3557,8 +3564,8 @@ class _PayoutPageState extends State<_PayoutPage> {
       );
 }
 
-/// most bytes of a moving DP (it travels with seats, chat and cards)
-const kGifDpMax = 160 * 1024;
+/// most bytes of a moving DP (every phone downloads it once, see movdp.dart)
+const kGifDpMax = 260 * 1024;
 
 /// moving DPs set before 25 Dec were grainy small GIFs: made again, clear, from the GIF still on this phone (once)
 Future<void> freshenGifDp() async {

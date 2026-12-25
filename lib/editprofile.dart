@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'words.dart';
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'me.dart' show MyAvatar;
@@ -84,7 +85,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       Me.name = n.length > 20 ? n.substring(0, 20) : n;
     }
     final b = bio.text.trim();
-    Me.bio = b.length > 80 ? b.substring(0, 80) : b;
+    final bio0 = b.length > 80 ? b.substring(0, 80) : b;
+    Me.bio = bio0 == Me.bio ? bio0 : Words.open(bio0, where: 'About me (profile)');
     Me.gender = gender;
     Me.country = country;
     Me.birthday = birthday;

@@ -108,3 +108,8 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Locking / unlocking mics never writes over a seat with a person on it (_emptySeat). A silent ID leaves the mic only after the server confirms it (_dropDead). The app owner's ID 143 sits down again by itself (_comeBack).
 - Emojis have an "All mic" switch. The win card shows the winners' DPs (WinDp).
 - Coin games take coins from the owner's ID 143 too (Me.spend game: true); everything else stays free for him.
+- Games (not Mehfil), 25 Dec: a win with coins gives few Beans (beansFor: 1K=100, 10K=300, 50K=700, 100K=1,000, above 1%), a win with Beans the full win; always written in the game. Beans shop also sells VIP days. Beans never become coins, gifts or diamonds.
+- Mic keeps its state: open stays open, muted stays muted when the app is minimized or somebody changes the mic.
+- Light DPs (movdp.dart): only a small still picture travels; a moving one is stored once in mpic. Never send Me.thumb to the server, use Me.pic.
+- "Shut Up" and 143 belong to the owner (words.dart): stars for everybody else. Public places also tell the owner ("Alerts" chat), also the word "official". Private messages are never sent to anybody; the person who got one can report it.
+- Deleted room messages move to rooms/<id>/deleted: only the owner sees them. Chat search = tap a day.

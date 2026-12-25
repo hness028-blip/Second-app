@@ -13,11 +13,32 @@ class MainActivity : FlutterActivity() {
         /** Used by the notification's Exit button to tell the app to leave the room. */
         var channel: MethodChannel? = null
 
+        /** may this version use the mic while it is not on the screen? (service type "microphone" in the manifest) */
+        fun bgMic(c: android.content.Context): Boolean {
+            if (Build.VERSION.SDK_INT < 30) return true
+            return try {
+                val i = c.packageManager.getServiceInfo(android.content.ComponentName(c, KeepAliveService::class.java), 0)
+                (i.foregroundServiceType and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) != 0
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         fun exitRoom() {
             Handler(Looper.getMainLooper()).post {
                 try { channel?.invokeMethod("exitRoom", null) } catch (e: Exception) { }
             }
         }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        // battery (owner 25 Dec): 60 pictures a second are enough; phones with a 90 / 120 Hz screen drew everything twice
+        try {
+            val p = window.attributes
+            p.preferredRefreshRate = 60f
+            window.attributes = p
+        } catch (e: Exception) { }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -44,6 +65,10 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) { }
                 }
                 result.success(true)
+                return@setMethodCallHandler
+            }
+            if (call.method == "bgMic") {
+                result.success(bgMic(this))
                 return@setMethodCallHandler
             }
             if (call.method == "callState") {

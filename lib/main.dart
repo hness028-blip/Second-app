@@ -1,4 +1,5 @@
 // Second - live video, audio rooms, gifts.  Stage 1: look + screens (demo data).
+import 'words.dart';
 import 'launchhue.dart';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
@@ -1046,7 +1047,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
         final made = await Cloud.db.collection('lives').add({
           'hostId': Cloud.user!.uid,
           'name': Me.name,
-          'pic': Me.thumb,
+          'pic': Me.pic,
           'shortId': Me.shownId,
           'channel': ch,
           ...myTags(),
@@ -1586,7 +1587,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
   void _sendLiveText(String v) {
     if (v.trim().isEmpty) return;
     if (liveId != null) {
-      _comment('text', v.trim());
+      _comment('text', Words.open(v.trim(), where: 'Live comments'));
     } else {
       setState(() => msgs.add('${Me.name}: ${v.trim()}'));
     }

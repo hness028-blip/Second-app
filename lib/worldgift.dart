@@ -42,7 +42,7 @@ class WorldGifts {
     try {
       await Cloud.db.collection('world').add({
         'from': from,
-        'fromPic': Me.thumb, // sender's DP for the round hole of the banner
+        'fromPic': Me.pic, // sender's DP for the round hole of the banner
         'gift': gift,
         'pic': pic,
         'count': count,

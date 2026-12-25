@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'flavor.dart';
+import 'movdp.dart' show MoveDp;
+import 'words.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -130,13 +132,13 @@ Future<void> createRoom(BuildContext context, String title) async {
       builder: (_) => const _CreateRoomSheet(),
     );
     if (f == null || !context.mounted) return;
-    final t = (f['title'] as String).isEmpty ? '${Me.name}\'s room' : f['title'] as String;
+    final t = (f['title'] as String).isEmpty ? '${Me.name}\'s room' : Words.open(f['title'] as String, where: 'Room name');
     final doc = await roomsCol.add({
       'ownerId': Cloud.user!.uid,
       'name': Me.name,
-      'pic': Me.thumb,
+      'pic': Me.pic,
       'title': t,
-      'notice': f['notice'],
+      'notice': Words.open((f['notice'] ?? '').toString(), where: 'Room notice'),
       'country': f['country'],
       'seats': f['seats'],
       'pin': f['pin'],
@@ -338,7 +340,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _mentioned.clear();
     final rq = _replyTo;
     _replyTo = null;
-    _say('text', v, {if (ments.isNotEmpty) 'mentions': ments, if (rq != null) 'rq': rq});
+    _say('text', Words.open(v, where: 'Room "${info['title'] ?? ''}" (Room ID ${info['sid'] ?? ''})'), {if (ments.isNotEmpty) 'mentions': ments, if (rq != null) 'rq': rq});
     ctl.clear();
   }
 
@@ -455,7 +457,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       await room.update({
         'ownerId': myUid,
         'name': Me.name,
-        'pic': Me.thumb,
+        'pic': Me.pic,
         if (info['prettySid'] != true) 'sid': Me.shownId,
         'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent),
       });
@@ -463,6 +465,34 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     } catch (e) {
       if (mounted) toast(context, 'Not done: $e');
     }
+  }
+
+  /// a deleted room message is gone for everybody at once; only the app owner still sees it, marked "Deleted"
+  /// (owner 25 Dec; room chat is public. It lies in rooms/<id>/deleted, so older apps do not show it either.)
+  Future<void> _delMsg(String id) async {
+    setState(() => msgs.removeWhere((x) => x['_id'] == id));
+    try {
+      final d = (await msgCol.doc(id).get()).data();
+      if (d == null) return;
+      final w = Cloud.db.batch();
+      w.set(room.collection('deleted').doc(id), {...d, 'delBy': Me.name, 'delSid': Me.shownId, 'delAt': FieldValue.serverTimestamp()});
+      w.delete(msgCol.doc(id));
+      await w.commit().timeout(const Duration(seconds: 12));
+    } catch (e) {
+      if (mounted) toast(context, 'Not deleted: $e');
+    }
+  }
+
+  List<Map<String, dynamic>> _gone = [];
+
+  /// the owner's chat list: the deleted lines stand where they were
+  void _putGone(List<Map<String, dynamic>> newestFirst) {
+    if (!Me.isOwner || _gone.isEmpty || newestFirst.isEmpty) return;
+    int ms(Map<String, dynamic> m) => m['at'] is Timestamp ? (m['at'] as Timestamp).millisecondsSinceEpoch : 1 << 60;
+    final oldest = ms(newestFirst.last);
+    newestFirst.removeWhere((m) => m['_del'] != null);
+    newestFirst.addAll(_gone.where((m) => ms(m) >= oldest));
+    newestFirst.sort((a, b) => ms(b).compareTo(ms(a)));
   }
 
   /// owner / room boss: mention or delete a chat line (deleted for everyone)
@@ -494,15 +524,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             Navigator.pop(c);
             _mention(m);
           }),
-          if (Me.isOwner || _boss)
+          if (m['_del'] == null && (Me.isOwner || _boss || (m['uid'] == myUid && m['type'] != 'join' && m['type'] != 'gift')))
           ListTile(
             leading: const Icon(Icons.delete_forever_rounded, color: Color(0xFFFF6B6B)),
             title: const Text('Delete message (for everyone)'),
             onTap: () {
               Navigator.pop(c);
               final id = (m['_id'] ?? '').toString();
-              if (id.isNotEmpty) msgCol.doc(id).delete().catchError((_) {});
-              setState(() => msgs.removeWhere((x) => x['_id'] == id));
+              if (id.isNotEmpty) _delMsg(id);
             },
           ),
         ]),
@@ -758,10 +787,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent), // room name shine
           // the room ID is the owner's own ID (143 for the owner) - unless a special room ID was bought
           if (d.data()?['prettySid'] != true && (d.data()?['sid'] ?? '').toString() != Me.shownId) 'sid': Me.shownId,
-          'name': Me.name, 'pic': Me.thumb, // owner's newest name + DP on the room
+          'name': Me.name, if (Me.pic.isNotEmpty) 'pic': Me.pic, // owner's newest name + DP on the room
           // owner's family under the room name - only if he switched it on (Family page)
           'ownerFam': Me.opts['famOnRoom'] == true ? Me.family : '', 'ownerFlv': myFamLevel(),
         }).catchError((_) {});
+        // a heavy (moving) room picture was downloaded again by everybody with every gift: made light once
+        final rp = (d.data()?['rpic'] ?? '').toString();
+        if (rp.length > 30000) {
+          MoveDp.light(rp, px: 220).then((v) {
+            if (v.isNotEmpty && v.length < rp.length) room.update({'rpic': v}).catchError((_) {});
+          });
+        }
       }
     }).catchError((_) {});
     _live(() => room.snapshots(), (s) {
@@ -963,6 +999,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
     _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots(), _onMsgs);
+    if (Me.isOwner) {
+      _live(() => room.collection('deleted').orderBy('at', descending: true).limit(100).snapshots(), (q) {
+        if (!mounted) return;
+        _gone = [for (final d in q.docs) {...d.data(), '_id': d.id, '_del': (d.data()['delBy'] ?? '').toString()}];
+        setState(() {
+          final l = msgs.reversed.toList();
+          _putGone(l);
+          msgs
+            ..clear()
+            ..addAll(l.reversed);
+        });
+      });
+    }
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
     var gFirst = true;
@@ -980,7 +1029,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         gSeen[d.id] = key;
         if (gFirst || wasDone) continue;
         // my own game win counts for the Game TOP tile on Home
-        if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.thumb);
+        if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.pic);
         final ps = ((g['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map));
         final p = ps.firstWhere((e) => e['name'] == w, orElse: () => <String, dynamic>{});
         final name = {'ludo': 'Ludo', 'carrom': 'Carrom', 'domino': 'Domino', 'cards': 'Colour Cards', 'chess': 'Chess'}[d.id] ?? d.id;
@@ -1050,12 +1099,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
       if (++hbN % 16 == 0) here(); // pub 'in room' mark: every 4 min
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
-      if (hbN % 8 == 0) _inRoomMark(); // members list: every 2 min (people drop off after 10 min)
+      if (hbN % 14 == 0) _inRoomMark(); // members list: every 3.5 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
-      if (m != null && hbN % 4 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']}).catchError((_) {}); // every 60 s
+      if (m != null && hbN % 7 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']}).catchError((_) {}); // every 105 s (gone after 300 s)
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);
@@ -1096,7 +1145,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     MiniRoom.roomId = id;
     // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
     _miniHb?.cancel();
-    _miniHb = Timer.periodic(const Duration(seconds: 60), (_) {
+    _miniHb = Timer.periodic(const Duration(seconds: 105), (_) {
       final s = _mySeatIdx ?? seat;
       (s == null ? seatRef : seatsCol.doc('$s'))?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
@@ -1705,7 +1754,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final n = await _ask('Room notice', 'Welcome everyone!', start: (info['notice'] ?? '').toString());
     if (n == null) return;
     try {
-      await room.update({if (t.isNotEmpty) 'title': t, 'notice': n});
+      await room.update({if (t.isNotEmpty) 'title': Words.open(t, where: 'Room name'), 'notice': Words.open(n, where: 'Room notice of "$t"')});
       if (mounted) toast(context, 'Saved');
     } catch (e) {
       if (mounted) toast(context, 'Not saved: $e');
@@ -2261,6 +2310,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// App left: my seat is freed and the voice is already off (Rtc.goBackground). Mic stays muted.
   void _away() {
     // app left: keep my seat and the room sound; only my mic is muted (and shows muted to everyone)
+    if (muted || !Rtc.micMuted) return; // the mic stays open while the app is away (Rtc.goBackground)
     muted = true;
     final s = mySeat;
     if (s != null) seatsCol.doc('$s').update({'muted': true}).catchError((_) {});
@@ -2271,7 +2321,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _back() {
     if (Rtc.video) return; // a live is open over this room: leave its voice alone
     _inRoomMark();
-    // still in the room: nothing to rejoin; the mic stays muted until the person taps it
+    // the mic is as it was when I left the app (owner 25 Dec): open stays open, muted stays muted
+    if (muted != Rtc.micMuted && Rtc.channel == 'room_${widget.roomId}' && mySeat != null && !_lockMuted) {
+      muted = Rtc.micMuted;
+      seatsCol.doc('$mySeat').update({'muted': muted}).catchError((_) {});
+      if (mounted) setState(() {});
+    }
     if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice(onSeat: mySeat != null);
   }
 
@@ -2354,6 +2409,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
         list.add({...m, '_id': d.id});
       }
+      _putGone(list);
       msgs
         ..clear()
         ..addAll(list.reversed);
@@ -2646,8 +2702,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // moving DP inside, 60 lines = many MB before the room showed). The full DP comes from the seat / members list.
   static String _miniOf = '', _mini = '';
   static Future<String> _smallPic() async {
+    if (Me.pic.length < 20000) return Me.pic;
     final t = Me.thumb;
-    if (t.length < 14000) return t;
     if (_miniOf == t) return _mini;
     try {
       final m = await makeThumb(base64Decode(t), px: 72);
@@ -3000,7 +3056,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final mv = DateTime.now().millisecondsSinceEpoch;
     Map<String, dynamic> carry(Map<String, dynamic> p, Map<String, dynamic>? seatNow) {
       final m = Map<String, dynamic>.of(p)
-        ..remove('locked')
+        ..remove('locked');
+      // moved off a mic that is permanently off: the lock belongs to that mic, not to the person
+      if (p['micOff'] == true) {
+        m
+          ..remove('lockMute')
+          ..remove('lockBy');
+      }
+      m
         ..remove('micOff')
         ..remove('micOffBy');
       m['mv'] = mv;
@@ -3539,9 +3602,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       'giftsAll': FieldValue.increment(spent),
       'sup.${Me.shownId}.v': FieldValue.increment(spent),
       'sup.${Me.shownId}.name': Me.name,
-      'sup.${Me.shownId}.pic': Me.thumb,
+      'sup.${Me.shownId}.pic': Me.pic,
     }).catchError((_) {});
-    addTop('wealth', myUid, Me.name, Me.shownId, spent, pic: Me.thumb);
+    addTop('wealth', myUid, Me.name, Me.shownId, spent, pic: Me.pic);
     {
       // CP points (and the CP level) grow with every gift sent to your CP partner, and with Couple / Relation gifts
       for (final e in to) {
@@ -3553,7 +3616,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           final mineFirst = myUid.compareTo(other) < 0;
           addTop('cp2', mineFirst ? '${myUid}_$other' : '${other}_$myUid',
               mineFirst ? '${Me.name} & ${e['name'] ?? ''}' : '${e['name'] ?? ''} & ${Me.name}', '', spent ~/ n,
-              pic: mineFirst ? Me.thumb : (e['pic'] ?? '').toString(), pic2: mineFirst ? (e['pic'] ?? '').toString() : Me.thumb);
+              pic: mineFirst ? Me.pic : (e['pic'] ?? '').toString(), pic2: mineFirst ? (e['pic'] ?? '').toString() : Me.pic);
         }
       }
     }
@@ -4127,7 +4190,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return '';
   }
 
-  Widget _msg(Map<String, dynamic> m) {
+  Widget _msg(Map<String, dynamic> m) => m['_del'] == null
+      ? _msg0(m)
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('Deleted by ${m['_del']} - only you see this', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 11, fontWeight: FontWeight.w800)),
+          Opacity(opacity: 0.65, child: _msg0(m)),
+        ]);
+
+  Widget _msg0(Map<String, dynamic> m) {
     if (isBlocked((m['sid'] ?? '').toString())) return const SizedBox.shrink(); // people I blocked
     final type = m['type'];
     if (type == 'image' && (m['img'] ?? '').toString().isNotEmpty) {
@@ -4825,117 +4895,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   // room bar buttons blend with the app's theme: dark glass in the theme colour, icon in the theme's gold
   // (Second: night blue + gold, Mehfil: royal wine + champagne); the gift button keeps a soft highlight
-  /// Owner: pick a day (and optionally an hour range + words/name) and see that room's chat from then
+  /// Owner: tap a day = the whole room chat of that day (no words to type, owner 25 Dec)
   Future<void> _searchChat() async {
     final day = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
       firstDate: DateTime(2024),
       lastDate: DateTime.now(),
-      helpText: 'Search room chat - pick a day',
+      helpText: 'Tap a day to see its chat',
     );
     if (day == null || !mounted) return;
-    var from = const TimeOfDay(hour: 0, minute: 0), to = const TimeOfDay(hour: 23, minute: 59);
-    final words = TextEditingController();
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text('Chat on ${_dayLabel(day)}'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final t = await showTimePicker(context: c, initialTime: from);
-                    if (t != null) set(() => from = t);
-                  },
-                  child: Text('From ${from.format(c)}'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final t = await showTimePicker(context: c, initialTime: to);
-                    if (t != null) set(() => to = t);
-                  },
-                  child: Text('To ${to.format(c)}'),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 10),
-            TextField(controller: words, decoration: const InputDecoration(hintText: 'Words or name (optional)')),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Search')),
-          ],
-        ),
-      ),
-    );
-    if (go != true || !mounted) return;
-    final a = DateTime(day.year, day.month, day.day, from.hour, from.minute);
-    final b = DateTime(day.year, day.month, day.day, to.hour, to.minute, 59);
-    List<Map<String, dynamic>> found = [];
-    try {
-      final q = await msgCol
-          .where('at', isGreaterThanOrEqualTo: Timestamp.fromDate(a))
-          .where('at', isLessThanOrEqualTo: Timestamp.fromDate(b))
-          .orderBy('at')
-          .limit(1000)
-          .get();
-      final w = words.text.trim().toLowerCase();
-      found = [
-        for (final d in q.docs)
-          if (w.isEmpty ||
-              (d.data()['text'] ?? '').toString().toLowerCase().contains(w) ||
-              (d.data()['name'] ?? '').toString().toLowerCase().contains(w) ||
-              (d.data()['sid'] ?? '').toString() == w)
-            d.data()
-      ];
-    } catch (e) {
-      if (mounted) toast(context, 'Search failed: $e');
-      return;
-    }
-    if (!mounted) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: kCard,
-      builder: (c) => SizedBox(
-        height: MediaQuery.of(c).size.height * 0.8,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text('${found.length} lines - ${_dayLabel(day)}  ${from.format(c)} to ${to.format(c)}',
-                style: const TextStyle(fontWeight: FontWeight.w900, color: kGold)),
-          ),
-          Expanded(
-            child: found.isEmpty
-                ? const Center(child: Text('Nothing found', style: TextStyle(color: kSub)))
-                : ListView.builder(
-                    itemCount: found.length,
-                    itemBuilder: (_, i) {
-                      final m = found[i];
-                      final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
-                      final what = m['type'] == 'join'
-                          ? 'joined the room'
-                          : m['type'] == 'gift'
-                              ? 'sent ${m['gift'] ?? 'a gift'} x${m['count'] ?? 1}${(m['to'] ?? '').toString().isNotEmpty ? ' to ${m['to']}' : ''}'
-                              : (m['text'] ?? '').toString();
-                      return ListTile(
-                        dense: true,
-                        title: Text('${m['name'] ?? ''}  (ID ${m['sid'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text(what),
-                        trailing: Text(at == null ? '' : _timeLabel(at), style: const TextStyle(fontSize: 11, color: kSub)),
-                      );
-                    },
-                  ),
-          ),
-        ]),
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => DayChatPage(room: room, title: (info['title'] ?? 'Room').toString(), day: day)));
   }
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -5212,4 +5182,145 @@ class _RoleGemState extends State<RoleGem> with SingleTickerProviderStateMixin {
       child: plate,
     );
   }
+}
+
+/// the whole chat of one day in a room, for the app owner: loads more while scrolling, deleted lines are marked
+class DayChatPage extends StatefulWidget {
+  final DocumentReference<Map<String, dynamic>> room;
+  final String title;
+  final DateTime day;
+  const DayChatPage({super.key, required this.room, required this.title, required this.day});
+  @override
+  State<DayChatPage> createState() => _DayChatPageState();
+}
+
+class _DayChatPageState extends State<DayChatPage> {
+  late DateTime day = widget.day;
+  final list = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> gone = [];
+  DocumentSnapshot<Map<String, dynamic>>? last;
+  bool busy = false, all = false;
+  String err = '';
+  int run = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Query<Map<String, dynamic>> _q(String col) => widget.room
+      .collection(col)
+      .where('at', isGreaterThanOrEqualTo: Timestamp.fromDate(DateTime(day.year, day.month, day.day)))
+      .where('at', isLessThan: Timestamp.fromDate(DateTime(day.year, day.month, day.day + 1)))
+      .orderBy('at');
+
+  Future<void> _start() async {
+    final me = ++run;
+    setState(() {
+      list.clear();
+      gone = [];
+      last = null;
+      all = busy = false;
+      err = '';
+    });
+    try {
+      final g = await _q('deleted').get().timeout(const Duration(seconds: 20));
+      if (!mounted || me != run) return;
+      gone = [for (final d in g.docs) {...d.data(), '_del': (d.data()['delBy'] ?? '').toString()}];
+    } catch (_) {}
+    if (mounted && me == run) await _more();
+  }
+
+  int _ms(Map<String, dynamic> m) => m['at'] is Timestamp ? (m['at'] as Timestamp).millisecondsSinceEpoch : 0;
+
+  Future<void> _more() async {
+    if (busy || all) return;
+    final me = run;
+    setState(() {
+      busy = true;
+      err = '';
+    });
+    try {
+      var q = _q('messages').limit(200);
+      if (last != null) q = q.startAfterDocument(last!);
+      final r = await q.get().timeout(const Duration(seconds: 25));
+      if (!mounted || me != run) return;
+      setState(() {
+        list.addAll(r.docs.map((d) => d.data()));
+        if (r.docs.isNotEmpty) last = r.docs.last;
+        all = r.docs.length < 200;
+        final upTo = all || list.isEmpty ? 1 << 60 : _ms(list.last);
+        list.addAll(gone.where((m) => _ms(m) <= upTo));
+        gone.removeWhere((m) => _ms(m) <= upTo);
+        list.sort((a, b) => _ms(a).compareTo(_ms(b)));
+        busy = false;
+      });
+    } catch (e) {
+      if (mounted && me == run) {
+        setState(() {
+          busy = false;
+          err = 'Could not load - tap to try again';
+        });
+      }
+    }
+  }
+
+  Future<void> _pick() async {
+    final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2024), lastDate: DateTime.now(), helpText: 'Tap a day to see its chat');
+    if (d == null || !mounted) return;
+    day = d;
+    _start();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Text('${_LiveRoomPageState._dayLabel(day)} - ${widget.title}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          actions: [IconButton(onPressed: _pick, icon: const Icon(Icons.calendar_month_rounded, color: kGold))],
+        ),
+        body: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.metrics.extentAfter < 600 && err.isEmpty) _more();
+            return false;
+          },
+          child: list.isEmpty && all
+              ? const Center(child: Text('No chat on this day', style: TextStyle(color: kSub)))
+              : ListView.builder(
+                  itemCount: list.length + 1,
+                  itemBuilder: (_, i) {
+                    if (i == list.length) {
+                      return Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Center(
+                            child: err.isNotEmpty
+                                ? TextButton(onPressed: _more, child: Text(err))
+                                : busy
+                                    ? const CircularProgressIndicator()
+                                    : all
+                                        ? const Text('End of this day', style: TextStyle(color: kSub, fontSize: 12))
+                                        : TextButton(onPressed: _more, child: const Text('Show more'))),
+                      );
+                    }
+                    final m = list[i];
+                    final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
+                    final img = m['type'] == 'image' ? picBytes((m['img'] ?? '').toString()) : null;
+                    final what = m['type'] == 'join'
+                        ? 'joined the room'
+                        : m['type'] == 'gift'
+                            ? 'sent ${m['gift'] ?? 'a gift'} x${m['count'] ?? 1}${(m['to'] ?? '').toString().isNotEmpty ? ' to ${m['to']}' : ''}'
+                            : (m['text'] ?? '').toString();
+                    return ListTile(
+                      dense: true,
+                      title: Text('${m['name'] ?? ''}  (ID ${m['sid'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (img != null) Padding(padding: const EdgeInsets.only(top: 4), child: Image.memory(img, width: 160)) else Text(what),
+                        if (m['_del'] != null) Text('Deleted by ${m['_del']}', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 11, fontWeight: FontWeight.w800)),
+                      ]),
+                      trailing: Text(at == null ? '' : _LiveRoomPageState._timeLabel(at), style: const TextStyle(fontSize: 11, color: kSub)),
+                    );
+                  },
+                ),
+        ),
+      );
 }

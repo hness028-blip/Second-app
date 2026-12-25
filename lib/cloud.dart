@@ -161,6 +161,9 @@ class Cloud {
   /// Returns false when the profile is new and has no name yet.
   static Timer? _walletT;
   static Map<String, dynamic>? _walletPending;
+  static DateTime? _fullAt;
+  static String _fullFor = '';
+  static String? _thumbUp;
 
   /// every save also goes up to MY account (a few seconds later, once): users/<uid>.wallet
   static void hookWallet() {
@@ -180,10 +183,27 @@ class Cloud {
     if (st == null || u == null || Me.authUid != u.uid) return;
     _walletPending = null;
     try {
-      // never put an older / emptier copy over a richer one from another phone
-      final cur = (await db.collection('users').doc(u.uid).get()).data()?['wallet'];
-      if (cur is Map && ((cur['sent'] as num?) ?? 0) > ((st['sent'] as num?) ?? 0)) return;
-      await db.collection('users').doc(u.uid).set({'wallet': st, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      // never put an older / emptier copy over a richer one from another phone. The whole account (with the DP inside) is
+      // read for this at most once in 10 minutes; between, a tiny mark says how far the account is (owner 25 Dec: data)
+      final mark = db.collection('wmark').doc(u.uid);
+      final sent = (st['sent'] as num?) ?? 0;
+      if (_fullAt == null || _fullFor != u.uid || DateTime.now().difference(_fullAt!).inMinutes >= 10) {
+        final cur = (await db.collection('users').doc(u.uid).get()).data()?['wallet'];
+        if (cur is Map && ((cur['sent'] as num?) ?? 0) > sent) return;
+        _thumbUp = cur is Map ? (cur['thumb'] ?? '').toString() : null;
+        _fullAt = DateTime.now();
+        _fullFor = u.uid;
+      } else {
+        final m = (await mark.get()).data();
+        if (((m?['sent'] as num?) ?? 0) > sent) return;
+      }
+      // the DP goes up only when it is a new one (it was sent again with every coin)
+      final th = (st['thumb'] ?? '').toString();
+      final w = Map<String, dynamic>.of(st);
+      if (th == _thumbUp) w.remove('thumb');
+      await db.collection('users').doc(u.uid).set({'wallet': w, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      _thumbUp = th;
+      mark.set({'sent': sent}).catchError((_) {});
     } catch (_) {}
   }
 

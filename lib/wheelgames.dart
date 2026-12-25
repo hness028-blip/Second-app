@@ -1,7 +1,8 @@
 // Wheel games in rooms: Bounty Football, Luxury Car, Speed Racing (owner 21 Dec, like the videos he showed; teams and
 // cars are our own designs). Everyone in the app plays the same round. The SERVER picks the result and tells it only
 // after the time to play is over, so no phone can know or change it. The chances are fixed and shown under "?".
-// Coins played are spent; what is won is BEANS: beans stay in the games (never gold, gifts, diamonds or salary).
+// Coins played are spent; what is won is BEANS (never gold, diamonds or salary). Owner 25 Dec: a win with coins gives only
+// a few Beans (beansFor), a win with Beans gives the full Beans; Beans buy frames, rides, mic waves and VIP days in the Beans shop.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -13,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'flavor.dart';
 import 'svga.dart' show hueFilter;
+import 'fx.dart' show vipBadge;
 import 'guard.dart' show Guard;
 import 'codeentry.dart' show codeEntryIcon;
 import 'flowfx.dart' show FlowFrame, WaveRing;
@@ -162,6 +164,22 @@ final kWheelGames = [
   kGemSlot, kOriginal777, kChampions, kOlympus, kFruitTable, kLuckyGem, kMegaJackpot, kFastRacers,
 ];
 
+/// Beans for [n] won while playing with coins (owner 25 Dec): 1,000 -> 100, 10,000 -> 300, 50,000 -> 700, 100,000 -> 1,000,
+/// above that 1 of every 100. Shown in the game before anybody plays and on the win card. Mehfil keeps the full win.
+int beansFor(int n) {
+  if (kVibe || n <= 0) return max(0, n);
+  const p = [(0, 0), (1000, 100), (10000, 300), (50000, 700), (100000, 1000)];
+  if (n >= p.last.$1) return n ~/ 100;
+  for (var i = 1; i < p.length; i++) {
+    if (n > p[i].$1) continue;
+    final a = p[i - 1], b = p[i];
+    return max(1, a.$2 + (n - a.$1) * (b.$2 - a.$2) ~/ (b.$1 - a.$1));
+  }
+  return n ~/ 100;
+}
+
+const kBeansTable = 'Win 1,000 = 100 Beans\nWin 10,000 = 300 Beans\nWin 50,000 = 700 Beans\nWin 100,000 = 1,000 Beans\nMore than that: 1 Bean for every 100';
+
 /// today's winnings in the wheel games: four chests give extra Beans (500 / 50K / 1M / 10M won in a day)
 const _steps = [500 * kCoinX, 50000 * kCoinX, 1000000 * kCoinX, 10000000 * kCoinX];
 const _gift = [20 * kCoinX, 500 * kCoinX, 10000 * kCoinX, 100000 * kCoinX];
@@ -221,14 +239,15 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
     return;
   }
   final p = await SharedPreferences.getInstance();
-  if (p.getBool('wheelOk') != true) {
+  if (p.getBool(kVibe ? 'wheelOk' : 'wheelOk2') != true) { // asked again: the Beans for a win changed (25 Dec)
     if (!context.mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Only for 18 and older'),
         content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. You win Beans: play again with them in the games. '
-            'Beans also get you frames, rides and mic waves for some days. They can not be changed into gold, gifts, diamonds or money.'),
+            '${kVibe ? '' : 'A win with coins gives only a few Beans:\n$kBeansTable\n\n'}'
+            'Beans also get you frames, rides, mic waves${kVibe ? '' : ' and VIP'} for some days. They can not be changed into gold, gifts, diamonds or money.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Leave')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('I am 18 or older')),
@@ -236,7 +255,7 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
       ),
     );
     if (ok != true) return;
-    await p.setBool('wheelOk', true);
+    await p.setBool(kVibe ? 'wheelOk' : 'wheelOk2', true);
   }
   if (!context.mounted) return;
   MiniWheel.now.value = null; // a game is open: no little button
@@ -311,6 +330,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Map<int, int> total = {};
   List<Map<String, dynamic>> winners = [];
   int chip = 0, won = 0, _n = 0;
+  int face = 0; // what the signs paid this round, before it was changed into Beans
   double luck = 1, wins = 100; // wins = of 100 rounds, how many have a winning sign
   bool beans = false, paid = false;
   String err = '';
@@ -394,7 +414,7 @@ class _WheelSheetState extends State<WheelSheet> {
 
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
-    var got = 0;
+    var got = 0, day = 0;
     final left = <Map<String, dynamic>>[];
     for (final p in _Pend.l) {
       final w = res['${p['r']}'];
@@ -403,16 +423,22 @@ class _WheelSheetState extends State<WheelSheet> {
         continue;
       }
       final i = w.toInt();
-      final n = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
+      final all = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
+      final coins = i < 0 || p['c'] is! Map ? 0 : (((p['c'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // the part played with coins
+      final n = all - coins + beansFor(coins);
       got += n;
-      if (p['r'] == round) won = n;
+      day += all;
+      if (p['r'] == round) {
+        won = n;
+        face = all;
+      }
     }
     if (left.length == _Pend.l.length) return;
     _Pend.l = left;
     _Pend.save();
     if (got > 0) {
       Me.beans += got;
-      _Day.add(got);
+      _Day.add(day);
       Me.save();
       if (!Me.isOwner && Cloud.user != null) {
         wheelDayDoc(g.key).set({
@@ -446,7 +472,7 @@ class _WheelSheetState extends State<WheelSheet> {
       if (result != null && r == round + 1) hist = [result!, ...hist.take(11)];
       round = r;
       result = null;
-      won = 0;
+      won = face = 0;
       mine = {};
       // opened again (minimized before): the coins I already have in this round are still there
       if (first) {
@@ -514,6 +540,10 @@ class _WheelSheetState extends State<WheelSheet> {
     }
     final b = p['b'] as Map;
     b['$i'] = ((b['$i'] as num?) ?? 0) + n;
+    if (!beans) {
+      final c = (p['c'] ??= <String, dynamic>{}) as Map;
+      c['$i'] = ((c['$i'] as num?) ?? 0) + n;
+    }
     _Pend.save();
     Me.save();
     _throw(i, n, me: true);
@@ -575,7 +605,8 @@ class _WheelSheetState extends State<WheelSheet> {
           title: Text(_nameOf(g)),
           content: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it pay its X times in Beans, all other chips are lost.\n\n'
+              Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it win its X times, all other chips are lost.\n\n'
+                  '${kVibe ? '' : 'IMPORTANT - what you get for a win:\nPlayed with coins, the win is changed into a few Beans:\n$kBeansTable\nPlayed with Beans, you get the full win in Beans.\n\n'}'
                   'The server picks the result by these chances. They are the same for everyone and do not depend on who plays or how much:'),
               const SizedBox(height: 8),
               for (var i = 0; i < g.items.length; i++)
@@ -590,8 +621,8 @@ class _WheelSheetState extends State<WheelSheet> {
                 ),
               if (wins < 100) Row(children: [const Icon(Icons.block_rounded, size: 24), const SizedBox(width: 8), const Expanded(child: Text('No win in this round')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
               const SizedBox(height: 8),
-              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played come back as Beans, by the sign you choose.\n\n'
-                  'Beans stay in the games: no gold, gifts, diamonds or money. Only for 18 and older. Play for fun and stop when it is not fun.'),
+              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played are won${kVibe ? ' as Beans' : ', BEFORE a win with coins is changed into the few Beans above'}, by the sign you choose.\n\n'
+                  'Beans can not be changed into gold, diamonds or money.${kVibe ? '' : ' Get frames, rides, mic waves and VIP days with them in the Beans shop.'} Only for 18 and older. Play for fun and stop when it is not fun.'),
             ]),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
@@ -2100,7 +2131,9 @@ class _WheelSheetState extends State<WheelSheet> {
               ]),
             ]),
             const SizedBox(height: 4),
-            Text(won > 0 ? 'You won ${fmt(won)} Beans!' : (played ? 'Not this time' : 'You did not play this round'),
+            if (won > 0 && face != won)
+              Text('Win ${fmt(face)}  ->  you get', style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(won > 0 ? (face != won ? '${fmt(won)} Beans' : 'You won ${fmt(won)} Beans!') : (played ? 'Not this time' : 'You did not play this round'),
                 style: TextStyle(color: won > 0 ? const Color(0xFF7CFF9A) : Colors.white70, fontSize: won > 0 ? 20 : 14, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             const Text('Top winners of this round', style: TextStyle(color: Colors.white70, fontSize: 13)),
@@ -2125,6 +2158,23 @@ class _WheelSheetState extends State<WheelSheet> {
         height: 32,
         child: Stack(alignment: Alignment.center, children: [
           Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(4))),
+          // always in sight, before anybody plays: what a win with coins really gives (tap = the whole table)
+          if (!kVibe && !beans)
+            Positioned(
+              left: 8,
+              top: 2,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _rules,
+                child: Container(
+                  height: 27,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0xAA000000), border: Border.all(color: const Color(0xFFFFE04A))),
+                  child: const Text('Win 1K = 100 Beans  ?', style: TextStyle(color: Color(0xFFFFE04A), fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
           Positioned(
             right: 8,
             top: 2,
@@ -2944,6 +2994,89 @@ class _BeansShopPageState extends State<BeansShopPage> {
     return Image.asset('assets/${it.pic}.png', width: s, height: s, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.directions_car_filled_rounded, size: s * 0.6, color: Colors.white54));
   }
 
+  /// VIP for some days with Beans: one day costs the same number as the 30-day coin price / 30 (rounded)
+  static const _vipDay = [100, 300, 500, 1000, 2000, 4000, 8000, 16000];
+
+  void _buyVip(int lv, int d) {
+    final now = nowSec();
+    final cost = _vipDay[lv - 1] * d;
+    final on = Me.beanVipUntil > now;
+    if (Me.vipNow > lv || (Me.vipNow == lv && !(on && Me.beanVip == lv))) {
+      toast(context, 'You already have VIP${Me.vipNow}');
+      return;
+    }
+    if (Me.beans < cost) {
+      toast(context, 'Not enough Beans');
+      return;
+    }
+    setState(() {
+      Me.beans -= cost;
+      Me.beanVipUntil = (on && Me.beanVip == lv ? Me.beanVipUntil : now) + d * kDay; // a higher VIP starts today
+      Me.beanVip = lv;
+    });
+    Me.save();
+    toast(context, 'You are VIP$lv for $d day${d == 1 ? '' : 's'}');
+  }
+
+  void _getVip(int lv) => showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF1C1826),
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(height: 60, child: FittedBox(child: vipBadge(lv))),
+              const SizedBox(height: 8),
+              Text('VIP$lv', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+              if (Me.beanVipUntil > nowSec() && Me.beanVip < lv)
+                Text('Your VIP${Me.beanVip} from Beans ends when you take this one', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              const SizedBox(height: 12),
+              Row(children: [
+                for (final d in const [1, 3, 7])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(c);
+                          _buyVip(lv, d);
+                        },
+                        child: Text('$d day${d == 1 ? '' : 's'}\n${fmt(_vipDay[lv - 1] * d)}', textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _vipShelf() => GridView.builder(
+        padding: const EdgeInsets.all(12),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.35),
+        itemCount: 8,
+        itemBuilder: (_, i) {
+          final mine = Me.beanVipUntil > nowSec() && Me.beanVip == i + 1;
+          return InkWell(
+            onTap: () => _getVip(i + 1),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A2236), Color(0xFF16131D)]),
+                border: Border.all(color: mine ? const Color(0xFF26D7AE) : Colors.white12),
+              ),
+              child: Column(children: [
+                Expanded(child: Center(child: FittedBox(child: vipBadge(i + 1)))),
+                Text(mine ? 'VIP${i + 1} - ${(Me.beanVipUntil - nowSec()) ~/ kDay + 1} days left' : 'VIP${i + 1}',
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [const BeanCoin(size: 14), const SizedBox(width: 3), Text('${fmt(_vipDay[i])} / day', style: const TextStyle(color: Color(0xFFFF9A5A), fontSize: 12, fontWeight: FontWeight.w800))]),
+              ]),
+            ),
+          );
+        },
+      );
+
   void _get(Item it, int kind) => showModalBottomSheet(
         context: context,
         backgroundColor: const Color(0xFF1C1826),
@@ -3014,13 +3147,13 @@ class _BeansShopPageState extends State<BeansShopPage> {
           },
         );
     return DefaultTabController(
-      length: 3,
+      length: kVibe ? 3 : 4,
       child: Scaffold(
         appBar: AppBar(
           title: Row(children: [const Text('Beans shop'), const SizedBox(width: 12), const BeanCoin(size: 24), const SizedBox(width: 5), Text(fmt(Me.beans))]),
-          bottom: const TabBar(tabs: [Tab(text: 'Frames'), Tab(text: 'Rides'), Tab(text: 'Mic waves')]),
+          bottom: const TabBar(tabs: [if (!kVibe) Tab(text: 'VIP'), Tab(text: 'Frames'), Tab(text: 'Rides'), Tab(text: 'Mic waves')]),
         ),
-        body: TabBarView(children: [shelf(kFrames, 0), shelf(kCars, 1), shelf(kWaves, 2)]),
+        body: TabBarView(children: [if (!kVibe) _vipShelf(), shelf(kFrames, 0), shelf(kCars, 1), shelf(kWaves, 2)]),
       ),
     );
   }
