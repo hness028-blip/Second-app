@@ -6,7 +6,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'posts.dart' show Posts;
+import 'posts.dart' show LeaveList, Posts, letGo;
 import 'cloud.dart';
 import 'fx.dart' show ShinyLevelBar;
 import 'guard.dart' show Guard;
@@ -159,7 +159,8 @@ class SalaryData {
     if (Me.isOwner || !roles.any(kChain.containsKey)) return team = [];
     final r = await Guard.post('/ban/team', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId});
     if (r['ok'] != true) throw r['error'] ?? 'no answer';
-    team = ((r['team'] as List?) ?? const []).whereType<Map>().toList();
+    final left = (await Posts.link(Me.shownId)).$2; // got leave
+    team = ((r['team'] as List?) ?? const []).whereType<Map>().where((x) => !left.contains('${x['id']}')).toList();
     Cloud.db.collection('teams').doc(Me.shownId).set({
       'ids': [for (final x in team) '${x['id']}'],
       'roles': {for (final x in team) '${x['id']}': '${x['role']}'},
@@ -172,6 +173,7 @@ class SalaryData {
   /// quietly at app start
   static Future<void> syncTeam() async {
     await SalaryCfg.pull();
+    await Posts.myDue();
     try {
       await loadTeam();
     } catch (_) {}
@@ -187,13 +189,14 @@ class SalaryData {
         try {
           final d = (await Cloud.db.collection('teams').doc(id).get().timeout(const Duration(seconds: 10))).data();
           final roles = (d?['roles'] as Map?) ?? const {};
+          final lk = await Posts.link(id);
           for (final x in ((d?['ids'] as List?) ?? const [])) {
             final k = '$x';
-            if (all.containsKey(k)) continue;
+            if (all.containsKey(k) || lk.$2.contains(k)) continue;
             all[k] = '${roles[k] ?? ''}';
             next.add(k);
           }
-          for (final k in await Posts.under(id)) {
+          for (final k in lk.$1) {
             if (all.containsKey(k)) continue;
             all[k] = '';
             next.add(k);
@@ -751,6 +754,7 @@ class _CenterPageState extends State<CenterPage> {
                 label: const Text('Add a person (the owner approves)'),
               ),
             ),
+          if (widget.forId.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: LeaveList()),
           if (loading) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
           if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
           if (!loading && err.isEmpty && list.isEmpty)
@@ -767,7 +771,16 @@ class _CenterPageState extends State<CenterPage> {
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SalaryPanelPage(id: p.id))),
                       title: Text('${p.name.isEmpty ? 'ID' : p.name}  ${p.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text('${p.roles.take(2).join(', ')}\n${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))}', style: const TextStyle(color: kSub, fontSize: 12)),
-                      trailing: p.rupees(back) > 0 ? const Icon(Icons.check_circle_rounded, color: Color(0xFF3DDC97)) : null,
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (p.rupees(back) > 0) const Icon(Icons.check_circle_rounded, color: Color(0xFF3DDC97)),
+                        if (Me.isOwner)
+                          TextButton(
+                            onPressed: () async {
+                              if (await letGo(context, p.id, p.name)) _load();
+                            },
+                            child: const Text('Leave'),
+                          ),
+                      ]),
                     ),
                   ),
             ],
@@ -814,7 +827,9 @@ class _TeamsPageState extends State<TeamsPage> {
       }
       final b = await Cloud.db.collection('teamapp').get().timeout(const Duration(seconds: 20));
       for (final d in b.docs) {
-        k.putIfAbsent(d.id, () => {}).addAll([for (final e in ((d.data()['ids'] as Map?) ?? const {}).entries) if (e.value != null) '${e.key}']);
+        final kid = k.putIfAbsent(d.id, () => {});
+        kid.addAll([for (final e in ((d.data()['ids'] as Map?) ?? const {}).entries) if (e.value != null) '${e.key}']);
+        kid.removeAll([for (final e in ((d.data()['gone'] as Map?) ?? const {}).entries) if (e.value == true) '${e.key}']);
       }
       for (final v in k.values) {
         v.removeWhere((x) => !roles.containsKey(x)); // power was taken away

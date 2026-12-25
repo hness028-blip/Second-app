@@ -353,7 +353,9 @@ class _MyTeamPageState extends State<MyTeamPage> {
       final r = await Guard.post('/ban/team', _who());
       if (r['ok'] == true) {
         team = [...(r['team'] as List?) ?? const []];
-        for (final id in await Posts.under(Me.shownId)) {
+        final lk = await Posts.link(Me.shownId);
+        team.removeWhere((x) => lk.$2.contains('${x['id']}'));
+        for (final id in lk.$1) {
           if (team.any((x) => '${x['id']}' == id)) continue;
           final roles = ((await Posts.card(id).catchError((_) => null))?['roles'] as List?) ?? const [];
           if (roles.isNotEmpty) team.add({'id': id, 'role': roles.join(', '), 'app': true});
@@ -436,6 +438,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage(role: 'BD'))),
             child: const Text('Apply for a higher post for myself')),
         const SizedBox(height: 14),
+        const LeaveList(),
         Text('Waiting for approval (${pending.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
         for (final q in pending)
           ListTile(dense: true, title: Text('ID ${q['id']}', style: const TextStyle(color: kText)),
@@ -445,7 +448,14 @@ class _MyTeamPageState extends State<MyTeamPage> {
         for (final x in team)
           ListTile(dense: true, title: Text('ID ${x['id']}', style: const TextStyle(color: kText)),
               subtitle: Text('${x['role']}', style: const TextStyle(color: kGold)),
-              trailing: x['app'] == true ? null : TextButton(onPressed: () => _remove('${x['id']}'), child: const Text('Remove', style: TextStyle(color: Colors.redAccent)))),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                TextButton(
+                    onPressed: () async {
+                      if (await letGo(context, '${x['id']}', 'ID ${x['id']}', up: Me.shownId)) _load();
+                    },
+                    child: const Text('Give leave')),
+                if (x['app'] != true) TextButton(onPressed: () => _remove('${x['id']}'), child: const Text('Remove', style: TextStyle(color: Colors.redAccent))),
+              ])),
       ]),
     );
   }

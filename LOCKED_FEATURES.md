@@ -117,3 +117,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Salary targets are only for IDs with the Host / Super Host power.
 - Posts (posts.dart, 25 Dec): nobody gives a power except the owner. People apply with the ID of the person above, staff only send requests, the owner approves. Every post also puts the ID on hosting (Host).
 - A post brings the smaller posts and their centers (Host / Agency / BD / Manager center) by itself; each center shows the whole team with counts; the owner sees all teams (Teams: who has whom).
+- Leave: a host asks to leave a team; the agency owner or the app owner lets him go at once (also without a request). The ID stays a host. Without an answer it happens by itself after 8 days; an agency can not refuse, only the app owner.
