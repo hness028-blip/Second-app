@@ -108,3 +108,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Locking / unlocking mics never writes over a seat with a person on it (_emptySeat). A silent ID leaves the mic only after the server confirms it (_dropDead). The app owner's ID 143 sits down again by itself (_comeBack).
 - Emojis have an "All mic" switch. The win card shows the winners' DPs (WinDp).
 - Coin games take coins from the owner's ID 143 too (Me.spend game: true); everything else stays free for him.
+- VIP by purchase (not Mehfil): one purchase of 14K / 70K / 140K / 350K / 700K / 1.4M / 3.5M / 7M gold opens VIP1-8 for 3 days (Me.paidFor, kBuyVipDays). Who had a VIP forever by the old rule keeps it (vipKeep). SVIP unchanged.

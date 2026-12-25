@@ -199,7 +199,7 @@ class Guard {
       if (gl is num && gl > 0) {
         Me.gold += gl.toInt();
         if (!Me.isOwner) {
-          Me.bought += gl.toInt(); // counts towards VIP
+          Me.paidFor(gl.toInt()); // a big purchase opens VIP
           Rw.addBought(gl.toInt()); // weekly / monthly buying rewards
         }
         await Me.save();

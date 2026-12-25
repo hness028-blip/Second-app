@@ -119,7 +119,7 @@ class PlayBill {
           Me.firstBonusUsed = true;
           Me.demoWiped = true;
           Me.gold += n + extra;
-          Me.bought += n; // counts towards VIP
+          Me.paidFor(n); // a big purchase opens VIP
           Rw.addBought(n);
           await Me.save();
           // gold is saved first, then the note "counted": paid gold can never get lost

@@ -39,6 +39,8 @@ class Me {
   static int svipUntil = 0;
   static int vip = 0;
   static int vipUntil = 0;
+  static int buyVip = 0, buyVipUntil = 0; // VIP opened by ONE big purchase, for kBuyVipDays days
+  static int vipKeep = 0; // VIP someone already had forever by the old rule (all purchases together): stays theirs
   static String prettyId = '';
   static String car = '';
   static String frame = '';
@@ -74,11 +76,29 @@ class Me {
   static int get vipNow {
     if (isOwner) return 8;
     final given = (vip > 0 && vipUntil > nowSec()) ? vip : 0;
-    final paid = vipFromBought(bought);
+    final paid = kVibe ? vipFromBought(bought) : (buyVipUntil > nowSec() && buyVip > vipKeep ? buyVip : vipKeep);
     return given > paid ? given : paid;
   }
 
-  /// VIP by how much gold someone bought in total ($1 = 1,400 gold)
+  /// Owner 25 Dec: VIP opens by how much gold is bought AT ONCE, for this many days (before: all purchases together, forever).
+  static const kBuyVipDays = 3;
+
+  /// gold somebody paid for has arrived ([n] = this one purchase). Call it before Me.save().
+  static void paidFor(int n) {
+    if (n <= 0) return;
+    bought += n;
+    if (kVibe) return; // Mehfil keeps its own rule
+    final lv = vipFromBought(n), now = nowSec();
+    if (lv == 0) return;
+    if (buyVipUntil <= now || lv > buyVip) {
+      buyVip = lv;
+      buyVipUntil = now + kBuyVipDays * kDay;
+    } else if (lv == buyVip) {
+      buyVipUntil += kBuyVipDays * kDay; // the same VIP again: the days are added
+    }
+  }
+
+  /// VIP by an amount of bought gold ($1 = 1,400 gold)
   static const vipSteps = [14000 * kCoinX, 70000 * kCoinX, 140000 * kCoinX, 350000 * kCoinX, 700000 * kCoinX, 1400000 * kCoinX, 3500000 * kCoinX, 7000000 * kCoinX];
   static int vipFromBought(int g) {
     var v = 0;
@@ -167,6 +187,9 @@ class Me {
       sent = d['sent'] ?? 0;
       recharged = d['recharged'] ?? 0;
       bought = d['bought'] ?? 0;
+      buyVip = d['buyVip'] ?? 0;
+      buyVipUntil = d['buyVipUntil'] ?? 0;
+      vipKeep = d['vipKeep'] ?? vipFromBought(bought); // first start with the new rule: nobody loses the VIP he has
       diaUsed = d['diaUsed'] ?? 0;
       earnSeen = d['earnSeen'] ?? 0;
       beans = d['beans'] ?? 0;
@@ -271,6 +294,9 @@ class Me {
           'sent': sent,
           'recharged': recharged,
           'bought': bought,
+          'buyVip': buyVip,
+          'buyVipUntil': buyVipUntil,
+          'vipKeep': vipKeep,
           'diaUsed': diaUsed,
           'earnSeen': earnSeen,
           'beans': beans,
@@ -337,7 +363,7 @@ class Me {
     ownerTags = [];
     ownerHide = {};
     gold = 20000;
-    received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = 0;
+    received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = buyVip = buyVipUntil = vipKeep = 0;
     firstBonusUsed = false;
     prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
     roomGifts = 0;
