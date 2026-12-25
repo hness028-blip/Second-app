@@ -107,3 +107,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Coins, Beans and prices are short everywhere (1K, 1.25M) through fmt(); receipts also keep the exact number.
 - Locking / unlocking mics never writes over a seat with a person on it (_emptySeat). A silent ID leaves the mic only after the server confirms it (_dropDead). The app owner's ID 143 sits down again by itself (_comeBack).
 - Emojis have an "All mic" switch. The win card shows the winners' DPs (WinDp).
+- Coin games take coins from the owner's ID 143 too (Me.spend game: true); everything else stays free for him.

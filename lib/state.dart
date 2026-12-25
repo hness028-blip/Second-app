@@ -128,8 +128,9 @@ class Me {
     return v < 1000000000 ? v : 0;
   }
 
-  static bool spend(int n) {
-    if (isOwner) { // the owner never runs out: everything is free for him
+  /// [game]: coin games take the owner's coins too (owner 25 Dec: he wants to see what a game really takes and gives)
+  static bool spend(int n, {bool game = false}) {
+    if (isOwner && !game) { // the owner never runs out: everything is free for him
       sent += n;
       save();
       return true;

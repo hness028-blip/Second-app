@@ -501,7 +501,7 @@ class _WheelSheetState extends State<WheelSheet> {
         return false;
       }
       Me.beans -= n;
-    } else if (!Me.spend(n)) {
+    } else if (!Me.spend(n, game: true)) {
       toast(context, 'Not enough $kCoinName');
       return false;
     }
@@ -540,7 +540,7 @@ class _WheelSheetState extends State<WheelSheet> {
     }
     if (mine.isNotEmpty) return;
     final all = last.values.fold<int>(0, (a, b) => a + b);
-    if (!Me.isOwner && (beans ? Me.beans : Me.gold) < all) {
+    if ((beans ? Me.beans : Me.gold) < all) {
       toast(context, 'Not enough ${beans ? 'beans' : kCoinName}');
       return;
     }
