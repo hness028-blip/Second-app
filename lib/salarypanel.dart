@@ -63,6 +63,8 @@ class PersonWeek {
   String uid = '', name = '';
   Map gifts = const {}, mic = const {};
   List<String> roles = const [];
+  /// targets and salary by gifts are only for hosts (owner 25 Dec)
+  bool get host => roles.contains('Host') || roles.contains('Super Host');
   PersonWeek(this.id);
 
   int _sum(Map m, DateTime monday) => _weekDays(monday).fold(0, (a, k) => a + ((m[k] as num?) ?? 0).toInt());
@@ -88,6 +90,7 @@ class PersonWeek {
 
   /// which target is reached with the gifts (-1 = none yet)
   int level(int back) {
+    if (!host) return -1;
     final g = total(back);
     var l = -1;
     for (var i = 0; i < kWeekTargets.length; i++) {
@@ -107,8 +110,12 @@ class PersonWeek {
 
 class SalaryData {
   /// many people at once: names, mic time and gifts
-  static Future<List<PersonWeek>> of(List<String> ids) async {
+  /// [roles] = the powers of these IDs when they are known; else they are looked up
+  static Future<List<PersonWeek>> of(List<String> ids, {Map<String, String>? roles}) async {
     final out = [for (final i in ids.toSet()) if (i.isNotEmpty) PersonWeek(i)];
+    for (final p in out) {
+      p.roles = p.id == Me.shownId ? (Me.roles.isNotEmpty ? Me.roles : [Me.role]) : (roles?[p.id] ?? '').split(', ').where((e) => e.isNotEmpty).toList();
+    }
     final db = Cloud.db;
     for (var i = 0; i < out.length; i += 30) {
       final part = out.sublist(i, i + 30 > out.length ? out.length : i + 30);
@@ -130,7 +137,11 @@ class SalaryData {
               p.name = Me.name;
             }
             if (p.uid.isEmpty) p.uid = ((await db.collection('ids').doc(p.id).get()).data()?['uid'] ?? '').toString();
-            if (p.name.isEmpty) p.name = ((await db.collection('pub').doc(p.id).get()).data()?['name'] ?? '').toString();
+            if (p.name.isEmpty || (p.roles.isEmpty && p.id != Me.shownId)) {
+              final d = (await db.collection('pub').doc(p.id).get()).data();
+              if (p.name.isEmpty) p.name = (d?['name'] ?? '').toString();
+              if (p.roles.isEmpty) p.roles = [for (final x in (d?['roles'] as List?) ?? const []) '$x'];
+            }
             if (p.uid.isEmpty) return;
             p.gifts = ((await db.collection('earn').doc(p.uid).get()).data()?['dd'] as Map?) ?? const {};
           } catch (_) {}
@@ -230,6 +241,11 @@ class _WeekCard extends StatelessWidget {
         Text('ID ${p.id}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700)),
       ]),
       const SizedBox(height: 14),
+      if (!p.host) ...[
+        Row(children: [_num('Gifts of the week', fmt(p.got(back)), kGold), _num('Time on mic', hm(s))]),
+        const SizedBox(height: 12),
+        const Text('No target: this ID is not a host. Targets and their salary are only for hosts.', style: TextStyle(color: kSub, fontSize: 12.5)),
+      ] else ...[
       Text(back == 0 ? (next == null ? 'All targets reached' : 'Target: ${fmt(next[0])} gifts  =  ${_rs(next[1] * _rate / 285)}') : 'Gifts of that week',
           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
       const SizedBox(height: 6),
@@ -254,6 +270,7 @@ class _WeekCard extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Text('The gifts are enough for ${_rs(kWeekTargets[lv][1] * _rate / 285)} - ${back == 0 ? 'finish the mic time to get it' : 'the mic time was not complete'}', style: const TextStyle(color: kSub, fontSize: 12)),
         ),
+      ],
     ]));
   }
 }
@@ -310,10 +327,7 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
         ..remove(id)
         ..remove('143');
       if (all.isEmpty) return;
-      final l = await SalaryData.of(all.keys.take(300).toList());
-      for (final p in l) {
-        p.roles = (all[p.id] ?? '').split(', ').where((e) => e.isNotEmpty).toList();
-      }
+      final l = await SalaryData.of(all.keys.take(300).toList(), roles: all);
       if (mounted) setState(() => team = l);
     } catch (e) {
       if (mounted) setState(() => teamErr = 'Team list not loaded: $e');
@@ -428,7 +442,7 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 30),
             child: Text(
-                'A week is Monday to Sunday. The salary counts when BOTH are complete: the gifts of a target and the mic time. '
+                'Targets are only for hosts. A week is Monday to Sunday. The salary counts when BOTH are complete: the gifts of a target and the mic time. '
                 'Gifts above a completed target are not lost: they go on into the next week. '
                 'Gifts are counted since 24 Dec 2026. The owner checks every bill before paying.',
                 style: TextStyle(color: kSub, fontSize: 12)),
@@ -450,7 +464,7 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SalaryPanelPage(id: p.id))),
         title: Text('${p.name.isEmpty ? 'ID' : p.name}  ${p.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(
-            '${p.roles.isEmpty ? '' : '${p.roles.take(2).join(', ')}\n'}${fmt(p.total(back))} gifts${next > 0 && back == 0 ? ' (${fmt(next - p.total(back))} left)' : ''}  ·  ${hm(p.secs(back))}${left > 0 && back == 0 ? ' (${hm(left)} left)' : ''}',
+            '${p.roles.isEmpty ? '' : '${p.roles.take(2).join(', ')}\n'}${fmt(p.total(back))} gifts${p.host && next > 0 && back == 0 ? ' (${fmt(next - p.total(back))} left)' : ''}  ·  ${hm(p.secs(back))}${!p.host ? '  ·  no target' : left > 0 && back == 0 ? ' (${hm(left)} left)' : ''}',
             style: const TextStyle(color: kSub, fontSize: 12)),
         trailing: Text(pay > 0 ? _rs(pay) : '-', style: TextStyle(fontWeight: FontWeight.w900, color: pay > 0 ? const Color(0xFF3DDC97) : kSub)),
       ),
