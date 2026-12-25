@@ -31,7 +31,7 @@ class Me {
   static int recharged = 0; // gold I bought
   static int bought = 0; // all gold ever bought from the owner / a reseller (never goes down) -> VIP level
   static int diaUsed = 0;
-  static int beans = 0; // won in the wheel games; only for playing there (never gold, gifts, diamonds, salary)
+  static int beans = 0; // won in the wheel games; for playing there, the Beans shop and Beans gifts (never gold, diamonds, salary)
   static int earnSeen = 0; // gift gold others sent me, already added to received
   static bool firstBonusUsed = false;
   static bool demoWiped = false; // free test gold taken back once
