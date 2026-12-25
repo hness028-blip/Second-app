@@ -366,9 +366,7 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                        kVibe
-                            ? 'or free forever: buy \$${Me.vipSteps[lv - 1] ~/ (1400 * kCoinX)} of gold in total  ·  you bought \$${Me.bought ~/ (1400 * kCoinX)}'
-                            : 'or buy ${_short(Me.vipSteps[lv - 1])} gold at once: VIP$lv opens free for ${Me.kBuyVipDays} days',
+                        'or free forever: buy \$${Me.vipSteps[lv - 1] ~/ (1400 * kCoinX)} of gold in total  ·  you bought \$${Me.bought ~/ (1400 * kCoinX)}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w700, fontSize: 12.5)),
                   ),
@@ -810,14 +808,11 @@ class _LevelLine extends StatelessWidget {
     late final double v;
     late final String left;
     if (vip) {
-      cur = kVibe ? Me.vipFromBought(Me.bought) : Me.vipNow;
+      cur = Me.vipFromBought(Me.bought);
       final steps = Me.vipSteps;
       if (Me.isOwner || cur >= 8) {
         v = 1;
         left = 'Top level reached';
-      } else if (!kVibe) {
-        v = cur / 8;
-        left = 'Buy ${_short(steps[cur])} gold at once to open VIP${cur + 1}';
       } else {
         final from = cur == 0 ? 0 : steps[cur - 1], to = steps[cur];
         v = ((Me.bought - from) / (to - from)).clamp(0.0, 1.0);
