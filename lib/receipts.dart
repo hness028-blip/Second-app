@@ -41,6 +41,7 @@ class Receipts {
 
   /// after an order to the server; r = its answer, null = no answer came
   static void order(String path, Map<String, dynamic> body, Map<String, dynamic>? r) {
+    if (Cloud.user != null) _other(path, body, r);
     final sell = path == '/ban/rsend', stock = path == '/ban/rstock';
     if (!sell && !stock && path != '/ban/gold') return;
     if (Cloud.user == null) return;
@@ -49,6 +50,26 @@ class Receipts {
     final to = (stock ? body['rid'] : (body['to'] ?? body['id']))?.toString().trim() ?? '';
     if (n == 0 || to.isEmpty || to.contains('/')) return;
     unawaited(_order(sell, stock, n, to, r));
+  }
+
+  /// VIP, stock, posts and blocks: a receipt too, also when somebody with a power (not the owner) did it, and when the
+  /// server said no
+  static void _other(String path, Map<String, dynamic> body, Map<String, dynamic>? r) {
+    final to = '${body['to'] ?? body['sub'] ?? body['id'] ?? ''}'.trim();
+    final what = switch (path) {
+      '/ban/vip' => '${body['vip']}' != '0' ? 'VIP${body['vip']} for ${body['days'] ?? 30} days' : '${body['svip']}' != '0' ? 'SVIP${body['svip']} for ${body['days'] ?? 30} days' : 'VIP / SVIP removed',
+      '/ban/rvsend' => '${body['kind']}'.toUpperCase() + '${body['lv']} for 30 days',
+      '/ban/rgive' => body['frozen'] != null ? (body['frozen'] == true ? 'Reseller frozen' : 'Reseller opened again') : '${body['gold']} coins into the seller stock',
+      '/ban/role' => 'Posts now: ${body['roles'] is List ? ((body['roles'] as List).isEmpty ? 'none (taken away)' : (body['roles'] as List).join(', ')) : body['role']}',
+      '/ban/set' => body['on'] == true ? 'BLOCKED in the app' : 'Unblocked in the app',
+      _ => '',
+    };
+    if (what.isEmpty || to.isEmpty) return;
+    final by = Me.isOwner ? 'Owner (ID 143)' : '${Me.name} (ID ${Me.shownId})';
+    final state = r == null ? 'NO ANSWER FROM THE SERVER - check this ID' : r['ok'] == true ? 'DONE' : 'NOT DONE: ${r['error'] ?? 'error'}';
+    final text = '$what\nTo: ID $to\nBy: $by\n$state';
+    Ledger.log(path.contains('role') || path.contains('set') ? 'Post' : 'Coins', text, who: [to]);
+    if (!Me.isOwner) unawaited(sendPmAs(kReceiptId, kReceiptName, '143', '', '$text\n${_now()}').catchError((_) {}));
   }
 
   static Future<void> _order(bool sell, bool stock, num n, String to, Map<String, dynamic>? r) async {
