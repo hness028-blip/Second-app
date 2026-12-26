@@ -168,6 +168,17 @@ const kGiftsBase = [
   Gift('Ruby Supercar', 'fx_car_ruby_icon', 19999, 'Old'),
   Gift('Royal Yacht', 'svga_yacht_real_icon', 49999, 'Relation'),
   Gift('Rose Yacht', 'svga_yacht_rose_icon', 49999, 'Relation'),
+  // his own pictures (26 Dec): cars, tiger, macaw, helicopter, paper plane - full-room shows
+  if (!kVibe) Gift('Flame Supercar', 'gx_flame', 29999, 'Luxury'),
+  if (!kVibe) Gift('White Pearl Limo', 'gx_pearl', 34999, 'Luxury'),
+  if (!kVibe) Gift('Gold Storm Jeep', 'gx_storm', 39999, 'Luxury'),
+  if (!kVibe) Gift('Crown King Car', 'gx_king', 99999, 'Luxury'),
+  if (!kVibe) Gift('Thunder Hypercar', 'gx_volt', 49999, 'Luxury'),
+  if (!kVibe) Gift('Silver Classic Car', 'gx_vintage', 44999, 'Luxury'),
+  if (!kVibe) Gift('Paper Plane', 'gx_plane', 2999, 'Popular'),
+  if (!kVibe) Gift('Golden Fire Tiger', 'gx_tiger', 88888, 'Luxury'),
+  if (!kVibe) Gift('Rainbow Macaw', 'gx_macaw', 14999, 'Popular'),
+  if (!kVibe) Gift('Red Helicopter', 'gx_heli', 59999, 'Luxury'),
   // Luxury
   Gift('Fire Lion King', 'ga_lionrun', 59999, 'Luxury'),
   Gift('Ice Lion King', 'fx_lion_ice_icon', 59999, 'Old'),

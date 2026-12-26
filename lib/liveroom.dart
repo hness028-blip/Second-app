@@ -2446,6 +2446,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         ..addAll(list.reversed);
     });
     for (final m in fresh.reversed) {
+      if (!Guard.justNow(m['at'])) continue; // not played now: no show
       if (m['type'] == 'gift') _playGift(m);
       if (m['type'] == 'join' && !(m['uid'] == myUid && _myJoinShown)) _playJoin(m);
       // a CP card was played on me: I get the CP too (both sides), celebration for everyone

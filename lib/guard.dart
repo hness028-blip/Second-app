@@ -28,6 +28,13 @@ const kBanServer = 'https://shutup.hness028.workers.dev';
 
 class Guard {
   static const _ch = MethodChannel('second/keepalive');
+  /// server time minus this phone's clock (a phone with a wrong clock must not take new gifts for old ones)
+  static Duration skew = Duration.zero;
+
+  /// was this written in the last seconds? Old gifts and entries must never play again (owner 25 Dec: gifts ran in a room
+  /// where nobody was playing any - old ones came again when the phone got the list a second time)
+  static bool justNow(Object? at, [int sec = 40]) => at is! Timestamp || DateTime.now().add(skew).difference(at.toDate()).inSeconds < sec;
+
   static String dev = '';
   static String model = '';
   static bool blocked = false;
@@ -101,6 +108,9 @@ class Guard {
       req.headers.set('User-Agent', 'Second-App');
       req.write(jsonEncode({'app': 'second', ...body}));
       final res = await req.close().timeout(const Duration(seconds: 20));
+      try {
+        skew = HttpDate.parse(res.headers.value('date') ?? '').difference(DateTime.now());
+      } catch (_) {}
       final txt = await res.transform(utf8.decoder).join();
       try {
         final j = jsonDecode(txt) as Map<String, dynamic>;

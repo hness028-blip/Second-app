@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'cloud.dart';
+import 'guard.dart' show Guard;
 import 'state.dart';
 import 'roomplus.dart' show navKey;
 import 'ui.dart';
@@ -14,6 +15,7 @@ const kWorldGiftPrice = 19999; // gifts from this price are worldwide
 class WorldGifts {
   static StreamSubscription? _sub;
   static bool _first = true;
+  static final _seen = <String>{};
   static final _queue = <Map<String, dynamic>>[];
   static bool _showing = false;
   static void Function(String roomId)? openRoom;
@@ -29,7 +31,9 @@ class WorldGifts {
           return;
         }
         for (final ch in q.docChanges) {
-          if (ch.type == DocumentChangeType.added) _queue.add(ch.doc.data() ?? {});
+          final d = ch.doc.data();
+          if (ch.type != DocumentChangeType.added || d == null || !Guard.justNow(d['at']) || !_seen.add(ch.doc.id)) continue;
+          _queue.add(d);
         }
         _next();
       }, onError: (_) {});

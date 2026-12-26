@@ -82,6 +82,16 @@ final kCars = [
   for (final e in megaEntries()) Item(e[0] as String, e[1] as String, 'code_${(e[0] as String).substring(3)}', e[2] as int),
 ];
 const _kCars0 = [
+  if (!kVibe) Item('gxe_flame', 'Flame Supercar', 'gx_flame', 7999),
+  if (!kVibe) Item('gxe_pearl', 'White Pearl Limo', 'gx_pearl', 7999),
+  if (!kVibe) Item('gxe_storm', 'Gold Storm Jeep', 'gx_storm', 8999),
+  if (!kVibe) Item('gxe_king', 'Crown King Car', 'gx_king', 12999),
+  if (!kVibe) Item('gxe_volt', 'Thunder Hypercar', 'gx_volt', 9999),
+  if (!kVibe) Item('gxe_vintage', 'Silver Classic Car', 'gx_vintage', 8999),
+  if (!kVibe) Item('gxe_plane', 'Paper Plane', 'gx_plane', 2999),
+  if (!kVibe) Item('gxe_tiger', 'Golden Fire Tiger', 'gx_tiger', 12999),
+  if (!kVibe) Item('gxe_macaw', 'Rainbow Macaw', 'gx_macaw', 5999),
+  if (!kVibe) Item('gxe_heli', 'Red Helicopter', 'gx_heli', 9999),
   Item('xcar_gold', 'Gold Supercar', 'fx_car_gold_icon', 3999),
   Item('xcar_ruby', 'Ruby Supercar', 'fx_car_ruby_icon', 3999),
   Item('xcar_sapphire', 'Sapphire Supercar', 'fx_car_sapphire_icon', 3999),

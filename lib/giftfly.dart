@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'gxshow.dart' show GxShow;
 import 'sheetfx.dart' show sheetForPic;
 import 'svga.dart';
 import 'flavor.dart';
@@ -122,7 +123,9 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
           // yacht on waves, lion / dragon charging in) - not a small picture
           // the 100+ 3D gifts: each its own full-room show
           // his gift videos (rose, heart): played over the room as they are
-          if (!flying && kVideoGift.contains(widget.gift.pic))
+          if (!flying && widget.gift.pic.startsWith('gx_'))
+            Positioned.fill(child: GxShow(name: widget.gift.pic.substring(3), onDone: _showDone))
+          else if (!flying && kVideoGift.contains(widget.gift.pic))
             Positioned.fill(child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
           // every other gift: the same show as his videos - golden swirl, grows, bursts over the room
           // (lucky gifts keep their lucky show; lion run / rocket keep their own full-room ride)
