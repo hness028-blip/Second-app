@@ -949,7 +949,7 @@ Future<void> payMark(BuildContext context, PersonWeek p, String key, double rs) 
       await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'usdt': rs / _rate, 'dia': dia, 'method': how, 'paid': true, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       final text = 'SALARY PAID: ${_usdt(rs)} (${_rs(rs)}) by $how\nTo: ${p.name} (ID ${p.id})\nWeek from Monday $key, target $dia gifts';
       final no = Ledger.log('Salary', text, who: [p.id]);
-      sendPmTo(p.id, p.name, '', 'text', '✅ $text\n$dia diamonds of this target go off your ID.\nReceipt: $no');
+      sendPmTo(p.id, p.name, '', 'text', '✅ $text\nReceipt: $no');
     }
   } catch (_) {
     if (context.mounted) toast(context, 'Not saved - try again');
@@ -1013,6 +1013,7 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
           stream: Cloud.db.collection('salarybill').where('week', isEqualTo: key).snapshots(),
           builder: (_, s) {
             final paid = {for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (d.data()['paid'] == true) '${d.data()['id']}': d.data()};
+            final cuts = {for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) '${d.data()['id']}': d.data()['cut']};
             final open = due.where((p) => !paid.containsKey(p.id)).toList(), done = due.where((p) => paid.containsKey(p.id)).toList();
             double sum(List<PersonWeek> l) => l.fold<double>(0, (a, p) => a + (paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0).toDouble()));
             return ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
@@ -1040,7 +1041,7 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
                         style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w900)),
                   ]),
                   Text('Target ${fmt(p.level(back) < 0 ? 0 : kWeekTargets[p.level(back)][0])} reached  ·  ${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))} on mic', style: const TextStyle(color: kSub, fontSize: 12)),
-                  if (paid[p.id]?['cut'] is num) Text('${fmt((paid[p.id]!['cut'] as num).toInt())} diamonds taken off by the app', style: const TextStyle(color: kSub, fontSize: 12)),
+                  if (cuts[p.id] is num) Text('${fmt((cuts[p.id] as num).toInt())} diamonds taken off by the app', style: const TextStyle(color: kSub, fontSize: 12)),
                   const SizedBox(height: 6),
                   if (acc[p.id] is Map)
                     SelectableText('${acc[p.id]['method']}: ${acc[p.id]['account']}   ${acc[p.id]['holder'] ?? ''}', style: const TextStyle(color: kGold))
@@ -1058,7 +1059,7 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
                 ])),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Text('The app counts it: gifts of a target + mic time. Only hosts. Nobody has to send you diamonds: when you tap Mark paid, the diamonds of that target go off the person\'s ID by themselves.', style: TextStyle(color: kSub, fontSize: 12)),
+                child: Text('The app counts it: gifts of a target + mic time. Only hosts. Nobody has to send you diamonds: every Monday the diamonds of a completed target go off the person\'s ID by themselves.', style: TextStyle(color: kSub, fontSize: 12)),
               ),
             ]);
           },
@@ -1068,7 +1069,8 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
   }
 }
 
-/// the diamonds of a paid target go off the ID by themselves, once for each week (owner 25 Dec)
+/// every week by itself (owner 25 Dec): when the week is over and the target is complete, the diamonds of that target go off
+/// the ID, once for each week, without waiting for Mark paid. The salary stays in 'Salary to pay' - it is counted from the gifts.
 class SalaryCut {
   static String _k(String week) => 'salcut_$week';
   static bool _busy = false;
@@ -1078,6 +1080,23 @@ class SalaryCut {
     _busy = true;
     try {
       final id = Me.shownId, uid = Cloud.user!.uid;
+      await SalaryCfg.pull();
+      final me = (await SalaryData.of([id])).first;
+      for (var b = 1; b <= 6 && me.host; b++) {
+        final week = dayKey(mondayOf(DateTime.now(), b));
+        if (me.rupees(b) <= 0 || Me.opts[_k(week)] == true) continue;
+        final ref = Cloud.db.collection('salarybill').doc('${id}_$week');
+        final old = (await ref.get().timeout(const Duration(seconds: 12))).data();
+        if (Cloud.user?.uid != uid || Me.shownId != id) return; // another ID logged in meanwhile
+        if (old?['cut'] != null) continue;
+        final dia = kWeekTargets[me.level(b)][0];
+        final n = dia < Me.diamonds ? dia : Me.diamonds;
+        Me.diaUsed += n;
+        Me.opts[_k(week)] = true;
+        await Me.save();
+        Ledger.log('Diamonds', '$n diamonds taken off by the app: week of $week is over, target $dia complete. Salary: ${_usdt(me.rupees(b))}');
+        await ref.set({'id': id, 'week': week, 'cut': n, 'cutAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      }
       final q = await Cloud.db.collection('salarybill').where('id', isEqualTo: id).get().timeout(const Duration(seconds: 12));
       for (final d in q.docs) {
         final b = d.data(), week = '${b['week']}';
@@ -1106,7 +1125,8 @@ class SalaryCut {
       final paid = {for (final d in q.docs) if (d.data()['paid'] == true) '${d.data()['week']}'};
       var h = me.total(0);
       for (var b = 1; b <= 6; b++) {
-        if (me.rupees(b) > 0 && !paid.contains(dayKey(mondayOf(DateTime.now(), b)))) h += kWeekTargets[me.level(b)][0];
+        final week = dayKey(mondayOf(DateTime.now(), b));
+        if (me.rupees(b) > 0 && !paid.contains(week) && Me.opts[_k(week)] != true) h += kWeekTargets[me.level(b)][0];
       }
       return h;
     } catch (_) {

@@ -122,6 +122,6 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Salary (Second): nobody sends diamonds for it. The app counts it (target + mic time), the owner sees one list 'Salary to pay' with accounts and marks paid.
 - Receipts (lib/ledger.dart): coins, gifts, buying, games, rewards, diamonds, salary, posts, complaints, reports. Nobody has a delete button. Everybody sees the own ones, the owner all (Messages top row, Me menu), search by ID.
 - Complaints and reports: one page with 2 tabs, a row on top of the owner's Messages with the open count, and a message to 143 for each one. They are marked solved / done, never deleted.
-- Salary paid = the diamonds of that target go off the host's ID by themselves; diamonds that still count for a salary cannot be exchanged. Amounts in USDT + Rs.
+- Every week by itself: week over + target complete = the diamonds of that target go off the host's ID (no Mark paid needed), the surplus stays; diamonds that still count for a salary cannot be exchanged. Amounts in USDT + Rs.
 - Me menu / Settings / Owner Panel: each thing in ONE place only (Second). Room menu and the options on a person's card stay as they are (owner 25 Dec).
 - Owner: 'All staff' in the Me menu is the ONE place for posts, teams, requests, salary; every post that can give posts is its own group (resellers too), a person opens the team. Resellers have a Reseller center.
