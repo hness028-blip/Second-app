@@ -143,6 +143,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         }
       } catch (_) {}
     }
+    if (!kVibe) Timer.periodic(const Duration(minutes: 10), (_) => SalaryCut.run()); // also when the app is open on Sunday at 12
     if (!kVibe) Timer(const Duration(seconds: 25), SalaryCut.run); // diamonds of a paid salary go off by themselves
     Timer(const Duration(seconds: 12), freshenGifDp); // old grainy moving DP -> clear one
     // the owner (logged in once with the owner password): ID 143 + OWNER / CEO / Official, always

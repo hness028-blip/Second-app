@@ -125,3 +125,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Every week by itself: week over + target complete = the diamonds of that target go off the host's ID (no Mark paid needed), the surplus stays; diamonds that still count for a salary cannot be exchanged. Amounts in USDT + Rs.
 - Me menu / Settings / Owner Panel: each thing in ONE place only (Second). Room menu and the options on a person's card stay as they are (owner 25 Dec).
 - Owner: 'All staff' in the Me menu is the ONE place for posts, teams, requests, salary; every post that can give posts is its own group (resellers too), a person opens the team. Resellers have a Reseller center.
+- Salary in USDT (lib/salarysend.dart): the week closes Sunday 12 at night, on Monday the host sees the salary and sends it to a reseller or the owner (never to a host); reseller marks 'I paid' (amount is counted again first), owner settles with the reseller.

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import 'posts.dart' show LeaveList, PostRequestsPage, Posts, letGo;
 import 'staffpage.dart' show StaffPowersPage;
+import 'salarysend.dart' show SalarySendPage, SellerOwedPage;
 import 'dm.dart' show sendPmTo;
 import 'ledger.dart' show Ledger;
 import 'cloud.dart';
@@ -54,6 +55,7 @@ List<String> _weekDays(DateTime monday) => [for (var i = 0; i < 7; i++) dayKey(D
 String _dm(DateTime d) => '${d.day}/${d.month}';
 /// the salary in dollars (USDT)
 String _usdt(num rs) => '${(rs / _rate).toStringAsFixed(2)} USDT';
+String usdtOf(num rs) => _usdt(rs);
 
 String _rs(num v) {
   final t = v.round().toString();
@@ -429,6 +431,14 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
           ),
           if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
           if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(err, style: const TextStyle(color: kGold))),
+          if (me != null && mine && me!.host && !Me.isOwner)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: FilledButton.icon(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalarySendPage())),
+                  icon: const Icon(Icons.payments_rounded),
+                  label: const Text('My salary in USDT: send it and get paid')),
+            ),
           if (me != null && !(mine && Me.isOwner)) _WeekCard(me!, back),
           if (mine && can('resell') && !Me.isOwner) const _SellerCard(),
           if (teamErr.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text(teamErr, style: const TextStyle(color: kSub))),
@@ -576,7 +586,8 @@ class SalaryBillsPage extends StatelessWidget {
     final mon = mondayOf(DateTime.now(), back);
     final done = bill?['paid'] == true;
     final rs = done ? ((bill?['rs'] as num?) ?? 0).toDouble() : p.rupees(back);
-    final state = done ? 'Salary paid' : (back == 0 ? 'Week is running' : (rs > 0 ? 'Waiting for payment' : 'Target not reached'));
+    final toSeller = '${bill?['to'] ?? ''}'.isNotEmpty && '${bill?['to']}' != '143';
+    final state = done ? 'Salary paid' : bill?['st'] == 'sent' ? 'Sent to ${bill?['toName']}, waiting for the money' : (back == 0 ? 'Week is running' : (rs > 0 ? 'Waiting for payment' : 'Target not reached'));
     return _card(Column(children: [
       Row(children: [
         Container(width: 5, height: 20, decoration: BoxDecoration(color: const Color(0xFF2ED8C3), borderRadius: BorderRadius.circular(3))),
@@ -599,7 +610,7 @@ class SalaryBillsPage extends StatelessWidget {
         const SizedBox(width: 6),
         Text(state, style: TextStyle(fontWeight: FontWeight.w900, color: done ? const Color(0xFF3DDC97) : kGold)),
       ]),
-      if (Me.isOwner && back > 0 && (rs > 0 || done))
+      if (Me.isOwner && back > 0 && (rs > 0 || done) && !toSeller)
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: FilledButton(onPressed: () => payMark(context, p, dayKey(mon), rs), child: Text(done ? 'Change the mark' : 'Mark paid')),
@@ -886,6 +897,7 @@ class _TeamsPageState extends State<TeamsPage> {
         child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 30), children: [
           link(Icons.how_to_reg_rounded, 'Requests for posts', 'Somebody gives a post: you approve it here, then the person stands in that team', const PostRequestsPage()),
           link(Icons.payments_rounded, 'Salary to pay', 'Who gets how much in USDT, with the account - Mark paid', const SalaryToPayPage()),
+          link(Icons.point_of_sale_rounded, 'Resellers who paid salaries', 'What you owe each reseller - Settled', const SellerOwedPage()),
           link(Icons.savings_rounded, 'Targets of everyone', 'Gifts, mic hours, what is left', const SalaryPanelPage()),
           link(Icons.badge_rounded, 'Change or end a post', 'Everybody with a post: ID, name, Gmail', const StaffPowersPage()),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: LeaveList()),
@@ -940,13 +952,13 @@ Future<void> payMark(BuildContext context, PersonWeek p, String key, double rs) 
   try {
     final ref = Cloud.db.collection('salarybill').doc('${p.id}_$key');
     if (how.startsWith('Not paid')) {
-      await ref.set({'id': p.id, 'week': key, 'paid': false, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await ref.set({'id': p.id, 'week': key, 'paid': false, 'st': '', 'to': '', 'owe': false, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       Ledger.log('Salary', 'Paid mark taken off: ${p.name} (ID ${p.id}), week of $key', who: [p.id]);
     } else {
       // which target was paid: these diamonds go off the person's ID (SalaryCut, on that phone)
       final l = kWeekTargets.lastIndexWhere((t) => t[1] * _rate / 285 <= rs + 0.5);
       final dia = l < 0 ? 0 : kWeekTargets[l][0];
-      await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'usdt': rs / _rate, 'dia': dia, 'method': how, 'paid': true, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'usdt': rs / _rate, 'dia': dia, 'method': how, 'paid': true, 'st': 'done', 'owe': false, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       final text = 'SALARY PAID: ${_usdt(rs)} (${_rs(rs)}) by $how\nTo: ${p.name} (ID ${p.id})\nWeek from Monday $key, target $dia gifts';
       final no = Ledger.log('Salary', text, who: [p.id]);
       sendPmTo(p.id, p.name, '', 'text', '✅ $text\nReceipt: $no');
@@ -1014,7 +1026,12 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
           builder: (_, s) {
             final paid = {for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (d.data()['paid'] == true) '${d.data()['id']}': d.data()};
             final cuts = {for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) '${d.data()['id']}': d.data()['cut']};
-            final open = due.where((p) => !paid.containsKey(p.id)).toList(), done = due.where((p) => paid.containsKey(p.id)).toList();
+            // sent to a reseller: that one pays the host, the owner settles with the reseller
+            final sent = {for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (d.data()['st'] == 'sent') '${d.data()['id']}': d.data()};
+            bool seller(PersonWeek p) => sent[p.id] != null && '${sent[p.id]!['to']}' != '143';
+            final atSeller = due.where((p) => !paid.containsKey(p.id) && seller(p)).toList();
+            final open = due.where((p) => !paid.containsKey(p.id) && !seller(p)).toList()..sort((a, b) => (sent[b.id] == null ? 0 : 1).compareTo(sent[a.id] == null ? 0 : 1));
+            final done = due.where((p) => paid.containsKey(p.id)).toList();
             double sum(List<PersonWeek> l) => l.fold<double>(0, (a, p) => a + (paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0).toDouble()));
             return ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
               Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
@@ -1033,6 +1050,8 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
               if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
               if (!loading && err.isEmpty && due.isEmpty)
                 const Padding(padding: EdgeInsets.all(26), child: Center(child: Text('Nobody completed a target in this week', style: TextStyle(color: kSub)))),
+              for (final p in atSeller)
+                _card(Text('${p.name}  ID ${p.id}: ${_usdt(p.rupees(back))} sent to reseller ${sent[p.id]!['toName']} (ID ${sent[p.id]!['to']}). Do not pay it yourself.', style: const TextStyle(color: kSub))),
               for (final p in [...open, ...done])
                 _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
@@ -1041,6 +1060,7 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
                         style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w900)),
                   ]),
                   Text('Target ${fmt(p.level(back) < 0 ? 0 : kWeekTargets[p.level(back)][0])} reached  ·  ${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))} on mic', style: const TextStyle(color: kSub, fontSize: 12)),
+                  if (sent[p.id] != null) const Text('Sent to you: wants the money from you', style: TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
                   if (cuts[p.id] is num) Text('${fmt((cuts[p.id] as num).toInt())} diamonds taken off by the app', style: const TextStyle(color: kSub, fontSize: 12)),
                   const SizedBox(height: 6),
                   if (acc[p.id] is Map)
@@ -1054,7 +1074,7 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
                       Text('  Paid: ${paid[p.id]!['method'] ?? ''}', style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w800)),
                     ],
                     const Spacer(),
-                    if (back > 0) FilledButton(onPressed: () => payMark(context, p, key, p.rupees(back)), child: Text(paid.containsKey(p.id) ? 'Change' : 'Mark paid')),
+                    if (back > 0 && paid[p.id]?['paidBy'] == null) FilledButton(onPressed: () => payMark(context, p, key, p.rupees(back)), child: Text(paid.containsKey(p.id) ? 'Change' : 'Mark paid')),
                   ]),
                 ])),
               const Padding(
@@ -1075,7 +1095,11 @@ class SalaryCut {
   static String _k(String week) => 'salcut_$week';
   static bool _busy = false;
 
+  static String _done = ''; // ID + week already looked at: the check every 10 minutes costs nothing
+
   static Future<void> run() async {
+    final now = DateTime.now(), key = '${Me.shownId}_${dayKey(mondayOf(now, 0))}';
+    if (_done == key || (now.weekday == 1 && now.hour == 0 && now.minute < 5)) return;
     if (_busy || Cloud.user == null || Me.isOwner || Me.shownId.isEmpty) return;
     _busy = true;
     try {
@@ -1110,6 +1134,7 @@ class SalaryCut {
         Ledger.log('Diamonds', '$n diamonds taken off: salary of the week $week was paid (target $dia)');
         await d.reference.set({'cut': n, 'cutAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       }
+      _done = key;
     } catch (_) {
     } finally {
       _busy = false;

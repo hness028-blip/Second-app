@@ -1,5 +1,6 @@
 import 'words.dart';
 import 'ledger.dart' show Ledger, ReceiptsPage;
+import 'salarysend.dart' show SalaryInPage, kSellerPosts;
 import 'posts.dart' show ApplyPage, PostRequestsPage;
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
@@ -826,6 +827,7 @@ class _MeTabState extends State<MeTab> {
       if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
       if (!Me.isOwner && myRoles().any(kChain.containsKey) && (kVibe || centersOf(myRoles()).isEmpty)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
+      if (!kVibe && !Me.isOwner && myRoles().any(kSellerPosts.contains)) [Icons.payments_rounded, 'Salaries sent to me (pay the hosts)', const SalaryInPage()],
       [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
       [Icons.palette_outlined, kVibe ? 'Upload room theme' : 'Colours of the app', const ThemesPage()],
