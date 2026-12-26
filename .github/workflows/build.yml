@@ -125,6 +125,13 @@ jobs:
       - name: Check code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Look at the big gifts
+        if: inputs.hold == true || inputs.hold == 'true'
+        continue-on-error: true
+        run: |
+          timeout 400 flutter test --enable-impeller test/gx_test.dart || true
+          echo SKIA; timeout 300 flutter test test/gx_test.dart || true
+
       - name: Same signing key every build
         env:
           KS_PASS: ${{ secrets.KS_PASS }}

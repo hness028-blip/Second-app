@@ -142,6 +142,9 @@ class _GxShowState extends State<GxShow> with SingleTickerProviderStateMixin {
       );
 }
 
+/// for the test: the same painter
+CustomPainter gxPainter(ui.Image? c, ui.Image? a, double t, String name) => _GxPaint(c, a, t, name);
+
 class _GxPaint extends CustomPainter {
   final ui.Image? c, a;
   final double t;
@@ -204,16 +207,20 @@ class _GxPaint extends CustomPainter {
     if (ci == null || ai == null) return;
     // colours, then only where the second film is bright
     final dst = Offset.zero & z;
+    // The see-through film goes in a layer of its own: on phones (Impeller) a picture with a colour filter forgets its blend
+    // mode, and the gift became a black shadow (26 Dec). A layer keeps it.
     cv.saveLayer(dst, Paint());
+    cv.clipRect(Rect.fromLTWH(0, 0, z.width * 10 / 540, z.width * 10 / 540), clipOp: ui.ClipOp.difference); // the frame mark in the corner
     cv.drawImageRect(ci, Rect.fromLTWH(0, 0, ci.width.toDouble(), ci.height.toDouble()), dst, Paint()..filterQuality = FilterQuality.medium);
+    cv.saveLayer(dst, Paint()..blendMode = BlendMode.dstIn);
     cv.drawImageRect(
         ai,
         Rect.fromLTWH(0, 0, ai.width.toDouble(), ai.height.toDouble()),
         dst,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..blendMode = BlendMode.dstIn
           ..colorFilter = const ColorFilter.matrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]));
+    cv.restore();
     cv.restore();
   }
 
