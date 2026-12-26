@@ -1021,11 +1021,11 @@ class _MeTabState extends State<MeTab> {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage()))
                         .then((_) => setState(() {})),
                     child: const Padding(
-                      padding: EdgeInsets.only(top: 4),
+                      padding: EdgeInsets.symmetric(vertical: 7), // easy to hit
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.edit_rounded, size: 14, color: kGold),
-                        SizedBox(width: 4),
-                        Text('Edit profile', style: TextStyle(fontSize: 12, color: kGold, fontWeight: FontWeight.w700)),
+                        Icon(Icons.edit_rounded, size: 17, color: kGold),
+                        SizedBox(width: 5),
+                        Text('Edit profile', style: TextStyle(fontSize: 15, color: kGold, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                   ),

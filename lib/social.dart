@@ -36,6 +36,7 @@ import 'userinfo.dart' show showUserInfo;
 import 'cpfx.dart' show cpTag, CpHeart, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
+import 'editprofile.dart' show EditProfilePage;
 import 'lightloop.dart';
 
 int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
@@ -724,6 +725,18 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               ),
             ]),
             const SizedBox(height: 12),
+            if (id.isNotEmpty && id == Me.shownId) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: () => {
+                  Navigator.pop(c),
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
             if (!Me.isOwner)
               Row(children: [
                 if (id != Me.shownId)
@@ -1519,6 +1532,17 @@ class _YumiProfileState extends State<YumiProfile> {
               ]),
             ),
             const SizedBox(height: 10),
+            if (mine) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())).then((_) {
+                  if (mounted) setState(() {});
+                }),
+              ),
+              const SizedBox(height: 10),
+            ],
             // badges: SVIP, VIP, levels, special, roles
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final r in sortRoles(roles)) shinyRoleBadge(r),
