@@ -904,7 +904,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 ),
               ),
             // salary straight from the ID: on the owner's card and every official coin seller's card
-            if (id.isNotEmpty && id != Me.shownId &&
+            if (kVibe && id.isNotEmpty && id != Me.shownId &&
                 (id == '143' || ((AppCfg.c['sellers'] as List?) ?? const []).whereType<Map>().any((x) => (x['id'] ?? '').toString() == id)))
               Padding(
                 padding: const EdgeInsets.only(top: 8),

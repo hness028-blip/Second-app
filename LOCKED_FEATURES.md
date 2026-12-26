@@ -119,3 +119,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - A post brings the smaller posts and their centers (Host / Agency / BD / Manager center) by itself; each center shows the whole team with counts; the owner sees all teams (Teams: who has whom).
 - Leave: a host asks to leave a team; the agency owner or the app owner lets him go at once (also without a request). The ID stays a host. Without an answer it happens by itself after 8 days; an agency can not refuse, only the app owner.
 - Store > special IDs: SHUTUP (any spelling) and 143 are never sold; a special ID is looked up on the server and written in one step, so nobody can buy an ID somebody already has; only the looked-up ID can be bought, for its own price.
+- Salary (Second): nobody sends diamonds for it. The app counts it (target + mic time), the owner sees one list 'Salary to pay' with accounts and marks paid.

@@ -32,7 +32,7 @@ import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
 import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage, RoomPowersPage, BlockFinderPage;
 import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
-import 'salarypanel.dart' show CenterPage, SalaryPanelPage, TeamCenter, TeamsPage, centerName, centersOf;
+import 'salarypanel.dart' show CenterPage, SalaryPanelPage, SalaryToPayPage, TeamCenter, TeamsPage, centerName, centersOf;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -834,7 +834,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
       if (!kVibe) [Icons.savings_rounded, 'Salary & target (what is done, what is left)', const SalaryPanelPage()],
       [Icons.timer_rounded, 'My mic time (today, days, target)', const MicTimePage()],
-      [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()],
+      if (kVibe) [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()], // Second: the app counts it (owner 25 Dec)
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
       [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
@@ -2648,7 +2648,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Every manager, BD, agency ... and how many people are in the team'),
             if (!kVibe) row('Salary & target of everyone', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryPanelPage())),
                 sub: 'Hosts, agents, BDs: gifts, mic hours, what is left, salary to pay - open a person to mark paid'),
-            row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
+            if (!kVibe) row('Salary to pay (this list is all you need)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryToPayPage())),
+                sub: 'Who gets how much, counted by the app, with the account to pay to - Mark paid'),
+            row(kVibe ? 'Salary requests' : 'Old diamond requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
                 sub: 'Who sent how many diamonds to whom - mark paid'),
             head('  SECURITY: BLOCKS, ID CHECK'),
             row('Find blocks by ID', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockFinderPage())),

@@ -548,30 +548,6 @@ class SalaryBillsPage extends StatelessWidget {
   final PersonWeek p;
   const SalaryBillsPage(this.p, {super.key});
 
-  Future<void> _pay(BuildContext context, String key, double rs) async {
-    final how = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: kCard,
-      builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(padding: const EdgeInsets.all(14), child: Text('${_rs(rs)} paid to ID ${p.id} - how?', style: const TextStyle(fontWeight: FontWeight.w900))),
-          for (final m in const ['JazzCash', 'Easypaisa', 'Bank', 'USDT', 'PayPal', 'Coins', 'Not paid (take the mark off)']) ListTile(title: Text(m), onTap: () => Navigator.pop(c, m)),
-        ]),
-      ),
-    );
-    if (how == null) return;
-    try {
-      final ref = Cloud.db.collection('salarybill').doc('${p.id}_$key');
-      if (how.startsWith('Not paid')) {
-        await ref.delete();
-      } else {
-        await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'method': how, 'paid': true, 'at': FieldValue.serverTimestamp()});
-      }
-    } catch (_) {
-      if (context.mounted) toast(context, 'Not saved - try again');
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Salary bill')),
@@ -620,7 +596,7 @@ class SalaryBillsPage extends StatelessWidget {
       if (Me.isOwner && back > 0 && (rs > 0 || done))
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: FilledButton(onPressed: () => _pay(context, dayKey(mon), rs), child: Text(done ? 'Change the mark' : 'Mark paid')),
+          child: FilledButton(onPressed: () => payMark(context, p, dayKey(mon), rs), child: Text(done ? 'Change the mark' : 'Mark paid')),
         ),
     ]));
   }
@@ -891,6 +867,140 @@ class _TeamsPageState extends State<TeamsPage> {
               ])),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+/// owner: this week's salary of [p] is paid (how), or the mark comes off again
+Future<void> payMark(BuildContext context, PersonWeek p, String key, double rs) async {
+  final how = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: kCard,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(14), child: Text('${_rs(rs)} paid to ID ${p.id} - how?', style: const TextStyle(fontWeight: FontWeight.w900))),
+        for (final m in const ['JazzCash', 'Easypaisa', 'Bank', 'USDT', 'PayPal', 'Coins', 'Not paid (take the mark off)']) ListTile(title: Text(m), onTap: () => Navigator.pop(c, m)),
+      ]),
+    ),
+  );
+  if (how == null) return;
+  try {
+    final ref = Cloud.db.collection('salarybill').doc('${p.id}_$key');
+    if (how.startsWith('Not paid')) {
+      await ref.delete();
+    } else {
+      await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'method': how, 'paid': true, 'at': FieldValue.serverTimestamp()});
+    }
+  } catch (_) {
+    if (context.mounted) toast(context, 'Not saved - try again');
+  }
+}
+
+/// owner: one page with everybody who gets a salary for a week - counted by the app from gifts and mic time, with the account
+/// to pay to. Nobody sends diamonds for a salary any more (owner 25 Dec: he had to count each one by hand).
+class SalaryToPayPage extends StatefulWidget {
+  const SalaryToPayPage({super.key});
+  @override
+  State<SalaryToPayPage> createState() => _SalaryToPayPageState();
+}
+
+class _SalaryToPayPageState extends State<SalaryToPayPage> {
+  int back = 1; // last week: that one is finished
+  bool loading = true;
+  String err = '';
+  List<PersonWeek> all = [];
+  Map acc = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      err = '';
+    });
+    try {
+      await SalaryCfg.pull();
+      final s = await Posts.staff();
+      if (s == null) throw 'Open the Owner Panel once and check your password';
+      final roles = {for (final e in s.entries) if (e.key != '143') e.key: e.value.join(', ')};
+      all = roles.isEmpty ? [] : (await SalaryData.of(roles.keys.toList(), roles: roles)).where((p) => p.host).toList();
+      try {
+        final r = await Guard.post('/ban/payouts', {'pass': Owner.pass}).timeout(const Duration(seconds: 12));
+        if (r['payouts'] is Map) acc = r['payouts'] as Map;
+      } catch (_) {}
+    } catch (e) {
+      err = e is String ? e : 'Not loaded - pull down to try again';
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mon = mondayOf(DateTime.now(), back), key = dayKey(mon);
+    final due = all.where((p) => p.rupees(back) > 0).toList()..sort((a, b) => b.rupees(back).compareTo(a.rupees(back)));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Salary to pay')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          key: ValueKey(key),
+          stream: Cloud.db.collection('salarybill').where('week', isEqualTo: key).snapshots(),
+          builder: (_, s) {
+            final paid = {for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (d.data()['paid'] == true) '${d.data()['id']}': d.data()};
+            final open = due.where((p) => !paid.containsKey(p.id)).toList(), done = due.where((p) => paid.containsKey(p.id)).toList();
+            double sum(List<PersonWeek> l) => l.fold<double>(0, (a, p) => a + (paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0).toDouble()));
+            return ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
+              Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+                for (final e in const {1: 'Last week', 2: '2 weeks ago', 0: 'This week (running)'}.entries)
+                  ChoiceChip(label: Text(e.value), selected: back == e.key, onSelected: (_) => setState(() => back = e.key)),
+              ]),
+              const SizedBox(height: 8),
+              Center(child: Text('${_dm(mon)} - ${_dm(DateTime(mon.year, mon.month, mon.day + 6))}', style: const TextStyle(color: kSub))),
+              const SizedBox(height: 10),
+              _card(Row(children: [
+                _num('Still to pay', _rs(sum(open)), kGold),
+                _num('People', '${open.length}'),
+                _num('Paid already', _rs(sum(done)), const Color(0xFF3DDC97)),
+              ])),
+              if (loading) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
+              if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
+              if (!loading && err.isEmpty && due.isEmpty)
+                const Padding(padding: EdgeInsets.all(26), child: Center(child: Text('Nobody completed a target in this week', style: TextStyle(color: kSub)))),
+              for (final p in [...open, ...done])
+                _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text('${p.name}  ID ${p.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
+                    Text('${_rs(paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0))}  (\$${((paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0)) / _rate).toStringAsFixed(2)})',
+                        style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w900)),
+                  ]),
+                  Text('${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))} on mic', style: const TextStyle(color: kSub, fontSize: 12)),
+                  const SizedBox(height: 6),
+                  if (acc[p.id] is Map)
+                    SelectableText('${acc[p.id]['method']}: ${acc[p.id]['account']}   ${acc[p.id]['holder'] ?? ''}', style: const TextStyle(color: kGold))
+                  else
+                    const Text('No salary account yet - the person puts it in Me > Salary account', style: TextStyle(color: kSub, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    if (paid.containsKey(p.id)) ...[
+                      const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF3DDC97)),
+                      Text('  Paid: ${paid[p.id]!['method'] ?? ''}', style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w800)),
+                    ],
+                    const Spacer(),
+                    if (back > 0) FilledButton(onPressed: () => payMark(context, p, key, p.rupees(back)), child: Text(paid.containsKey(p.id) ? 'Change' : 'Mark paid')),
+                  ]),
+                ])),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Text('The app counts it: gifts of a target + mic time. Only hosts. Nobody has to send you diamonds.', style: TextStyle(color: kSub, fontSize: 12)),
+              ),
+            ]);
+          },
+        ),
       ),
     );
   }
