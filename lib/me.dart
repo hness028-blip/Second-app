@@ -12,6 +12,7 @@ import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
 import 'cpfx.dart' show cpLook;
 
+import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
 import 'package:flutter/material.dart';
 
 import 'codeentry.dart' show megaEntries;
@@ -3653,7 +3654,7 @@ Future<String> specialIdTake(String t) async {
     final ok = await Cloud.db.runTransaction<bool>((x) async {
       final d = await x.get(ref);
       if (d.exists) return d.data()?['uid'] == me;
-      x.set(ref, {'uid': me});
+      x.set(ref, {'uid': me, 'sp': true});
       return true;
     }).timeout(const Duration(seconds: 12));
     return ok ? '' : 'Someone just took $t - try another';

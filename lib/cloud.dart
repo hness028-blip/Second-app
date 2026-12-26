@@ -281,8 +281,9 @@ class Cloud {
         // this Gmail had an ID before the reset: its record is still there but without a number, so it never got
         // an ID again (owner 23 Dec). Its own old number if it still has one, else a new one.
         try {
-          final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
-          if (had.docs.isNotEmpty) sid = had.docs.first.id;
+          final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+          final own = [for (final x in had.docs) if (x.data()['sp'] != true) x.id]; // not a bought special ID
+          if (own.isNotEmpty) sid = own.first;
         } catch (_) {}
         if (sid.isEmpty) sid = await _claimId(u.uid);
         try {
@@ -312,8 +313,9 @@ class Cloud {
     // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
     String? id;
     try {
-      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
-      if (had.docs.isNotEmpty) id = had.docs.first.id;
+      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+      final own = [for (final x in had.docs) if (x.data()['sp'] != true) x.id]; // not a bought special ID
+      if (own.isNotEmpty) id = own.first;
     } catch (_) {}
     id ??= await _claimId(u.uid);
     // the number is already ours; the profile write is kept by the phone and sent when the internet
