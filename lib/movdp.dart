@@ -173,6 +173,17 @@ class MoveDp {
   }
 
   /// any picture (base64) as a light one; a moving one is put on the server first. Not possible = '' (nothing is lost)
+  /// a very small one of a picture that is already light; a moving DP keeps its mark, so it still moves
+  static Future<String> tiny(String b64, int px) async {
+    try {
+      final b = base64Decode(b64);
+      final s = await _still(b, idOf(b), px);
+      return s == null ? '' : base64Encode(s);
+    } catch (_) {
+      return '';
+    }
+  }
+
   static Future<String> light(String b64, {int px = 160}) async {
     try {
       final b = base64Decode(b64);

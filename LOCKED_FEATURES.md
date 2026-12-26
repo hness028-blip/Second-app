@@ -130,3 +130,5 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Coin games (Second): chips 500, 1K, 5K, 10K, 20K (Games control can switch to 500 - 100K).
 - His 10 own pictures (gx_*: 6 cars, helicopter, tiger, macaw, paper plane) are entries AND gifts, full-room shows (lib/gxshow.dart). Second only.
 - A gift / entry / worldwide banner shows only when it is played at that moment (Guard.justNow), never an old one again.
+- Weak internet (26 Dec): a room opens at once with what the list knows, then lib/netfix.dart asks the ordinary web way and renews the line; never "?". Chat lines carry a very small picture; 25 old lines; the room list rests while a room is open.
+- Kick goes only down: owner > supervisor > admin > normal people; the button is on every card (mic, chat, members).

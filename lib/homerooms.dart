@@ -9,6 +9,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
 
 import 'cloud.dart';
+import 'movdp.dart' show MoveDp;
+import 'netfix.dart' show NetFix;
 import 'state.dart';
 
 typedef RoomDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
@@ -21,7 +23,7 @@ class HomeRooms with WidgetsBindingObserver {
   static final tick = ValueNotifier<int>(0);
   static bool loaded = false; // the server has answered at least once
   static String err = ''; // why nothing shows (empty = fine)
-  static int _newest = 80;
+  static int _newest = 30; // was 80: every room brings its picture, too much for a weak net (owner 26 Dec); more on scrolling
   static bool get canMore => (_parts['new']?.length ?? 0) >= _newest;
 
   static final _parts = <String, List<RoomDoc>>{};
@@ -37,11 +39,43 @@ class HomeRooms with WidgetsBindingObserver {
     final c = Cloud.db.collection('rooms');
     return switch (k) {
       'top' => c.orderBy('giftsAll', descending: true).limit(12),
-      'top2' => c.orderBy('giftsAll', descending: true).limit(50),
+      'top2' => c.orderBy('giftsAll', descending: true).limit(30),
       'pin' => c.where('pinned', isEqualTo: true).limit(20),
       'mine' => c.where('ownerId', isEqualTo: _uid ?? '-').limit(1),
       _ => c.orderBy('createdAt', descending: true).limit(_newest),
     };
+  }
+
+  /// what the list knows about a room
+  static Map<String, dynamic>? known(String id) {
+    for (final l in _parts.values) {
+      for (final d in l) {
+        if (d.id == id) return d.data();
+      }
+    }
+    return null;
+  }
+
+  /// while a room is open nothing is loaded for the list (each gift anywhere sent a whole room again to every phone)
+  static int _held = 0;
+  static void hold(bool on) {
+    _held += on ? 1 : -1;
+    if (_held < 0) _held = 0;
+    if (on && _held == 1) {
+      for (final s in _subs.values) {
+        s.pause();
+      }
+      Future.delayed(const Duration(seconds: 6), () {
+        if (_held == 0) return;
+        _run++;
+        for (final s in _subs.values) {
+          s.cancel();
+        }
+        _subs.clear();
+      });
+    } else if (!on && _held == 0) {
+      restart(); // the old list stays on the screen until the new one is here
+    }
   }
 
   /// every room once, the newest first
@@ -76,7 +110,7 @@ class HomeRooms with WidgetsBindingObserver {
 
   static void restart() {
     _uid = Cloud.user?.uid;
-    if (_uid == null) return;
+    if (_uid == null || _held > 0) return;
     _run++;
     for (final s in _subs.values) {
       s.cancel();
@@ -97,7 +131,7 @@ class HomeRooms with WidgetsBindingObserver {
   }
 
   static void more() {
-    _newest += 80;
+    _newest += 40;
     _subs.remove('new')?.cancel();
     _listen('new');
   }
@@ -149,24 +183,17 @@ class HomeRooms with WidgetsBindingObserver {
 
   /// nothing from the server yet: ask it directly, then open the connection anew
   static void _watchdog(int run, int n) {
-    Future.delayed(Duration(seconds: n == 0 ? 6 : 10), () async {
+    Future.delayed(Duration(seconds: n == 0 ? 4 : 6), () async {
       if (run != _run || loaded || n > 30) return;
       try {
-        final q = await _q('top').get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15));
+        final q = await _q('top').get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 10));
         if (run != _run) return;
         _take('top', q);
         loaded = true;
       } catch (e) {
         if (run != _run) return;
         _why(e);
-        if (n % 3 == 1) {
-          try {
-            await FirebaseFirestore.instance.disableNetwork();
-          } catch (_) {}
-          try {
-            await FirebaseFirestore.instance.enableNetwork();
-          } catch (_) {}
-        }
+        await NetFix.renew();
       }
       if (run == _run && !loaded) _watchdog(run, n + 1);
     });
@@ -185,6 +212,13 @@ class HomeRooms with WidgetsBindingObserver {
     for (final d in docs) {
       if (!_cleaned.add(d.id)) continue;
       await slimRoom(d.reference, d.data());
+      // big room pictures made small for everybody
+      for (final f in const ['rpic', 'pic']) {
+        final p = (d.data()[f] ?? '').toString();
+        if (p.length < 14000) continue;
+        final v = await MoveDp.light(p, px: f == 'rpic' ? 200 : 140);
+        if (v.isNotEmpty && v.length < p.length * .8) await d.reference.update({f: v}).catchError((_) {});
+      }
     }
   }
 

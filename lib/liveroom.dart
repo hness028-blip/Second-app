@@ -21,6 +21,7 @@ import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
 import 'cloud.dart';
+import 'netfix.dart' show NetFix;
 import 'ledger.dart' show Ledger;
 import 'homerooms.dart' show HomeRooms;
 import 'fx.dart';
@@ -745,10 +746,37 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// the room is still empty after some seconds: ask the server directly until it answers
+  bool _served = false; // the server itself has answered for this room
   void _roomRetry([int n = 0]) {
-    Future.delayed(const Duration(seconds: 5), () async {
-      if (!mounted || _left || info.isNotEmpty) return;
-      if (n == 0) toast(context, 'Room is loading - slow internet...');
+    Future.delayed(Duration(seconds: n == 0 ? 3 : 6), () async {
+      if (!mounted || _left || _served) return;
+      if (n == 0 && info.isEmpty) toast(context, 'Room is loading - slow internet...');
+      // the ordinary web way, while the other line hangs
+      final got = await Future.wait([NetFix.doc('rooms/${widget.roomId}'), NetFix.list('rooms/${widget.roomId}/seats')]);
+      if (!mounted || _left || _served) return;
+      final r = got[0], st = got[1];
+      if (r != null && r.isNotEmpty) {
+        final black = ((r['black'] as List?) ?? const []).contains(myUid) || kickedUntil(r, myUid) != null || r['ownerLock'] == true;
+        if (black && !Me.isOwner) {
+          toast(context, 'You cannot enter this room now');
+          _exit();
+          return;
+        }
+        setState(() {
+          info = r;
+          if (st != null && seats.every((e) => e == null)) {
+            st.forEach((k, v) {
+              final i = int.tryParse(k);
+              if (i != null && i >= 0 && i < kSeats && v is Map<String, dynamic> && v['uid'] != null) seats[i] = v;
+            });
+          }
+        });
+      }
+      unawaited(NetFix.renew());
+      if (info.isNotEmpty) {
+        if (n < 20) _roomRetry(n + 1);
+        return;
+      }
       try {
         final s = await room.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
         if (mounted && info.isEmpty && s.data() != null) setState(() => info = s.data()!);
@@ -764,6 +792,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   @override
   void initState() {
     super.initState();
+    // the room list already holds name, picture, admins ... of this room: show it at once, never "?" (owner 26 Dec)
+    if (info.isEmpty) info = Map.of(HomeRooms.known(widget.roomId) ?? const {});
+    HomeRooms.hold(true); // the list of all rooms does not load anything while I sit in a room
     _cameIn; // fix the chat start now (before this room is marked as entered)
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
@@ -803,6 +834,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }).catchError((_) {});
     _live(() => room.snapshots(), (s) {
       if (!mounted || _left) return;
+      if (!s.metadata.isFromCache) _served = true;
       if (!s.exists) {
         if (s.metadata.isFromCache) return; // no answer from the server yet - that is not a closed room
         toast(context, 'This room was closed');
@@ -999,7 +1031,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _checkTakenOff();
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
-    _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots(), _onMsgs);
+    _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 100 : 25).snapshots(), _onMsgs);
     if (Me.isOwner) {
       _live(() => room.collection('deleted').orderBy('at', descending: true).limit(100).snapshots(), (q) {
         if (!mounted) return;
@@ -1725,7 +1757,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           leading: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: 36),
           title: Text((d['name'] ?? '').toString()),
           subtitle: Text('ID ${d['sid'] ?? ''}', style: const TextStyle(color: kSub)),
-          onTap: () => showUserCard(context, d, extra: _roleButtons(d)),
+          onTap: () => showUserCard(context, d, extra: _powerButtons(d)),
         ),
     ]);
   }
@@ -2735,11 +2767,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // moving DP inside, 60 lines = many MB before the room showed). The full DP comes from the seat / members list.
   static String _miniOf = '', _mini = '';
   static Future<String> _smallPic() async {
-    if (Me.pic.length < 20000) return Me.pic;
-    final t = Me.thumb;
+    // every chat line carries this picture to every phone: very small (owner 26 Dec: slow on weak internet)
+    if (Me.pic.length < 4000) return Me.pic;
+    final t = Me.pic;
     if (_miniOf == t) return _mini;
     try {
-      final m = await makeThumb(base64Decode(t), px: 72);
+      final m = await MoveDp.tiny(t, 64);
       if (m.isEmpty || m.length >= t.length) return t;
       _miniOf = t;
       return _mini = m;
@@ -3567,8 +3600,26 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (theirStaff > 0 && theirStaff >= myStaff) return false;
     // room powers only go DOWN: room owner > supervisor > admin > normal user
     if (_boss) return _rankOfUid(u) < _myRank;
-    return rankOf(myPublic()) > rankOf(d);
+    // a higher VIP may kick normal people, never someone with a post in this room (owner 26 Dec)
+    return _rankOfUid(u) == 0 && rankOf(myPublic()) > rankOf(d);
   }
+
+  /// role buttons + Kick: the same on every card (chat, entries, members), not only on a mic (owner 26 Dec)
+  List<Widget> _powerButtons(Map<String, dynamic> d) => [
+        ..._roleButtons(d),
+        if ((d['uid'] ?? '').toString().isNotEmpty && d['uid'] != myUid && _canKick(d))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                _kickFor(-1, d);
+              },
+              icon: const Icon(Icons.gavel_rounded, color: Color(0xFFFF6B6B)),
+              label: const Text('Kick from room'),
+            ),
+          ),
+      ];
 
   /// Power of a staff role (0 = no kick power).
   static int staffRank(Map<String, dynamic> d) {
@@ -3980,6 +4031,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.wentAway.removeListener(_away);
     Rtc.cameBack.removeListener(_back);
     Rtc.joinedLater.removeListener(_voiceOn);
+    HomeRooms.hold(false);
     _hb?.cancel();
     Me.saved.removeListener(_tagsChanged);
     _tagT?.cancel();
@@ -4258,7 +4310,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               tier: tierOf(m),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 GestureDetector(
-                    onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
+                    onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
                     child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 30, ring: false)),
                 const SizedBox(width: 6),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -4302,7 +4354,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (type == 'join') bg = Colors.white10;
     final mentionsMe = ((m['mentions'] as List?) ?? const []).map((e) => e.toString()).contains(Me.shownId);
     return GestureDetector(
-      onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
+      onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
       onLongPress: () => _msgMenu(m), // Copy / Reply / Mention (+ Delete for the owner and room bosses)
       // swipe a message left or right = reply: that person is mentioned and their line is quoted
