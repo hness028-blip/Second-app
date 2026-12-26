@@ -132,3 +132,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - A gift / entry / worldwide banner shows only when it is played at that moment (Guard.justNow), never an old one again.
 - Weak internet (26 Dec): a room opens at once with what the list knows, then lib/netfix.dart asks the ordinary web way and renews the line; never "?". Chat lines carry a very small picture; 25 old lines; the room list rests while a room is open.
 - Kick goes only down: owner > supervisor > admin > normal people; the button is on every card (mic, chat, members).
+- Light app (26 Dec): endless movements (names, badges, frames, room backgrounds) use LightLoop (lib/lightloop.dart, one shared clock, 24 a second, still when not on the screen), never AnimationController..repeat(). Pictures are opened only as big as they show. An ID without name / picture shows a person sign, never "?". The room list also comes the ordinary web way when the Firebase line hangs.

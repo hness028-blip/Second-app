@@ -93,21 +93,14 @@ class Avatar extends StatelessWidget {
   Widget _face() {
     final c = Colors.primaries[(name.hashCode + seed).abs() % Colors.primaries.length];
     final bytes = picBytes(pic);
+    final letter = _letter(c);
     final inner = bytes != null
         ? ClipOval(child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true,
-            // sharp picture (GIF DPs keep moving)
-            filterQuality: FilterQuality.high, isAntiAlias: true))
-        : Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(colors: [c.shade300, c.shade800]),
-      ),
-      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-          style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: Colors.white)),
-    );
+            // still pictures are opened only as big as they show (moving ones stay as they are)
+            cacheWidth: bytes[0] == 0xFF ? pxFor(size, 1.5) : null,
+            errorBuilder: (_, __, ___) => letter, // a broken picture shows the letter
+            filterQuality: FilterQuality.medium, isAntiAlias: true))
+        : letter;
     if (!ring) return inner;
     return Container(
       padding: const EdgeInsets.all(2.5),
@@ -115,6 +108,29 @@ class Avatar extends StatelessWidget {
       child: inner,
     );
   }
+
+  /// no picture: the first letter - and a person sign while the name is still loading (owner 26 Dec: never "?")
+  Widget _letter(MaterialColor c) => Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [c.shade300, c.shade800]),
+      ),
+      child: name.trim().isEmpty || name.trim() == '?'
+          ? Icon(Icons.person_rounded, size: size * 0.62, color: Colors.white)
+          : Text(name.trim().characters.first.toUpperCase(),
+              style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: Colors.white)),
+    );
+}
+
+/// how many real pixels a picture of [size] needs (null = leave it as it is)
+int? pxFor(double size, double more) {
+  if (!size.isFinite || size <= 0) return null;
+  final r = ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 3;
+  // steps of 32, so the same picture in nearly the same size is kept only once
+  return ((size * r * more / 32).ceil() * 32).clamp(64, 2048);
 }
 
 class Pill extends StatelessWidget {
@@ -239,6 +255,7 @@ Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.co
     );
   }
   final im = Image.asset(path, width: size, height: size, fit: fit,
+      cacheWidth: path.endsWith('.png') && fit == BoxFit.contain ? pxFor(size, 1.3) : null, // not bigger in memory than it shows
       errorBuilder: (_, __, ___) => Icon(Icons.image_not_supported, size: size * 0.5, color: kSub));
   return round ? ClipOval(child: im) : im;
 }

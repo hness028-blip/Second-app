@@ -9,6 +9,7 @@ import 'flavor.dart';
 import 'svga.dart' show ZipAnim;
 import 'ui.dart';
 import 'noto_list.dart';
+import 'lightloop.dart';
 
 /// Picture emojis (assets/emo_<name>.png); "zip:" ones are moving stickers.
 // removed (looked fake / wrong picture): think, clap, ok, thumb, rose
@@ -64,7 +65,7 @@ class EmoImgPop extends StatefulWidget {
 }
 
 class _EmoImgPopState extends State<EmoImgPop> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 900))
     ..repeat();
   final int _born = DateTime.now().millisecondsSinceEpoch;
   @override
@@ -439,7 +440,7 @@ class _LiveIcon extends StatefulWidget {
 
 class _LiveIconState extends State<_LiveIcon> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: Duration(milliseconds: 1800 + Random().nextInt(900)))..repeat();
+      LightLoop(vsync: this, duration: Duration(milliseconds: 1800 + Random().nextInt(900)))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -482,7 +483,7 @@ class _Glossy3D extends StatefulWidget {
 
 class _Glossy3DState extends State<_Glossy3D> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   @override
   void dispose() {
     a.dispose();

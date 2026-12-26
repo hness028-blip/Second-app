@@ -13,7 +13,14 @@ import 'movdp.dart' show MoveDp;
 import 'netfix.dart' show NetFix;
 import 'state.dart';
 
-typedef RoomDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
+/// one room of the list (from the Firebase line or from the ordinary web way)
+class RoomDoc {
+  final String id;
+  final Map<String, dynamic> _d;
+  RoomDoc(this.id, this._d);
+  Map<String, dynamic> data() => _d;
+  DocumentReference<Map<String, dynamic>> get reference => Cloud.db.collection('rooms').doc(id);
+}
 
 class HomeRooms with WidgetsBindingObserver {
   HomeRooms._();
@@ -22,6 +29,7 @@ class HomeRooms with WidgetsBindingObserver {
   /// goes up whenever the list changed
   static final tick = ValueNotifier<int>(0);
   static bool loaded = false; // the server has answered at least once
+  static bool _line = false; // the Firebase line itself works
   static String err = ''; // why nothing shows (empty = fine)
   static int _newest = 30; // was 80: every room brings its picture, too much for a weak net (owner 26 Dec); more on scrolling
   static bool get canMore => (_parts['new']?.length ?? 0) >= _newest;
@@ -81,7 +89,7 @@ class HomeRooms with WidgetsBindingObserver {
   /// every room once, the newest first
   static List<RoomDoc> get all {
     final m = <String, RoomDoc>{};
-    for (final k in const ['top', 'top2', 'pin', 'mine', 'new']) {
+    for (final k in const ['web', 'top', 'top2', 'pin', 'mine', 'new']) {
       for (final d in _parts[k] ?? const <RoomDoc>[]) {
         m[d.id] = d;
       }
@@ -112,6 +120,7 @@ class HomeRooms with WidgetsBindingObserver {
     _uid = Cloud.user?.uid;
     if (_uid == null || _held > 0) return;
     _run++;
+    _line = false;
     for (final s in _subs.values) {
       s.cancel();
     }
@@ -140,19 +149,39 @@ class HomeRooms with WidgetsBindingObserver {
     final fresh = !q.metadata.isFromCache;
     // an empty answer from the phone's own store is not an answer
     if (q.docs.isEmpty && !fresh) return;
-    _parts[k] = q.docs;
+    final docs = [for (final d in q.docs) RoomDoc(d.id, d.data())];
+    _parts[k] = docs;
     _last = DateTime.now();
     if (fresh) {
       loaded = true;
+      _line = true;
+      _parts.remove('web');
       err = '';
       _wait.remove(k);
-      if (Me.isOwner) _slim(q.docs);
+      if (Me.isOwner) _slim(docs);
     }
     if (k == 'top2') {
       _subs.remove('top')?.cancel(); // the longer list holds these too
       _parts.remove('top');
     }
-    tick.value++;
+    _show();
+  }
+
+  /// the list is drawn again at most once in 1.5 s (each gift in any room made the whole page build again)
+  static Timer? _showT;
+  static DateTime _shown = DateTime(2020);
+  static void _show() {
+    final ms = DateTime.now().difference(_shown).inMilliseconds;
+    if (ms >= 1500 || ms < 0) {
+      _shown = DateTime.now();
+      tick.value++;
+    } else {
+      _showT ??= Timer(Duration(milliseconds: 1500 - ms), () {
+        _showT = null;
+        _shown = DateTime.now();
+        tick.value++;
+      });
+    }
   }
 
   static void _listen(String k) {
@@ -181,21 +210,23 @@ class HomeRooms with WidgetsBindingObserver {
     }
   }
 
-  /// nothing from the server yet: ask it directly, then open the connection anew
+  /// nothing from the server yet: get the rooms the ordinary web way (works on nets where the Firebase line hangs,
+  /// also for a brand-new ID with nothing stored on the phone) and open the line anew
   static void _watchdog(int run, int n) {
-    Future.delayed(Duration(seconds: n == 0 ? 4 : 6), () async {
-      if (run != _run || loaded || n > 30) return;
-      try {
-        final q = await _q('top').get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 10));
-        if (run != _run) return;
-        _take('top', q);
-        loaded = true;
-      } catch (e) {
-        if (run != _run) return;
-        _why(e);
-        await NetFix.renew();
+    Future.delayed(Duration(seconds: n == 0 ? 2 : 6), () async {
+      if (run != _run || _line || n > 30) return;
+      if ((_parts['web'] ?? const []).isEmpty) {
+        final m = await NetFix.top('rooms', 'giftsAll', 15);
+        if (run != _run || _line) return;
+        if (m != null && m.isNotEmpty) {
+          _parts['web'] = [for (final e in m.entries) RoomDoc(e.key, e.value)];
+          loaded = true;
+          err = '';
+          _show();
+        }
       }
-      if (run == _run && !loaded) _watchdog(run, n + 1);
+      if (n > 0) await NetFix.renew();
+      if (run == _run && !_line) _watchdog(run, n + 1);
     });
   }
 

@@ -130,7 +130,7 @@ jobs:
         continue-on-error: true
         run: |
           timeout 400 flutter test --enable-impeller ci/gx_test.dart || true
-          echo SKIA; timeout 300 flutter test ci/gx_test.dart || true
+          timeout 200 flutter test ci/loop_test.dart || true
 
       - name: Same signing key every build
         env:

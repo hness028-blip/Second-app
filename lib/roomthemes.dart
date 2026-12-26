@@ -16,6 +16,7 @@ import 'gifpic.dart';
 import 'movingpic.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'state.dart';
+import 'lightloop.dart';
 
 class RoomTheme {
   final String id, name;
@@ -229,7 +230,7 @@ class ThemeAnim extends StatefulWidget {
 }
 
 class _ThemeAnimState extends State<ThemeAnim> with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+  late final AnimationController c = LightLoop(vsync: this, duration: const Duration(seconds: 20))..repeat();
   final r = Random(7);
   late List<_P> ps = _make();
 

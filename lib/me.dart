@@ -62,6 +62,7 @@ import 'badgewall.dart';
 import 'staffpage.dart' show StaffPowersPage;
 import 'ownerplus.dart' show can, ResellerPage, AppCfg;
 import 'package:url_launcher/url_launcher.dart';
+import 'lightloop.dart';
 
 const kTeal = Color(0xFF19C7B3);
 const kInk = Color(0xFF231A14); // dark text on the light pages
@@ -296,7 +297,7 @@ class ShineBadge extends StatefulWidget {
 }
 
 class _ShineBadgeState extends State<ShineBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -672,7 +673,7 @@ class LvBadge extends StatefulWidget {
 }
 
 class _LvBadgeState extends State<LvBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(
+  late final AnimationController a = LightLoop(
       vsync: this, duration: Duration(milliseconds: (3200 - widget.lv * 18).clamp(1300, 3200)))
     ..repeat();
   @override
@@ -739,7 +740,7 @@ class _LevelPill extends StatefulWidget {
 }
 
 class _LevelPillState extends State<_LevelPill> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
   static const cols = [
     [Color(0xFF2EC4A6), Color(0xFF0E8C74)], [Color(0xFF29B6F6), Color(0xFF0D6FB8)], [Color(0xFFFF8A3D), Color(0xFFC4501A)],
     [Color(0xFFC04BE0), Color(0xFF7A1F9C)], [Color(0xFFE53950), Color(0xFF9C1428)], [Color(0xFF7B4DFF), Color(0xFF4320B8)],
@@ -2949,7 +2950,7 @@ class PulsePreview extends StatefulWidget {
 
 class _PulsePreviewState extends State<PulsePreview> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
   @override
   void dispose() {
     a.dispose();

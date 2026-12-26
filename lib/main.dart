@@ -57,7 +57,7 @@ void main() {
   // keep memory low on small phones: many moving pictures (frames, themes, gifts) filled the memory
   // and Android closed the app. Cap the picture memory; old pictures are dropped automatically.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 70 << 20; // 70 MB
-  PaintingBinding.instance.imageCache.maximumSize = 120;
+  PaintingBinding.instance.imageCache.maximumSize = 500;
   // a broken piece of a screen never turns the whole screen grey / closes the app
   ErrorWidget.builder = (d) => const SizedBox.shrink();
   FlutterError.onError = (d) {
@@ -603,7 +603,10 @@ class _HomePageState extends State<HomePage> {
       // Second: the page shows behind the curved top of the bar (no black strip above it)
       extendBody: !kVibe,
       backgroundColor: !kVibe && tab == 0 ? const Color(0xFFFFF4E8) : null,
-      body: IndexedStack(index: tab, children: pages),
+      body: IndexedStack(index: tab, children: [
+        // pages that are not on the screen stand still
+        for (var i = 0; i < pages.length; i++) TickerMode(enabled: i == tab, child: pages[i]),
+      ]),
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
       bottomNavigationBar: !kVibe

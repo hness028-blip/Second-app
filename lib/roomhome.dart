@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'fx.dart' show ShinyLevelBar;
 
 import 'cloud.dart';
-import 'homerooms.dart' show HomeRooms;
+import 'homerooms.dart' show HomeRooms, RoomDoc;
 import 'search.dart' show SearchPage;
 import 'liveroom.dart';
 import 'me.dart' show toast;
@@ -26,6 +26,7 @@ import 'ui.dart';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'ownerplus.dart' show AppCfg;
+import 'lightloop.dart';
 
 // VIBE WORLD: dark smooth teal (Yumi look); Second: warm light orange
 const _ink = kVibe ? Color(0xFFF2FFFC) : Color(0xFF2A1A10);
@@ -196,7 +197,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                       // closed rooms are hidden from everyone except their owner
                       docs = docs.where((d) => d.data()['closed'] != true || d.data()['ownerId'] == Cloud.user?.uid || Me.isOwner).toList(); // the app owner sees closed rooms too
                       // rank by ALL gifts ever (room level), so a top room stays on top after the weekly reset
-                      int wk(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+                      int wk(RoomDoc d) =>
                           roomAllGifts(d.data());
                       if (tab == 1) docs.sort((a, b) => wk(b).compareTo(wk(a)));
                       // rooms the app owner pinned always sit on top
@@ -205,7 +206,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                         docs = [...pin, ...docs.where((d) => d.data()['pinned'] != true)];
                       }
                       // My: my own room on top, then Follow / Recently / Admin
-                      QueryDocumentSnapshot<Map<String, dynamic>>? mine;
+                      RoomDoc? mine;
                       if (tab == 0) {
                         final me = Cloud.user?.uid;
                         for (final d in docs) {
@@ -1035,7 +1036,7 @@ class ShinyRoomName extends StatefulWidget {
 class _ShinyRoomNameState extends State<ShinyRoomName> with SingleTickerProviderStateMixin {
   // the higher the shine, the faster the light moves
   late final AnimationController a =
-      AnimationController(vsync: this, duration: Duration(milliseconds: widget.gloss ? 6000 : const [5000, 5000, 3800, 2600][widget.shine.clamp(0, 3)]))..repeat();
+      LightLoop(vsync: this, duration: Duration(milliseconds: widget.gloss ? 6000 : const [5000, 5000, 3800, 2600][widget.shine.clamp(0, 3)]))..repeat();
   @override
   void dispose() {
     a.dispose();

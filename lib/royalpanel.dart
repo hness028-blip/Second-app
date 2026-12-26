@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'flavor.dart';
+import 'lightloop.dart';
 
 const kRoyalTop = kVibe ? Color(0xFF145A45) : Color(0xFF4A2478);
 const kRoyalMid = kVibe ? Color(0xFF0B3A2D) : Color(0xFF2F1552);
@@ -119,7 +120,7 @@ class RoyalPanel extends StatefulWidget {
 }
 
 class _RoyalPanelState extends State<RoyalPanel> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
   @override
   void dispose() {
     a.dispose();

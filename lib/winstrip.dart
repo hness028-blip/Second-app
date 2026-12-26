@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'giftfly.dart' show giftPic;
 import 'ui.dart';
+import 'lightloop.dart';
 
 class WinItem {
   WinItem({required this.name, required this.pic, required this.gift, required this.count, this.won = 0, this.game = '', this.note = ''});
@@ -27,7 +28,7 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
   WinItem? cur;
   int mode = 0; // how this item comes in: 0 blink, 1 grow, 2 from right, 3 from left, 4 from top
   final _rnd = Random();
-  late final AnimationController dim = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
+  late final AnimationController dim = LightLoop(vsync: this, duration: const Duration(milliseconds: 2200))
     ..repeat(reverse: true);
   late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
 

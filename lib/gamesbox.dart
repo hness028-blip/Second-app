@@ -13,6 +13,7 @@ import 'ludo.dart' show openLudo;
 import 'ownerplus.dart' show AppCfg;
 import 'snake.dart' show openSnake;
 import 'wheelgames.dart';
+import 'lightloop.dart';
 
 /// the small moving tile on the room screen (same size as the rocket tile)
 class GamesTile extends StatefulWidget {
@@ -23,7 +24,7 @@ class GamesTile extends StatefulWidget {
 }
 
 class _GamesTileState extends State<GamesTile> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
   static const icons = [Icons.casino_rounded, Icons.adjust_rounded, Icons.view_agenda_rounded, Icons.style_rounded, Icons.extension_rounded];
   @override
   void dispose() {
@@ -215,7 +216,7 @@ class MusicTile extends StatefulWidget {
 }
 
 class _MusicTileState extends State<MusicTile> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 4000))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 4000))..repeat();
   @override
   void dispose() {
     a.dispose();

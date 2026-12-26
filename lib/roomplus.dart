@@ -12,6 +12,7 @@ import 'rtc.dart';
 import 'svga.dart';
 import 'flavor.dart';
 import 'ui.dart';
+import 'lightloop.dart';
 
 // ------------------------------------------------------------------ shiny role badges
 /// Order on a profile: Owner tags first, then the staff roles.
@@ -319,7 +320,7 @@ class MiniBubble extends StatefulWidget {
 }
 
 class _MiniBubbleState extends State<MiniBubble> with SingleTickerProviderStateMixin {
-  late final AnimationController spin = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+  late final AnimationController spin = LightLoop(vsync: this, duration: const Duration(seconds: 4))..repeat();
   double top = 420;
 
   @override

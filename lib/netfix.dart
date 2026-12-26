@@ -37,6 +37,33 @@ class NetFix {
     return jsonDecode(s) as Map<String, dynamic>;
   }
 
+  /// the first [n] documents of a list, the biggest [by] first: id -> data
+  static Future<Map<String, Map<String, dynamic>>?> top(String col, String by, int n) async {
+    try {
+      final t = await Cloud.user?.getIdToken().timeout(const Duration(seconds: 8));
+      if (t == null) return null;
+      final rq = await _http.postUrl(Uri.parse('https://firestore.googleapis.com/v1/projects/second-641ea/databases/(default)/documents:runQuery'));
+      rq.headers.set('Authorization', 'Bearer $t');
+      rq.headers.contentType = ContentType.json;
+      rq.write(jsonEncode({
+        'structuredQuery': {
+          'from': [{'collectionId': '${AppDb.prefix}$col'}],
+          'orderBy': [{'field': {'fieldPath': by}, 'direction': 'DESCENDING'}],
+          'limit': n,
+        }
+      }));
+      final r = await rq.close().timeout(const Duration(seconds: 15));
+      final s = await r.transform(utf8.decoder).join().timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return null;
+      return {
+        for (final x in jsonDecode(s) as List)
+          if (x['document'] != null) '${x['document']['name']}'.split('/').last: _f(x['document']['fields'])
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   static dynamic _v(dynamic x) {
     final m = x as Map<String, dynamic>;
     if (m.isEmpty) return null;

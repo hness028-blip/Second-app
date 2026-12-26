@@ -74,6 +74,7 @@ import 'ludo.dart' show openLudo;
 import 'carrom.dart' show openCarrom;
 import 'domino.dart' show openDomino;
 import 'cards.dart' show openCards;
+import 'lightloop.dart';
 
 const kMicChatBubble = false; // typed text over a mic: off (owner's choice)
 const kSeats = 30; // most seats a room can have (owner picks 10 / 15 / 20 / 25 / 30)
@@ -5194,7 +5195,7 @@ class RoleGem extends StatefulWidget {
 }
 
 class _RoleGemState extends State<RoleGem> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   @override
   void dispose() {
     a.dispose();
