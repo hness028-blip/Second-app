@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 
 import 'cloud.dart';
 import 'dm.dart' show openDm, sendPmTo;
+import 'guard.dart' show Guard;
+import 'owner.dart' show Owner;
 import 'ledger.dart' show Ledger;
 import 'me.dart' show toast;
 import 'salary.dart' show dayKey;
@@ -247,19 +249,64 @@ class SalaryInPage extends StatelessWidget {
 class SellerOwedPage extends StatelessWidget {
   const SellerOwedPage({super.key});
 
+  /// the owner pays a reseller back in COINS (owner 25 Dec): they go into the selling stock, and the salaries are settled
   Future<void> _settle(BuildContext context, String id, String name, List<QueryDocumentSnapshot<Map<String, dynamic>>> l, double rs) async {
-    if (!await _sure(context, 'Did you give ${usdtOf(rs)} to $name (ID $id) for ${l.length} salaries?')) return;
+    // his reseller rate: Rs 1,000 = 5,650 coins. He can change the number for each one
+    final ctl = TextEditingController(text: '${(rs * 5.65).round()}');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: kCard,
+        title: Text('Coins for $name'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${usdtOf(rs)} for ${l.length} salaries (Rs ${rs.round()}).\nReseller rate: Rs 1,000 = 5,650 coins. The coins go into the selling stock of ID $id.'),
+          const SizedBox(height: 10),
+          TextField(controller: ctl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Coins', filled: true)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, int.tryParse(ctl.text.replaceAll(',', '').trim()) ?? 0), child: const Text('Give coins')),
+        ],
+      ),
+    );
+    if (n == null || n <= 0 || !context.mounted) return;
+    Future<void> owe(bool v) => Cloud.db.runTransaction((t) async {
+          if (!v) {
+            for (final x in l) {
+              if ((await t.get(x.reference)).data()?['owe'] != true) throw 'Already settled';
+            }
+          }
+          for (final x in l) {
+            t.set(x.reference, {'owe': v, if (!v) 'settledCoins': n, if (!v) 'settledAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+          }
+        }).timeout(const Duration(seconds: 20));
     try {
-      final w = Cloud.db.batch();
-      for (final x in l) {
-        w.set(x.reference, {'owe': false, 'settledAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
-      }
-      await w.commit().timeout(const Duration(seconds: 20));
-      final no = Ledger.log('Salary', 'SETTLED: ${usdtOf(rs)} given to reseller $name (ID $id) for ${l.length} salaries', who: [id]);
-      unawaited(sendPmTo(id, name, '', 'text', '✅ Settled: ${usdtOf(rs)} for ${l.length} salaries you paid.\nReceipt: $no'));
-    } catch (_) {
-      if (context.mounted) toast(context, 'Not saved - try again');
+      await owe(false); // first closed, then paid: two taps can never give the coins twice
+    } catch (e) {
+      if (context.mounted) toast(context, e is String ? e : 'Not saved - no coins were given, try again');
+      return;
     }
+    Map r;
+    try {
+      r = await Guard.post('/ban/rstock', {'pass': Owner.pass, 'rid': id, 'add': n});
+    } catch (_) {
+      r = const {'error': 'no answer from the server'};
+    }
+    if (r['ok'] != true) {
+      await owe(true).catchError((_) {});
+      if (context.mounted) {
+        showDialog(
+            context: context,
+            builder: (c) => AlertDialog(
+                backgroundColor: kCard,
+                title: const Text('Not settled'),
+                content: Text('${r['error'] ?? 'error'}\n\nLook at the stock of ID $id (Owner Panel > Resellers) before you try again.')));
+      }
+      return;
+    }
+    final no = Ledger.log('Salary', 'SETTLED: $n coins into the stock of reseller $name (ID $id) for ${l.length} salaries, ${usdtOf(rs)}', who: [id]);
+    unawaited(sendPmTo(id, name, '', 'text', '✅ Settled: $n coins are in your selling stock for ${l.length} salaries you paid (${usdtOf(rs)}).\nReceipt: $no'));
+    if (context.mounted) toast(context, 'Done: $n coins given');
   }
 
   @override
@@ -289,7 +336,7 @@ class SellerOwedPage extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(children: [
                       Expanded(child: Text('You owe: ${usdtOf(sum(done))}', style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w900))),
-                      if (done.isNotEmpty) FilledButton(onPressed: () => _settle(context, e.key, name, done, sum(done)), child: const Text('Settled')),
+                      if (done.isNotEmpty) FilledButton(onPressed: () => _settle(context, e.key, name, done, sum(done)), child: const Text('Give coins')),
                     ]),
                   ]));
                 }),

@@ -897,7 +897,7 @@ class _TeamsPageState extends State<TeamsPage> {
         child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 30), children: [
           link(Icons.how_to_reg_rounded, 'Requests for posts', 'Somebody gives a post: you approve it here, then the person stands in that team', const PostRequestsPage()),
           link(Icons.payments_rounded, 'Salary to pay', 'Who gets how much in USDT, with the account - Mark paid', const SalaryToPayPage()),
-          link(Icons.point_of_sale_rounded, 'Resellers who paid salaries', 'What you owe each reseller - Settled', const SellerOwedPage()),
+          link(Icons.point_of_sale_rounded, 'Resellers who paid salaries', 'Give the coins back into their stock', const SellerOwedPage()),
           link(Icons.savings_rounded, 'Targets of everyone', 'Gifts, mic hours, what is left', const SalaryPanelPage()),
           link(Icons.badge_rounded, 'Change or end a post', 'Everybody with a post: ID, name, Gmail', const StaffPowersPage()),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: LeaveList()),
