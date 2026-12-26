@@ -1,3 +1,4 @@
+import 'words.dart';
 import 'posts.dart' show ApplyPage, PostRequestsPage;
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
@@ -1676,6 +1677,7 @@ class _StorePageState extends State<StorePage> {
   int tab = 0;
   final idCtl = TextEditingController();
   String idMsg = '';
+  String idFor = ''; // the ID that was looked up
   int idPrice = 0;
 
   void rent(Item it, String slot) {
@@ -2117,19 +2119,24 @@ class _StorePageState extends State<StorePage> {
             const SizedBox(width: 8),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kTeal),
-              onPressed: () {
+              onPressed: () async {
                 final t = idCtl.text.trim();
-                setState(() {
-                  if (t.isEmpty || t.length > 9 || int.tryParse(t) == null) {
+                if (!RegExp(r'^[0-9]{1,9}$').hasMatch(t)) {
+                  return setState(() {
                     idMsg = 'Enter 1 to 9 numbers';
                     idPrice = 0;
-                  } else if (t == '143' || t == Me.uid) {
-                    idMsg = 'ID $t is not available';
-                    idPrice = 0;
-                  } else {
-                    idPrice = priceFor(t);
-                    idMsg = 'ID $t is available - ${fmt(idPrice)} gold';
-                  }
+                  });
+                }
+                setState(() {
+                  idMsg = 'Looking ...';
+                  idPrice = 0;
+                });
+                final no = await specialIdTaken(t);
+                if (!mounted) return;
+                setState(() {
+                  idFor = t;
+                  idPrice = no.isEmpty ? priceFor(t) : 0;
+                  idMsg = no.isEmpty ? 'ID $t is available - ${fmt(idPrice)} gold' : no;
                 });
               },
               child: const Text('Search', style: TextStyle(color: Colors.black)),
@@ -2140,18 +2147,30 @@ class _StorePageState extends State<StorePage> {
           if (idPrice > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: GoldButton('Buy ID ${idCtl.text.trim()}', height: 46, onTap: () {
+              child: GoldButton('Buy ID $idFor', height: 46, onTap: () async {
+                final t = idFor, cost = idPrice; // only the ID that was looked up, for its own price
                 if (Me.prettyId == '143') {
                   toast(context, 'You are the owner - your ID stays 143');
                   return;
                 }
-                if (!Me.spend(idPrice)) {
+                if (Me.gold < cost) {
                   toast(context, 'Not enough gold - open Wallet');
                   return;
                 }
-                Me.prettyId = idCtl.text.trim();
+                setState(() => idPrice = 0); // one tap = one purchase
+                final no = await specialIdTake(t);
+                if (!mounted) return;
+                if (no.isNotEmpty) {
+                  setState(() => idMsg = no);
+                  return;
+                }
+                if (!Me.spend(cost)) {
+                  toast(context, 'Not enough gold - open Wallet');
+                  return;
+                }
+                Me.prettyId = t;
                 Me.save();
-                setState(() => idPrice = 0);
+                setState(() => idMsg = '');
                 toast(context, 'Your new ID is ${Me.prettyId}');
               }),
             ),
@@ -3373,6 +3392,8 @@ class _RoomIdCardState extends State<RoomIdCard> {
     return p * kCoinX;
   }
 
+  String sidFor = ''; // the ID that was looked up
+
   Future<void> _check() async {
     final t = ctl.text.trim().toUpperCase();
     if (!RegExp(r'^[A-Z0-9]{1,10}$').hasMatch(t)) {
@@ -3381,9 +3402,9 @@ class _RoomIdCardState extends State<RoomIdCard> {
         price = 0;
       });
     }
-    if (t == '143') {
+    if (!Me.isOwner && _ownersOnly(t)) {
       return setState(() {
-        msg = 'Room ID $t is not available';
+        msg = 'Room ID $t belongs to the owner - choose another';
         price = 0;
       });
     }
@@ -3395,6 +3416,7 @@ class _RoomIdCardState extends State<RoomIdCard> {
         price = 0;
       } else {
         price = priceOf(t);
+        sidFor = t;
         msg = 'Room ID $t is available - ${fmt(price)} $kCoinName';
       }
     });
@@ -3438,17 +3460,23 @@ class _RoomIdCardState extends State<RoomIdCard> {
           if (price > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: GoldButton('Buy room ID ${ctl.text.trim().toUpperCase()}', height: 46, onTap: () async {
-                final t = ctl.text.trim().toUpperCase();
+              child: GoldButton('Buy room ID $sidFor', height: 46, onTap: () async {
+                final t = sidFor, cost = price; // only the ID that was looked up, for its own price
                 if (roomId == null) return toast(context, 'Make your room first (Home > My room), then buy its ID');
                 final q = await Cloud.db.collection('rooms').where('sid', isEqualTo: t).limit(1).get();
                 if (!mounted) return;
                 if (q.docs.isNotEmpty) return toast(context, 'Someone just took $t - try another');
-                if (!Me.spend(price)) return toast(context, 'Not enough $kCoinName - open Wallet');
-                Me.save();
+                if (Me.gold < cost) return toast(context, 'Not enough $kCoinName - open Wallet');
+                setState(() => price = 0); // one tap = one purchase
                 try {
-                  await Cloud.db.collection('rooms').doc(roomId).update({'sid': t, 'prettySid': true});
-                } catch (_) {}
+                  await Cloud.db.collection('rooms').doc(roomId).update({'sid': t, 'prettySid': true}).timeout(const Duration(seconds: 12));
+                } catch (_) {
+                  if (mounted) toast(context, 'No answer from the server - nothing was taken');
+                  return;
+                }
+                Me.spend(cost); // paid only after the room really has it
+                Me.save();
+                if (Words.hasOfficial(t)) Words.tell(t, where: 'As the ID of a room', what: 'the word "official"');
                 if (!mounted) return;
                 setState(() {
                   roomSid = t;
@@ -3591,4 +3619,45 @@ class Center2 {
             CenterPage(c)
           )
       ];
+}
+
+
+/// "SHUTUP" in any spelling and 143 (also 0143) are the owner's alone, also as a bought ID or room ID (owner 25 Dec)
+bool _ownersOnly(String t) => int.tryParse(t) == 143 || Words.hasMine(t) || Words.hasMine(t.replaceAll('5', 'S').replaceAll('7', 'T'));
+
+/// may this number be bought as an ID? '' = yes, else the reason. (It was never looked up before: an ID somebody already
+/// had could be bought too.)
+Future<String> specialIdTaken(String t) async {
+  if (_ownersOnly(t) || t.startsWith('0')) return 'ID $t is not available';
+  try {
+    const net = GetOptions(source: Source.server);
+    final me = Cloud.user?.uid ?? '';
+    final a = await Cloud.db.collection('ids').doc(t).get(net).timeout(const Duration(seconds: 10));
+    if (a.exists) return a.data()?['uid'] == me ? 'ID $t is yours already' : 'ID $t is already taken';
+    final b = await Cloud.db.collection('pub').doc(t).get(net).timeout(const Duration(seconds: 10));
+    if (b.exists && (b.data()?['uid'] ?? '').toString() != me) return 'ID $t is already taken';
+    return '';
+  } catch (_) {
+    return 'No answer from the server - try again';
+  }
+}
+
+/// writes the number on my account in one step, so two people never get the same one. '' = it is mine
+Future<String> specialIdTake(String t) async {
+  final no = await specialIdTaken(t);
+  if (no.isNotEmpty) return no;
+  final me = Cloud.user?.uid ?? '';
+  if (me.isEmpty) return 'Log in first';
+  try {
+    final ref = Cloud.db.collection('ids').doc(t);
+    final ok = await Cloud.db.runTransaction<bool>((x) async {
+      final d = await x.get(ref);
+      if (d.exists) return d.data()?['uid'] == me;
+      x.set(ref, {'uid': me});
+      return true;
+    }).timeout(const Duration(seconds: 12));
+    return ok ? '' : 'Someone just took $t - try another';
+  } catch (_) {
+    return 'No answer from the server - nothing was taken';
+  }
 }
