@@ -127,3 +127,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Owner: 'All staff' in the Me menu is the ONE place for posts, teams, requests, salary; every post that can give posts is its own group (resellers too), a person opens the team. Resellers have a Reseller center.
 - Salary in USDT (lib/salarysend.dart): the week closes Sunday 12 at night, on Monday the host sees the salary and sends it to a reseller or the owner (never to a host); reseller marks 'I paid' (amount is counted again first), owner settles with the reseller in COINS (selling stock).
 - Every kind of block has an Unblock: room Blacklist (room blocks, kicks, mic off, blocked only for me), All blocks with 4 tabs (rooms, banned IDs + phones, stopped in the app, only for me). Settings stays in the Me list.
+- Coin games (Second): chips 500, 1K, 5K, 10K, 20K (Games control can switch to 500 - 100K).

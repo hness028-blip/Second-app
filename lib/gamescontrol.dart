@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'flavor.dart';
 import 'guard.dart' show Guard;
 import 'me.dart' show fmt, toast;
 import 'ownerplus.dart' show AppCfg;
@@ -198,7 +199,7 @@ class _GamesControlPageState extends State<GamesControlPage> {
         const Text('Chips (all games)', style: TextStyle(color: kText, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         Wrap(spacing: 8, children: [
-          ChoiceChip(label: const Text('20 - 5K'), selected: !big, onSelected: (_) => _save({'wheelBig': false})),
+          ChoiceChip(label: const Text(kVibe ? '20 - 5K' : '500 - 20K'), selected: !big, onSelected: (_) => _save({'wheelBig': false})),
           ChoiceChip(label: const Text('500 - 100K'), selected: big, onSelected: (_) => _save({'wheelBig': true})),
         ]),
         const SizedBox(height: 14),

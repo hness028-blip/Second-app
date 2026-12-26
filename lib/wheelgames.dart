@@ -308,7 +308,9 @@ const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0; // seconds: play 
 // the owner chooses in Games control: small or big chips, and the most one person can play in a round
 List<int> get _chips => AppCfg.c['wheelBig'] == true
     ? const [500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX, 50000 * kCoinX, 100000 * kCoinX]
-    : const [20 * kCoinX, 100 * kCoinX, 500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX];
+    : kVibe
+        ? const [20 * kCoinX, 100 * kCoinX, 500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX]
+        : const [500, 1000, 5000, 10000, 20000]; // owner 25 Dec: from 500 up to 20K
 const _chipCol = [Color(0xFF23A84A), Color(0xFF2476E0), Color(0xFF9333D6), Color(0xFFC98A12), Color(0xFFD42A2A)];
 int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt() * kCoinX; // 0 = no limit
 
