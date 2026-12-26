@@ -8,6 +8,7 @@ import 'dm.dart' show sendPmAs;
 import 'cloud.dart';
 import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
+import 'social.dart' show blockedUsers, loadBlocked, unblockUser;
 import 'owner.dart' show Owner;
 import 'liveroom.dart' show LiveRoomPage;
 import 'main.dart' show LiveViewPage;
@@ -331,15 +332,16 @@ class AllBlocksPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
+        length: 4,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('All blocks'),
-            bottom: const TabBar(tabs: [Tab(text: 'Rooms (every room)'), Tab(text: 'App (whole app)')]),
+            bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Rooms'), Tab(text: 'Banned IDs + phones'), Tab(text: 'Stopped in the app'), Tab(text: 'Blocked only for me')]),
           ),
           body: TabBarView(children: [
             // every room as it is NOW: blacklisted / kicked / mic off - room name + ID, date, Unblock
             const _RoomBlocksNow(),
+            const _BansNow(),
             // whole app: every ID with something stopped (ID closed, gifts, emoji, voice, pictures, PM, chat, DP)
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: Cloud.db.collection('restrict').limit(500).snapshots(),
@@ -369,6 +371,7 @@ class AllBlocksPage extends StatelessWidget {
                 return ListView(children: rows);
               },
             ),
+            const MyBlocks(),
           ]),
         ),
       );
@@ -732,4 +735,138 @@ class _RoomBlocksNowState extends State<_RoomBlocksNow> {
       ]),
     );
   }
+}
+
+/// people I blocked with "Block" on their card: only I do not see their messages, they are not out of any room
+class MyBlocks extends StatefulWidget {
+  const MyBlocks({super.key});
+  @override
+  State<MyBlocks> createState() => _MyBlocksState();
+}
+
+class _MyBlocksState extends State<MyBlocks> {
+  @override
+  void initState() {
+    super.initState();
+    loadBlocked().then((_) => mounted ? setState(() {}) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => blockedUsers.isEmpty
+      ? const Center(child: Text('Nobody', style: TextStyle(color: kSub)))
+      : ListView(children: [
+          for (final e in blockedUsers.entries.toList())
+            ListTile(
+              leading: const Icon(Icons.speaker_notes_off_rounded, color: Color(0xFFFF6B6B)),
+              title: Text(e.value, style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('ID ${e.key}  -  only you do not see the messages', style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(
+                  onPressed: () async {
+                    await unblockUser(e.key);
+                    if (mounted) setState(() {});
+                  },
+                  child: const Text('Unblock')),
+            ),
+        ]);
+}
+
+/// owner: every banned ID and every blocked phone, also those banned before this list existed
+class _BansNow extends StatefulWidget {
+  const _BansNow();
+  @override
+  State<_BansNow> createState() => _BansNowState();
+}
+
+class _BansNowState extends State<_BansNow> {
+  bool busy = true;
+  String err = '';
+  Map<String, String> ids = {}; // ID -> name
+  List<Map> phones = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      busy = true;
+      err = '';
+    });
+    try {
+      final maybe = <String, String>{};
+      for (final d in (await Cloud.db.collection('bans').where('on', isEqualTo: true).limit(300).get()).docs) {
+        maybe[d.id] = '';
+      }
+      for (final d in (await Cloud.db.collection('modlog').where('action', isEqualTo: 'banned ID + phone').limit(200).get()).docs) {
+        final s = '${d.data()['targetSid'] ?? ''}';
+        if (s.isNotEmpty) maybe[s] = '${d.data()['target'] ?? ''}';
+      }
+      final a = await Guard.post('/ban/list', {'pass': Owner.pass});
+      if (a['ok'] != true) throw '${a['error'] ?? 'Open the Owner Panel once and check your password'}';
+      final ph = <String, Map>{for (final d in (a['devices'] as List?) ?? const []) if (d is Map && d['blocked'] == true) '${d['dev']}': d};
+      for (final d in ph.values) {
+        for (final x in (d['ids'] as List?) ?? const []) {
+          maybe.putIfAbsent('$x', () => '${d['name'] ?? ''}');
+        }
+      }
+      // the server says what is really banned at this moment
+      final on = <String, String>{};
+      final l = maybe.keys.take(150).toList();
+      for (var i = 0; i < l.length; i += 10) {
+        await Future.wait(l.skip(i).take(10).map((id) async {
+          final r = await Guard.post('/ban/list', {'pass': Owner.pass, 'id': id});
+          if (r['idBlocked'] == true) on[id] = maybe[id]!;
+          for (final d in (r['devices'] as List?) ?? const []) {
+            if (d is Map && d['blocked'] == true) ph['${d['dev']}'] = d;
+          }
+        }));
+      }
+      for (final id in on.keys.where((x) => on[x]!.isEmpty).toList()) {
+        on[id] = '${(await Cloud.db.collection('pub').doc(id).get()).data()?['name'] ?? ''}';
+      }
+      ids = on;
+      phones = ph.values.toList();
+    } catch (e) {
+      err = e is String ? e : 'Not loaded - pull down to try again';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _off(Map<String, dynamic> what, String name) async {
+    String t;
+    try {
+      final r = await Guard.post('/ban/set', {'pass': Owner.pass, ...what, 'on': false});
+      t = r['ok'] == true ? '$name unblocked' : 'Not done: ${r['error'] ?? 'error'}';
+    } catch (_) {
+      t = 'No answer from the server - try again';
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: [
+          if (busy) const LinearProgressIndicator(minHeight: 2),
+          if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
+          if (!busy && err.isEmpty && ids.isEmpty && phones.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No ID and no phone is banned', style: TextStyle(color: kSub)))),
+          for (final e in ids.entries)
+            ListTile(
+              leading: const Icon(Icons.no_accounts_rounded, color: Color(0xFFFF6B6B)),
+              title: Text('${e.value}  ID ${e.key}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Cannot open the app', style: TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(onPressed: () => _off({'id': e.key, 'devices': true}, e.value), child: const Text('Unblock')),
+            ),
+          for (final d in phones)
+            ListTile(
+              leading: const Icon(Icons.phone_android_rounded, color: Color(0xFFFF6B6B)),
+              title: Text('Phone ${d['model'] ?? ''}'),
+              subtitle: Text('IDs on it: ${((d['ids'] as List?) ?? const []).join(', ')}', style: const TextStyle(color: kSub, fontSize: 12)),
+              trailing: TextButton(onPressed: () => _off({'dev': d['dev']}, 'Phone'), child: const Text('Unblock')),
+            ),
+        ]),
+      );
 }

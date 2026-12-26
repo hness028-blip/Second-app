@@ -105,6 +105,11 @@ class Guard {
       try {
         final j = jsonDecode(txt) as Map<String, dynamic>;
         if (j['ok'] == true) _signal(path, body);
+        // a list of every banned ID, so each one can be found and unblocked (All blocks > ID bans)
+        final bid = '${body['id'] ?? ''}'.trim();
+        if (j['ok'] == true && path == '/ban/set' && bid.isNotEmpty && !bid.contains('/') && Cloud.user != null) {
+          Cloud.db.collection('bans').doc(bid).set({'on': body['on'] == true, 'devices': body['devices'] == true, 'by': Me.shownId, 'at': FieldValue.serverTimestamp()}).catchError((_) {});
+        }
         // a server 'no' gets written to the problem log (Control > System check shows it)
         if (j['ok'] == false && j['error'] != null && path != '/ban/seen') ErrLog.add('server $path', j['error'].toString());
         return j;

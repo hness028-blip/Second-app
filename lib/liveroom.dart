@@ -1983,7 +1983,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   Future<void> _blacklist() async {
     final list = ((info['black'] as List?) ?? const []).map((e) => e.toString()).toList();
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final nAll = list.length +
+    await loadBlocked();
+    if (!mounted) return;
+    final nAll = list.length + blockedUsers.length +
         ((info['kicks'] as Map?) ?? const {}).values.where((v) => v is num && (v == 0 || v > nowMs)).length +
         ((info['mutes'] as Map?) ?? const {}).values.where((v) => v is Map && (((v['until'] as num?) ?? 0) == 0 || ((v['until'] as num?) ?? 0) > nowMs)).length;
     showListSheet(context, 'Blacklist ($nAll)', [
@@ -2075,6 +2077,34 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             },
             child: const Text('Unblock'),
           ),
+        ),
+      // "Block" on a person's card is another thing (only I do not see the messages): shown here too, else nobody finds it
+      if (blockedUsers.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Blocked only for me (${blockedUsers.length})', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+      for (final e in blockedUsers.entries.toList())
+        ListTile(
+          leading: const Icon(Icons.speaker_notes_off_rounded),
+          title: Text(e.value),
+          subtitle: Text('ID ${e.key}', style: const TextStyle(color: kSub, fontSize: 12)),
+          trailing: TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await unblockUser(e.key);
+              if (!mounted) return;
+              setState(() {});
+              toast(context, '${e.value} unblocked');
+            },
+            child: const Text('Unblock'),
+          ),
+        ),
+      if (Me.isOwner)
+        ListTile(
+          leading: const Icon(Icons.list_alt_rounded, color: kGold),
+          title: const Text('Banned IDs, phones and all rooms'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const AllBlocksPage()));
+          },
         ),
     ]);
   }

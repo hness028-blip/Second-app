@@ -845,7 +845,7 @@ class _MeTabState extends State<MeTab> {
       if (kVibe) [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
       if (kVibe) [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()], // Second: on top of Messages
       [Icons.chat_bubble_outline_rounded, kVibe ? 'Feedback & Help' : 'Help on WhatsApp', const _HelpPage()],
-      if (kVibe) [Icons.settings_outlined, 'Settings', const SettingsPage()],
+      [Icons.settings_outlined, 'Settings', const SettingsPage()], // stays here too, next to the wheel on top (owner 25 Dec)
     ];
     final wl = levelOf(Me.sent), cl = levelOf(Me.received);
     const teal = kVibe ? Color(0xFFFFB38A) : Color(0xFF8FC8FF); // Mehfil: rose-gold
