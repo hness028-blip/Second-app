@@ -697,7 +697,19 @@ class _RoomBlocksNowState extends State<_RoomBlocksNow> {
     if (mounted) setState(() => rows = fixed);
   }
 
-  Future<void> _undo((String, String, String, String, String, String, String) x) async {
+  bool _allBusy = false;
+  Future<void> _undoAll(List<(String, String, String, String, String, String, String)> l) async {
+    if (!await _askAll(context, 'Remove all ${l.length} blocks, kicks and mic-offs in every room?')) return;
+    if (!mounted) return;
+    setState(() => _allBusy = true);
+    for (final x in l) {
+      await _undo(x, one: false);
+    }
+    await _load();
+    if (mounted) setState(() => _allBusy = false);
+  }
+
+  Future<void> _undo((String, String, String, String, String, String, String) x, {bool one = true}) async {
     final ref = Cloud.db.collection('rooms').doc(x.$1);
     final u = x.$4;
     try {
@@ -708,11 +720,11 @@ class _RoomBlocksNowState extends State<_RoomBlocksNow> {
       }
       if (x.$7 == 'mute') await ref.update({'mutes.$u': FieldValue.delete()});
       logMod('unblocked in room (${x.$7})', {'name': x.$5, 'uid': u}, room: x.$1);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${x.$5}: unblocked in ${x.$2}')));
+      if (mounted && one) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${x.$5}: unblocked in ${x.$2}')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not unblock: $e')));
     }
-    await _load();
+    if (one) await _load();
   }
 
   @override
@@ -723,6 +735,7 @@ class _RoomBlocksNowState extends State<_RoomBlocksNow> {
       onRefresh: _load,
       child: ListView(children: [
         Padding(padding: const EdgeInsets.all(10), child: Text('${l.length} blocked in rooms right now', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+        if (l.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: FilledButton(onPressed: _allBusy ? null : () => _undoAll(l), child: Text(_allBusy ? 'Unblocking...' : 'Unblock all (${l.length})'))),
         if (l.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Nobody is blocked in any room', style: TextStyle(color: kSub)))),
         for (final x in l)
           ListTile(
@@ -834,6 +847,27 @@ class _BansNowState extends State<_BansNow> {
     if (mounted) setState(() => busy = false);
   }
 
+  /// everybody at once (owner 25 Dec)
+  Future<void> _allOff() async {
+    if (!await _askAll(context, 'Unblock ${ids.length} IDs and ${phones.length} phones?')) return;
+    if (!mounted) return;
+    setState(() => busy = true);
+    var bad = 0;
+    for (final w in [
+      for (final id in ids.keys) {'id': id, 'devices': true},
+      for (final d in phones) {'dev': d['dev']},
+    ]) {
+      try {
+        final r = await Guard.post('/ban/set', {'pass': Owner.pass, ...w, 'on': false});
+        if (r['ok'] != true) bad++;
+      } catch (_) {
+        bad++;
+      }
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(bad == 0 ? 'All unblocked' : '$bad could not be unblocked - tap again')));
+    await _load();
+  }
+
   Future<void> _off(Map<String, dynamic> what, String name) async {
     String t;
     try {
@@ -853,6 +887,7 @@ class _BansNowState extends State<_BansNow> {
           if (busy) const LinearProgressIndicator(minHeight: 2),
           if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
           if (!busy && err.isEmpty && ids.isEmpty && phones.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No ID and no phone is banned', style: TextStyle(color: kSub)))),
+          if (!busy && ids.length + phones.length > 0) Padding(padding: const EdgeInsets.all(10), child: FilledButton(onPressed: _allOff, child: Text('Unblock all (${ids.length} IDs, ${phones.length} phones)'))),
           for (final e in ids.entries)
             ListTile(
               leading: const Icon(Icons.no_accounts_rounded, color: Color(0xFFFF6B6B)),
@@ -870,3 +905,13 @@ class _BansNowState extends State<_BansNow> {
         ]),
       );
 }
+
+Future<bool> _askAll(BuildContext context, String t) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(content: Text(t), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes, unblock all')),
+      ]),
+    ) ==
+    true;
