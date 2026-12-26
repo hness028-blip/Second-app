@@ -123,7 +123,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Receipts (lib/ledger.dart): coins, gifts, buying, games, rewards, diamonds, salary, posts, complaints, reports. Nobody has a delete button. Everybody sees the own ones, the owner all (Messages top row, Me menu), search by ID.
 - Complaints and reports: one page with 2 tabs, a row on top of the owner's Messages with the open count, and a message to 143 for each one. They are marked solved / done, never deleted.
 - Every week by itself: week over + target complete = the diamonds of that target go off the host's ID (no Mark paid needed), the surplus stays; diamonds that still count for a salary cannot be exchanged. Amounts in USDT + Rs.
-- Me menu / Settings / Owner Panel: each thing in ONE place only (Second). Room menu and the options on a person's card stay as they are (owner 25 Dec).
+- Me menu / Settings / Owner Panel: every entry stays where it is, take nothing out (owner 25 Dec, 9:05 pm: he wanted the full lists back).
 - Owner: 'All staff' in the Me menu is the ONE place for posts, teams, requests, salary; every post that can give posts is its own group (resellers too), a person opens the team. Resellers have a Reseller center.
 - Salary in USDT (lib/salarysend.dart): the week closes Sunday 12 at night, on Monday the host sees the salary and sends it to a reseller or the owner (never to a host); reseller marks 'I paid' (amount is counted again first), owner settles with the reseller in COINS (selling stock).
 - Every kind of block has an Unblock: room Blacklist (room blocks, kicks, mic off, blocked only for me), All blocks with 4 tabs (rooms, banned IDs + phones, stopped in the app, only for me). Settings stays in the Me list.

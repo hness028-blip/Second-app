@@ -114,7 +114,7 @@ class _OfficialPageState extends State<OfficialPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Official', style: TextStyle(fontWeight: FontWeight.w900)), actions: [
-          if (iAmOfficial && (kVibe || !Me.isOwner))
+          if (iAmOfficial)
             TextButton.icon(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
                 icon: const Icon(Icons.inbox_rounded),

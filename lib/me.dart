@@ -812,39 +812,40 @@ class _MeTabState extends State<MeTab> {
   Widget build(BuildContext context) {
     // Yumi style (dark teal, gold edges): header, SVIP banner, 4 shortcuts, clean list
     final items = <List<Object>>[
-      // owner 25 Dec: nothing twice. Level, CP, Edit profile, Settings, Leaderboard (Home), Messages (tab) have their own button already
-      if (kVibe) [Icons.diamond_outlined, 'Level', const LevelsPage()],
+      // owner 25 Dec 9:05 pm: the whole list stays as it was before - do not take anything out of it
+      [Icons.diamond_outlined, 'Level', const LevelsPage()],
       if (Me.isOwner) [Icons.admin_panel_settings_rounded, 'Owner Panel (coins, powers, VIP)', const OwnerHubPage()],
+      if (Me.isOwner) [Icons.campaign_rounded, 'Announce to whole app', const _AnnouncePage()],
+      if (Me.isOwner) [Icons.sell_rounded, 'My tags (add tags, hide levels)', const OwnerTagsPage()],
       if (Me.isOwner && !kVibe) [Icons.groups_rounded, 'All staff (posts, teams, salary)', const TeamsPage()],
       if (!Me.isOwner) [Icons.receipt_long_rounded, 'My receipts (coins, gifts, everything)', const ReceiptsPage()], // owner: on top of Messages
-      if (kVibe) [Icons.forum_outlined, 'Messages', const InboxPage()],
-      if (kVibe) [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
-      [Icons.shopping_bag_outlined, kVibe ? 'Bag' : 'Bag (frames, cars, badges - put on / take off)', const BagPage()],
-      if (kVibe) [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
+      [Icons.forum_outlined, 'Messages', const InboxPage()],
+      [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
+      [Icons.shopping_bag_outlined, 'Bag', const BagPage()],
+      [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       // centers open by themselves with the post (owner 25 Dec)
       if (myRoles().contains('Host') || myRoles().contains('Super Host')) [Icons.mic_rounded, 'Host center (my target)', const SalaryPanelPage()],
       if (!Me.isOwner || kVibe) for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
       if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
-      if (!Me.isOwner && myRoles().any(kChain.containsKey) && (kVibe || centersOf(myRoles()).isEmpty)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
+      if (!Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
       if (!kVibe && !Me.isOwner && myRoles().any(kSellerPosts.contains)) [Icons.payments_rounded, 'Salaries sent to me (pay the hosts)', const SalaryInPage()],
       [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
-      [Icons.palette_outlined, kVibe ? 'Upload room theme' : 'Colours of the app', const ThemesPage()],
-      if (kVibe) [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
-      if (kVibe) [Icons.checkroom_outlined, 'My dress', const BagPage()],
+      [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
+      [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
+      [Icons.checkroom_outlined, 'My dress', const BagPage()],
       [Icons.home_outlined, 'Family', const FamilyPage()],
-      if (kVibe) [Icons.favorite_border_rounded, 'CP', const CpPage()],
+      [Icons.favorite_border_rounded, 'CP', const CpPage()],
       [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
-      // hosts have it as Host center, agents / BDs / managers in their centers, the owner in Settings
-      if (!kVibe && !Me.isOwner && can('resell') && !myRoles().contains('Host') && !myRoles().contains('Super Host')) [Icons.savings_rounded, 'My sales (stock, sold)', const SalaryPanelPage()],
+      if (!kVibe) [Icons.savings_rounded, 'Salary & target (what is done, what is left)', const SalaryPanelPage()],
       [Icons.timer_rounded, 'My mic time (today, days, target)', const MicTimePage()],
       if (kVibe) [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()], // Second: the app counts it (owner 25 Dec)
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
-      if (kVibe) [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
-      if (kVibe) [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()], // Second: on top of Messages
-      [Icons.chat_bubble_outline_rounded, kVibe ? 'Feedback & Help' : 'Help on WhatsApp', const _HelpPage()],
+      [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
+      [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()], // Second: on top of Messages
+      [Icons.chat_bubble_outline_rounded, 'Feedback & Help', const _HelpPage()],
       [Icons.settings_outlined, 'Settings', const SettingsPage()], // stays here too, next to the wheel on top (owner 25 Dec)
     ];
     final wl = levelOf(Me.sent), cl = levelOf(Me.received);
@@ -2659,19 +2660,21 @@ class _SettingsPageState extends State<SettingsPage> {
             }))),
             row('My tags', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerTagsPage())),
                 sub: 'Add any tags to your name, hide levels / VIP / SVIP / family'),
-            if (kVibe) row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
+            row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
                 sub: 'Name, picture, backgrounds, font'),
-            if (kVibe) head('  GIVE: VIP, COINS, BADGES, POWERS'),
-            if (kVibe) row('Requests for posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage())),
+            head('  GIVE: VIP, COINS, BADGES, POWERS'),
+            row('Requests for posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage())),
                 sub: 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse'),
-            if (kVibe) row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
+            row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
-            if (kVibe) row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
+            row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
                 sub: 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end'),
-            if (kVibe) row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
+            row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
-            if (kVibe) head('  AGENCIES, BDs, SALARY'),
-            if (kVibe) row('Teams: who has whom', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamsPage())),
+            head('  AGENCIES, BDs, SALARY'),
+            if (!kVibe) row('Salary & target of everyone', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryPanelPage())),
+                sub: 'Hosts, agents, BDs: gifts, mic hours, what is left, salary to pay - open a person to mark paid'),
+            row(kVibe ? 'Teams: who has whom' : 'All staff: teams, salary, posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamsPage())),
                 sub: 'Every manager, BD, agency ... and how many people are in the team'),
             if (kVibe) row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
                 sub: 'Who sent how many diamonds to whom - mark paid'),
@@ -2682,9 +2685,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Everyone blocked / kicked / mic off in ANY room + everyone stopped in the whole app'),
             row('Room powers & blocks', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomPowersPage())),
                 sub: 'Who is admin / supervisor in whose room, who is blacklisted / kicked where - with date and time'),
-            if (kVibe) row('Complaints and reports', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
+            row('Complaints and reports', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
                 sub: 'Everything people complained about, in one list - answer, warn or mark solved'),
-            if (kVibe) row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
+            row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
                 sub: 'Complaints from users - warn or stop from here'),
             row('Admin actions log', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModLogPage())),
                 sub: 'Who kicked / muted / warned / banned whom, when and where (your warnings too)'),
@@ -2694,7 +2697,7 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Announce to whole app', () => ownerAnnounce(context), sub: 'A message on every phone in the app'),
           ],
           head('HOSTS, AGENTS, BDs, STAFF'),
-          if (kVibe && !Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
+          if (!Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
           head('ACCOUNT'),
           // About only shows the app info. The owner door is a long press (no more "tap 7 times" for everyone)
           GestureDetector(
@@ -3641,4 +3644,25 @@ Future<String> specialIdTake(String t) async {
   } catch (_) {
     return 'No answer from the server - nothing was taken';
   }
+}
+
+/// owner: opens the announce box at once and comes back
+class _AnnouncePage extends StatefulWidget {
+  const _AnnouncePage();
+  @override
+  State<_AnnouncePage> createState() => _AnnouncePageState();
+}
+
+class _AnnouncePageState extends State<_AnnouncePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ownerAnnounce(context);
+      if (mounted) Navigator.pop(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox());
 }
