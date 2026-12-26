@@ -288,7 +288,7 @@ const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0; // seconds: play 
 // the owner chooses in Games control: small or big chips, and the most one person can play in a round
 List<int> get _chips => AppCfg.c['wheelBig'] == true
     ? const [500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX, 50000 * kCoinX, 100000 * kCoinX]
-    : const [20 * kCoinX, 100 * kCoinX, 500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX];
+    : const [20 * kCoinX, 100 * kCoinX, 500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX, 20000 * kCoinX];
 const _chipCol = [Color(0xFF23A84A), Color(0xFF2476E0), Color(0xFF9333D6), Color(0xFFC98A12), Color(0xFFD42A2A)];
 int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt() * kCoinX; // 0 = no limit
 
@@ -394,8 +394,8 @@ class _WheelSheetState extends State<WheelSheet> {
 
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
-    var got = 0; // won on chips played with beans: paid in beans, as always
-    var gotGold = 0; // won on chips played with coins: paid in coins, and 1% of it also comes as beans
+    var got = 0; // won on chips played with beans
+    var gotGold = 0; // won on chips played with coins
     final left = <Map<String, dynamic>>[];
     for (final p in _Pend.l) {
       final w = res['${p['r']}'];
@@ -414,8 +414,8 @@ class _WheelSheetState extends State<WheelSheet> {
     _Pend.l = left;
     _Pend.save();
     if (got + gotGold > 0) {
-      Me.beans += got + (gotGold ~/ 100); // beans wins, plus 1% of every coin win as beans
-      Me.gold += gotGold;
+      Me.gold += got + gotGold; // every win is paid in coins now, whichever chips it came from
+      Me.beans += (got + gotGold) ~/ 100; // and 1% of the win also comes as beans
       _Day.add(got + gotGold);
       Me.save();
       if (!Me.isOwner && Cloud.user != null) {
@@ -2110,7 +2110,7 @@ class _WheelSheetState extends State<WheelSheet> {
               ]),
             ]),
             const SizedBox(height: 4),
-            Text(won > 0 ? 'You won ${fmt(won)} Beans!' : (played ? 'Not this time' : 'You did not play this round'),
+            Text(won > 0 ? 'You won ${fmt(won)} Coins!' : (played ? 'Not this time' : 'You did not play this round'),
                 style: TextStyle(color: won > 0 ? const Color(0xFF7CFF9A) : Colors.white70, fontSize: won > 0 ? 20 : 14, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             const Text('Top winners of this round', style: TextStyle(color: Colors.white70, fontSize: 13)),
