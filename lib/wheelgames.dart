@@ -1,8 +1,7 @@
 // Wheel games in rooms: Bounty Football, Luxury Car, Speed Racing (owner 21 Dec, like the videos he showed; teams and
 // cars are our own designs). Everyone in the app plays the same round. The SERVER picks the result and tells it only
 // after the time to play is over, so no phone can know or change it. The chances are fixed and shown under "?".
-// Bets are paid in coins and winnings are paid in coins too. On top of that, 1 of every 100 coins played comes
-// back as BEANS: beans are spent in the Beans shop (never gold, gifts, diamonds or salary).
+// Coins played are spent; what is won is BEANS: beans stay in the games (never gold, gifts, diamonds or salary).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -228,8 +227,8 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Only for 18 and older'),
-        content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent, and what you win is paid in coins. '
-            'You also get Beans back: 1 of every 100 coins you play. Beans get you frames, rides and mic waves for some days in the Beans shop. They can not be changed into gold, gifts, diamonds or money.'),
+        content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. You win Beans: play again with them in the games. '
+            'Beans also get you frames, rides and mic waves for some days. They can not be changed into gold, gifts, diamonds or money.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Leave')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('I am 18 or older')),
@@ -295,6 +294,7 @@ int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt() * kCoinX
 
 // remembered while the app is open, so a minimized game comes back as it was
 final _lastOf = <String, Map<int, int>>{};
+bool? _beansOf;
 
 class _WheelSheetState extends State<WheelSheet> {
   WheelGame get g => widget.g;
@@ -347,7 +347,7 @@ class _WheelSheetState extends State<WheelSheet> {
   @override
   void initState() {
     super.initState();
-    beans = false; // bets and winnings are in coins now; beans only come back as 1% of every bet
+    beans = _beansOf ?? (Me.beans >= _chips.first && !Me.isOwner);
     last = Map.of(_lastOf[g.key] ?? const {});
     _Pend.load().then((_) => _ask());
     _Day.load();
@@ -394,7 +394,8 @@ class _WheelSheetState extends State<WheelSheet> {
 
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
-    var got = 0;
+    var got = 0; // won on chips played with beans: paid in beans, as always
+    var gotGold = 0; // won on chips played with coins: paid in coins, and 1% of it also comes as beans
     final left = <Map<String, dynamic>>[];
     for (final p in _Pend.l) {
       final w = res['${p['r']}'];
@@ -404,20 +405,23 @@ class _WheelSheetState extends State<WheelSheet> {
       }
       final i = w.toInt();
       final n = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
+      final nc = i < 0 ? 0 : ((((p['c'] as Map?)?['$i']) as num?) ?? 0).toInt() * g.items[i].x; // the win on this round's chips that were played with coins
       got += n;
-      if (p['r'] == round) won = n;
+      gotGold += nc;
+      if (p['r'] == round) won = n + nc;
     }
     if (left.length == _Pend.l.length) return;
     _Pend.l = left;
     _Pend.save();
-    if (got > 0) {
-      Me.gold += got;
-      _Day.add(got);
+    if (got + gotGold > 0) {
+      Me.beans += got + (gotGold ~/ 100); // beans wins, plus 1% of every coin win as beans
+      Me.gold += gotGold;
+      _Day.add(got + gotGold);
       Me.save();
       if (!Me.isOwner && Cloud.user != null) {
         wheelDayDoc(g.key).set({
-          'w': FieldValue.increment(got),
-          'u': {Cloud.user!.uid: {'n': Me.name, 'sid': Me.shownId, 'x': FieldValue.increment(got)}}
+          'w': FieldValue.increment(got + gotGold),
+          'u': {Cloud.user!.uid: {'n': Me.name, 'sid': Me.shownId, 'x': FieldValue.increment(got + gotGold)}}
         }, SetOptions(merge: true)).catchError((_) {});
       }
     }
@@ -451,7 +455,13 @@ class _WheelSheetState extends State<WheelSheet> {
       // opened again (minimized before): the coins I already have in this round are still there
       if (first) {
         for (final p in _Pend.l) {
-          if (p['g'] == g.key && p['r'] == r) mine = {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+          if (p['g'] == g.key && p['r'] == r) {
+            mine = {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+            for (final e in ((p['c'] as Map?) ?? const {}).entries) {
+              final k = int.parse('${e.key}');
+              mine[k] = (mine[k] ?? 0) + (e.value as num).toInt();
+            }
+          }
         }
       }
       _others = first ? null : {};
@@ -495,11 +505,16 @@ class _WheelSheetState extends State<WheelSheet> {
       toast(context, 'Most ${fmt(_maxRound)} in one round');
       return false;
     }
-    if (!Me.spend(n)) {
+    if (beans) {
+      if (Me.beans < n) {
+        toast(context, 'Not enough beans - tap the balance to play with $kCoinName');
+        return false;
+      }
+      Me.beans -= n;
+    } else if (!Me.spend(n)) {
       toast(context, 'Not enough $kCoinName');
       return false;
     }
-    Me.beans += n ~/ 100; // 1% of every bet comes back as beans
     mine[i] = (mine[i] ?? 0) + n;
     _send[i] = (_send[i] ?? 0) + n;
     var p = _Pend.l.where((e) => e['g'] == g.key && e['r'] == round).firstOrNull;
@@ -507,7 +522,7 @@ class _WheelSheetState extends State<WheelSheet> {
       p = {'g': g.key, 'r': round, 'b': <String, dynamic>{}};
       _Pend.l.add(p);
     }
-    final b = p['b'] as Map;
+    final b = (beans ? p['b'] : (p['c'] ??= <String, dynamic>{})) as Map; // 'b' holds this round's chips played with beans, 'c' the ones played with coins
     b['$i'] = ((b['$i'] as num?) ?? 0) + n;
     _Pend.save();
     Me.save();
@@ -570,7 +585,7 @@ class _WheelSheetState extends State<WheelSheet> {
           title: Text(_nameOf(g)),
           content: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it pay its X times in $kCoinName, all other chips are lost.\n\n'
+              Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it pay its X times in Beans, all other chips are lost.\n\n'
                   'The server picks the result by these chances. They are the same for everyone and do not depend on who plays or how much:'),
               const SizedBox(height: 8),
               for (var i = 0; i < g.items.length; i++)
@@ -585,8 +600,8 @@ class _WheelSheetState extends State<WheelSheet> {
                 ),
               if (wins < 100) Row(children: [const Icon(Icons.block_rounded, size: 24), const SizedBox(width: 8), const Expanded(child: Text('No win in this round')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
               const SizedBox(height: 8),
-              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played come back as $kCoinName, by the sign you choose. On top of that, 1 of every 100 coins you play comes back as Beans for the Beans shop.\n\n'
-                  'Only for 18 and older. Play for fun and stop when it is not fun.'),
+              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played come back as Beans, by the sign you choose.\n\n'
+                  'Beans stay in the games: no gold, gifts, diamonds or money. Only for 18 and older. Play for fun and stop when it is not fun.'),
             ]),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
@@ -622,7 +637,10 @@ class _WheelSheetState extends State<WheelSheet> {
         Icon(Icons.swap_horiz_rounded, size: size + 2),
       ]);
 
-  void _swap() => toast(context, 'Games are played with $kCoinName');
+  void _swap() {
+    setState(() => _beansOf = beans = !beans);
+    toast(context, beans ? 'Playing with Beans' : 'Playing with $kCoinName');
+  }
 
   void _openShop() => Navigator.push(context, MaterialPageRoute(builder: (_) => const BeansShopPage())).then((_) {
         if (mounted) setState(() {});
@@ -2092,7 +2110,7 @@ class _WheelSheetState extends State<WheelSheet> {
               ]),
             ]),
             const SizedBox(height: 4),
-            Text(won > 0 ? 'You won ${fmt(won)} $kCoinName!' : (played ? 'Not this time' : 'You did not play this round'),
+            Text(won > 0 ? 'You won ${fmt(won)} Beans!' : (played ? 'Not this time' : 'You did not play this round'),
                 style: TextStyle(color: won > 0 ? const Color(0xFF7CFF9A) : Colors.white70, fontSize: won > 0 ? 20 : 14, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             const Text('Top winners of this round', style: TextStyle(color: Colors.white70, fontSize: 13)),
