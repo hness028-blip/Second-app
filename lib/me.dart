@@ -1,4 +1,5 @@
 import 'words.dart';
+import 'ledger.dart' show Ledger, ReceiptsPage;
 import 'posts.dart' show ApplyPage, PostRequestsPage;
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
@@ -32,7 +33,7 @@ import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
 import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage, RoomPowersPage, BlockFinderPage;
 import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
-import 'salarypanel.dart' show CenterPage, SalaryPanelPage, SalaryToPayPage, TeamCenter, TeamsPage, centerName, centersOf;
+import 'salarypanel.dart' show CenterPage, SalaryPanelPage, SalaryCut, TeamCenter, TeamsPage, centerName, centersOf;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -810,37 +811,39 @@ class _MeTabState extends State<MeTab> {
   Widget build(BuildContext context) {
     // Yumi style (dark teal, gold edges): header, SVIP banner, 4 shortcuts, clean list
     final items = <List<Object>>[
-      [Icons.diamond_outlined, 'Level', const LevelsPage()],
+      // owner 25 Dec: nothing twice. Level, CP, Edit profile, Settings, Leaderboard (Home), Messages (tab) have their own button already
+      if (kVibe) [Icons.diamond_outlined, 'Level', const LevelsPage()],
       if (Me.isOwner) [Icons.admin_panel_settings_rounded, 'Owner Panel (coins, powers, VIP)', const OwnerHubPage()],
-      if (Me.isOwner) [Icons.campaign_rounded, 'Announce to whole app', const _AnnouncePage()],
-      if (Me.isOwner) [Icons.sell_rounded, 'My tags (add tags, hide levels)', const OwnerTagsPage()],
-      [Icons.forum_outlined, 'Messages', const InboxPage()],
-      [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
-      [Icons.shopping_bag_outlined, 'Bag', const BagPage()],
-      [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
+      if (Me.isOwner && !kVibe) [Icons.groups_rounded, 'All staff (posts, teams, salary)', const TeamsPage()],
+      if (!Me.isOwner) [Icons.receipt_long_rounded, 'My receipts (coins, gifts, everything)', const ReceiptsPage()], // owner: on top of Messages
+      if (kVibe) [Icons.forum_outlined, 'Messages', const InboxPage()],
+      if (kVibe) [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
+      [Icons.shopping_bag_outlined, kVibe ? 'Bag' : 'Bag (frames, cars, badges - put on / take off)', const BagPage()],
+      if (kVibe) [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       // centers open by themselves with the post (owner 25 Dec)
       if (myRoles().contains('Host') || myRoles().contains('Super Host')) [Icons.mic_rounded, 'Host center (my target)', const SalaryPanelPage()],
-      for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
+      if (!Me.isOwner || kVibe) for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
       if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
-      if (!Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
+      if (!Me.isOwner && myRoles().any(kChain.containsKey) && (kVibe || centersOf(myRoles()).isEmpty)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
       [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
-      [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
-      [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
-      [Icons.checkroom_outlined, 'My dress', const BagPage()],
+      [Icons.palette_outlined, kVibe ? 'Upload room theme' : 'Colours of the app', const ThemesPage()],
+      if (kVibe) [Icons.military_tech_outlined, 'Medal gallery', const LevelsPage()],
+      if (kVibe) [Icons.checkroom_outlined, 'My dress', const BagPage()],
       [Icons.home_outlined, 'Family', const FamilyPage()],
-      [Icons.favorite_border_rounded, 'CP', const CpPage()],
+      if (kVibe) [Icons.favorite_border_rounded, 'CP', const CpPage()],
       [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
-      if (!kVibe) [Icons.savings_rounded, 'Salary & target (what is done, what is left)', const SalaryPanelPage()],
+      // hosts have it as Host center, agents / BDs / managers in their centers, the owner in Settings
+      if (!kVibe && !Me.isOwner && can('resell') && !myRoles().contains('Host') && !myRoles().contains('Super Host')) [Icons.savings_rounded, 'My sales (stock, sold)', const SalaryPanelPage()],
       [Icons.timer_rounded, 'My mic time (today, days, target)', const MicTimePage()],
       if (kVibe) [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()], // Second: the app counts it (owner 25 Dec)
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
-      [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
-      [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()],
-      [Icons.chat_bubble_outline_rounded, 'Feedback & Help', const _HelpPage()],
-      [Icons.settings_outlined, 'Settings', const SettingsPage()],
+      if (kVibe) [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
+      if (kVibe) [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()], // Second: on top of Messages
+      [Icons.chat_bubble_outline_rounded, kVibe ? 'Feedback & Help' : 'Help on WhatsApp', const _HelpPage()],
+      if (kVibe) [Icons.settings_outlined, 'Settings', const SettingsPage()],
     ];
     final wl = levelOf(Me.sent), cl = levelOf(Me.received);
     const teal = kVibe ? Color(0xFFFFB38A) : Color(0xFF8FC8FF); // Mehfil: rose-gold
@@ -1443,6 +1446,7 @@ class _WalletPageState extends State<WalletPage> {
       Me.recharged += gold;
     });
     Me.save();
+    Ledger.log('Coins', 'Bought $gold coins${extra > 0 ? ' + $extra bonus' : ''}', coins: gold + extra);
     toast(context, '+${fmt(gold + extra)} gold${extra > 0 ? ' (bonus +${fmt(extra)})' : ''}');
   }
 
@@ -1454,17 +1458,38 @@ class _WalletPageState extends State<WalletPage> {
   /// owner 24 Dec: the page shows only what can really be exchanged (30% of the diamonds), never the full number,
   /// so what people see is what they get. [g] = gold wanted; the diamonds behind it are taken away.
   int get exchLeft => exchGold(Me.diamonds);
-  void exchange(int g) {
+  bool _exBusy = false;
+  Future<void> exchange(int g) async {
+    if (_exBusy) return;
+    _exBusy = true;
+    try {
+      await _exchange(g);
+    } finally {
+      _exBusy = false;
+    }
+  }
+
+  Future<void> _exchange(int g) async {
     final need = (g * 100 + exchPct - 1) ~/ exchPct;
     if (g <= 0 || Me.diamonds < need) {
       toast(context, 'You can exchange up to ${fmt(exchLeft)}');
       return;
+    }
+    if (!kVibe && !Me.isOwner && (myRoles().contains('Host') || myRoles().contains('Super Host'))) {
+      // the diamonds a salary is counted from are paid with the salary: they cannot also become coins
+      final held = await SalaryCut.held();
+      if (!mounted) return;
+      if (held < 0) return toast(context, 'No answer from the server - try again');
+      if (Me.diamonds - held < need) {
+        return toast(context, '${fmt(held)} diamonds count for your salary - you can exchange ${fmt(exchGold(Me.diamonds > held ? Me.diamonds - held : 0))} now');
+      }
     }
     setState(() {
       Me.diaUsed += need;
       Me.gold += g;
     });
     Me.save();
+    Ledger.log('Diamonds', '$need diamonds changed into $g coins', coins: g);
     toast(context, '+${fmt(g)} gold');
   }
 
@@ -1713,7 +1738,7 @@ class _StorePageState extends State<StorePage> {
                     onPressed: () {
                       Navigator.pop(c);
                       final cost = it.perDay * d;
-                      if (!Me.spend(cost)) {
+                      if (!Me.spend(cost, what: '${it.name} for $d days (Store)')) {
                         toast(context, 'Not enough gold - open Wallet');
                         return;
                       }
@@ -1914,7 +1939,7 @@ class _StorePageState extends State<StorePage> {
           return;
         }
         if (!own && b.vip == 0 && b.svip == 0) {
-          if (!Me.spend(price)) {
+          if (!Me.spend(price, what: 'Chat bubble ${b.id} (Store)')) {
             toast(context, 'Not enough gold - open Wallet');
             return;
           }
@@ -2009,7 +2034,7 @@ class _StorePageState extends State<StorePage> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: kVibe ? kGold : kTeal, padding: EdgeInsets.zero),
                         onPressed: () {
-                          if (!Me.spend(c[3] as int)) {
+                          if (!Me.spend(c[3] as int, what: '${c[1]} card (Store)')) {
                             toast(context, 'Not enough gold - open Wallet');
                             return;
                           }
@@ -2165,7 +2190,7 @@ class _StorePageState extends State<StorePage> {
                   setState(() => idMsg = no);
                   return;
                 }
-                if (!Me.spend(cost)) {
+                if (!Me.spend(cost, what: 'Special ID $t')) {
                   toast(context, 'Not enough gold - open Wallet');
                   return;
                 }
@@ -2632,25 +2657,21 @@ class _SettingsPageState extends State<SettingsPage> {
             }))),
             row('My tags', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerTagsPage())),
                 sub: 'Add any tags to your name, hide levels / VIP / SVIP / family'),
-            row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
+            if (kVibe) row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
                 sub: 'Name, picture, backgrounds, font'),
-            head('  GIVE: VIP, COINS, BADGES, POWERS'),
-            row('Requests for posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage())),
+            if (kVibe) head('  GIVE: VIP, COINS, BADGES, POWERS'),
+            if (kVibe) row('Requests for posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage())),
                 sub: 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse'),
-            row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
+            if (kVibe) row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
-            row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
+            if (kVibe) row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
                 sub: 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end'),
-            row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
+            if (kVibe) row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
-            head('  AGENCIES, BDs, SALARY'),
-            row('Teams: who has whom', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamsPage())),
+            if (kVibe) head('  AGENCIES, BDs, SALARY'),
+            if (kVibe) row('Teams: who has whom', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamsPage())),
                 sub: 'Every manager, BD, agency ... and how many people are in the team'),
-            if (!kVibe) row('Salary & target of everyone', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryPanelPage())),
-                sub: 'Hosts, agents, BDs: gifts, mic hours, what is left, salary to pay - open a person to mark paid'),
-            if (!kVibe) row('Salary to pay (this list is all you need)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryToPayPage())),
-                sub: 'Who gets how much, counted by the app, with the account to pay to - Mark paid'),
-            row(kVibe ? 'Salary requests' : 'Old diamond requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
+            if (kVibe) row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
                 sub: 'Who sent how many diamonds to whom - mark paid'),
             head('  SECURITY: BLOCKS, ID CHECK'),
             row('Find blocks by ID', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockFinderPage())),
@@ -2659,9 +2680,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Everyone blocked / kicked / mic off in ANY room + everyone stopped in the whole app'),
             row('Room powers & blocks', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomPowersPage())),
                 sub: 'Who is admin / supervisor in whose room, who is blacklisted / kicked where - with date and time'),
-            row('Complaints (Official)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
-                sub: 'What people wrote to the officials - answer or mark solved'),
-            row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
+            if (kVibe) row('Complaints and reports', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
+                sub: 'Everything people complained about, in one list - answer, warn or mark solved'),
+            if (kVibe) row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
                 sub: 'Complaints from users - warn or stop from here'),
             row('Admin actions log', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModLogPage())),
                 sub: 'Who kicked / muted / warned / banned whom, when and where (your warnings too)'),
@@ -2671,7 +2692,7 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Announce to whole app', () => ownerAnnounce(context), sub: 'A message on every phone in the app'),
           ],
           head('HOSTS, AGENTS, BDs, STAFF'),
-          if (!Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
+          if (kVibe && !Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
           head('ACCOUNT'),
           // About only shows the app info. The owner door is a long press (no more "tap 7 times" for everyone)
           GestureDetector(
@@ -2824,6 +2845,7 @@ class _RoomRewardPageState extends State<RoomRewardPage> {
                       Me.gold += kRoomTiers[i][1];
                     });
                     Me.save();
+                    Ledger.log('Reward', 'Room reward', coins: kRoomTiers[i][1]);
                     toast(context, '+${fmt(kRoomTiers[i][1])} gold');
                   },
                   child: Text(Me.roomClaimed.contains(i) ? 'Claimed' : 'Claim',
@@ -3109,32 +3131,6 @@ class _HelpPage extends StatelessWidget {
   }
 }
 
-class _MorePage extends StatelessWidget {
-  const _MorePage();
-  @override
-  Widget build(BuildContext context) {
-    final more = <List<Object>>[
-      [Icons.workspace_premium_rounded, 'SVIP', const SvipPage()],
-      [Icons.diamond_rounded, 'VIP', const VipPage()],
-      [Icons.account_balance_wallet_rounded, 'Wallet', const WalletPage()],
-      [Icons.favorite_rounded, 'CP', const CpPage()],
-      [Icons.calendar_month_rounded, 'Daily Rewards', const DailyPage()],
-      [Icons.leaderboard_rounded, 'Leaderboard', const LeaderboardPage()],
-      [Icons.emoji_events_rounded, 'Room Reward', const RoomRewardPage()],
-    ];
-    return page(
-        'More',
-        ListView(children: [
-          for (final it in more)
-            ListTile(
-              leading: Icon(it[0] as IconData, color: kGold),
-              title: Text(it[1] as String, style: const TextStyle(fontSize: 17)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => it[2] as Widget)),
-            ),
-        ]));
-  }
-}
 
 
 /// A moving frame (zip of pictures) with a picture placed exactly in its hole.
@@ -3477,7 +3473,7 @@ class _RoomIdCardState extends State<RoomIdCard> {
                   if (mounted) toast(context, 'No answer from the server - nothing was taken');
                   return;
                 }
-                Me.spend(cost); // paid only after the room really has it
+                Me.spend(cost, what: 'Special room ID $t'); // paid only after the room really has it
                 Me.save();
                 if (Words.hasOfficial(t)) Words.tell(t, where: 'As the ID of a room', what: 'the word "official"');
                 if (!mounted) return;
@@ -3584,26 +3580,6 @@ Future<void> freshenGifDp() async {
   } catch (_) {}
 }
 
-/// owner: opens the announce box at once and comes back
-class _AnnouncePage extends StatefulWidget {
-  const _AnnouncePage();
-  @override
-  State<_AnnouncePage> createState() => _AnnouncePageState();
-}
-
-class _AnnouncePageState extends State<_AnnouncePage> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await ownerAnnounce(context);
-      if (mounted) Navigator.pop(context);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: SizedBox());
-}
 
 
 /// colour names for sale (Store > Name Colour): bought with gold, worn like the other items
@@ -3617,7 +3593,7 @@ class Center2 {
   static List<(IconData, String, Widget)> of(List<String> roles) => [
         for (final c in centersOf(roles))
           (
-            switch (c) { TeamCenter.agency => Icons.storefront_rounded, TeamCenter.bd => Icons.support_agent_rounded, TeamCenter.manager => Icons.manage_accounts_rounded },
+            switch (c) { TeamCenter.agency => Icons.storefront_rounded, TeamCenter.bd => Icons.support_agent_rounded, TeamCenter.manager => Icons.manage_accounts_rounded, TeamCenter.reseller => Icons.point_of_sale_rounded },
             centerName(c),
             CenterPage(c)
           )

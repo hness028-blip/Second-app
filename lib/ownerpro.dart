@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dm.dart' show sendPmAs;
 import 'cloud.dart';
+import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
 import 'liveroom.dart' show LiveRoomPage;
@@ -72,6 +73,10 @@ Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String ro
       'room': room,
       'at': FieldValue.serverTimestamp(),
     });
+    Ledger.log('Report', 'Against ${d['name'] ?? ''} (ID ${d['sid'] ?? ''}): $pick${room.isEmpty ? '' : '\nWhere: $room'}${msg == null ? '' : '\nMessage: "${(msg['text'] ?? '').toString().isEmpty ? '[picture]' : msg['text']}"'}');
+    if (msg == null) {
+      sendPmAs('ALERTS', 'Alerts', '143', '', '🚩 REPORT from ${Me.name} (ID ${Me.shownId})\nAgainst: ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick${room.isEmpty ? '' : '\nRoom: $room'}').catchError((_) {});
+    }
     if (msg != null) {
       sendPmAs('ALERTS', 'Alerts', '143', '', '${Me.name} (ID ${Me.shownId}) reported a private message of ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick\n\n"${(msg['text'] ?? '').toString().isEmpty ? '[picture - see Reports inbox]' : msg['text']}"').catchError((_) {});
     }
@@ -86,15 +91,23 @@ class ReportsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Reports inbox')),
-        body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        body: const ReportsBody(),
+      );
+}
+
+/// what people reported with the Report button (also a tab of Complaints)
+class ReportsBody extends StatelessWidget {
+  const ReportsBody({super.key});
+  @override
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: Cloud.db.collection('reports').orderBy('at', descending: true).limit(200).snapshots(),
           builder: (_, s) {
             final docs = s.data?.docs ?? const [];
             if (docs.isEmpty) return const Center(child: Text('No reports', style: TextStyle(color: kSub)));
             return ListView(children: [
-              for (final r in docs)
+              for (final r in [...docs.where((e) => e.data()['done'] != true), ...docs.where((e) => e.data()['done'] == true)])
                 Card(
-                  color: kCard,
+                  color: r.data()['done'] == true ? Colors.white10 : kCard,
                   margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
                   child: Padding(
                     padding: const EdgeInsets.all(10),
@@ -108,14 +121,15 @@ class ReportsPage extends StatelessWidget {
                       Wrap(spacing: 6, children: [
                         TextButton(onPressed: () => ownerWarn(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Warn')),
                         TextButton(onPressed: () => ownerStopSheet(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Owner tools')),
-                        TextButton(onPressed: () => r.reference.delete(), child: const Text('Done / delete')),
+                        TextButton(
+                            onPressed: r.data()['done'] == true ? null : () => r.reference.update({'done': true}).catchError((_) {}), // never deleted: it is a proof
+                            child: Text(r.data()['done'] == true ? 'DONE' : 'Done')),
                       ]),
                     ]),
                   ),
                 ),
             ]);
           },
-        ),
       );
 }
 

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'ledger.dart' show Ledger;
 import 'flavor.dart';
 import 'svga.dart' show hueFilter;
 import 'fx.dart' show vipBadge;
@@ -412,6 +413,10 @@ class _WheelSheetState extends State<WheelSheet> {
     if (mounted) setState(() {});
   }
 
+  /// one receipt for 10 minutes of a game: what was played, what was won
+  void _slip({int coins = 0, int won = 0, int chips = 0}) => Ledger.more('game_${g.key}', 'Game',
+      (n, c, w) => 'Game ${g.key}: played ${-c} coins ($n taps), won $w Beans', n: chips, coins: coins, gems: won, minutes: 10);
+
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
     var got = 0, day = 0;
@@ -438,6 +443,7 @@ class _WheelSheetState extends State<WheelSheet> {
     _Pend.save();
     if (got > 0) {
       Me.beans += got;
+      _slip(won: got);
       _Day.add(day);
       Me.save();
       if (!Me.isOwner && Cloud.user != null) {
@@ -527,10 +533,11 @@ class _WheelSheetState extends State<WheelSheet> {
         return false;
       }
       Me.beans -= n;
-    } else if (!Me.spend(n, game: true)) {
+    } else if (!Me.spend(n, game: true, what: '')) {
       toast(context, 'Not enough $kCoinName');
       return false;
     }
+    _slip(coins: beans ? 0 : -n, chips: 1);
     mine[i] = (mine[i] ?? 0) + n;
     _send[i] = (_send[i] ?? 0) + n;
     var p = _Pend.l.where((e) => e['g'] == g.key && e['r'] == round).firstOrNull;
@@ -3015,6 +3022,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
       Me.beanVip = lv;
     });
     Me.save();
+    Ledger.log('Bought', 'VIP$lv for $d days with $cost Beans');
     toast(context, 'You are VIP$lv for $d day${d == 1 ? '' : 's'}');
   }
 
@@ -3107,6 +3115,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                             Me.bag[it.key] = (cur > now ? cur : now) + d * 86400;
                           });
                           Me.save();
+                          Ledger.log('Bought', '${it.name} for $d days with $cost Beans');
                           toast(context, '${it.name} for $d day${d == 1 ? '' : 's'} - put it on in Me > Bag');
                         },
                         child: Text('$d day${d == 1 ? '' : 's'}\n${fmt(it.perDay * d)}', textAlign: TextAlign.center),

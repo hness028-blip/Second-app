@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'words.dart';
+import 'ledger.dart' show Ledger;
 import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
@@ -54,6 +55,7 @@ void addGold(int n) {
   if (!freeGoldOn) return;
   Me.gold += n;
   Me.save();
+  Ledger.log('Reward', 'Free coins (daily, tasks, box)', coins: n);
 }
 
 Widget vCard({required Widget child, EdgeInsets pad = const EdgeInsets.all(14)}) => Container(
@@ -132,7 +134,7 @@ class _FamilyPageState extends State<FamilyPage> {
       toast(context, 'You can make a family from wealth level $need (you are Lv.${levelOf(Me.sent)})');
       return;
     }
-    if (!Me.spend(5000)) {
+    if (!Me.spend(5000, what: 'Made a family')) {
       toast(context, 'Making a family costs 5,000 gold');
       return;
     }
@@ -413,7 +415,7 @@ class _CpPageState extends State<CpPage> {
         'card_bro';
     if (Me.cards(free) > 0) {
       Me.bag[free] = Me.cards(free) - 1;
-    } else if (!Me.spend(const {'Couple': 20777, 'Brother': 12999, 'Sister': 10999, 'Best Friend': 8888, 'Cousin': 6666, 'Relative': 4999}[type] ?? 9999)) {
+    } else if (!Me.spend(const {'Couple': 20777, 'Brother': 12999, 'Sister': 10999, 'Best Friend': 8888, 'Cousin': 6666, 'Relative': 4999}[type] ?? 9999, what: '$type with $who')) {
       if (mounted) toast(context, 'Not enough gold - buy the $type card in the Store or top up');
       return;
     }

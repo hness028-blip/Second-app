@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'dm.dart' show sendPmAs, sendPmTo;
+import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
 import 'me.dart' show myRoles, toast;
 import 'owner.dart' show Owner, kStaffRoles;
@@ -81,7 +82,7 @@ class Posts {
       }).timeout(const Duration(seconds: 12));
       final t = '${Me.name} (ID ${Me.shownId}) wants to leave the team of ID $up${why.isEmpty ? '' : '\n"$why"'}';
       unawaited(sendPmTo(up, '', '', 'text', '$t\nMe > My team: Let go. Without an answer it happens by itself after $leaveDays days'));
-      unawaited(sendPmAs('ALERTS', 'Alerts', '143', '', '$t\nSettings > Requests for posts').catchError((_) {}));
+      unawaited(sendPmAs('ALERTS', 'Alerts', '143', '', '$t\nMe > All staff > Requests for posts').catchError((_) {}));
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -95,7 +96,8 @@ class Posts {
       w.set(Cloud.db.collection('teamapp').doc(up), {'gone': {id: true}, 'ids': {id: FieldValue.delete()}}, SetOptions(merge: true));
       w.set(leaves.doc('${id}_$up'), {'id': id, 'name': name, 'up': up, 'st': 'ok', 'doneBy': Me.shownId, 'doneAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       await w.commit().timeout(const Duration(seconds: 12));
-      unawaited(sendPmTo(id, name, '', 'text', '✅ You left the team of ID $up. You can apply under somebody else now (Settings > Apply for a post).'));
+      Ledger.log('Post', '$name (ID $id) left the team of ID $up', who: [id, up]);
+      unawaited(sendPmTo(id, name, '', 'text', '✅ You left the team of ID $up. You can apply under somebody else now (Me > Host, Agency, BD: apply).'));
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -139,9 +141,10 @@ class Posts {
         'id': id, 'name': (who['name'] ?? '').toString(), 'role': role, 'up': up, 'upName': (u['name'] ?? '').toString(), 'upRoles': ur,
         'note': note, 'by': Me.shownId, 'byUp': byUp, 'st': 'wait', 'at': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 12));
+      Ledger.log('Post', '${who['name'] ?? ''} (ID $id) asked to be $role under ${u['name'] ?? ''} (ID $up)', who: [id, up]);
       if (!Me.isOwner) {
         unawaited(sendPmAs('ALERTS', 'Alerts', '143', '',
-                '${who['name'] ?? ''} (ID $id) wants to be $role\nUnder: ${u['name'] ?? ''} (ID $up, ${ur.join(', ')})\nOpen Settings > Requests for posts to approve or refuse')
+                '${who['name'] ?? ''} (ID $id) wants to be $role\nUnder: ${u['name'] ?? ''} (ID $up, ${ur.join(', ')})\nOpen Me > All staff > Requests for posts to approve or refuse')
             .catchError((_) {}));
       }
       return '';
@@ -194,6 +197,7 @@ class Posts {
         if (up != '143') await Cloud.db.collection('teamapp').doc(up).set({'ids': {id: role}, 'gone': {id: FieldValue.delete()}}, SetOptions(merge: true));
       }
       await ref.set({'st': yes ? 'ok' : 'no', 'doneAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+      Ledger.log('Post', '${d['name'] ?? ''} (ID $id): $role ${yes ? 'APPROVED' : 'refused'}, under ID $up', who: [id, up]);
       unawaited(sendPmTo(id, '${d['name'] ?? ''}', '', 'text',
           yes ? '✅ Your request is approved: you are $role now${role == 'Host' ? '' : ', and your ID is on hosting too'}.' : 'Your request to be $role was not approved.'));
       return '';

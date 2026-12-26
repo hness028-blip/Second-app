@@ -6,14 +6,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'posts.dart' show LeaveList, Posts, letGo;
+import 'posts.dart' show LeaveList, PostRequestsPage, Posts, letGo;
+import 'staffpage.dart' show StaffPowersPage;
+import 'dm.dart' show sendPmTo;
+import 'ledger.dart' show Ledger;
 import 'cloud.dart';
 import 'fx.dart' show ShinyLevelBar;
 import 'guard.dart' show Guard;
 import 'me.dart' show fmt, toast;
 import 'owner.dart' show MyTeamPage, Owner, kChain;
 import 'ownerplus.dart' show ResellerPage, can;
-import 'salary.dart' show dayKey, hm;
+import 'salary.dart' show SalaryRequestsPage, dayKey, hm;
 import 'state.dart';
 import 'ui.dart';
 
@@ -49,6 +52,9 @@ double get _rate => SalaryCfg.rate;
 DateTime mondayOf(DateTime d, [int back = 0]) => DateTime(d.year, d.month, d.day - (d.weekday - 1) - 7 * back);
 List<String> _weekDays(DateTime monday) => [for (var i = 0; i < 7; i++) dayKey(DateTime(monday.year, monday.month, monday.day + i))];
 String _dm(DateTime d) => '${d.day}/${d.month}';
+/// the salary in dollars (USDT)
+String _usdt(num rs) => '${(rs / _rate).toStringAsFixed(2)} USDT';
+
 String _rs(num v) {
   final t = v.round().toString();
   final b = StringBuffer();
@@ -255,7 +261,7 @@ class _WeekCard extends StatelessWidget {
         const SizedBox(height: 12),
         const Text('No target: this ID is not a host. Targets and their salary are only for hosts.', style: TextStyle(color: kSub, fontSize: 12.5)),
       ] else ...[
-      Text(back == 0 ? (next == null ? 'All targets reached' : 'Target: ${fmt(next[0])} gifts  =  ${_rs(next[1] * _rate / 285)}') : 'Gifts of that week',
+      Text(back == 0 ? (next == null ? 'All targets reached' : 'Target: ${fmt(next[0])} gifts  =  ${_usdt(next[1] * _rate / 285)} (${_rs(next[1] * _rate / 285)})') : 'Gifts of that week',
           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
       const SizedBox(height: 6),
       ShinyLevelBar(value: part, level: 65, height: 13),
@@ -272,7 +278,7 @@ class _WeekCard extends StatelessWidget {
       const Divider(height: 26, color: Colors.white12),
       Row(children: [
         const Expanded(child: Text('Salary so far', style: TextStyle(fontWeight: FontWeight.w800))),
-        Text(pay > 0 ? '${_rs(pay)}  (\$${(pay / _rate).toStringAsFixed(2)})' : 'Rs 0', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF3DDC97))),
+        Text(pay > 0 ? '${_usdt(pay)}  (${_rs(pay)})' : '0 USDT', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF3DDC97))),
       ]),
       if (pay == 0 && lv >= 0)
         Padding(
@@ -580,7 +586,7 @@ class SalaryBillsPage extends StatelessWidget {
       const SizedBox(height: 14),
       const Text('Salary of the week', style: TextStyle(color: kSub, fontSize: 12)),
       const SizedBox(height: 4),
-      Text('${_rs(rs)}  (\$${(rs / _rate).toStringAsFixed(2)})', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+      Text('${_usdt(rs)}  (${_rs(rs)})', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
       const SizedBox(height: 14),
       Row(children: [
         _num('Gifts', fmt(p.total(back))),
@@ -605,7 +611,7 @@ class SalaryBillsPage extends StatelessWidget {
 
 /// Centers (owner 25 Dec): Agency, BD and Manager center open by themselves for whoever has that post (a big post has them all).
 /// Each shows the people under me on that level with this week's gifts, mic time and target.
-enum TeamCenter { agency, bd, manager }
+enum TeamCenter { agency, bd, manager, reseller }
 
 const _kAgencyPosts = {'Super Agency', 'Agency', 'Agent'};
 const _kBdPosts = {'Super BD', 'BD'};
@@ -613,12 +619,13 @@ const _kManagerPosts = {'CEO', 'Co-Owner', 'Super Admin', 'Super Manager', 'Mana
 
 /// which centers these posts open
 Set<TeamCenter> centersOf(Iterable<String> roles) => {
-      if (Me.isOwner || roles.any((r) => _kManagerPosts.contains(r))) ...TeamCenter.values,
+      if (Me.isOwner || roles.any((r) => _kManagerPosts.contains(r))) ...const {TeamCenter.agency, TeamCenter.bd, TeamCenter.manager},
+      if (roles.contains('Super Reseller') || roles.contains('Reseller')) TeamCenter.reseller,
       if (roles.any((r) => _kBdPosts.contains(r))) ...{TeamCenter.agency, TeamCenter.bd},
       if (roles.any((r) => _kAgencyPosts.contains(r))) TeamCenter.agency,
     };
 
-String centerName(TeamCenter c) => switch (c) { TeamCenter.agency => 'Agency center', TeamCenter.bd => 'BD center', TeamCenter.manager => 'Manager center' };
+String centerName(TeamCenter c) => switch (c) { TeamCenter.agency => 'Agency center', TeamCenter.bd => 'BD center', TeamCenter.manager => 'Manager center', TeamCenter.reseller => 'Reseller center' };
 
 class CenterPage extends StatefulWidget {
   final TeamCenter center;
@@ -690,6 +697,7 @@ class _CenterPageState extends State<CenterPage> {
     final groups = switch (widget.center) {
       TeamCenter.agency => const ['Hosts'],
       TeamCenter.bd => const ['Agencies and agents', 'Hosts'],
+      TeamCenter.reseller => const ['Resellers', 'BDs', 'Agencies and agents', 'Hosts'],
       TeamCenter.manager => const ['Managers', 'BDs', 'Agencies and agents', 'Resellers', 'Hosts', 'Others'],
     };
     final list = [for (final p in all) if (groups.contains(_group(p))) p];
@@ -812,8 +820,12 @@ class _TeamsPageState extends State<TeamsPage> {
       }
       k.removeWhere((id, v) => v.isEmpty || id == '143');
       kids = k;
-      for (final id in k.keys.where((x) => (names[x] ?? '').isEmpty).toList()) {
-        names[id] = ((await Posts.card(id).catchError((_) => null))?['name'] ?? '').toString();
+      final need = [for (final x in roles.keys) if ((names[x] ?? '').isEmpty) x];
+      for (var i = 0; i < need.length; i += 30) {
+        final q = await Cloud.db.collection('pub').where(FieldPath.documentId, whereIn: need.sublist(i, i + 30 > need.length ? need.length : i + 30)).get().timeout(const Duration(seconds: 15));
+        for (final d in q.docs) {
+          names[d.id] = (d.data()['name'] ?? '').toString();
+        }
       }
     } catch (e) {
       err = e is String ? e : 'Not loaded - pull down to try again';
@@ -833,42 +845,82 @@ class _TeamsPageState extends State<TeamsPage> {
     return out;
   }
 
+  /// the posts of one group; a person stands once, under the highest post. (title, posts)
+  static const _groups = <(String, List<String>)>[
+    ('CEO and Co-Owner', ['CEO', 'Co-Owner']),
+    ('Super Admins', ['Super Admin']),
+    ('Super Managers', ['Super Manager']),
+    ('Managers', ['Manager']),
+    ('Super Resellers', ['Super Reseller']),
+    ('Resellers', ['Reseller', 'Sub Reseller']),
+    ('Super BDs', ['Super BD']),
+    ('BDs', ['BD']),
+    ('Super Agencies', ['Super Agency']),
+    ('Agencies and agents', ['Agency', 'Agent']),
+    ('Super Hosts', ['Super Host']),
+    ('Admins, Supervisors, Moderators, CS', ['Admin', 'Supervisor', 'Moderator', 'CS', 'Official']),
+    ('Hosts', ['Host']),
+  ];
+
+  static String _of(List<String> r) => _groups.firstWhere((g) => r.any(g.$2.contains), orElse: () => ('Others', const [])).$1;
+
   @override
   Widget build(BuildContext context) {
-    final sizes = {for (final id in kids.keys) id: _all(id)};
-    final l = sizes.keys.toList()..sort((a, b) => sizes[b]!.length.compareTo(sizes[a]!.length));
+    final by = <String, List<String>>{};
+    for (final e in roles.entries) {
+      if (e.key != '143') by.putIfAbsent(_of(e.value), () => []).add(e.key);
+    }
+    final sizes = {for (final id in roles.keys) id: _all(id)};
+    void go(Widget p) => Navigator.push(context, MaterialPageRoute(builder: (_) => p)).then((_) => mounted ? _load() : null);
+    Widget link(IconData i, String t, String sub, Widget p) => ListTile(
+        dense: true,
+        leading: Icon(i, color: kGold),
+        title: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        subtitle: Text(sub, style: const TextStyle(color: kSub, fontSize: 12)),
+        trailing: const Icon(Icons.chevron_right_rounded, color: kSub),
+        onTap: () => go(p));
     return Scaffold(
-      appBar: AppBar(title: const Text('Teams: who has whom')),
+      appBar: AppBar(title: const Text('All staff')),
       body: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
-          if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 30), children: [
+          link(Icons.how_to_reg_rounded, 'Requests for posts', 'Somebody gives a post: you approve it here, then the person stands in that team', const PostRequestsPage()),
+          link(Icons.payments_rounded, 'Salary to pay', 'Who gets how much in USDT, with the account - Mark paid', const SalaryToPayPage()),
+          link(Icons.savings_rounded, 'Targets of everyone', 'Gifts, mic hours, what is left', const SalaryPanelPage()),
+          link(Icons.badge_rounded, 'Change or end a post', 'Everybody with a post: ID, name, Gmail', const StaffPowersPage()),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: LeaveList()),
+          const Divider(height: 18, color: Colors.white12),
+          if (loading) const LinearProgressIndicator(minHeight: 2),
           if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
-          if (!loading && err.isEmpty && l.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No teams yet', style: TextStyle(color: kSub)))),
-          for (final id in l)
-            GestureDetector(
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CenterPage(TeamCenter.manager, forId: id, forName: names[id] ?? ''))),
-              child: _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('${names[id] ?? ''}  ID $id', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
-                  Text('${sizes[id]!.length} people', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
-                  const Icon(Icons.chevron_right_rounded, color: kSub),
-                ]),
-                Text((roles[id] ?? const []).take(3).join(', '), style: const TextStyle(color: kSub, fontSize: 12)),
-                const SizedBox(height: 8),
-                Builder(builder: (_) {
-                  final n = <String, int>{};
-                  for (final x in sizes[id]!) {
-                    final g = _CenterPageState._group(PersonWeek(x)..roles = roles[x] ?? const []);
-                    n[g] = (n[g] ?? 0) + 1;
-                  }
-                  return Text([for (final e in n.entries) '${e.key}: ${e.value}'].join('   '), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13));
-                }),
-              ])),
-            ),
+          if (!loading || roles.isNotEmpty)
+            for (final g in [for (final x in _groups) x.$1, 'Others'])
+              if (g != 'Others' || by[g] != null)
+                ExpansionTile(
+                  key: PageStorageKey('staff_$g'),
+                  title: Text('$g (${by[g]?.length ?? 0})', style: const TextStyle(fontWeight: FontWeight.w900)),
+                  children: [
+                    if (by[g] == null) const Padding(padding: EdgeInsets.all(12), child: Text('Nobody yet', style: TextStyle(color: kSub))),
+                    for (final id in [...?by[g]]..sort((a, b) => sizes[b]!.length.compareTo(sizes[a]!.length)))
+                      ListTile(
+                        title: Text('${names[id] ?? ''}  ID $id', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text(sizes[id]!.isEmpty ? 'No team yet' : 'Team: ${_count(sizes[id]!)}', style: const TextStyle(color: kSub, fontSize: 12)),
+                        trailing: sizes[id]!.isEmpty ? null : Text('${sizes[id]!.length} people  >', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+                        onTap: () => go(CenterPage(TeamCenter.manager, forId: id, forName: names[id] ?? '')),
+                      ),
+                  ],
+                ),
         ]),
       ),
     );
+  }
+
+  String _count(Set<String> ids) {
+    final n = <String, int>{};
+    for (final x in ids) {
+      final g = _of(roles[x] ?? const []);
+      n[g] = (n[g] ?? 0) + 1;
+    }
+    return [for (final e in n.entries) '${e.key} ${e.value}'].join(', ');
   }
 }
 
@@ -879,7 +931,7 @@ Future<void> payMark(BuildContext context, PersonWeek p, String key, double rs) 
     backgroundColor: kCard,
     builder: (c) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(padding: const EdgeInsets.all(14), child: Text('${_rs(rs)} paid to ID ${p.id} - how?', style: const TextStyle(fontWeight: FontWeight.w900))),
+        Padding(padding: const EdgeInsets.all(14), child: Text('${_usdt(rs)} (${_rs(rs)}) paid to ID ${p.id} - how?', style: const TextStyle(fontWeight: FontWeight.w900))),
         for (final m in const ['JazzCash', 'Easypaisa', 'Bank', 'USDT', 'PayPal', 'Coins', 'Not paid (take the mark off)']) ListTile(title: Text(m), onTap: () => Navigator.pop(c, m)),
       ]),
     ),
@@ -888,9 +940,16 @@ Future<void> payMark(BuildContext context, PersonWeek p, String key, double rs) 
   try {
     final ref = Cloud.db.collection('salarybill').doc('${p.id}_$key');
     if (how.startsWith('Not paid')) {
-      await ref.delete();
+      await ref.set({'id': p.id, 'week': key, 'paid': false, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      Ledger.log('Salary', 'Paid mark taken off: ${p.name} (ID ${p.id}), week of $key', who: [p.id]);
     } else {
-      await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'method': how, 'paid': true, 'at': FieldValue.serverTimestamp()});
+      // which target was paid: these diamonds go off the person's ID (SalaryCut, on that phone)
+      final l = kWeekTargets.lastIndexWhere((t) => t[1] * _rate / 285 <= rs + 0.5);
+      final dia = l < 0 ? 0 : kWeekTargets[l][0];
+      await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'usdt': rs / _rate, 'dia': dia, 'method': how, 'paid': true, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      final text = 'SALARY PAID: ${_usdt(rs)} (${_rs(rs)}) by $how\nTo: ${p.name} (ID ${p.id})\nWeek from Monday $key, target $dia gifts';
+      final no = Ledger.log('Salary', text, who: [p.id]);
+      sendPmTo(p.id, p.name, '', 'text', '✅ $text\n$dia diamonds of this target go off your ID.\nReceipt: $no');
     }
   } catch (_) {
     if (context.mounted) toast(context, 'Not saved - try again');
@@ -944,7 +1003,9 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
     final mon = mondayOf(DateTime.now(), back), key = dayKey(mon);
     final due = all.where((p) => p.rupees(back) > 0).toList()..sort((a, b) => b.rupees(back).compareTo(a.rupees(back)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Salary to pay')),
+      appBar: AppBar(title: const Text('Salary to pay'), actions: [
+        IconButton(tooltip: 'Old diamond requests', icon: const Icon(Icons.history_rounded), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage()))),
+      ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -963,9 +1024,9 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
               Center(child: Text('${_dm(mon)} - ${_dm(DateTime(mon.year, mon.month, mon.day + 6))}', style: const TextStyle(color: kSub))),
               const SizedBox(height: 10),
               _card(Row(children: [
-                _num('Still to pay', _rs(sum(open)), kGold),
+                _num('Still to pay', _usdt(sum(open)), kGold),
                 _num('People', '${open.length}'),
-                _num('Paid already', _rs(sum(done)), const Color(0xFF3DDC97)),
+                _num('Paid already', _usdt(sum(done)), const Color(0xFF3DDC97)),
               ])),
               if (loading) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
               if (err.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(err, style: const TextStyle(color: kGold))),
@@ -975,10 +1036,11 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
                 _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text('${p.name}  ID ${p.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
-                    Text('${_rs(paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0))}  (\$${((paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0)) / _rate).toStringAsFixed(2)})',
+                    Text('${_usdt(paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0))}\n${_rs(paid[p.id] == null ? p.rupees(back) : ((paid[p.id]!['rs'] as num?) ?? 0))}', textAlign: TextAlign.right,
                         style: const TextStyle(color: Color(0xFF3DDC97), fontWeight: FontWeight.w900)),
                   ]),
-                  Text('${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))} on mic', style: const TextStyle(color: kSub, fontSize: 12)),
+                  Text('Target ${fmt(p.level(back) < 0 ? 0 : kWeekTargets[p.level(back)][0])} reached  ·  ${fmt(p.total(back))} gifts  ·  ${hm(p.secs(back))} on mic', style: const TextStyle(color: kSub, fontSize: 12)),
+                  if (paid[p.id]?['cut'] is num) Text('${fmt((paid[p.id]!['cut'] as num).toInt())} diamonds taken off by the app', style: const TextStyle(color: kSub, fontSize: 12)),
                   const SizedBox(height: 6),
                   if (acc[p.id] is Map)
                     SelectableText('${acc[p.id]['method']}: ${acc[p.id]['account']}   ${acc[p.id]['holder'] ?? ''}', style: const TextStyle(color: kGold))
@@ -996,12 +1058,59 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
                 ])),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Text('The app counts it: gifts of a target + mic time. Only hosts. Nobody has to send you diamonds.', style: TextStyle(color: kSub, fontSize: 12)),
+                child: Text('The app counts it: gifts of a target + mic time. Only hosts. Nobody has to send you diamonds: when you tap Mark paid, the diamonds of that target go off the person\'s ID by themselves.', style: TextStyle(color: kSub, fontSize: 12)),
               ),
             ]);
           },
         ),
       ),
     );
+  }
+}
+
+/// the diamonds of a paid target go off the ID by themselves, once for each week (owner 25 Dec)
+class SalaryCut {
+  static String _k(String week) => 'salcut_$week';
+  static bool _busy = false;
+
+  static Future<void> run() async {
+    if (_busy || Cloud.user == null || Me.isOwner || Me.shownId.isEmpty) return;
+    _busy = true;
+    try {
+      final id = Me.shownId, uid = Cloud.user!.uid;
+      final q = await Cloud.db.collection('salarybill').where('id', isEqualTo: id).get().timeout(const Duration(seconds: 12));
+      for (final d in q.docs) {
+        final b = d.data(), week = '${b['week']}';
+        final dia = ((b['dia'] as num?) ?? 0).toInt();
+        if (b['paid'] != true || dia <= 0 || b['cut'] != null || Me.opts[_k(week)] == true) continue;
+        if (Cloud.user?.uid != uid || Me.shownId != id) return; // another ID logged in meanwhile
+        final n = dia < Me.diamonds ? dia : Me.diamonds;
+        Me.diaUsed += n;
+        Me.opts[_k(week)] = true;
+        await Me.save();
+        Ledger.log('Diamonds', '$n diamonds taken off: salary of the week $week was paid (target $dia)');
+        await d.reference.set({'cut': n, 'cutAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      }
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// diamonds a salary is still counted from: this running week, and finished targets that are not paid yet. -1 = no answer
+  static Future<int> held() async {
+    await run();
+    try {
+      final me = (await SalaryData.of([Me.shownId])).first;
+      final q = await Cloud.db.collection('salarybill').where('id', isEqualTo: Me.shownId).get().timeout(const Duration(seconds: 12));
+      final paid = {for (final d in q.docs) if (d.data()['paid'] == true) '${d.data()['week']}'};
+      var h = me.total(0);
+      for (var b = 1; b <= 6; b++) {
+        if (me.rupees(b) > 0 && !paid.contains(dayKey(mondayOf(DateTime.now(), b)))) h += kWeekTargets[me.level(b)][0];
+      }
+      return h;
+    } catch (_) {
+      return -1;
+    }
   }
 }

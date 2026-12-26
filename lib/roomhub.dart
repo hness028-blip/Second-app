@@ -134,7 +134,7 @@ Future<bool> payJoinFee(BuildContext context, String roomId, Map<String, dynamic
     ),
   );
   if (ok != true) return false;
-  if (!Me.spend(fee)) {
+  if (!Me.spend(fee, what: 'Join fee of room $roomId')) {
     if (context.mounted) toast(context, 'Not enough gold');
     return false;
   }

@@ -599,7 +599,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
                             return;
                           }
                           final cost = g.price * count * to.length;
-                          if (!Me.spend(cost)) {
+                          if (!Me.spend(cost, what: 'Gift ${g.name} x$count')) {
                             toast(context, 'Not enough gold - open Wallet');
                             return;
                           }
@@ -764,7 +764,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
                           // paid animated sticker: 500 gold once, free for the owner
                           final own = Me.isOwner || (Me.bag['pack_bear'] ?? 0) > 0;
                           if (!own) {
-                            if (!Me.spend(500)) {
+                            if (!Me.spend(500, what: 'Cool Bear stickers')) {
                               Navigator.pop(c);
                               toast(context, 'Cool Bear costs 500 gold - open Wallet');
                               return;

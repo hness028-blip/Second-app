@@ -468,7 +468,7 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                   width: 150,
                   child: GoldButton('JOIN $tag', onTap: () {
                     final cost = vip ? kVipPrice[lv] : kSvipPrice[lv - 1];
-                    if (!Me.spend(cost)) {
+                    if (!Me.spend(cost, what: '$tag for 30 days')) {
                       toast(context, 'Not enough gold - open Wallet');
                       return;
                     }

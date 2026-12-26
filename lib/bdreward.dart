@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
+import 'ledger.dart' show Ledger;
 import 'flavor.dart';
 import 'me.dart' show toast, fmt;
 import 'state.dart';
@@ -67,6 +68,7 @@ class BdReward {
     }
     Me.gold += kBdGold;
     await Me.save();
+    Ledger.log('Reward', 'BD reward', coins: kBdGold);
     return '';
   }
 }

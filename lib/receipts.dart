@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'cloud.dart';
+import 'ledger.dart' show Ledger;
 import 'dm.dart' show sendPmAs;
 import 'me.dart' show fmt;
 import 'state.dart';
@@ -33,7 +34,10 @@ class Receipts {
     }
   }
 
-  static Future<void> _owner(String text) => sendPmAs(kReceiptId, kReceiptName, '143', '', text);
+  static Future<void> _owner(String text, {String to = '', int coins = 0}) {
+    Ledger.log('Coins', text, coins: coins, who: [to]); // stays for ever, also when a chat is gone
+    return sendPmAs(kReceiptId, kReceiptName, '143', '', text);
+  }
 
   /// after an order to the server; r = its answer, null = no answer came
   static void order(String path, Map<String, dynamic> body, Map<String, dynamic>? r) {
@@ -54,14 +58,14 @@ class Receipts {
       final by = sell ? 'Reseller ${Me.name} (ID ${Me.shownId})' : 'Owner (ID 143)';
       final what = '${_n(n)} coins${stock ? ' in the reseller stock' : ''}';
       if (r?['ok'] == true) {
-        await _owner('${n > 0 ? '✅ GIVEN' : '➖ TAKEN BACK'}: $what\n${n > 0 ? 'To' : 'From'}: $who\nBy: $by\n${_now()}');
+        await _owner('${n > 0 ? '✅ GIVEN' : '➖ TAKEN BACK'}: $what\n${n > 0 ? 'To' : 'From'}: $who\nBy: $by\n${_now()}', to: to);
         if (to != '143') {
           final text = n > 0 ? '🪙 ${_n(n)} coins were added to your ${stock ? 'reseller stock' : 'account'}.' : '➖ ${_n(n)} coins were taken back from your ${stock ? 'reseller stock' : 'account'}.';
           await sendPmAs(sell ? Me.shownId : '143', sell ? Me.name : '', to, name, '$text\nBy: $by\nYour ID: $to\n${_now()}');
         }
       } else {
         await _owner('${r == null ? '❓ NO ANSWER FROM THE SERVER - check this ID' : '❌ NOT GIVEN'}: $what\nTo: $who\nBy: $by'
-            '${r == null ? '' : '\nReason: ${r['error'] ?? 'error'}'}\n${_now()}');
+            '${r == null ? '' : '\nReason: ${r['error'] ?? 'error'}'}\n${_now()}', to: to);
       }
     } catch (_) {}
   }
@@ -69,6 +73,6 @@ class Receipts {
   /// on the person's own phone: the coins are really in the account now
   static void arrived(int n) {
     if (Cloud.user == null || Me.isOwner || Me.shownId.isEmpty) return;
-    unawaited(_owner('📥 ARRIVED: ${_n(n)} coins\nIn: ${Me.name} (ID ${Me.shownId})\nBalance now: ${_n(Me.gold)}\n${_now()}').catchError((_) {}));
+    unawaited(_owner('📥 ARRIVED: ${_n(n)} coins\nIn: ${Me.name} (ID ${Me.shownId})\nBalance now: ${_n(Me.gold)}\n${_now()}', coins: n).catchError((_) {}));
   }
 }

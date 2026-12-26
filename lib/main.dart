@@ -29,6 +29,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/services.dart';
 import 'cloud.dart';
+import 'salarypanel.dart' show SalaryCut;
 import 'editprofile.dart' as ep show kCountries;
 import 'fx.dart';
 import 'liveroom.dart';
@@ -142,6 +143,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         }
       } catch (_) {}
     }
+    if (!kVibe) Timer(const Duration(seconds: 25), SalaryCut.run); // diamonds of a paid salary go off by themselves
     Timer(const Duration(seconds: 12), freshenGifDp); // old grainy moving DP -> clear one
     // the owner (logged in once with the owner password): ID 143 + OWNER / CEO / Official, always
     await Owner.load();
@@ -1527,7 +1529,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough gold')));
       return;
     }
-    Me.spend(g.price);
+    Me.spend(g.price, what: 'Gift ${g.name} x1 (live)');
     if (liveId != null) {
       _comment('gift', 'sent ${g.name} x1', {'gift': g.name, 'price': g.price, 'count': 1});
       return;

@@ -1,4 +1,5 @@
 import 'flavor.dart';
+import 'ledger.dart' show Ledger;
 // Everything the app remembers about me (saved on the phone).
 import 'dart:convert';
 import 'dart:math' show max;
@@ -144,16 +145,19 @@ class Me {
   }
 
   /// [game]: coin games take the owner's coins too (owner 25 Dec: he wants to see what a game really takes and gives)
-  static bool spend(int n, {bool game = false}) {
+  /// [what] is written on the receipt; '' = the caller writes a better one itself
+  static bool spend(int n, {bool game = false, String what = 'Spent'}) {
     if (isOwner && !game) { // the owner never runs out: everything is free for him
       sent += n;
       save();
+      if (what.isNotEmpty) Ledger.log('Bought', '$what: $n (free, app owner)');
       return true;
     }
     if (gold < n) return false;
     gold -= n;
     sent += n;
     save();
+    if (what.isNotEmpty) Ledger.log('Bought', '$what: $n', coins: -n);
     return true;
   }
 

@@ -22,6 +22,7 @@ import 'official.dart' show OfficialRow, iAmOfficial, isOfficial;
 import 'ownerpro.dart' show reportUser;
 import 'picclip.dart';
 import 'words.dart';
+import 'ledger.dart' show ReceiptsRow;
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
 CollectionReference<Map<String, dynamic>> get _chats => Cloud.db.collection('chats');
@@ -108,6 +109,7 @@ class InboxPage extends StatelessWidget {
           ? const Center(child: Text('Log in to chat', style: TextStyle(color: kSub)))
           : Column(children: [
               const OfficialRow(),
+              if (Me.isOwner) const ReceiptsRow(),
               const Divider(height: 1, color: Colors.white10),
               Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _chats.where('ids', arrayContains: Me.shownId).snapshots(),

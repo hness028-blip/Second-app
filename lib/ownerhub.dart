@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'posts.dart' show PostRequestsPage;
 import 'cloud.dart';
+import 'flavor.dart';
 import 'guard.dart';
 import 'me.dart' show fmt;
 import 'owner.dart' show Owner;
@@ -132,9 +133,9 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => GamesControlPage(pass: p)))),
         section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'Enter an ID, then pick Reseller, Admin, BD...',
             () => _open('Give power', _PowerBox(pass: p))),
-        section(Icons.how_to_reg_rounded, const Color(0xFFB8860B), 'Requests for posts', 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse',
+        if (kVibe) section(Icons.how_to_reg_rounded, const Color(0xFFB8860B), 'Requests for posts', 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage()))),
-        section(Icons.badge_rounded, const Color(0xFF0F9D8A), 'People with powers', 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end',
+        if (kVibe) section(Icons.badge_rounded, const Color(0xFF0F9D8A), 'People with powers', 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => StaffPowersPage(pass: p)))),
         section(Icons.diamond_rounded, const Color(0xFFE2408A), 'VIP / SVIP', 'Enter an ID, give VIP1-8 or SVIP1-8 (30 days) or remove',
             () => _open('VIP / SVIP', _VipBox(pass: p))),

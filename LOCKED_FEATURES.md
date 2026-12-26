@@ -120,3 +120,8 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Leave: a host asks to leave a team; the agency owner or the app owner lets him go at once (also without a request). The ID stays a host. Without an answer it happens by itself after 8 days; an agency can not refuse, only the app owner.
 - Store > special IDs: SHUTUP (any spelling) and 143 are never sold; a special ID is looked up on the server and written in one step, so nobody can buy an ID somebody already has; only the looked-up ID can be bought, for its own price.
 - Salary (Second): nobody sends diamonds for it. The app counts it (target + mic time), the owner sees one list 'Salary to pay' with accounts and marks paid.
+- Receipts (lib/ledger.dart): coins, gifts, buying, games, rewards, diamonds, salary, posts, complaints, reports. Nobody has a delete button. Everybody sees the own ones, the owner all (Messages top row, Me menu), search by ID.
+- Complaints and reports: one page with 2 tabs, a row on top of the owner's Messages with the open count, and a message to 143 for each one. They are marked solved / done, never deleted.
+- Salary paid = the diamonds of that target go off the host's ID by themselves; diamonds that still count for a salary cannot be exchanged. Amounts in USDT + Rs.
+- Me menu / Settings / Owner Panel: each thing in ONE place only (Second). Room menu and the options on a person's card stay as they are (owner 25 Dec).
+- Owner: 'All staff' in the Me menu is the ONE place for posts, teams, requests, salary; every post that can give posts is its own group (resellers too), a person opens the team. Resellers have a Reseller center.

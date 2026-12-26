@@ -278,7 +278,7 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
         if (mounted) setState(() { busy = false; note = 'This name is taken - try another one'; });
         return;
       }
-      Me.spend(kCustomGiftCost); // paid only after the gift is really saved
+      Me.spend(kCustomGiftCost, what: 'Own gift "$n" made'); // paid only after the gift is really saved
       if (!mounted) return;
       toast(context, 'Your gift "$n" is ready - gift panel > Custom');
       Navigator.pop(context, true);

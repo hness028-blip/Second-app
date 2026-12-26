@@ -21,6 +21,7 @@ import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
 import 'cloud.dart';
+import 'ledger.dart' show Ledger;
 import 'homerooms.dart' show HomeRooms;
 import 'fx.dart';
 import 'flowfx.dart';
@@ -2679,6 +2680,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     final what = gold > 0 ? '${fmt(gold)} gold' : extra;
     Me.save();
+    Ledger.log('Reward', 'Rocket box: $what', coins: gold);
     if (!mounted) return;
     showDialog(
       context: context,
@@ -3571,7 +3573,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (Restrict.blocked(context, 'gifts', 'gifts')) return;
     final n = to.isEmpty ? 1 : to.length;
     final total = g.price * count * n;
-    if (!Me.spend(total)) {
+    if (!Me.spend(total, what: '')) {
       toast(context, 'Not enough gold (needs ${fmt(total)})');
       setState(() => comboGift = null);
       return;
@@ -3639,6 +3641,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (luckyWon > 0) {
       Me.gold += luckyWon;
       Me.save();
+    }
+    {
+      // receipt: who sent what to whom, in which room (a combo is one receipt that counts up)
+      final ids = [for (final e in to) (e['sid'] ?? '').toString()];
+      final names = [for (final e in to.take(15)) '${e['name'] ?? ''} (ID ${e['sid'] ?? ''})'].join(', ');
+      final where = '${info['title'] ?? ''} (room ID ${info['sid'] ?? ''})';
+      Ledger.more('gift_${g.name}_${ids.join('_')}_${widget.roomId}_$count', 'Gift',
+          (k, c, w) => 'Gift ${g.name} x${count * k}, ${g.price} each\nTo: ${names.isEmpty ? '-' : names}\nRoom: $where${w > 0 ? '\nLucky win: $w' : ''}${Me.isOwner ? '\nValue ${g.price * count * n * k} (free, app owner)' : ''}',
+          coins: (Me.isOwner ? 0 : -total) + luckyWon, gems: luckyWon, who: ids);
     }
     // every receiver gets the gift's gold in their exchange (diamonds), right away, even if they left the room
     Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
