@@ -129,8 +129,8 @@ jobs:
         if: inputs.hold == true || inputs.hold == 'true'
         continue-on-error: true
         run: |
-          timeout 400 flutter test --enable-impeller test/gx_test.dart || true
-          echo SKIA; timeout 300 flutter test test/gx_test.dart || true
+          timeout 400 flutter test --enable-impeller ci/gx_test.dart || true
+          echo SKIA; timeout 300 flutter test ci/gx_test.dart || true
 
       - name: Same signing key every build
         env:
