@@ -247,7 +247,7 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Only for 18 and older'),
-        content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. A win is paid in the chips you played with: with Coins the full win in Coins, plus Beans of 1% of the win on top; with Beans the full win in Beans. '
+        content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. You win Coins: the full win is paid in Coins, plus Beans of 1% of the win on top. '
             '${kVibe ? '' : 'A win with coins gives the full win in Coins, plus a few Beans:\n$kBeansTable\n\n'}'
             'Beans also get you frames, rides, mic waves${kVibe ? '' : ' and VIP'} for some days. They can not be changed into gold, gifts, diamonds or money.'),
         actions: [
@@ -416,13 +416,13 @@ class _WheelSheetState extends State<WheelSheet> {
     if (mounted) setState(() {});
   }
 
-  /// one receipt for 10 minutes of a game: what was played, what was won (a win paid in Beans gets its own receipt, named in Beans)
-  void _slip({int coins = 0, int won = 0, int chips = 0, bool beans = false}) => Ledger.more(beans ? 'game_${g.key}b' : 'game_${g.key}', 'Game',
-      (n, c, w) => beans ? 'Game ${g.key}: won $w Beans' : 'Game ${g.key}: played ${-c} coins ($n taps), won $w Coins', n: chips, coins: coins, gems: won, minutes: 10);
+  /// one receipt for 10 minutes of a game: what was played, what was won
+  void _slip({int coins = 0, int won = 0, int chips = 0}) => Ledger.more('game_${g.key}', 'Game',
+      (n, c, w) => 'Game ${g.key}: played ${-c} coins ($n taps), won $w Coins', n: chips, coins: coins, gems: won, minutes: 10);
 
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
-    var got = 0, gotB = 0, day = 0;
+    var got = 0, day = 0;
     final left = <Map<String, dynamic>>[];
     for (final p in _Pend.l) {
       final w = res['${p['r']}'];
@@ -432,29 +432,27 @@ class _WheelSheetState extends State<WheelSheet> {
       }
       final i = w.toInt();
       final all = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
-      final cw = i < 0 || p['c'] is! Map ? 0 : (((p['c'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // the part of the win played with coins ('c' in the record); the rest was played with Beans
-      got += cw; // owner 26 Dec: a win is paid in the chips it was played with - the coins part in coins plus 1% of it in Beans, the Beans part in Beans (below)
-      gotB += all - cw;
+      final n = all; // owner 26 Dec: the whole win is paid in coins, plus 1% of it in Beans (in _pay below)
+      got += n;
       day += all;
       if (p['r'] == round) {
-        won = all;
+        won = n;
         face = all;
       }
     }
     if (left.length == _Pend.l.length) return;
     _Pend.l = left;
     _Pend.save();
-    if (got > 0 || gotB > 0) {
+    if (got > 0) {
       Me.gold += got;
-      Me.beans += gotB + got ~/ 100;
-      if (got > 0) _slip(won: got);
-      if (gotB > 0) _slip(won: gotB, beans: true);
+      Me.beans += got ~/ 100;
+      _slip(won: got);
       _Day.add(day);
       Me.save();
       if (!Me.isOwner && Cloud.user != null) {
         wheelDayDoc(g.key).set({
-          'w': FieldValue.increment(got + gotB),
-          'u': {Cloud.user!.uid: {'n': Me.name, 'sid': Me.shownId, 'x': FieldValue.increment(got + gotB)}}
+          'w': FieldValue.increment(got),
+          'u': {Cloud.user!.uid: {'n': Me.name, 'sid': Me.shownId, 'x': FieldValue.increment(got)}}
         }, SetOptions(merge: true)).catchError((_) {});
       }
     }
@@ -618,7 +616,7 @@ class _WheelSheetState extends State<WheelSheet> {
           content: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it win its X times, all other chips are lost.\n\n'
-                  '${kVibe ? '' : 'IMPORTANT - what you get for a win:\nPlayed with coins, the win is paid in Coins:\n$kBeansTable\nPlayed with Beans, you get the full win in Beans.\n\n'}'
+                  '${kVibe ? '' : 'IMPORTANT - what you get for a win:\nPlayed with coins, the win is paid in Coins:\n$kBeansTable\nPlayed with Beans, you get the full win in Coins too.\n\n'}'
                   'The server picks the result by these chances. They are the same for everyone and do not depend on who plays or how much:'),
               const SizedBox(height: 8),
               for (var i = 0; i < g.items.length; i++)
@@ -633,7 +631,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 ),
               if (wins < 100) Row(children: [const Icon(Icons.block_rounded, size: 24), const SizedBox(width: 8), const Expanded(child: Text('No win in this round')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
               const SizedBox(height: 8),
-              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played are won${kVibe ? ' as Coins' : ' as shown above'}, by the sign you choose.\n\n'
+              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played are won${kVibe ? ' as Coins' : ' in Coins, as shown above'}, by the sign you choose.\n\n'
                   'Beans can not be changed into gold, diamonds or money.${kVibe ? '' : ' Get frames, rides, mic waves and VIP days with them in the Beans shop.'} Only for 18 and older. Play for fun and stop when it is not fun.'),
             ]),
           ),
