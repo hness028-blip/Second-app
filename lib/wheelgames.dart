@@ -3010,9 +3010,9 @@ class _BeansShopPageState extends State<BeansShopPage> {
   /// VIP for some days with Beans: one day costs the same number as the 30-day coin price / 30 (rounded)
   static const _vipDay = [100, 300, 500, 1000, 2000, 4000, 8000, 16000];
 
-  /// VIP6, 7 and 8 open with one big amount of Beans, for [_bigDays] days (owner 26 Dec)
+  /// VIP6, 7 and 8 open with one big amount of Beans: VIP6 for 1 day, VIP7 for 2, VIP8 for 3 (owner 26 Dec)
   static const _vipBig = {6: 1000000, 7: 2000000, 8: 4000000};
-  static const _bigDays = 30;
+  static const _bigDays = {6: 1, 7: 2, 8: 3}; // days
 
   int _vipCost(int lv, int d) => !kVibe && _vipBig.containsKey(lv) ? _vipBig[lv]! : _vipDay[lv - 1] * d;
 
@@ -3052,7 +3052,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                 Text('Your VIP${Me.beanVip} from Beans ends when you take this one', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
               const SizedBox(height: 12),
               Row(children: [
-                for (final d in _vipBig.containsKey(lv) ? const [_bigDays] : const [1, 3, 7])
+                for (final d in _vipBig.containsKey(lv) ? [_bigDays[lv]!] : const [1, 3, 7])
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -3090,7 +3090,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                 Expanded(child: Center(child: FittedBox(child: vipBadge(i + 1)))),
                 Text(mine ? 'VIP${i + 1} - ${(Me.beanVipUntil - nowSec()) ~/ kDay + 1} days left' : 'VIP${i + 1}',
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [const BeanCoin(size: 14), const SizedBox(width: 3), Text(_vipBig.containsKey(i + 1) ? '${fmt(_vipBig[i + 1]!)} / $_bigDays days' : '${fmt(_vipDay[i])} / day', style: const TextStyle(color: Color(0xFFFF9A5A), fontSize: 12, fontWeight: FontWeight.w800))]),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [const BeanCoin(size: 14), const SizedBox(width: 3), Text(_vipBig.containsKey(i + 1) ? '${fmt(_vipBig[i + 1]!)} / ${_bigDays[i + 1]} day${i + 1 == 6 ? '' : 's'}' : '${fmt(_vipDay[i])} / day', style: const TextStyle(color: Color(0xFFFF9A5A), fontSize: 12, fontWeight: FontWeight.w800))]),
               ]),
             ),
           );
