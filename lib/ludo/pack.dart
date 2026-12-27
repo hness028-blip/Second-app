@@ -1,0 +1,128 @@
+// AFFI Ludo stays small: the big moving pictures of the voice rooms (gifts, entries, frames, VIP cards) are not in the
+// APK. Each one comes by itself the first time somebody looks at it, and then stays on the phone.
+// ci/ludo/pack.py puts them into one uncompressed file on GitHub and writes assets/ludo/pack.txt: name, from, length.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../flavor.dart';
+
+const kPackNo = 1; // new pictures = new number
+const _url = 'https://github.com/hness028-blip/Second-app/releases/download/ludo-pack-$kPackNo/pack.bin';
+
+class Pack {
+  static String _dir = '';
+  static Future<Map<String, (int, int)>>? _index;
+  static final _coming = <String, Future<Uint8List?>>{};
+  static final _wait = <Completer<void>>[];
+  static int _open = 0;
+  static final _http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..maxConnectionsPerHost = 6;
+
+  static String get dir {
+    if (_dir.isEmpty) {
+      final m = RegExp(r'^(.*/com\.shutup\.[a-z]+)/').firstMatch('${Directory.systemTemp.path}/');
+      _dir = '${m == null ? Directory.systemTemp.path : '${m.group(1)}/files'}/pack$kPackNo';
+    }
+    return _dir;
+  }
+
+  static Future<Map<String, (int, int)>> _list() async {
+    try {
+      final out = <String, (int, int)>{};
+      for (final l in const LineSplitter().convert(await rootBundle.loadString('assets/ludo/pack.txt'))) {
+        final p = l.split(' ');
+        if (p.length == 3) out[p[0]] = (int.parse(p[1]), int.parse(p[2]));
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// null = this one is in the app itself
+  static Future<Uint8List?> get(String key) async {
+    if (!kLudo || !key.startsWith('assets/')) return null;
+    final at = (await (_index ??= _list()))[key];
+    if (at == null) return null;
+    final f = File('$dir/${key.replaceAll('/', '_')}');
+    try {
+      if (await f.exists() && await f.length() == at.$2) return await f.readAsBytes();
+    } catch (_) {}
+    final b = await (_coming[key] ??= _fetch(f, at.$1, at.$2).whenComplete(() => _coming.remove(key)));
+    if (b == null) throw FlutterError('$key has not arrived yet');
+    return b;
+  }
+
+  static Future<Uint8List?> _fetch(File f, int from, int n) async {
+    if (_open >= 6) {
+      final c = Completer<void>();
+      _wait.add(c);
+      await c.future;
+    }
+    _open++;
+    try {
+      for (var t = 0; t < 3; t++) {
+        try {
+          final q = await _http.getUrl(Uri.parse(_url));
+          q.headers.set('Range', 'bytes=$from-${from + n - 1}');
+          final r = await q.close().timeout(const Duration(seconds: 25));
+          if (r.statusCode != 206) {
+            unawaited(r.listen((_) {}).cancel());
+            throw 'HTTP ${r.statusCode}';
+          }
+          final out = BytesBuilder(copy: false);
+          await for (final x in r.timeout(const Duration(seconds: 25))) {
+            out.add(x);
+          }
+          final b = out.takeBytes();
+          if (b.length != n) throw 'cut off';
+          try {
+            await f.parent.create(recursive: true);
+            final tmp = File('${f.path}.part');
+            await tmp.writeAsBytes(b, flush: true);
+            await tmp.rename(f.path);
+          } catch (_) {}
+          return b;
+        } catch (_) {
+          await Future.delayed(Duration(seconds: 1 + t * 2));
+        }
+      }
+      return null;
+    } finally {
+      _open--;
+      if (_wait.isNotEmpty) _wait.removeAt(0).complete();
+    }
+  }
+}
+
+/// pictures: from the app itself, else from the phone / the internet
+class PackBundle extends PlatformAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    final b = await Pack.get(key);
+    return b == null ? rootBundle.load(key) : ByteData.sublistView(b);
+  }
+
+  @override
+  Future<ui.ImmutableBuffer> loadBuffer(String key) async {
+    final b = await Pack.get(key);
+    return b == null ? rootBundle.loadBuffer(key) : ui.ImmutableBuffer.fromUint8List(b);
+  }
+}
+
+final _own = PackBundle();
+AssetBundle get packBundle => kLudo ? _own : rootBundle;
+
+class PackScope extends StatelessWidget {
+  const PackScope({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => kLudo ? DefaultAssetBundle(bundle: _own, child: child) : child;
+}

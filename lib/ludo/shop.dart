@@ -91,11 +91,15 @@ class _ShopPageState extends State<ShopPage> {
   Widget build(BuildContext context) {
     final list = ListView(padding: EdgeInsets.fromLTRB(14, 8, 14, 100 + MediaQuery.of(context).padding.bottom), children: [
       Row(children: [
-        Expanded(child: GameCard('VIP & SVIP', 'crown', const Color(0xFFFFD36A), const Color(0xFFB5650A), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SvipPage())))),
+        Expanded(child: GameCard('VIP & SVIP', 'crown', const Color(0xFFFFD36A), const Color(0xFFB5650A), () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const SvipPage()));
+            })),
         const SizedBox(width: 12),
         Expanded(child: GameCard('My style', 'game_die', const Color(0xFF9C8BFF), const Color(0xFF4A22C4), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StylePage())))),
         const SizedBox(width: 12),
-        Expanded(child: GameCard('Frames, entries', 'wrapped_gift', const Color(0xFFFF8AC2), const Color(0xFFB01E68), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StorePage())))),
+        Expanded(child: GameCard('Frames, entries', 'wrapped_gift', const Color(0xFFFF8AC2), const Color(0xFFB01E68), () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const StorePage()));
+            })),
       ].map((w) => w is Expanded ? Expanded(child: SizedBox(height: 118, child: w.child)) : w).toList()),
       const SizedBox(height: 18),
       const Center(child: Ribbon('DIAMONDS', size: 22)),

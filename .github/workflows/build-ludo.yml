@@ -64,7 +64,7 @@ jobs:
           sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/' "$f"
           grep -n minSdk "$f" || true
           # leave out Agora video add-ons we never use (beauty, face, AI video...) = smaller APK
-          if [ "${f##*.}" = "kts" ]; then cat ci/app-extra.kts >> "$f"; fi
+          if [ "${f##*.}" = "kts" ]; then cat ci/app-extra.kts ci/ludo/app-extra.kts >> "$f"; fi
           # skip Android lint on release (it crashes on the Firebase plugin)
           if [ -f android/build.gradle.kts ]; then
             printf '\nsubprojects {\n    tasks.configureEach { if (name.startsWith("lintVital")) enabled = false }\n}\n' >> android/build.gradle.kts
@@ -138,6 +138,29 @@ jobs:
       - name: Look at the screens
         continue-on-error: true
         run: timeout 500 flutter test --dart-define=APP=ludo ci/ludo/screens_test.dart || true
+
+      - name: Big pictures out of the app, into one file that comes later
+        id: pack
+        run: |
+          no=$(sed -n 's/^const kPackNo = \([0-9]*\);.*/\1/p' lib/ludo/pack.dart)
+          echo "no=$no" >> $GITHUB_OUTPUT
+          if curl -fsSL -o pack.txt https://github.com/${{ github.repository }}/releases/download/ludo-pack-$no/pack.txt; then
+            python3 ci/ludo/pack.py
+          else
+            python3 ci/ludo/pack.py make
+            echo "made=1" >> $GITHUB_OUTPUT
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        if: steps.pack.outputs.made == '1'
+        with:
+          tag_name: ludo-pack-${{ steps.pack.outputs.no }}
+          name: AFFI Ludo pictures ${{ steps.pack.outputs.no }}
+          files: |
+            pack.bin
+            pack.txt
+          prerelease: true
+          make_latest: false
 
       - name: Same signing key every build
         env:

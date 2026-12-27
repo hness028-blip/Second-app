@@ -1,5 +1,6 @@
 // Plays the real effects made from the owner's SVGA / MP4 files.
 // Each effect is a sprite sheet (assets/fx_*.png) + frame info (assets/fx_*.json).
+import 'ludo/pack.dart' show packBundle;
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -19,8 +20,8 @@ class _Sheet {
 final Map<String, Future<_Sheet>> _cache = {};
 
 Future<_Sheet> _load(String name) => _cache.putIfAbsent(name, () async {
-      final info = jsonDecode(await rootBundle.loadString('assets/$name.json'));
-      final data = await rootBundle.load('assets/$name.png');
+      final info = jsonDecode(await packBundle.loadString('assets/$name.json'));
+      final data = await packBundle.load('assets/$name.png');
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
       final fr = await codec.getNextFrame();
       return _Sheet(fr.image, info['n'], info['cols'], info['w'], info['h'], info['fps']);

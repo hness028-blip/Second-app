@@ -46,6 +46,7 @@ import 'room.dart';
 import 'state.dart';
 import 'gamecenter.dart' show GameCenterTab;
 import 'ludo/home.dart' show LudoHome;
+import 'ludo/pack.dart' show PackScope;
 import 'ludo/login.dart' show LudoLogin, LudoSplash;
 import 'vibe.dart';
 import 'ui.dart';
@@ -63,6 +64,7 @@ void main() {
   // a broken piece of a screen never turns the whole screen grey / closes the app
   ErrorWidget.builder = (d) => const SizedBox.shrink();
   FlutterError.onError = (d) {
+    if (kLudo && '${d.library}'.contains('image')) return; // a gift picture that is still on its way (lib/ludo/pack.dart)
     FlutterError.presentError(d);
     ErrLog.add('crash ${d.library ?? ''}', d.exceptionAsString()); // shows in Control > System check
   };
@@ -71,7 +73,7 @@ void main() {
     return true; // background errors are caught, the app keeps running
   };
   Rtc.watchApp();
-  runApp(const SecondApp());
+  runApp(const PackScope(child: SecondApp()));
 }
 
 class SecondApp extends StatelessWidget {
