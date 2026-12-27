@@ -107,7 +107,7 @@ class PackBundle extends PlatformAssetBundle {
   @override
   Future<ByteData> load(String key) async {
     final b = await Pack.get(key);
-    return b == null ? rootBundle.load(key) : ByteData.sublistView(b);
+    return b == null ? await rootBundle.load(key) : ByteData.sublistView(b);
   }
 
   @override
