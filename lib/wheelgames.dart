@@ -180,7 +180,7 @@ int beansFor(int n) {
   return n ~/ 100;
 }
 
-const kBeansTable = 'Win 1,000 = 1,000 Coins\nWin 10,000 = 10,000 Coins\nWin 50,000 = 50,000 Coins\nWin 100,000 = 100,000 Coins\nPlus Beans on top: 1 Bean for every 100 won';
+const kBeansTable = 'Win 1,000 = 100 Beans\nWin 10,000 = 300 Beans\nWin 50,000 = 700 Beans\nWin 100,000 = 1,000 Beans\nMore than that: 1 Bean for every 100';
 
 /// today's winnings in the wheel games: four chests give extra Beans (500 / 50K / 1M / 10M won in a day)
 const _steps = [500 * kCoinX, 50000 * kCoinX, 1000000 * kCoinX, 10000000 * kCoinX];
@@ -247,8 +247,8 @@ Future<void> openWheel(BuildContext context, WheelGame g) async {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Only for 18 and older'),
-        content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. You win Coins: the full win is paid in Coins, plus Beans of 1% of the win on top. '
-            '${kVibe ? '' : 'A win with coins gives the full win in Coins, plus a few Beans:\n$kBeansTable\n\n'}'
+        content: const Text('This is a game of luck - most rounds are lost.\n\nCoins you play are spent. You win Beans: play again with them in the games. '
+            '${kVibe ? '' : 'A win with coins gives only a few Beans:\n$kBeansTable\n\n'}'
             'Beans also get you frames, rides, mic waves${kVibe ? '' : ' and VIP'} for some days. They can not be changed into gold, gifts, diamonds or money.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Leave')),
@@ -418,7 +418,7 @@ class _WheelSheetState extends State<WheelSheet> {
 
   /// one receipt for 10 minutes of a game: what was played, what was won
   void _slip({int coins = 0, int won = 0, int chips = 0}) => Ledger.more('game_${g.key}', 'Game',
-      (n, c, w) => 'Game ${g.key}: played ${-c} coins ($n taps), won $w Coins', n: chips, coins: coins, gems: won, minutes: 10);
+      (n, c, w) => 'Game ${g.key}: played ${-c} coins ($n taps), won $w Beans', n: chips, coins: coins, gems: won, minutes: 10);
 
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
@@ -616,7 +616,7 @@ class _WheelSheetState extends State<WheelSheet> {
           content: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text('Put chips on one or more signs in 30 seconds. ${g.kind == 'slots' ? 'Three reels turn: three signs alike win' : 'The light stops on one sign'}: chips on it win its X times, all other chips are lost.\n\n'
-                  '${kVibe ? '' : 'IMPORTANT - what you get for a win:\nPlayed with coins, the win is paid in Coins:\n$kBeansTable\nPlayed with Beans, you get the full win in Coins too.\n\n'}'
+                  '${kVibe ? '' : 'IMPORTANT - what you get for a win:\nPlayed with coins, the win is changed into a few Beans:\n$kBeansTable\nPlayed with Beans, you get the full win in Beans.\n\n'}'
                   'The server picks the result by these chances. They are the same for everyone and do not depend on who plays or how much:'),
               const SizedBox(height: 8),
               for (var i = 0; i < g.items.length; i++)
@@ -631,7 +631,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 ),
               if (wins < 100) Row(children: [const Icon(Icons.block_rounded, size: 24), const SizedBox(width: 8), const Expanded(child: Text('No win in this round')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
               const SizedBox(height: 8),
-              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played are won${kVibe ? ' as Coins' : ' in Coins, as shown above'}, by the sign you choose.\n\n'
+              Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played are won${kVibe ? ' as Beans' : ', BEFORE a win with coins is changed into the few Beans above'}, by the sign you choose.\n\n'
                   'Beans can not be changed into gold, diamonds or money.${kVibe ? '' : ' Get frames, rides, mic waves and VIP days with them in the Beans shop.'} Only for 18 and older. Play for fun and stop when it is not fun.'),
             ]),
           ),
@@ -2181,7 +2181,7 @@ class _WheelSheetState extends State<WheelSheet> {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 9),
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0xAA000000), border: Border.all(color: const Color(0xFFFFE04A))),
-                  child: const Text('Win 1K = 1,000 Coins  ?', style: TextStyle(color: Color(0xFFFFE04A), fontSize: 11, fontWeight: FontWeight.w800)),
+                  child: const Text('Win 1K = 100 Beans  ?', style: TextStyle(color: Color(0xFFFFE04A), fontSize: 11, fontWeight: FontWeight.w800)),
                 ),
               ),
             ),
