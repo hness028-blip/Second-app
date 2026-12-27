@@ -8,6 +8,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'guard.dart' show Guard;
+import 'ledger.dart' show Ledger;
 import 'state.dart';
 import 'ownername.dart' show Names;
 
@@ -304,6 +306,7 @@ class Cloud {
       // owner 20 Dec: every old ID (not the owner) makes its profile again once; all its things stay
       needProfile = d['profileDone'] != true && d['owner'] != true && Me.prettyId != '143';
       await Me.save();
+      unawaited(startCoins(isNew: false));
       return true;
     }
     if (name.trim().length < 2) return false;
@@ -333,8 +336,42 @@ class Cloud {
     }
     Me.name = name.trim();
     Me.uid = id;
+    await startCoins(isNew: true);
     await Me.save();
     return true;
+  }
+
+  /// first coins (owner 27 Dec): 10,000, only once for one phone - not again for a second ID, after deleting the ID or
+  /// logging in again. startgift/<phone>: the account that took them. An ID from before marks its phone as used.
+  static const kStartCoins = 10000;
+  static Future<void> startCoins({required bool isNew}) async {
+    final u = user;
+    if (u == null) return;
+    final wait = Me.opts['startWait'] == true;
+    if (!isNew && !wait && Me.opts['startSeen'] == true) return;
+    try {
+      final dev = await Guard.phoneId();
+      if (dev.isEmpty) throw 'no phone id';
+      final ref = db.collection('startgift').doc(dev.replaceAll('/', '_'));
+      final give = await db.runTransaction<bool>((t) async {
+        final d = await t.get(ref);
+        // our own first try reached the server but its answer did not reach us: these coins are still ours
+        if (d.exists) return wait && !isNew && d.data()?['uid'] == u.uid && d.data()?['old'] != true;
+        t.set(ref, {'uid': u.uid, 'id': Me.uid, 'old': !isNew && !wait, 'at': FieldValue.serverTimestamp()});
+        return isNew || wait;
+      }).timeout(const Duration(seconds: 10));
+      if (user?.uid != u.uid) return; // another ID logged in meanwhile
+      Me.opts['startSeen'] = true;
+      Me.opts['startWait'] = false;
+      if (give) {
+        Me.gold += kStartCoins;
+        Ledger.log('Reward', 'First coins of a new phone', coins: kStartCoins);
+      }
+    } catch (_) {
+      if (user?.uid != u.uid) return;
+      if (isNew) Me.opts['startWait'] = true; // no answer: asked again at the next login / start
+    }
+    if (!isNew) await Me.save();
   }
 
   /// Takes a free 6-digit number. The rules let each number be taken only once.

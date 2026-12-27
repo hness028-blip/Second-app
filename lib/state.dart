@@ -27,7 +27,7 @@ class Me {
   static String gender = ''; // Male / Female / Other
   static String country = '';
   static String birthday = ''; // yyyy-mm-dd
-  static int gold = 20000;
+  static int gold = 0; // a new ID gets its first coins once for each phone: Cloud.startCoins
   static int received = 0; // gifts I got (charm + diamonds)
   static int sent = 0; // gold I spent (wealth)
   static int recharged = 0; // gold I bought
@@ -181,7 +181,7 @@ class Me {
       gender = (d['gender'] ?? '').toString();
       country = (d['country'] ?? '').toString();
       birthday = (d['birthday'] ?? '').toString();
-      gold = d['gold'] ?? 20000;
+      gold = d['gold'] ?? 0;
       received = d['received'] ?? 0;
       sent = d['sent'] ?? 0;
       recharged = d['recharged'] ?? 0;
@@ -365,7 +365,7 @@ class Me {
     ownerName = nameFont = '';
     ownerTags = [];
     ownerHide = {};
-    gold = 20000;
+    gold = 0;
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = beanVip = beanVipUntil = 0;
     firstBonusUsed = false;
     prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
