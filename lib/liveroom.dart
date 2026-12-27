@@ -2204,6 +2204,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         ),
       );
 
+  /// the shared state of the room video ({} when it belongs to an older video)
+  Map<String, dynamic> get _videoSt {
+    final m = info['videoSt'];
+    return m is Map && m['u'] == info['video'] ? Map<String, dynamic>.from(m) : {};
+  }
+
+  /// one person pauses, moves or changes the volume: it happens on every phone
+  void _videoSet(double pos, bool stop, int vol) => room.update({
+        'videoAt': FieldValue.serverTimestamp(),
+        'videoSt': {'u': info['video'], 'pos': pos, 'stop': stop, 'vol': vol},
+      }).catchError((_) {});
+
   /// Video: room owner / admin puts a YouTube (or any video) link; everyone in the room gets a Watch button
   Future<void> _shareVideo() async {
     final cur = (info['video'] ?? '').toString();
@@ -2220,7 +2232,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (link == null) return;
     final l = link.trim();
     try {
-      await room.update({'video': l, 'videoBy': Me.name, 'videoAt': FieldValue.serverTimestamp()});
+      await room.update({
+        'video': l, 'videoBy': Me.name, 'videoAt': FieldValue.serverTimestamp(),
+        // where it is, stopped or not, how loud: the same on every phone
+        'videoSt': {'u': l, 'pos': 0, 'stop': false, 'vol': _videoSt['vol'] ?? 70},
+      });
       if (l.isNotEmpty) _say('text', 'is playing a video in the room');
     } catch (e) {
       if (mounted) toast(context, 'Not saved: $e');
@@ -4602,11 +4618,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             // shared video plays right here as a screen above the mics (seats stay below)
             if ((info['video'] ?? '').toString().isNotEmpty)
               RoomVideoScreen(
-                key: ValueKey('${info['video']}|${info['videoAt']}'),
+                key: ValueKey('${info['video']}'),
                 url: (info['video'] ?? '').toString(),
-                startSec: info['videoAt'] is Timestamp
-                    ? DateTime.now().difference((info['videoAt'] as Timestamp).toDate()).inSeconds
-                    : 0,
+                at: info['videoAt'] is Timestamp ? (info['videoAt'] as Timestamp).toDate() : null,
+                pos: (_videoSt['pos'] as num?)?.toDouble() ?? 0,
+                stop: _videoSt['stop'] == true,
+                vol: (_videoSt['vol'] as num?)?.toInt() ?? 70,
+                onSet: _videoSet,
+                onNext: _shareVideo,
                 canClose: _boss,
                 onClose: () => room.update({'video': ''}).catchError((_) {}),
               ),
