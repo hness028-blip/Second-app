@@ -238,7 +238,7 @@ class Lobby extends StatelessWidget {
         );
     final games = <(String, String, Color, Color, VoidCallback, bool)>[
       ('Play with Friends', 'handshake', const Color(0xFFFF8AC2), const Color(0xFFC2256F), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsPage())), true),
-      ('Quick Arrow', 'direct_hit', const Color(0xFFB388FF), const Color(0xFF5A1FC9), () => pick(const Want(game: 'ludo', n: 2, mode: 'arrow')), false),
+      ('Quick Arrow', 'rocket', const Color(0xFFB388FF), const Color(0xFF5A1FC9), () => pick(const Want(game: 'ludo', n: 2, mode: 'arrow')), false),
       ('8 Ball Pool', 'pool_8_ball', const Color(0xFF4DD0A1), const Color(0xFF0B6B4B), () => pick(const Want(game: 'pool', n: 2)), false),
       ('Carrom', 'bullseye', const Color(0xFFFFC27A), const Color(0xFFA64B12), () => pick(const Want(game: 'carrom', n: 2)), false),
       ('Snakes & Ladders', 'snake', const Color(0xFF9BE36A), const Color(0xFF2B7A1C), () => pick(const Want(game: 'snakes', n: 2)), false),
