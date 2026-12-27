@@ -33,7 +33,7 @@ class Cloud {
     if (each <= 0) return;
     for (final u in uids) {
       if (u.isEmpty) continue;
-      final n = DateTime.now().toUtc();
+      final n = DateTime.now().toUtc().add(const Duration(hours: 5)); // Pakistan time, like the salary week
       final day = '${n.year}${n.month.toString().padLeft(2, '0')}${n.day.toString().padLeft(2, '0')}';
       db.collection('earn').doc(u).set({
         't': FieldValue.increment(each),
