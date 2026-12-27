@@ -19,9 +19,9 @@ void main() {
           expect(i++ < limit, true, reason: 'game $k never ends');
           final t = s['turn'] as int;
           final a = rules.bot(s, t, r);
-          final next = rules.act(s, t, a, r);
-          expect(next, isNotNull, reason: 'move refused: $a in game $k');
-          s = Map<String, dynamic>.from(jsonDecode(jsonEncode(next)) as Map); // the way it travels to the other phones
+          expect(a, isNotNull, reason: 'no idea in game $k');
+          expect(rules.act(s, t, a!, r), true, reason: 'move refused: $a in game $k');
+          s = Map<String, dynamic>.from(jsonDecode(jsonEncode(s)) as Map); // the way it travels to the other phones
         }
         steps += i;
         final p = rules.pays(s, 100);
