@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../dm.dart' show InboxPage;
-import '../guard.dart' show Guard;
+import '../guard.dart' show goldIn;
 import '../roomhome.dart' show RoomsHome;
 import '../state.dart';
 import 'art.dart';
@@ -41,7 +41,7 @@ class _LudoHomeState extends State<LudoHome> {
     LM.begin();
     Sfx.init();
     Me.saved.addListener(_r);
-    Guard.goldIn.addListener(_r);
+    goldIn.addListener(_r);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (LM.dailyOpen && mounted) await showDialog(context: context, builder: (_) => const DailyBox());
       if (mounted) await claimWeek(context);
@@ -55,7 +55,7 @@ class _LudoHomeState extends State<LudoHome> {
   @override
   void dispose() {
     Me.saved.removeListener(_r);
-    Guard.goldIn.removeListener(_r);
+    goldIn.removeListener(_r);
     super.dispose();
   }
 

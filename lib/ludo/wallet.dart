@@ -189,7 +189,7 @@ class LM {
     if (level >= 5) add('st', (won ? 150 : 60) ~/ (online ? 1 : 3));
     if (pay > _i('big')) m['big'] = pay;
     if (online) {
-      final p = won ? 10 + min(20, bet ~/ 1000) : 2;
+      final int p = won ? 10 + min<int>(20, bet ~/ 1000) : 2;
       _week(p);
     }
     Me.save();

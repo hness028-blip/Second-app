@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 
 import '../guard.dart' show Guard;
 import '../me.dart' show StorePage, kPacks;
-import '../playbill.dart' show PlayBill, kPlayBuild;
+import '../playbill.dart' show PlayBill;
+import '../updater.dart' show kPlayBuild;
 import '../state.dart';
 import '../svippage.dart' show SvipPage;
 import 'art.dart';
 import 'games.dart' show DominoTile;
 import 'home.dart';
+import 'play.dart' show LudoDialog;
 import 'sfx.dart';
 import 'skins.dart';
 import 'wallet.dart';
