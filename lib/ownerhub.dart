@@ -143,7 +143,7 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
             () => _open('Block / Unblock', _BlockBox(pass: p))),
         section(Icons.point_of_sale_rounded, const Color(0xFF2E9E6B), 'Resellers', 'Stock, PIN, freeze, take back, log',
             () => _open('Resellers', ResellerTab(pass: p))),
-        section(Icons.payments_rounded, const Color(0xFF3B82F6), 'Salaries', 'Staff salary (US\$), mark as paid',
+        if (!kLudo) section(Icons.payments_rounded, const Color(0xFF3B82F6), 'Salaries', 'Staff salary (US\$), mark as paid',
             () => _open('Salaries', SalaryTab(pass: p))),
         section(Icons.tune_rounded, const Color(0xFF8B5CF6), 'App control', 'Games, gifts on/off, notice, maintenance, WhatsApp',
             () => _open('App control', AppControlTab(pass: p))),

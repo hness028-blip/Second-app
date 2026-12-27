@@ -45,6 +45,8 @@ import 'lucky.dart' show LuckyBurst;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
+import 'ludo/art.dart' show CrownPic;
+import 'ludo/skins.dart' show skinOf;
 import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
@@ -4190,6 +4192,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 width: sz, height: sz, fit: BoxFit.contain, gaplessPlayback: true),
                           )),
           ),
+          // AFFI Ludo: the crown the person wears sits on top of the picture
+          if (kLudo && taken && '${d['crn'] ?? ''}'.isNotEmpty)
+            Positioned(top: -sz * .3, child: IgnorePointer(child: CrownPic(skinOf('crown', '${d['crn']}'), size: sz * .5))),
           // empty seat with its mic permanently off: a small red mic-off mark
           if (!taken && d?['micOff'] == true)
             const Positioned(

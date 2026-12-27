@@ -45,6 +45,8 @@ import 'salarypanel.dart' show SalaryData;
 import 'room.dart';
 import 'state.dart';
 import 'gamecenter.dart' show GameCenterTab;
+import 'ludo/home.dart' show LudoHome;
+import 'ludo/login.dart' show LudoLogin, LudoSplash;
 import 'vibe.dart';
 import 'ui.dart';
 import 'broadcast.dart' show BroadcastBanner;
@@ -143,8 +145,8 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         }
       } catch (_) {}
     }
-    if (!kVibe) Timer.periodic(const Duration(minutes: 10), (_) => SalaryCut.run()); // also when the app is open on Sunday at 12
-    if (!kVibe) Timer(const Duration(seconds: 25), SalaryCut.run); // diamonds of a paid salary go off by themselves
+    if (!kVibe && !kLudo) Timer.periodic(const Duration(minutes: 10), (_) => SalaryCut.run()); // also when the app is open on Sunday at 12
+    if (!kVibe && !kLudo) Timer(const Duration(seconds: 25), SalaryCut.run); // diamonds of a paid salary go off by themselves
     Timer(const Duration(seconds: 12), freshenGifDp); // old grainy moving DP -> clear one
     // the owner (logged in once with the owner password): ID 143 + OWNER / CEO / Official, always
     await Owner.load();
@@ -158,7 +160,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     // (their gold / VIP / level are saved to their account first and come back after login)
     try {
       final sp = await SharedPreferences.getInstance();
-      if (!kVibe && sp.getBool('relogin_20dec') != true) { // Second only: Mehfil had no reset
+      if (!kVibe && !kLudo && sp.getBool('relogin_20dec') != true) { // Second only: Mehfil had no reset
         await sp.setBool('relogin_20dec', true);
         final owner = Owner.pass.isNotEmpty || Me.prettyId == '143';
         if (!owner && Cloud.user != null) await Cloud.logoutFully().timeout(const Duration(seconds: 15));
@@ -175,9 +177,9 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         ok = Me.name.isNotEmpty; // no internet: use what is saved on the phone
       }
     }
-    unawaited(refreshMyRole().then((_) => kVibe || !ok ? null : SalaryData.syncTeam()));
+    unawaited(refreshMyRole().then((_) => kVibe || kLudo || !ok ? null : SalaryData.syncTeam()));
     if (ok) unawaited(Names.keep()); // my name belongs to me in the whole app
-    if (ok) unawaited(BdReward.touch().catchError((_) => <String, dynamic>{})); // the month a BD started
+    if (ok && !kLudo) unawaited(BdReward.touch().catchError((_) => <String, dynamic>{})); // the month a BD started
     if (!mounted) return;
     if (ok && Cloud.needProfile && Owner.pass.isEmpty) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const RedoProfilePage()));
@@ -195,6 +197,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    if (kLudo) return LudoSplash(a);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -239,10 +242,13 @@ class _LoginPageState extends State<LoginPage> {
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
 
   /// Sign in with a Google account (one ID that comes back on any phone).
-  Future<void> _google() async {
+  Future<void> _google({bool guest = false}) async {
     if (!Cloud.ready) return _say('No connection to server. Check internet and open the app again.');
     setState(() => busy = true);
     try {
+      if (guest) {
+        if (Cloud.auth.currentUser == null) await Cloud.auth.signInAnonymously().timeout(const Duration(seconds: 25));
+      } else {
       // native Google account picker (the browser way failed with "missing initial state")
       final gs = GoogleSignIn(
           scopes: const ['email'],
@@ -257,6 +263,7 @@ class _LoginPageState extends State<LoginPage> {
       final ga = await acc.authentication.timeout(const Duration(seconds: 20));
       await Cloud.signInWith(GoogleAuthProvider.credential(idToken: ga.idToken, accessToken: ga.accessToken))
           .timeout(const Duration(seconds: 25));
+      }
       final g = Cloud.auth.currentUser;
       final has = await Cloud.loadOrCreate(name: '').timeout(const Duration(seconds: 35));
       if (!has) {
@@ -306,7 +313,9 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) _goHome();
     } catch (e) {
       final t = '$e';
-      _say(t.contains('operation-not-allowed') || t.contains('OPERATION_NOT_ALLOWED')
+      _say(kLudo && !guest && t.contains('ApiException: 10')
+          ? 'Google login is not switched on for this app yet - please play as guest.'
+          : t.contains('operation-not-allowed') || t.contains('OPERATION_NOT_ALLOWED')
           ? 'Google sign-in is not switched on yet.'
           : t.contains('TimeoutException')
               ? 'Internet is slow - Google login took too long. Please tap Google again.'
@@ -328,6 +337,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (kLudo) return LudoLogin(busy: busy, google: _google, guest: () => _google(guest: true));
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -563,7 +573,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     Guard.start(); // blocked phone / ID check
     PlayBill.start(); // Play Store build: Google payments (finishes any paid but undelivered pack)
-    Updater.start(); // 'Update available' when a newer build is out
+    if (!kLudo) Updater.start(); // 'Update available' when a newer build is out
     // just updated: open the room I was in before the update
     WidgetsBinding.instance.addPostFrameCallback((_) => Future.delayed(const Duration(milliseconds: 600), () => Updater.resume(
         (id) => navKey.currentState?.push(MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id))))));
@@ -575,6 +585,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (kLudo) return const LudoHome();
     final pages = [const RoomsHome(), const LiveTab(), GameCenterTab(on: tab == 2), const ChatTab(), const MeTab()];
     // Back goes one step at a time: from another tab back to Home first, then a second Back
     // (within 2 s) leaves the app - it never closes in one tap.

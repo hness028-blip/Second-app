@@ -98,11 +98,11 @@ class _SettingsBoxState extends State<SettingsBox> {
   Widget build(BuildContext context) => LudoDialog(
         title: 'Settings',
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _sw('Sounds', 'snd', Icons.volume_up_rounded),
+          _sw('Sounds', 'sound', Icons.volume_up_rounded),
           _sw('Shake', 'vib', Icons.vibration_rounded),
           const SizedBox(height: 10),
           Row(children: [
-            Expanded(child: Btn3(a: const Color(0xFF7B9BFF), b: const Color(0xFF2B3F9E), onTap: () => showDialog(context: context, builder: (_) => const HowTo()), child: const Center(child: GT.white('Rules')))),
+            Expanded(child: Btn3(a: const Color(0xFF7B9BFF), b: const Color(0xFF2B3F9E), onTap: () => showDialog(context: context, builder: (_) => const HowTo('ludo', 'classic')), child: const Center(child: GT.white('Rules')))),
             const SizedBox(width: 10),
             Expanded(child: Btn3(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())), child: const Center(child: GT.white('Account', edge: Color(0xFF14480A))))),
           ]),

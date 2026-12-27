@@ -1,5 +1,6 @@
 // Looks and motion: themes, VIP/SVIP/level badges, shine, pulse rings,
 // our own drawn emoji set and live gift effects (3D flip, bounce, sparkles).
+import 'ludo/wallet.dart' show LM;
 import 'giftfly.dart';
 import 'dart:math';
 
@@ -354,6 +355,7 @@ Widget tagsOf(Map<String, dynamic> d) {
 
 /// My badge data to put into seat / chat docs.
 Map<String, dynamic> myTags() => {
+      if (kLudo) 'crn': LM.worn('crown'), // my crown, also in the rooms
       // the owner can hide any of these from others (-1 level = hidden)
       'vip': Me.isOwner && Me.ownerHide.contains('vip') ? 0 : Me.vipNow,
       'sv': (Me.isOwner && Me.ownerHide.contains('sv')) || Me.opts['hideSvip'] == true ? 0 : Me.svipNow, // 'Hide SVIP badge in room'

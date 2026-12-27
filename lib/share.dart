@@ -1,4 +1,5 @@
 // Share a room or an ID: copy, WhatsApp, Messenger / any app, or send to friends inside the app.
+import 'flavor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,7 +9,7 @@ import 'ui.dart';
 import 'updater.dart' show kPlayBuild;
 
 // the Play Store build shares its Play page, never an APK link (Play rule)
-const kAppLink = kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second/apk';
+const kAppLink = kLudo ? 'AFFI Ludo' : kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second/apk';
 
 Future<void> _open(BuildContext context, Uri u) async {
   try {

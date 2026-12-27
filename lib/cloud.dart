@@ -79,7 +79,7 @@ class Cloud {
   /// A real account = Google or phone. Old quick (anonymous) accounts must log in again.
   static bool get realAccount {
     final u = ready ? auth.currentUser : null;
-    return u != null && !u.isAnonymous;
+    return u != null && (kLudo || !u.isAnonymous); // AFFI Ludo also has a guest login
   }
 
   /// Log in with Google: that Gmail's own account (a new Gmail gets a new ID).
@@ -343,7 +343,7 @@ class Cloud {
 
   /// first coins (owner 27 Dec): 10,000, only once for one phone - not again for a second ID, after deleting the ID or
   /// logging in again. startgift/<phone>: the account that took them. An ID from before marks its phone as used.
-  static const kStartCoins = 10000;
+  static const kStartCoins = kLudo ? 200 : 10000;
   static Future<void> startCoins({required bool isNew}) async {
     final u = user;
     if (u == null) return;
@@ -379,8 +379,18 @@ class Cloud {
     final r = Random.secure();
     Object? last;
     for (var i = 0; i < 15; i++) {
-      final id = (100000 + r.nextInt(900000)).toString();
+      final id = kLudo ? '${1000000 + r.nextInt(9000000)}' : (100000 + r.nextInt(900000)).toString(); // AFFI Ludo: 7 digits, never the same number as a Second ID
       try {
+        if (kLudo) {
+          final ref = db.collection('ids').doc(id);
+          final free = await db.runTransaction<bool>((t) async {
+            if ((await t.get(ref)).exists) return false;
+            t.set(ref, {'uid': authUid});
+            return true;
+          }).timeout(const Duration(seconds: 15));
+          if (free) return id;
+          continue;
+        }
         // never wait for ever (slow internet kept the login spinning)
         await db.collection('ids').doc(id).set({'uid': authUid}).timeout(const Duration(seconds: 12));
         return id;
@@ -458,7 +468,7 @@ class Cloud {
 class AppDb {
   const AppDb();
   /// which app's data: '' = Second, 'v_' = Mehfil (the Control app switches it)
-  static String prefix = kVibe ? 'v_' : '';
+  static String prefix = kLudo ? 'l_' : kVibe ? 'v_' : ''; // 'l_' = AFFI Ludo
   CollectionReference<Map<String, dynamic>> collection(String name) =>
       FirebaseFirestore.instance.collection('$prefix$name');
   Future<T> runTransaction<T>(TransactionHandler<T> h) => FirebaseFirestore.instance.runTransaction(h);

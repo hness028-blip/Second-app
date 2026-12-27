@@ -1,5 +1,7 @@
 // Games box under the Treasure Rocket: one tap shows every game of the room
 // (Ludo, Carrom, Domino, Colour Cards, Chess, Snake) as glossy 3D cards.
+import 'flavor.dart';
+import 'ludo/home.dart' show openLudoGames;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -131,6 +133,10 @@ void openGamesBox(BuildContext context, GameDocRef room, {required bool roomOwne
 /// Room bottom bar > game remote (owner 23 Dec): EVERY game of the app in one place - games with friends on top,
 /// the games played with coins under them. They are not in the 4-dot menu any more.
 void openAllGames(BuildContext context, GameDocRef room, {required bool roomOwner}) {
+  if (kLudo) {
+    openLudoGames(context);
+    return;
+  }
   Widget pic(String n) => Image.asset('assets/game_$n.webp', width: 70, height: 70, fit: BoxFit.contain, gaplessPlayback: true);
   Widget card(IconData i, List<Color> c) => Container(
         width: 62,

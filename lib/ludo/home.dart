@@ -949,3 +949,26 @@ class Pick3 extends StatelessWidget {
       ]);
 }
 
+
+/// the games button of a voice room: the voice of the room goes on while playing (the table then has no mic of its own)
+void openLudoGames(BuildContext context) => showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF241A66),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.center, children: [
+            for (final (k, icon, col) in const [('ludo', 'game_die', Color(0xFF7C4DFF)), ('carrom', 'bullseye', Color(0xFFC96A1E)), ('pool', 'pool_8_ball', Color(0xFF159C68)), ('snakes', 'snake', Color(0xFF4CAF50)), ('domino', 'domino', Color(0xFF2F7DE0)), ('patti', 'joker', Color(0xFFC2185B))])
+              SizedBox(
+                width: 104,
+                height: 112,
+                child: GameCard(kGameNames[k]!, icon, Color.lerp(col, Colors.white, .3)!, Color.lerp(col, Colors.black, .35)!, () {
+                  Navigator.pop(c);
+                  showBet(context, Want(game: k, n: k == 'patti' ? 3 : 2, mode: k == 'ludo' ? 'classic' : ''));
+                }),
+              ),
+          ]),
+        ),
+      ),
+    );

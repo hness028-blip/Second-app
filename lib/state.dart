@@ -161,6 +161,8 @@ class Me {
     return true;
   }
 
+  static Map<String, dynamic> lg = {}; // AFFI Ludo: coins, level, things (lib/ludo/wallet.dart)
+
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     name = p.getString('name') ?? '';
@@ -220,6 +222,7 @@ class Me {
       bag = Map<String, int>.from((d['bag'] ?? {}) as Map);
       cps = Map<String, String>.from((d['cps'] ?? {}) as Map);
       opts = Map<String, bool>.from((d['opts'] ?? opts) as Map);
+      lg = Map<String, dynamic>.from((d['lg'] ?? {}) as Map);
       if (hideMe) opts['hidden'] = true;
     } catch (_) {}
     // the old Recharge page gave gold for free; take that free gold back once (not from the owner)
@@ -330,6 +333,7 @@ class Me {
           'bag': bag,
           'cps': cps,
           'opts': opts,
+          if (lg.isNotEmpty) 'lg': lg,
         };
     await p.setString('state', jsonEncode(st));
     saved.value++;
@@ -363,6 +367,7 @@ class Me {
     uid = '';
     authUid = '';
     ownerName = nameFont = '';
+    lg = {};
     ownerTags = [];
     ownerHide = {};
     gold = 0;

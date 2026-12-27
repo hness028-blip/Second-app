@@ -103,7 +103,7 @@ class PlayBill {
       if (uid.isEmpty) return;
       if (!done.contains(token)) {
         final r = await Guard.post('/ban/iap', {
-          'pkg': kVibe ? 'com.shutup.mehfil' : 'com.shutup.second',
+          'pkg': kLudo ? 'com.shutup.affiludo' : kVibe ? 'com.shutup.mehfil' : 'com.shutup.second',
           'product': p.productID,
           'token': token,
           'id': uid,

@@ -52,6 +52,7 @@ import 'movingpic.dart';
 import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart' show FollowCounts;
+import 'ludo/shop.dart' show ShopPage;
 import 'ownerhub.dart' show OwnerHubPage;
 import 'vibe.dart';
 import 'flowfx.dart';
@@ -859,6 +860,8 @@ class _MeTabState extends State<MeTab> {
       [Icons.chat_bubble_outline_rounded, 'Feedback & Help', const _HelpPage()],
       [Icons.settings_outlined, 'Settings', const SettingsPage()], // stays here too, next to the wheel on top (owner 25 Dec)
     ];
+    // AFFI Ludo has no salary and no host targets
+    if (kLudo) items.removeWhere((e) => RegExp('alary|target|Host|All staff|My team|center').hasMatch('${e[1]}'));
     final wl = levelOf(Me.sent), cl = levelOf(Me.received);
     const teal = kVibe ? Color(0xFFFFB38A) : Color(0xFF8FC8FF); // Mehfil: rose-gold
     // Wallet / Badges / Store / VIP: each its own small premium badge-card (like the SVIP / VIP cards above),
@@ -1121,11 +1124,11 @@ class _MeTabState extends State<MeTab> {
                 ? [
                     shortcut(Icons.workspace_premium_outlined, 'VIP', const VipPage()),
                     shortcut(Icons.shopping_basket_outlined, 'Store', const StorePage()),
-                    shortcut(Icons.account_balance_wallet_outlined, 'Wallet', const WalletPage()),
+                    shortcut(Icons.account_balance_wallet_outlined, 'Wallet', kLudo ? const ShopPage(alone: true) : const WalletPage()),
                     shortcut(Icons.verified_outlined, 'Badges', const BadgesPage()),
                   ]
                 : [
-                    shortcut(Icons.account_balance_wallet_rounded, 'Wallet', const WalletPage()),
+                    shortcut(Icons.account_balance_wallet_rounded, 'Wallet', kLudo ? const ShopPage(alone: true) : const WalletPage()),
                     shortcut(Icons.verified_rounded, 'Badges', const BadgesPage()),
                     shortcut(Icons.storefront_rounded, 'Store', const StorePage()),
                     shortcut(Icons.diamond_rounded, 'Level', const LevelsPage()),
@@ -3084,7 +3087,7 @@ class _InvitePage extends StatelessWidget {
   const _InvitePage();
   @override
   Widget build(BuildContext context) {
-    final text = 'Join me on $kAppName - voice rooms and live! My ID: ${Me.shownId}\nDownload: ${kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second'}';
+    final text = 'Join me on $kAppName - voice rooms and live! My ID: ${Me.shownId}\nDownload: ${kLudo ? 'AFFI Ludo' : kPlayBuild ? 'https://play.google.com/store/apps/details?id=com.shutup.second' : 'https://shutup.hness028.workers.dev/second'}';
     return page(
         'Invite friends',
         ListView(padding: const EdgeInsets.all(16), children: [

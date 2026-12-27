@@ -85,7 +85,7 @@ final ValueNotifier<String> ctlApp = ValueNotifier('second');
 
 void _setApp(String a) {
   ctlApp.value = a;
-  if (a != 'shutup') AppDb.prefix = a == 'mehfil' ? 'v_' : '';
+  if (a != 'shutup') AppDb.prefix = a == 'mehfil' ? 'v_' : a == 'ludo' ? 'l_' : '';
 }
 
 final _navKey = GlobalKey<NavigatorState>();
@@ -575,6 +575,7 @@ class ControlHome extends StatelessWidget {
                 segments: const [
                   ButtonSegment(value: 'second', label: Text('Second'), icon: Icon(Icons.mic_rounded)),
                   ButtonSegment(value: 'mehfil', label: Text('Mehfil'), icon: Icon(Icons.celebration_rounded)),
+                  ButtonSegment(value: 'ludo', label: Text('Ludo'), icon: Icon(Icons.casino_rounded)),
                   ButtonSegment(value: 'shutup', label: Text('ShutUp'), icon: Icon(Icons.smart_toy_rounded)),
                 ],
                 selected: {app},
@@ -662,7 +663,7 @@ class ControlHome extends StatelessWidget {
       );
 }
 
-String _appName(String a) => a == 'mehfil' ? 'Mehfil' : (a == 'shutup' ? 'ShutUp' : 'Second');
+String _appName(String a) => a == 'ludo' ? 'AFFI Ludo' : a == 'mehfil' ? 'Mehfil' : (a == 'shutup' ? 'ShutUp' : 'Second');
 
 // ------------------------------------------------------------------ numbers
 class _Stats extends StatefulWidget {

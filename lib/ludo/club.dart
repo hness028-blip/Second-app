@@ -208,7 +208,7 @@ class _ClubsPageState extends State<ClubsPage> {
     final n = name.text.trim();
     if (ok != true || !mounted) return;
     if (n.length < 3) return ludoSay(context, 'The name needs 3 letters or more');
-    if (Words.open(n) != n) return ludoSay(context, 'Please choose another name');
+    if (Words.hasMine(n) && !Me.isOwner) return ludoSay(context, 'Please choose another name');
     if (!Me.isOwner && Me.gold < cost) return ludoSay(context, 'Not enough diamonds');
     try {
       final ref = Cloud.db.collection('clubs').doc();
