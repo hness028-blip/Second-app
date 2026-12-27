@@ -225,7 +225,14 @@ class HomeRooms with WidgetsBindingObserver {
           _show();
         }
       }
-      if (n > 0) await NetFix.renew();
+      if (n > 0) {
+        // no new room since last time = no second answer, the line is fine: do not cut it (owner 27 Dec)
+        if (Me.shownId.isNotEmpty && _parts.entries.any((e) => e.key != 'web' && e.value.isNotEmpty) && await NetFix.alive(Cloud.db.collection('pub').doc(Me.shownId))) {
+          if (run == _run) _line = loaded = true;
+          return;
+        }
+        await NetFix.renew();
+      }
       if (run == _run && !_line) _watchdog(run, n + 1);
     });
   }
