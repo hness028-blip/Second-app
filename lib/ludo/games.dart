@@ -1049,7 +1049,7 @@ class _PoolView3State extends GState<PoolView3> {
     }
 
     return LayoutBuilder(builder: (_, box) {
-      final hh = box.maxHeight - 200;
+      final hh = box.maxHeight - 236;
       final tw = min(box.maxWidth - 74, hh / 1.86), th = tw * 1.86; // the table stands upright: x runs up
       final e = tw * .075;
       final ux = (th - 2 * e) / 2, uy = tw - 2 * e;

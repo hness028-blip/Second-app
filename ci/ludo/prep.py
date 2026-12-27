@@ -130,6 +130,39 @@ if os.path.exists(f):
     out.close()
     shutil.move('/tmp/gem.zip', f)
 
+# lighter app: the heavy png pictures become webp inside (same name, same size on the screen; the phone looks at the content)
+def light(b):
+    im = Image.open(io.BytesIO(b))
+    if getattr(im, 'n_frames', 1) > 1:
+        return b
+    o = io.BytesIO()
+    im.convert('RGBA').save(o, 'WEBP', quality=86, method=4)
+    return o.getvalue() if o.tell() < len(b) else b
+
+
+was = now = 0
+for f in glob.glob('assets/*.png') + glob.glob('assets/f3d/*.png'):
+    b = open(f, 'rb').read()
+    try:
+        c = light(b)
+    except Exception as e:
+        print('kept', f, e)
+        continue
+    was += len(b)
+    now += len(c)
+    open(f, 'wb').write(c)
+for f in glob.glob('assets/*.zip'):
+    z = zipfile.ZipFile(f)
+    out = zipfile.ZipFile('/tmp/l.zip', 'w', zipfile.ZIP_DEFLATED)
+    for i in z.infolist():
+        b = z.read(i)
+        out.writestr(i.filename, light(b) if i.filename.lower().endswith('.png') else b)
+    out.close()
+    was += os.path.getsize(f)
+    shutil.move('/tmp/l.zip', f)
+    now += os.path.getsize(f)
+print('pictures: %.1f MB -> %.1f MB' % (was / 1e6, now / 1e6))
+
 s = open('pubspec.yaml', encoding='utf-8').read()
 s = s.replace("    - assets/f3d/\n", "    - assets/f3d/\n    - assets/ludo/\n", 1)
 s = s.replace("  fonts:\n", "  fonts:\n    - family: Lilita\n      fonts:\n        - asset: fonts/LilitaOne-Regular.ttf\n", 1)

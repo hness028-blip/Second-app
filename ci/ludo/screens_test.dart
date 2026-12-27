@@ -10,7 +10,7 @@ import 'package:affiludo/ludo/play.dart';
 import 'package:affiludo/ludo/profile.dart';
 import 'package:affiludo/ludo/shop.dart';
 import 'package:affiludo/ludo/table.dart';
-import 'package:affiludo/roomhome.dart';
+import 'package:affiludo/ludo/wallet.dart';
 import 'package:affiludo/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -24,6 +24,13 @@ Future<void> _font(String family, String path) async {
   if (!f.existsSync()) return;
   final l = FontLoader(family)..addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
   await l.load();
+}
+
+/// the lower part of the lobby
+class Down extends StatelessWidget {
+  const Down({super.key});
+  @override
+  Widget build(BuildContext context) => const OverflowBox(alignment: Alignment.bottomCenter, minHeight: 1500, maxHeight: 1500, child: Lobby());
 }
 
 void main() {
@@ -71,7 +78,9 @@ void main() {
     Me.lg = {'v': 1, 'c': 58200, 'xp': 1900, 'st': 1200, 'g': 40, 'w': 22, 'kc': 9, 'w_crown': '', 'day': ''};
     final a = AnimationController(vsync: const TestVSync(), value: 1);
     await shot(t, 'login', LudoLogin(busy: false, google: () {}, guest: () {}));
+    LM.takeDaily();
     await shot(t, 'home', const LudoHome());
+    await shot(t, 'home2', const Down());
     await shot(t, 'shop', const ShopPage());
     await shot(t, 'style', const StylePage());
     await shot(t, 'boards', const StylePage(shelf: 'board'));
@@ -81,8 +90,13 @@ void main() {
     for (final (g, n, m) in const [('ludo', 4, 'classic'), ('ludo', 2, 'arrow'), ('snakes', 3, ''), ('domino', 3, ''), ('patti', 4, ''), ('carrom', 2, ''), ('pool', 2, '')]) {
       await shot(t, '$g$m', PlayPage(LTable.local(Want(game: g, n: n, mode: m))));
     }
+    Me.lg['own'] = ['b1', 'c5', 'b2'];
+    Me.lg['w_board'] = 'b1';
+    await shot(t, 'shahi', PlayPage(LTable.local(const Want(game: 'ludo', n: 4, mode: 'quick'))), ms: 16000);
+    Me.lg['w_board'] = 'b2';
+    await shot(t, 'neon', PlayPage(LTable.local(const Want(game: 'ludo', n: 2, mode: 'quick'))), ms: 12000);
+    await shot(t, 'domino2', PlayPage(LTable.local(const Want(game: 'domino', n: 4))), ms: 9000);
     await shot(t, 'offline', const OfflinePage());
-    await shot(t, 'rooms', const RoomsHome());
     a.dispose();
   }, timeout: const Timeout(Duration(minutes: 7)));
 }
