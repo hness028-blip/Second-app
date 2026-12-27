@@ -13,7 +13,7 @@ import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
 import 'ledger.dart' show Ledger;
 import 'me.dart' show toast;
-import 'salary.dart' show dayKey;
+import 'salary.dart' show dayKey, pkNow;
 import 'salarypanel.dart' show PersonWeek, SalaryCfg, SalaryData, kWeekTargets, mondayOf, usdtOf;
 import 'state.dart';
 import 'ui.dart';
@@ -80,13 +80,13 @@ class _SalarySendPageState extends State<SalarySendPage> {
     setState(() => busy = true);
     try {
       await Cloud.db.runTransaction((t) async {
-        final refs = [for (final b in weeks) _bills.doc('${Me.shownId}_${dayKey(mondayOf(DateTime.now(), b))}')];
+        final refs = [for (final b in weeks) _bills.doc('${Me.shownId}_${dayKey(mondayOf(pkNow(), b))}')];
         final now = [for (final r in refs) (await t.get(r)).data()];
         if (now.any((d) => d?['paid'] == true || d?['st'] == 'sent')) throw 'This salary was already sent or paid';
         for (var i = 0; i < refs.length; i++) {
           final b = weeks[i];
           t.set(refs[i], {
-            'id': Me.shownId, 'name': Me.name, 'week': dayKey(mondayOf(DateTime.now(), b)), 'rs': p.rupees(b), 'usdt': p.rupees(b) / SalaryCfg.rate,
+            'id': Me.shownId, 'name': Me.name, 'week': dayKey(mondayOf(pkNow(), b)), 'rs': p.rupees(b), 'usdt': p.rupees(b) / SalaryCfg.rate,
             'dia': kWeekTargets[p.level(b)][0], 'to': to, 'toName': to == '143' ? 'Owner' : name, 'st': 'sent', 'owe': to != '143', 'sentAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
         }
@@ -114,7 +114,7 @@ class _SalarySendPageState extends State<SalarySendPage> {
                       if (s.hasError) return const Center(child: Text('Not loaded - open this page again', style: TextStyle(color: kGold)));
                       if (!s.hasData) return const Center(child: CircularProgressIndicator());
                       final d = {for (final x in s.data!.docs) '${x.data()['week']}': x};
-                      String k(int b) => dayKey(mondayOf(DateTime.now(), b));
+                      String k(int b) => dayKey(mondayOf(pkNow(), b));
                       final free = [
                         for (var b = 1; b <= 8; b++)
                           if (me!.rupees(b) > 0 && d[k(b)]?.data()['paid'] != true && d[k(b)]?.data()['st'] != 'sent') b
@@ -185,7 +185,7 @@ class SalaryInPage extends StatelessWidget {
       final p = (await SalaryData.of(['${d['id']}'], roles: {'${d['id']}': 'Host'})).first;
       real = 0;
       for (var b = 1; b <= 12; b++) {
-        if (dayKey(mondayOf(DateTime.now(), b)) == '${d['week']}') real = p.rupees(b);
+        if (dayKey(mondayOf(pkNow(), b)) == '${d['week']}') real = p.rupees(b);
       }
     } catch (_) {
       if (context.mounted) toast(context, 'No answer from the server - try again');
