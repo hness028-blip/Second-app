@@ -205,12 +205,12 @@ class LM {
     final u = Cloud.user?.uid ?? '';
     if (u.isEmpty) return;
     final db = Cloud.db;
-    db.collection('league').doc('${weekKey()}_$u').set({
+    db.collection('league_${weekKey()}').doc(u).set({
       'wk': weekKey(), 'uid': u, 'sid': Me.shownId, 'name': Me.name, 'pic': Me.pic, 'crn': worn('crown'), 'lv': level, 'pts': weekPoints, //
     }).catchError((_) {});
     final c = '${m['club'] ?? ''}';
     if (c.isEmpty) return;
-    db.collection('clubweek').doc('${weekKey()}_$c').set({'wk': weekKey(), 'club': c, 'pts': FieldValue.increment(p)}, SetOptions(merge: true)).catchError((_) {});
+    db.collection('clubweek_${weekKey()}').doc(c).set({'wk': weekKey(), 'club': c, 'pts': FieldValue.increment(p)}, SetOptions(merge: true)).catchError((_) {});
     final wk = m['cwk'] == '${weekKey()}|$c' ? _i('cpts') + p : p;
     m['cwk'] = '${weekKey()}|$c';
     m['cpts'] = wk;
