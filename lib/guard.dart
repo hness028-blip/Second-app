@@ -141,6 +141,15 @@ class Guard {
   }
 
   static int _n = 0;
+  /// the phone's own id (the same for every ID that logs in on it)
+  static Future<String> phoneId() async {
+    if (dev.isEmpty) {
+      final m = await _ch.invokeMethod('device');
+      if (m is Map) dev = (m['id'] ?? '').toString();
+    }
+    return dev;
+  }
+
   static bool _checking = false; // never two checks at once (sent gold must be counted only once)
   static Future<void> check() async {
     _listenPing();
