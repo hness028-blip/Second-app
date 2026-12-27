@@ -752,6 +752,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Future.delayed(Duration(seconds: n == 0 ? 3 : 6), () async {
       if (!mounted || _left || _served) return;
       if (n == 0 && info.isEmpty) toast(context, 'Room is loading - slow internet...');
+      // a room that did not change since last time gives no second answer: then the line is fine. Opening it anew again and
+      // again cut it for minutes, and "I left" never reached the server (owner 27 Dec: IDs stayed in the room)
+      if (info.isNotEmpty && await NetFix.alive(room)) {
+        _served = true;
+        return;
+      }
+      if (!mounted || _left) return;
       // the ordinary web way, while the other line hangs
       final got = await Future.wait([NetFix.doc('rooms/${widget.roomId}'), NetFix.list('rooms/${widget.roomId}/seats')]);
       if (!mounted || _left || _served) return;
@@ -934,10 +941,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               final mark = hb is Timestamp ? hb.millisecondsSinceEpoch : -1;
               final prev = _hbSeen[key];
               final now = DateTime.now();
+              _sawTime(hb);
               if (prev == null || prev.$1 != mark) {
                 _hbSeen[key] = (mark, now);
+                stale = _longGone(mark);
               } else {
-                stale = now.difference(prev.$2).inSeconds > 300; // 5 missed beats (150 hid people whose phone was slow / in the background) // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
+                stale = now.difference(prev.$2).inSeconds > 300 || _longGone(mark); // 5 missed beats (150 hid people whose phone was slow / in the background) // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
             // a leftover copy of MY ID on a mic I am not sitting on now (an old session, or one made while
@@ -1120,6 +1129,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _inRoomMark();
     subs.add(room.collection('here').snapshots().listen((q) {
       _hereDocs = {for (final d in q.docs) d.id: d.data()};
+      for (final v in _hereDocs.values) {
+        _sawTime(v['at']);
+      }
       _rebuildMembers();
     }, onError: (_) {}));
     _miniWatch?.cancel();
@@ -1337,11 +1349,21 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final u = v?['uid'];
       if (v == null || u == null || u == myUid || v['ghost'] == true) continue;
       final prev = _hbSeen['$i|$u'];
-      if (prev != null && now.difference(prev.$2).inSeconds > 300) {
+      if (prev != null && (now.difference(prev.$2).inSeconds > 300 || _longGone(prev.$1))) {
         _dropDead(i, u.toString());
       }
     }
   }
+
+  /// the newest server time seen in this room (seat beats and "I'm here" marks, my own too). It needs no clock of any phone:
+  /// a beat 5 minutes older than it is dead for sure, also for somebody who has just come in (he waited 5 minutes more, and
+  /// a room where nobody stayed that long kept the ID for ever - owner 27 Dec)
+  int _srvMs = 0;
+  void _sawTime(Object? t) {
+    if (t is Timestamp && t.millisecondsSinceEpoch > _srvMs) _srvMs = t.millisecondsSinceEpoch;
+  }
+
+  bool _longGone(int mark) => mark > 0 && _srvMs - mark > 300000;
 
   final _dropping = <int>{};
 
@@ -2147,7 +2169,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final s = mySeat;
     if (s != null) seatsCol.doc('$s').delete().catchError((_) {});
     _outOfRoom(); // out of the people list too (app cleared from recents / Exit on the notification)
-    if (mounted) Navigator.of(context).maybePop();
+    // really leave (owner 27 Dec: IDs stayed in the room after leaving). maybePop only MINIMIZED the room here, and the
+    // minimized room went on saying "I'm still here". The page's own timer stops now too, not only when the page is gone.
+    _hb?.cancel();
+    if (mounted) _exit();
   }
 
   /// anyone sitting on a mic counts as a member too (older app versions don't say "here")
@@ -2295,6 +2320,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         // very old marks only (15 min): hidden here, never deleted from this phone (a phone with a wrong
         // clock must not wipe people who are really in the room)
         if (at is Timestamp && now.difference(at.toDate()).inMinutes > 15) continue;
+        if (_srvMs - mark > 330000 && mark > 0) continue; // left long ago by the server's own time
         if (prev == null) {
           _hereSeen[e.key] = (mark, now);
         } else if (prev.$1 != mark) {

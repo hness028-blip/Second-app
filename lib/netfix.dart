@@ -24,6 +24,16 @@ class NetFix {
     } catch (_) {}
   }
 
+  /// does the Firebase line itself answer? (one small question to the server)
+  static Future<bool> alive(DocumentReference<Map<String, dynamic>> ref) async {
+    try {
+      await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 6));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static final _http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
   static Future<Map<String, dynamic>?> _get(String path) async {
