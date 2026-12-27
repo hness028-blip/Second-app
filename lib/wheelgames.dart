@@ -432,7 +432,8 @@ class _WheelSheetState extends State<WheelSheet> {
       }
       final i = w.toInt();
       final all = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
-      final n = all; // owner 26 Dec: the whole win is paid in coins, plus 1% of it in Beans (in _pay below)
+      final coins = i < 0 || p['c'] is! Map ? 0 : (((p['c'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // the part played with coins
+      final n = all - coins + beansFor(coins);
       got += n;
       day += all;
       if (p['r'] == round) {
@@ -444,8 +445,7 @@ class _WheelSheetState extends State<WheelSheet> {
     _Pend.l = left;
     _Pend.save();
     if (got > 0) {
-      Me.gold += got;
-      Me.beans += got ~/ 100;
+      Me.beans += got;
       _slip(won: got);
       _Day.add(day);
       Me.save();
@@ -2143,7 +2143,7 @@ class _WheelSheetState extends State<WheelSheet> {
             const SizedBox(height: 4),
             if (won > 0 && face != won)
               Text('Win ${fmt(face)}  ->  you get', style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w700)),
-            Text(won > 0 ? (face != won ? '${fmt(won)} Coins' : 'You won ${fmt(won)} Coins!') : (played ? 'Not this time' : 'You did not play this round'),
+            Text(won > 0 ? (face != won ? '${fmt(won)} Beans' : 'You won ${fmt(won)} Beans!') : (played ? 'Not this time' : 'You did not play this round'),
                 style: TextStyle(color: won > 0 ? const Color(0xFF7CFF9A) : Colors.white70, fontSize: won > 0 ? 20 : 14, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             const Text('Top winners of this round', style: TextStyle(color: Colors.white70, fontSize: 13)),
