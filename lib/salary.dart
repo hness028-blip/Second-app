@@ -13,8 +13,14 @@ import 'salarypanel.dart' show weekMicTarget;
 import 'state.dart';
 import 'ui.dart';
 
+/// the salary clock: Pakistan time for everybody, so a week closes at the same moment on every phone (owner 27 Dec)
+DateTime pkNow() {
+  final u = DateTime.now().toUtc().add(const Duration(hours: 5));
+  return DateTime(u.year, u.month, u.day, u.hour, u.minute, u.second);
+}
+
 String dayKey([DateTime? d]) {
-  final x = d ?? DateTime.now();
+  final x = d ?? pkNow();
   return '${x.year}${x.month.toString().padLeft(2, '0')}${x.day.toString().padLeft(2, '0')}';
 }
 
@@ -59,7 +65,7 @@ class MicTimePage extends StatelessWidget {
         builder: (_, s) {
           final d = ((s.data?.data() ?? {})['d'] as Map?) ?? const {};
           int sec(String k) => (d[k] as num?)?.toInt() ?? 0;
-          final now = DateTime.now();
+          final now = pkNow();
           final today = sec(dayKey(now));
           // another person's page (owner) shows both; my own only the one I am paid by
           final showMonth = uid.isNotEmpty || paidMonthly, showWeek = uid.isNotEmpty || !paidMonthly;

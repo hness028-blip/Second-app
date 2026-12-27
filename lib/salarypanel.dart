@@ -17,7 +17,8 @@ import 'guard.dart' show Guard;
 import 'me.dart' show fmt, toast;
 import 'owner.dart' show MyTeamPage, Owner, kChain;
 import 'ownerplus.dart' show ResellerPage, can;
-import 'salary.dart' show SalaryRequestsPage, dayKey, hm;
+import 'salary.dart' show SalaryRequestsPage, dayKey, hm, pkNow;
+import 'teamshare.dart' show TakeOffPage, TakenOffNote, TeamShareCard, TeamSharesPage, hasShare;
 import 'state.dart';
 import 'ui.dart';
 
@@ -77,8 +78,8 @@ class PersonWeek {
   PersonWeek(this.id);
 
   int _sum(Map m, DateTime monday) => _weekDays(monday).fold(0, (a, k) => a + ((m[k] as num?) ?? 0).toInt());
-  int got(int back) => _sum(gifts, mondayOf(DateTime.now(), back));
-  int secs(int back) => _sum(mic, mondayOf(DateTime.now(), back));
+  int got(int back) => _sum(gifts, mondayOf(pkNow(), back));
+  int secs(int back) => _sum(mic, mondayOf(pkNow(), back));
 
   /// gifts above a COMPLETED target of the week before (gifts and mic time both done) go on into this week: 25K on the
   /// 20K target = this week starts with 5K. A week without a completed target gives nothing (owner 25 Dec).
@@ -86,7 +87,7 @@ class PersonWeek {
   static final _first = DateTime(2026, 12, 21);
   final _carry = <DateTime, int>{};
   int carry(int back) {
-    final m = mondayOf(DateTime.now(), back);
+    final m = mondayOf(pkNow(), back);
     if (!m.isAfter(_first)) return 0;
     return _carry[m] ??= () {
       final l = level(back + 1);
@@ -111,9 +112,18 @@ class PersonWeek {
   bool timeOk(int back) => secs(back) >= weekMicTarget;
 
   /// the salary of that week: gifts AND hours have to be complete
-  double rupees(int back) {
+  double full(int back) {
     final l = level(back);
     return l < 0 || !timeOk(back) ? 0 : kWeekTargets[l][1] * _rate / 285;
+  }
+
+  /// taken off by the owner (cheating): period -> rupees (lib/teamshare.dart)
+  final Map<String, double> off = {};
+
+  /// what is left to pay
+  double rupees(int back) {
+    final v = full(back) - (off[dayKey(mondayOf(pkNow(), back))] ?? 0);
+    return v < 0 ? 0 : v;
   }
 }
 
@@ -134,6 +144,14 @@ class SalaryData {
           p.uid = d.id;
           p.name = (d.data()['name'] ?? '').toString();
           p.mic = (d.data()['d'] as Map?) ?? const {};
+        }
+      }
+      final o = await db.collection('salaryoff').where('id', whereIn: [for (final p in part) p.id]).get().timeout(const Duration(seconds: 15));
+      for (final d in o.docs) {
+        final m = d.data();
+        if (m['back'] == true) continue;
+        for (final p in part.where((x) => x.id == '${m['id']}')) {
+          p.off['${m['key']}'] = (p.off['${m['key']}'] ?? 0) + ((m['rs'] as num?) ?? 0).toDouble();
         }
       }
     }
@@ -388,8 +406,8 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
 
   @override
   Widget build(BuildContext context) {
-    final mon = mondayOf(DateTime.now(), back);
-    final end = DateTime(mon.year, mon.month, mon.day + 7).difference(DateTime.now());
+    final mon = mondayOf(pkNow(), back);
+    final end = DateTime(mon.year, mon.month, mon.day + 7).difference(pkNow());
     final list = [...team]..sort((a, b) => b.got(back).compareTo(a.got(back)));
     final tab = Container(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -412,6 +430,11 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
     );
     return Scaffold(
       appBar: AppBar(title: Text(mine ? 'Salary & target' : 'Salary - ID $id'), actions: [
+        if (Me.isOwner && !mine)
+          IconButton(
+              tooltip: 'Take dollars off',
+              icon: const Icon(Icons.money_off_rounded, color: Colors.redAccent),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TakeOffPage(id: id))).then((_) => _load())),
         if (Me.isOwner && mine) IconButton(tooltip: 'Rate and hours', icon: const Icon(Icons.edit_rounded, color: kGold), onPressed: _edit),
         IconButton(
             tooltip: 'Salary bills',
@@ -439,7 +462,11 @@ class _SalaryPanelPageState extends State<SalaryPanelPage> {
                   icon: const Icon(Icons.payments_rounded),
                   label: const Text('My salary in USDT: send it and get paid')),
             ),
-          if (me != null && !(mine && Me.isOwner)) _WeekCard(me!, back),
+          if (me != null && !(mine && Me.isOwner)) ...[
+            _WeekCard(me!, back),
+            if (hasShare(me!.roles)) TeamShareCard(key: ValueKey('share$id'), id: id, back: back),
+            TakenOffNote(id: id),
+          ],
           if (mine && can('resell') && !Me.isOwner) const _SellerCard(),
           if (teamErr.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text(teamErr, style: const TextStyle(color: kSub))),
           if (list.isNotEmpty) ...[
@@ -571,7 +598,7 @@ class SalaryBillsPage extends StatelessWidget {
           stream: Cloud.db.collection('salarybill').where('id', isEqualTo: p.id).snapshots(),
           builder: (_, s) {
             final paid = {for (final d in s.data?.docs ?? const []) (d.data()['week'] ?? '').toString(): d.data()};
-            final now = DateTime.now();
+            final now = pkNow();
             return ListView(padding: const EdgeInsets.only(top: 12), children: [
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('${p.name}  ·  ID ${p.id}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
               for (var b = 0; b < 12; b++)
@@ -583,7 +610,7 @@ class SalaryBillsPage extends StatelessWidget {
       );
 
   Widget _slip(BuildContext context, int back, Map<String, dynamic>? bill) {
-    final mon = mondayOf(DateTime.now(), back);
+    final mon = mondayOf(pkNow(), back);
     final done = bill?['paid'] == true;
     final rs = done ? ((bill?['rs'] as num?) ?? 0).toDouble() : p.rupees(back);
     final toSeller = '${bill?['to'] ?? ''}'.isNotEmpty && '${bill?['to']}' != '143';
@@ -897,6 +924,8 @@ class _TeamsPageState extends State<TeamsPage> {
         child: ListView(padding: const EdgeInsets.only(top: 6, bottom: 30), children: [
           link(Icons.how_to_reg_rounded, 'Requests for posts', 'Somebody gives a post: you approve it here, then the person stands in that team', const PostRequestsPage()),
           link(Icons.payments_rounded, 'Salary to pay', 'Who gets how much in USDT, with the account - Mark paid', const SalaryToPayPage()),
+          link(Icons.pie_chart_rounded, 'Parts of every post', 'Agency, BD, Manager, CEO: how much each one gets - Mark paid', const TeamSharesPage()),
+          link(Icons.money_off_rounded, 'Take dollars off', 'Somebody cheats: take the unpaid salary off that ID, with a reason', const TakeOffPage()),
           link(Icons.point_of_sale_rounded, 'Resellers who paid salaries', 'Give the coins back into their stock', const SellerOwedPage()),
           link(Icons.savings_rounded, 'Targets of everyone', 'Gifts, mic hours, what is left', const SalaryPanelPage()),
           link(Icons.badge_rounded, 'Change or end a post', 'Everybody with a post: ID, name, Gmail', const StaffPowersPage()),
@@ -1012,7 +1041,7 @@ class _SalaryToPayPageState extends State<SalaryToPayPage> {
 
   @override
   Widget build(BuildContext context) {
-    final mon = mondayOf(DateTime.now(), back), key = dayKey(mon);
+    final mon = mondayOf(pkNow(), back), key = dayKey(mon);
     final due = all.where((p) => p.rupees(back) > 0).toList()..sort((a, b) => b.rupees(back).compareTo(a.rupees(back)));
     return Scaffold(
       appBar: AppBar(title: const Text('Salary to pay'), actions: [
@@ -1098,7 +1127,7 @@ class SalaryCut {
   static String _done = ''; // ID + week already looked at: the check every 10 minutes costs nothing
 
   static Future<void> run() async {
-    final now = DateTime.now(), key = '${Me.shownId}_${dayKey(mondayOf(now, 0))}';
+    final now = pkNow(), key = '${Me.shownId}_${dayKey(mondayOf(now, 0))}';
     if (_done == key || (now.weekday == 1 && now.hour == 0 && now.minute < 5)) return;
     if (_busy || Cloud.user == null || Me.isOwner || Me.shownId.isEmpty) return;
     _busy = true;
@@ -1107,8 +1136,8 @@ class SalaryCut {
       await SalaryCfg.pull();
       final me = (await SalaryData.of([id])).first;
       for (var b = 1; b <= 6 && me.host; b++) {
-        final week = dayKey(mondayOf(DateTime.now(), b));
-        if (me.rupees(b) <= 0 || Me.opts[_k(week)] == true) continue;
+        final week = dayKey(mondayOf(pkNow(), b));
+        if (me.full(b) <= 0 || Me.opts[_k(week)] == true) continue;
         final ref = Cloud.db.collection('salarybill').doc('${id}_$week');
         final old = (await ref.get().timeout(const Duration(seconds: 12))).data();
         if (Cloud.user?.uid != uid || Me.shownId != id) return; // another ID logged in meanwhile
@@ -1118,7 +1147,7 @@ class SalaryCut {
         Me.diaUsed += n;
         Me.opts[_k(week)] = true;
         await Me.save();
-        Ledger.log('Diamonds', '$n diamonds taken off by the app: week of $week is over, target $dia complete. Salary: ${_usdt(me.rupees(b))}');
+        Ledger.log('Diamonds', '$n diamonds taken off by the app: week of $week is over, target $dia complete. Salary: ${_usdt(me.full(b))}');
         await ref.set({'id': id, 'week': week, 'cut': n, 'cutAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       }
       final q = await Cloud.db.collection('salarybill').where('id', isEqualTo: id).get().timeout(const Duration(seconds: 12));
@@ -1150,8 +1179,8 @@ class SalaryCut {
       final paid = {for (final d in q.docs) if (d.data()['paid'] == true) '${d.data()['week']}'};
       var h = me.total(0);
       for (var b = 1; b <= 6; b++) {
-        final week = dayKey(mondayOf(DateTime.now(), b));
-        if (me.rupees(b) > 0 && !paid.contains(week) && Me.opts[_k(week)] != true) h += kWeekTargets[me.level(b)][0];
+        final week = dayKey(mondayOf(pkNow(), b));
+        if (me.full(b) > 0 && !paid.contains(week) && Me.opts[_k(week)] != true) h += kWeekTargets[me.level(b)][0];
       }
       return h;
     } catch (_) {

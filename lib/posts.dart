@@ -16,6 +16,7 @@ import 'me.dart' show myRoles, toast;
 import 'owner.dart' show Owner, kStaffRoles;
 import 'powers.dart' show kPowersBelow;
 import 'state.dart';
+import 'teamshare.dart' show kTeamShare, shareTitle;
 import 'ui.dart';
 
 /// posts people can apply for, the small ones first (CEO and Co-Owner only the owner gives himself)
@@ -53,6 +54,39 @@ class Posts {
       if (!(await link(u)).$2.contains(id)) out.add(u);
     }
     return out;
+  }
+
+  /// everybody above this ID, up to the top of its line
+  static Future<Set<String>> line(String id) async {
+    final out = <String>{};
+    var step = [id];
+    for (var n = 0; n < 8 && step.isNotEmpty; n++) {
+      final next = <String>[];
+      for (final x in step) {
+        for (final u in await above(x)) {
+          if (u != id && out.add(u)) next.add(u);
+        }
+      }
+      step = next;
+    }
+    return out;
+  }
+
+  /// the line in words, from the ID up to its CEO: (IDs, 'Agency Ali (ID 1) > BD Sara (ID 2) > ...'). For complaints
+  static Future<(List<String>, String)> lineText(String id) async {
+    try {
+      final got = <(int, String, String)>[];
+      const order = ['Agent', 'Agency', 'BD', 'Super BD', 'Manager', 'Super Manager', 'CEO'];
+      for (final u in await line(id)) {
+        final d = await card(u);
+        final t = shareTitle([for (final r in (d?['roles'] as List?) ?? const []) '$r']);
+        got.add((order.indexOf(t), u, '${t.isEmpty ? 'Staff' : t} ${d?['name'] ?? ''} (ID $u)'));
+      }
+      got.sort((a, b) => a.$1.compareTo(b.$1));
+      return ([for (final g in got) g.$2], got.isEmpty ? 'in no team' : [for (final g in got) g.$3].join(' > '));
+    } catch (_) {
+      return (const <String>[], 'team not loaded');
+    }
   }
 
   /// nobody answered for 8 days: the leave happens by itself (owner 25 Dec). There is no clock on the server, so the first
@@ -130,10 +164,21 @@ class Posts {
         final a = await above(id);
         if (a.isNotEmpty) return 'ID $id is already $role in the team of ID ${a.first} - leave there first';
       }
+      // every line is separate (owner 27 Dec): a manager can do nothing with the hosts, agencies and BDs of another manager
+      final team = up == '143' ? const <String>[] : await above(id);
+      if (team.isNotEmpty && !team.contains(up) && !(await line(id)).contains(up)) {
+        return 'ID $id is in the team of ID ${team.first}. Another team can not do anything with this ID - it has to leave there first';
+      }
       final u = await card(up);
       if (u == null) return 'ID $up was not found';
       final ur = up == '143' ? const ['Owner'] : [for (final r in (u['roles'] as List?) ?? const []) '$r'];
       if (ur.isEmpty) return 'ID $up has no post - copy the ID of your agent, BD, manager or the owner';
+      // like a tree: only a higher post can have a lower one under it, never the same post or a higher one
+      final top = shareTitle(ur);
+      if (up != '143' && top.isNotEmpty && kTeamShare.containsKey(role)) {
+        final rank = kTeamShare.keys.toList(); // CEO first
+        if (role == top || rank.indexOf(role) < rank.indexOf(top)) return 'A $role can not stand under a $top - take the ID of a higher post';
+      }
       final ref = all.doc('${id}_${role.replaceAll(' ', '')}');
       final old = (await ref.get()).data();
       if (old?['st'] == 'wait') return 'This request is already waiting for the owner';
@@ -194,6 +239,12 @@ class Posts {
         if (now == null) return 'Put your password in the Owner Panel first';
         final e = await put(id, [...?now[id], role]);
         if (e.isNotEmpty) return e;
+        // one ID = one team: with the new place the old one ends
+        if (up != '143') {
+          for (final o in await above(id)) {
+            if (o != up) await Cloud.db.collection('teamapp').doc(o).set({'ids': {id: FieldValue.delete()}, 'gone': {id: true}}, SetOptions(merge: true));
+          }
+        }
         if (up != '143') await Cloud.db.collection('teamapp').doc(up).set({'ids': {id: role}, 'gone': {id: FieldValue.delete()}}, SetOptions(merge: true));
       }
       await ref.set({'st': yes ? 'ok' : 'no', 'doneAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
