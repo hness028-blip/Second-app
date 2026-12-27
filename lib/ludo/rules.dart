@@ -25,6 +25,7 @@ abstract class Rules {
     'domino': DominoRules(),
     'patti': PattiRules(),
     'carrom': CarromRules(),
+    'pool': PoolRules(),
   };
 
   J base(int n) => {'n': n, 'turn': 0, 'over': false, 'rank': <int>[], 'out': <int>[], 'seq': 0, 'log': ''};
@@ -113,6 +114,18 @@ const kYard = <List<int>>[[0, 0], [9, 0], [9, 9], [0, 9]];
 const kSafe = {0, 8, 13, 21, 26, 34, 39, 47};
 const kHome = 56;
 
+/// Quick Arrow: whoever stops on an arrow is carried on to the next arrow (track cells, not the safe ones)
+const kArrows = [4, 11, 17, 24, 30, 37, 43, 50];
+
+/// progress after an arrow (the same when there is none, or when the next arrow is behind the own home lane)
+int arrowTo(int c, int p) {
+  final at = trackAt(c, p);
+  if (at == null || !kArrows.contains(at)) return p;
+  final next = kArrows[(kArrows.indexOf(at) + 1) % kArrows.length];
+  final to = p + (next - at + 52) % 52;
+  return to <= 50 ? to : p;
+}
+
 /// where on the 52 cells colour [c] stands with progress [p]; null = yard, home lane or home
 int? trackAt(int c, int p) => p >= 0 && p <= 50 ? (c * 13 + p) % 52 : null;
 
@@ -121,18 +134,19 @@ class LudoRules extends Rules {
   @override
   String get key => 'ludo';
 
-  /// mode: classic / quick (one token is out already and the first token home wins) / team (2 against 2)
+  /// mode: classic / quick (one token is out already, the first token home wins) / arrow (quick with arrows) / team (2 against 2)
   @override
   J start(int n, {String mode = '', int bet = 0, required Random r}) {
     final cols = n == 2 ? [0, 2] : [for (var i = 0; i < n; i++) i];
     return {
       ...base(n),
       'cols': cols,
-      'pos': {for (var i = 0; i < n; i++) '$i': mode == 'quick' ? [0, -1, -1, -1] : [-1, -1, -1, -1]},
+      'pos': {for (var i = 0; i < n; i++) '$i': mode == 'quick' || mode == 'arrow' ? [0, -1, -1, -1] : [-1, -1, -1, -1]},
       'dice': 0,
       'rolled': false,
       'six': 0,
-      'quick': mode == 'quick',
+      'quick': mode == 'quick' || mode == 'arrow',
+      'arrow': mode == 'arrow',
       'team': mode == 'team',
       'turn': r.nextInt(n),
     };
@@ -212,7 +226,8 @@ class LudoRules extends Rules {
     if (!movable(s, seat).contains(k)) return false;
     final d = s['dice'] as int, c = col(s, seat);
     final mine = pos(s, seat);
-    final to = target(mine[k], d)!;
+    final step = target(mine[k], d)!;
+    final to = s['arrow'] == true ? arrowTo(c, step) : step;
     mine[k] = to;
     final all = Map<String, dynamic>.from(s['pos'] as Map);
     all['$seat'] = mine;
@@ -232,7 +247,7 @@ class LudoRules extends Rules {
       }
     }
     s['pos'] = all;
-    s['last'] = {'seat': seat, 'k': k, 'd': d};
+    s['last'] = {'seat': seat, 'k': k, 'd': d, if (to != step) 'arrow': true};
     s['rolled'] = false;
     bump(s);
     final won = _done(s, seat) && (s['team'] != true || _done(s, (seat + 2) % 4) || !inGame(s, (seat + 2) % 4));
@@ -267,7 +282,8 @@ class LudoRules extends Rules {
     var best = can.first;
     var bs = -1e9;
     for (final k in can) {
-      final to = target(mine[k], d)!;
+      final step = target(mine[k], d)!;
+      final to = s['arrow'] == true ? arrowTo(c, step) : step;
       var v = r.nextDouble() * 6 + to * 0.12;
       final at = trackAt(c, to);
       if (at != null && !kSafe.contains(at)) {
@@ -813,5 +829,283 @@ class CarromRules extends Rules {
     final miss = (r.nextDouble() - 0.5) * 0.055;
     final vx = best.$2 * cos(miss) - best.$3 * sin(miss), vy = best.$2 * sin(miss) + best.$3 * cos(miss);
     return {'t': 'shot', 'sx': best.$1, 'vx': vx, 'vy': vy};
+  }
+}
+
+// ------------------------------------------------------------------ 8 Ball Pool
+// table 2 x 1 (x 0..2, y 0..1); ball 0 = white, 1-7 full, 8 black, 9-15 striped
+const kBall = 0.0285, kPoolSpeed = 4.2;
+const kPoolHoles = [Point(0.0, 0.0), Point(1.0, -0.02), Point(2.0, 0.0), Point(0.0, 1.0), Point(1.0, 1.02), Point(2.0, 1.0)];
+const _holeR = 0.058;
+
+class PBall {
+  PBall(this.i, this.x, this.y, [this.vx = 0, this.vy = 0]);
+  final int i;
+  double x, y, vx, vy;
+  bool gone = false;
+  Map<String, dynamic> toMap() => {'i': i, 'x': x, 'y': y};
+}
+
+class PoolShot {
+  PoolShot(this.frames, this.left, this.potted, this.first);
+  final List<List<Point<double>?>> frames; // 60 a second, one entry per ball in the order given
+  final List<PBall> left;
+  final List<int> potted;
+  final int? first; // the ball the white one touched first
+}
+
+PoolShot poolRun(List<PBall> start, double vx, double vy) {
+  final b = [for (final x in start) PBall(x.i, x.x, x.y)];
+  for (final x in b) {
+    if (x.i == 0) {
+      x.vx = vx;
+      x.vy = vy;
+    }
+  }
+  const dt = 1 / 240, drag = 0.62;
+  final frames = <List<Point<double>?>>[];
+  final potted = <int>[];
+  int? first;
+  for (var t = 0; t < 240 * 14; t++) {
+    var moving = false;
+    for (final p in b) {
+      if (p.gone) continue;
+      final sp = sqrt(p.vx * p.vx + p.vy * p.vy);
+      if (sp > 0) {
+        final ns = max(0.0, sp - drag * dt) * 0.9992;
+        p.vx = p.vx / sp * ns;
+        p.vy = p.vy / sp * ns;
+        if (ns < 0.006) {
+          p.vx = p.vy = 0;
+        } else {
+          moving = true;
+        }
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      for (final h in kPoolHoles) {
+        if (sqrt(pow(p.x - h.x, 2) + pow(p.y - h.y, 2)) < _holeR) {
+          p.gone = true;
+          p.vx = p.vy = 0;
+          potted.add(p.i);
+          break;
+        }
+      }
+      if (p.gone) continue;
+      if (p.x < kBall && p.vx < 0) p.vx = -p.vx * 0.8;
+      if (p.x > 2 - kBall && p.vx > 0) p.vx = -p.vx * 0.8;
+      if (p.y < kBall && p.vy < 0) p.vy = -p.vy * 0.8;
+      if (p.y > 1 - kBall && p.vy > 0) p.vy = -p.vy * 0.8;
+      p.x = p.x.clamp(kBall * 0.6, 2 - kBall * 0.6).toDouble();
+      p.y = p.y.clamp(kBall * 0.6, 1 - kBall * 0.6).toDouble();
+    }
+    for (var i = 0; i < b.length; i++) {
+      final a = b[i];
+      if (a.gone) continue;
+      for (var j = i + 1; j < b.length; j++) {
+        final c = b[j];
+        if (c.gone) continue;
+        final dx = c.x - a.x, dy = c.y - a.y, d2 = dx * dx + dy * dy;
+        if (d2 >= 4 * kBall * kBall || d2 == 0) continue;
+        final d = sqrt(d2), nx = dx / d, ny = dy / d, over = (2 * kBall - d) / 2;
+        a.x -= nx * over;
+        a.y -= ny * over;
+        c.x += nx * over;
+        c.y += ny * over;
+        first ??= a.i == 0 ? c.i : (c.i == 0 ? a.i : null);
+        final rel = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+        if (rel <= 0) continue;
+        final k = rel * 0.97;
+        a.vx -= k * nx;
+        a.vy -= k * ny;
+        c.vx += k * nx;
+        c.vy += k * ny;
+        moving = true;
+      }
+    }
+    if (t % 4 == 0) frames.add([for (final p in b) p.gone ? null : Point(p.x, p.y)]);
+    if (!moving && t > 10) break;
+  }
+  frames.add([for (final p in b) p.gone ? null : Point(p.x, p.y)]);
+  return PoolShot(frames, [for (final p in b) if (!p.gone) p], potted, first);
+}
+
+class PoolRules extends Rules {
+  const PoolRules();
+  @override
+  String get key => 'pool';
+
+  static List<PBall> balls(dynamic v) => ((v as List?) ?? const [])
+      .map((e) => PBall(((e as Map)['i'] as num).toInt(), (e['x'] as num).toDouble(), (e['y'] as num).toDouble()))
+      .toList();
+
+  @override
+  J start(int n, {String mode = '', int bet = 0, required Random r}) {
+    final full = [1, 2, 3, 4, 5, 6, 7]..shuffle(r), half = [9, 10, 11, 12, 13, 14, 15]..shuffle(r);
+    // 8 in the middle, one of each kind in the two back corners
+    final mix = [...full.skip(1), ...half.skip(1)]..shuffle(r);
+    final out = <PBall>[PBall(0, 0.5, 0.5)];
+    var k = 0;
+    for (var row = 0; row < 5; row++) {
+      for (var i = 0; i <= row; i++) {
+        final int ball;
+        if (row == 2 && i == 1) {
+          ball = 8;
+        } else if (row == 4 && i == 0) {
+          ball = full.first;
+        } else if (row == 4 && i == 4) {
+          ball = half.first;
+        } else {
+          ball = mix[k++];
+        }
+        out.add(PBall(ball, 1.42 + row * kBall * 1.76, 0.5 + (i - row / 2) * kBall * 2.03));
+      }
+    }
+    return {...base(2), 'balls': [for (final b in out) b.toMap()], 'group': [0, 0], 'hand': true, 'shots': 0, 'turn': r.nextInt(2)};
+  }
+
+  /// 1 = full, 2 = striped, 0 = not decided
+  static int groupOf(J s, int seat) => ints(s['group'])[seat];
+  static bool mine(int ball, int group) => group == 1 ? ball >= 1 && ball <= 7 : group == 2 && ball >= 9;
+  static List<int> left(J s, int seat) {
+    final g = groupOf(s, seat);
+    return [for (final b in balls(s['balls'])) if (mine(b.i, g)) b.i];
+  }
+
+  static bool freeAt(List<PBall> bs, double x, double y) =>
+      x > kBall && x < 2 - kBall && y > kBall && y < 1 - kBall &&
+      bs.every((b) => b.i == 0 || sqrt(pow(b.x - x, 2) + pow(b.y - y, 2)) > kBall * 2.05);
+
+  @override
+  List<int> standing(J s) {
+    final inn = [for (var i = 0; i < 2; i++) if (inGame(s, i)) i]..sort((a, b) => left(s, a).length.compareTo(left(s, b).length));
+    return [...inn, ...ints(s['out']).reversed];
+  }
+
+  @override
+  bool act(J s, int seat, J a, Random r) {
+    if (s['over'] == true || s['turn'] != seat || a['t'] != 'shot') return false;
+    final bs = balls(s['balls']);
+    if (s['hand'] == true && a['x'] != null) {
+      final x = (a['x'] as num).toDouble(), y = (a['y'] as num).toDouble();
+      if (!freeAt(bs, x, y)) return false;
+      bs.removeWhere((b) => b.i == 0);
+      bs.insert(0, PBall(0, x, y));
+    }
+    var vx = (a['vx'] as num).toDouble(), vy = (a['vy'] as num).toDouble();
+    final sp = sqrt(vx * vx + vy * vy);
+    if (sp < 0.02) return false;
+    if (sp > kPoolSpeed) {
+      vx *= kPoolSpeed / sp;
+      vy *= kPoolSpeed / sp;
+    }
+    final before = [for (final b in bs) b.toMap()];
+    final res = poolRun(bs, vx, vy);
+    final group = ints(s['group']);
+    final g = group[seat];
+    final onBlack = g != 0 && left(s, seat).isEmpty;
+    final white = res.potted.contains(0);
+    // first touch must be an own ball (the black one only when all own balls are down)
+    final f = res.first;
+    final foul = white || f == null || (g != 0 && (onBlack ? f != 8 : !mine(f, g))) || (g == 0 && f == 8);
+    final got = res.potted.where((b) => b != 0 && b != 8).toList();
+    s['before'] = before;
+    s['shot'] = {'vx': vx, 'vy': vy};
+    s['shots'] = (s['shots'] as int) + 1;
+    s['last'] = {'seat': seat, 'foul': foul, 'got': got, 'black': res.potted.contains(8)};
+    final after = [...res.left];
+    if (white) after.insert(0, PBall(0, 0.5, 0.5));
+    if (white && !freeAt(after, 0.5, 0.5)) {
+      for (var y = 0.1; y < 0.95; y += 0.07) {
+        if (freeAt(after, 0.5, y)) {
+          after[0] = PBall(0, 0.5, y);
+          break;
+        }
+      }
+    }
+    s['balls'] = [for (final b in after) b.toMap()];
+    s['hand'] = foul;
+    bump(s);
+    if (res.potted.contains(8)) {
+      final win = onBlack && !foul;
+      finish(s, win ? [seat, 1 - seat] : [1 - seat, seat]);
+      return true;
+    }
+    if (g == 0 && !foul && got.isNotEmpty && (s['shots'] as int) > 1) {
+      final mineG = got.first <= 7 ? 1 : 2;
+      group[seat] = mineG;
+      group[1 - seat] = 3 - mineG;
+      s['group'] = group;
+    }
+    if ((s['shots'] as int) >= 140) {
+      finish(s, standing(s));
+      return true;
+    }
+    final gg = ints(s['group'])[seat];
+    final again = !foul && got.isNotEmpty && (gg == 0 || got.any((b) => mine(b, gg)));
+    if (!again) s['turn'] = nextSeat(s, seat);
+    return true;
+  }
+
+  @override
+  J? bot(J s, int seat, Random r) {
+    final bs = balls(s['balls']);
+    final white = bs.firstWhere((b) => b.i == 0, orElse: () => PBall(0, 0.5, 0.5));
+    if ((s['shots'] as int) == 0) return {'t': 'shot', 'x': 0.45, 'y': 0.44 + r.nextDouble() * 0.12, 'vx': 4.0, 'vy': 0.02 * (r.nextDouble() - 0.5)};
+    final g = groupOf(s, seat);
+    final own = left(s, seat);
+    final aim = [for (final b in bs) if (b.i != 0 && (g == 0 ? b.i != 8 : own.isEmpty ? b.i == 8 : mine(b.i, g))) b];
+    bool clear(double x1, double y1, double x2, double y2, Set<int> skip) {
+      final dx = x2 - x1, dy = y2 - y1, l = sqrt(dx * dx + dy * dy);
+      if (l < 1e-6) return true;
+      for (final b in bs) {
+        if (skip.contains(b.i)) continue;
+        final t = ((b.x - x1) * dx + (b.y - y1) * dy) / (l * l);
+        if (t <= 0 || t >= 1) continue;
+        if (sqrt(pow(b.x - x1 - t * dx, 2) + pow(b.y - y1 - t * dy, 2)) < kBall * 2) return false;
+      }
+      return true;
+    }
+
+    final spots = <Point<double>>[
+      if (s['hand'] != true) Point(white.x, white.y),
+      if (s['hand'] == true)
+        for (var k = 0; k < 26; k++) Point(0.1 + r.nextDouble() * 1.8, 0.1 + r.nextDouble() * 0.8),
+    ];
+    var bs0 = -1e9;
+    J? best;
+    for (final w in spots) {
+      if (s['hand'] == true && !freeAt(bs, w.x, w.y)) continue;
+      for (final b in aim) {
+        for (final h in kPoolHoles) {
+          final dx = h.x - b.x, dy = h.y - b.y, d = sqrt(dx * dx + dy * dy);
+          if (d < 0.01) continue;
+          final gx = b.x - dx / d * 2 * kBall, gy = b.y - dy / d * 2 * kBall;
+          final ax = gx - w.x, ay = gy - w.y, al = sqrt(ax * ax + ay * ay);
+          if (al < 0.01) continue;
+          final cut = (ax * dx + ay * dy) / (al * d);
+          if (cut < 0.25 || !clear(w.x, w.y, gx, gy, {0, b.i}) || !clear(b.x, b.y, h.x, h.y, {0, b.i})) continue;
+          final v = cut * 3 - d - al * 0.5;
+          if (v > bs0) {
+            bs0 = v;
+            final p = min(3.4, 0.9 + (al + d / cut) * 1.0);
+            final m = (r.nextDouble() - 0.5) * 0.045;
+            final ux = ax / al, uy = ay / al;
+            best = {
+              't': 'shot',
+              if (s['hand'] == true) 'x': w.x,
+              if (s['hand'] == true) 'y': w.y,
+              'vx': (ux * cos(m) - uy * sin(m)) * p,
+              'vy': (ux * sin(m) + uy * cos(m)) * p,
+            };
+          }
+        }
+      }
+    }
+    if (best != null) return best;
+    // nothing to pot: just touch an own ball
+    final t = aim.isEmpty ? bs.last : aim[r.nextInt(aim.length)];
+    final ax = t.x - white.x, ay = t.y - white.y, al = max(0.02, sqrt(ax * ax + ay * ay));
+    return {'t': 'shot', 'vx': ax / al * 1.8, 'vy': ay / al * 1.8};
   }
 }
