@@ -96,6 +96,22 @@ final List<Gift> kMoreGifts = () {
   // HIS two gift videos (21 Dec): rose that grows + heart that bursts, first in the panel
   out.insert(0, const Gift('Heart Burst', 'ga_heartburst', 199, 'Popular'));
   out.insert(0, const Gift('Rose Bloom', 'ga_rosebloom', 99, 'Popular'));
+  // HIS 12 new gift videos (26 Dec): the same WebP shows as Rose Bloom / Heart Burst, first in the panel.
+  // The big ones are expensive (Luxury, like his other big gifts); the small ones stay cheap (Popular).
+  out.insertAll(0, const [
+    Gift('Fire Tiger', 'ga_firetiger', 88888, 'Luxury'),
+    Gift('Parrot', 'ga_parrot', 14999, 'Popular'),
+    Gift('Paper Airplane', 'ga_airplane', 2999, 'Popular'),
+    Gift('White Luxury Sedan', 'ga_sedan', 34999, 'Luxury'),
+    Gift('Black SUV', 'ga_blacksuv', 39999, 'Luxury'),
+    Gift('Helicopter', 'ga_helicopter', 59999, 'Luxury'),
+    Gift('Blue Sports Car', 'ga_bluesports', 49999, 'Luxury'),
+    Gift('Silver Vintage Car', 'ga_vintagecar', 44999, 'Luxury'),
+    Gift('Red Sports Car', 'ga_redsports', 29999, 'Luxury'),
+    Gift('Crown Black Luxury', 'ga_crownluxury', 99999, 'Luxury'),
+    Gift('Golden Rose', 'ga_goldrose', 999, 'Popular'),
+    Gift('Lion', 'ga_lion', 59999, 'Luxury'),
+  ]);
   // lucky 3D gifts like his reference panel, all shining gold: may win back 2x ... 500x
   // HIS moving golden lucky gifts (green-screen MP4s -> assets/lk_*.webp): these come first
   for (final l in const [

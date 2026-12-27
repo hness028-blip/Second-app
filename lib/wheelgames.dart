@@ -19,7 +19,8 @@ import 'fx.dart' show vipBadge;
 import 'guard.dart' show Guard;
 import 'codeentry.dart' show codeEntryIcon;
 import 'flowfx.dart' show FlowFrame, WaveRing;
-import 'me.dart' show Item, fmt, kCars, kFrames, kWaves, toast;
+import 'me.dart' show Item, badgeArt, fmt, kBadges, kCars, kFrames, kNameColorItems, kPlates, kSeats, kWaves, namePlate, toast;
+import 'mega.dart' show NameColorPreview;
 import 'ownerplus.dart' show AppCfg;
 import 'state.dart';
 import 'ui.dart' show Avatar;
@@ -3000,6 +3001,9 @@ class BeansShopPage extends StatefulWidget {
 class _BeansShopPageState extends State<BeansShopPage> {
   Widget _pic(Item it, int kind, double s) {
     if (kind == 0) return FlowFrame(pic: 'assets/${it.pic}.png', size: s);
+    if (kind == 3) return NameColorPreview(it.key, Me.name.isEmpty ? it.name : Me.name, size: s * 0.2);
+    if (kind == 4) return badgeArt(it.pic, size: s);
+    if (kind == 5) return namePlate(it.pic, Me.name, height: s * 0.4);
     if (kind == 2) return WaveRing(on: true, size: s * 0.6, wave: it.key, child: Avatar(Me.name, pic: Me.thumb, size: s * 0.6));
     if (it.pic.startsWith('code_')) return codeEntryIcon(it.pic.substring(5), size: s);
     return Image.asset('assets/${it.pic}.png', width: s, height: s, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.directions_car_filled_rounded, size: s * 0.6, color: Colors.white54));
@@ -3008,9 +3012,15 @@ class _BeansShopPageState extends State<BeansShopPage> {
   /// VIP for some days with Beans: one day costs the same number as the 30-day coin price / 30 (rounded)
   static const _vipDay = [100, 300, 500, 1000, 2000, 4000, 8000, 16000];
 
+  /// VIP6, 7 and 8 open with one big amount of Beans: VIP6 for 1 day, VIP7 for 2 days, VIP8 for 3 days
+  static const _vipBig = {6: 1000000, 7: 2000000, 8: 4000000};
+  static const _bigDays = {6: 1, 7: 2, 8: 3};
+
+  int _vipCost(int lv, int d) => !kVibe && _vipBig.containsKey(lv) ? _vipBig[lv]! : _vipDay[lv - 1] * d;
+
   void _buyVip(int lv, int d) {
     final now = nowSec();
-    final cost = _vipDay[lv - 1] * d;
+    final cost = _vipCost(lv, d);
     final on = Me.beanVipUntil > now;
     if (Me.vipNow > lv || (Me.vipNow == lv && !(on && Me.beanVip == lv))) {
       toast(context, 'You already have VIP${Me.vipNow}');
@@ -3044,7 +3054,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                 Text('Your VIP${Me.beanVip} from Beans ends when you take this one', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
               const SizedBox(height: 12),
               Row(children: [
-                for (final d in const [1, 3, 7])
+                for (final d in _vipBig.containsKey(lv) ? [_bigDays[lv]!] : const [1, 3, 7])
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -3053,7 +3063,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                           Navigator.pop(c);
                           _buyVip(lv, d);
                         },
-                        child: Text('$d day${d == 1 ? '' : 's'}\n${fmt(_vipDay[lv - 1] * d)}', textAlign: TextAlign.center),
+                        child: Text('$d day${d == 1 ? '' : 's'}\n${fmt(_vipCost(lv, d))}', textAlign: TextAlign.center),
                       ),
                     ),
                   ),
@@ -3082,7 +3092,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                 Expanded(child: Center(child: FittedBox(child: vipBadge(i + 1)))),
                 Text(mine ? 'VIP${i + 1} - ${(Me.beanVipUntil - nowSec()) ~/ kDay + 1} days left' : 'VIP${i + 1}',
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [const BeanCoin(size: 14), const SizedBox(width: 3), Text('${fmt(_vipDay[i])} / day', style: const TextStyle(color: Color(0xFFFF9A5A), fontSize: 12, fontWeight: FontWeight.w800))]),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [const BeanCoin(size: 14), const SizedBox(width: 3), Text(_vipBig.containsKey(i + 1) ? '${fmt(_vipBig[i + 1]!)} / ${_bigDays[i + 1]} day${i + 1 == 6 ? '' : 's'}' : '${fmt(_vipDay[i])} / day', style: const TextStyle(color: Color(0xFFFF9A5A), fontSize: 12, fontWeight: FontWeight.w800))]),
               ]),
             ),
           );
@@ -3160,13 +3170,31 @@ class _BeansShopPageState extends State<BeansShopPage> {
           },
         );
     return DefaultTabController(
-      length: kVibe ? 3 : 4,
+      length: kVibe ? 3 : 8,
       child: Scaffold(
         appBar: AppBar(
           title: Row(children: [const Text('Beans shop'), const SizedBox(width: 12), const BeanCoin(size: 24), const SizedBox(width: 5), Text(fmt(Me.beans))]),
-          bottom: const TabBar(tabs: [if (!kVibe) Tab(text: 'VIP'), Tab(text: 'Frames'), Tab(text: 'Rides'), Tab(text: 'Mic waves')]),
+          bottom: const TabBar(isScrollable: !kVibe, tabs: [
+            if (!kVibe) Tab(text: 'VIP'),
+            Tab(text: 'Frames'),
+            Tab(text: kVibe ? 'Rides' : 'Entries'),
+            Tab(text: 'Mic waves'),
+            if (!kVibe) Tab(text: 'Name colours'),
+            if (!kVibe) Tab(text: 'Badges'),
+            if (!kVibe) Tab(text: 'Name plates'),
+            if (!kVibe) Tab(text: 'Mic seats'),
+          ]),
         ),
-        body: TabBarView(children: [if (!kVibe) _vipShelf(), shelf(kFrames, 0), shelf(kCars, 1), shelf(kWaves, 2)]),
+        body: TabBarView(children: [
+          if (!kVibe) _vipShelf(),
+          shelf(kFrames, 0),
+          shelf(kCars, 1),
+          shelf(kWaves, 2),
+          if (!kVibe) shelf(kNameColorItems, 3),
+          if (!kVibe) shelf(kBadges, 4),
+          if (!kVibe) shelf(kPlates, 5),
+          if (!kVibe) shelf(kSeats, 6),
+        ]),
       ),
     );
   }
