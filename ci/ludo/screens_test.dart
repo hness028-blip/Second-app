@@ -19,7 +19,9 @@ import 'package:affiludo/ludo/skins.dart';
 import 'package:affiludo/ludo/table.dart';
 import 'package:affiludo/ludo/topflags.dart';
 import 'package:affiludo/ludo/wallet.dart';
+import 'package:affiludo/luckystream.dart';
 import 'package:affiludo/state.dart';
+import 'package:affiludo/ui.dart' show Gift;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
@@ -120,6 +122,25 @@ void main() {
     });
     await shot(t, 'faces2', Wrap(spacing: 50, runSpacing: 70, children: [const SizedBox(width: 400, height: 40), for (final k in kCrowns) Column(mainAxisSize: MainAxisSize.min, children: [Face('A', '', size: 56, crown: k.id), const SizedBox(height: 14), CrownBadge(k.id)])]));
     Me.lg['w_crown'] = '';
+    final lk = GlobalKey<LuckyStreamLayerState>();
+    await shot(t, 'lucky', Stack(children: [
+      Positioned.fill(child: Image.asset('assets/room_bg_royal.jpg', fit: BoxFit.cover)),
+      for (final (x, y) in const [(60.0, 190.0), (160.0, 190.0), (255.0, 190.0), (350.0, 190.0), (60.0, 300.0), (160.0, 300.0), (255.0, 300.0), (350.0, 300.0)]) Positioned(left: x - 28, top: y - 28, child: const CircleAvatar(radius: 28, backgroundColor: Colors.white24)),
+      Positioned.fill(child: LuckyStreamLayer(key: lk)),
+    ]), then: () async {
+      const g = Gift('Lucky Clover', 'lk_clover', 50, 'Lucky');
+      const to = [(name: 'Sana', pic: '', at: Offset(255, 190))];
+      for (var k = 0; k < 3; k++) {
+        lk.currentState!.play(gift: g, from: 'Affi', fromPic: '', to: to, count: 77, combo: k + 1, won: k == 2 ? 13597 : 0, times: 5);
+        if (k == 1) lk.currentState!.play(gift: g, from: 'Ali', fromPic: '', to: const [(name: 'Hina', pic: '', at: Offset(60, 300))], count: 1);
+        for (var i = 0; i < 9; i++) {
+          await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));
+          await t.pump(const Duration(milliseconds: 90));
+        }
+      }
+      expect(lk.currentState!.lines.length, 2);
+      expect(lk.currentState!.bits.isNotEmpty, true);
+    });
     await shot(t, 'flags', const ColoredBox(color: Color(0xFFD9C8FF), child: Align(child: TopFlags())));
     await shot(t, 'clubs', const ClubsPage());
     for (final sh in const ['snake', 'cloth', 'patti', 'domino']) {

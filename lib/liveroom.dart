@@ -42,6 +42,7 @@ import 'dm.dart' show PmBell;
 import 'picclip.dart';
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
+import 'luckystream.dart' show LuckyStreamLayer, LuckyStreamLayerState, LuckyTo;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
@@ -2588,6 +2589,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (mounted) toast(context, 'CP card sent - waiting for $name to accept');
   }
 
+  final _streamKey = GlobalKey<LuckyStreamLayerState>();
   String _lastGift = '';
   int _lineN = 0;
   DateTime _lastGiftAt = DateTime(2000);
@@ -2612,10 +2614,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final size = ob?.size ?? MediaQuery.of(context).size;
     final uids = ((m['toUids'] ?? const []) as List).map((e) => e.toString()).toSet();
     final targets = <Offset>[];
+    final people = <LuckyTo>[]; // who gets it, with the place of the seat
     for (var i = 0; i < nSeats; i++) {
       final d = seats[i];
       if (d != null && uids.contains((d['uid'] ?? '').toString())) {
         final c = _centerOf(seatKeys[i]);
+        people.add((name: (d['name'] ?? '').toString(), pic: (d['pic'] ?? '').toString(), at: c));
         if (c != null) targets.add(c);
       }
     }
@@ -2640,6 +2644,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // big animated gifts: only their animation (no sticker flying to the DP);
     // all other gifts: play in the lower part of the screen
     final lucky = gg.tab == 'Lucky';
+    if (lucky) {
+      _streamKey.currentState?.play(
+        gift: gg,
+        from: (m['name'] ?? '').toString(),
+        fromPic: (m['pic'] ?? '').toString(),
+        to: people.isEmpty && to.isNotEmpty ? [(name: to, pic: '', at: null)] : people,
+        count: ii(m['count'], 1),
+        combo: combo,
+        won: ii(m['won'], 0),
+        times: ii(m['wx'], 0),
+      );
+      return;
+    }
     final animated = !lucky && (giftIsLuxury(gg) || giftAnimPath(gg) != null);
     final quick = lucky || (flyFx.isNotEmpty && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000);
     _lastGift = gname;
@@ -5038,6 +5055,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           // gifts: big SVGA show, then flight to every chosen mic
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: flyFx))),
+          Positioned.fill(child: LuckyStreamLayer(key: _streamKey)), // lucky gifts: a stream of big gifts to the seat
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: luckyFx))),
           if (comboGift != null)
             Positioned(
