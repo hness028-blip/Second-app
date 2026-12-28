@@ -143,3 +143,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Light app: big moving pictures are not in the APK, each comes the first time it is looked at and stays on the phone (pack.dart, ci/pack.py, release second-pack-N). Never delete that release.
 - IDs in a room are hidden only after two missed marks, never because my own line hangs.
 - Bounty Football, Speed Racing and Luxury Car look like the owner's three screenshots (stadium; dark hall with a red board; purple hall with the record on the left), small badges, our own signs only: no real club or car logos.
+- Private chat: a card on top with photo, badges, ID and Track; a tap opens the profile, the arrows fold it (track.dart). Track opens the voice room the person is in now; codes, fees, kicks and Hidden mode count.

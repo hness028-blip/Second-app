@@ -23,6 +23,8 @@ import 'ownerpro.dart' show reportUser;
 import 'picclip.dart';
 import 'words.dart';
 import 'ledger.dart' show ReceiptsRow;
+import 'receipts.dart' show kReceiptId;
+import 'track.dart' show ChatTopCard;
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
 CollectionReference<Map<String, dynamic>> get _chats => Cloud.db.collection('chats');
@@ -183,6 +185,9 @@ class DmPage extends StatefulWidget {
 class _DmPageState extends State<DmPage> {
   final text = TextEditingController();
   String err = '';
+
+  /// a real person, not a chat of the app itself (COINS, ALERTS)
+  bool get _person => widget.id != kReceiptId && widget.id != 'ALERTS';
   late final String pair = _pair(Me.shownId, widget.id);
   DocumentReference<Map<String, dynamic>> get chat => _chats.doc(pair);
 
@@ -345,7 +350,11 @@ class _DmPageState extends State<DmPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(children: [
+        // a person: photo, badges, ID and Track are on the card under this bar (owner 28 Dec)
+        centerTitle: _person,
+        title: _person
+            ? Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18))
+            : Row(children: [
           Avatar(widget.name, pic: widget.pic, size: 36, ring: false),
           const SizedBox(width: 10),
           Expanded(
@@ -357,6 +366,7 @@ class _DmPageState extends State<DmPage> {
         ]),
       ),
       body: Column(children: [
+        if (_person) ChatTopCard(id: widget.id, name: widget.name, pic: widget.pic),
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _msgs,
