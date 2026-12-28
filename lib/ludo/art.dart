@@ -23,32 +23,9 @@ Widget pic3d(String name, double size, {Color? tint}) {
   return tint == null ? im : ColorFiltered(colorFilter: ColorFilter.mode(tint, BlendMode.hue), child: im);
 }
 
-Widget gemIcon(double s) => CustomPaint(size: Size(s, s), painter: _GemP());
+/// his own diamond (27 Dec)
+Widget gemIcon(double s) => Image.asset('assets/ludo/gem.webp', width: s, height: s, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: s, height: s));
 Widget coinIcon(double s) => CustomPaint(size: Size(s, s), painter: _CoinP());
-
-class _GemP extends CustomPainter {
-  @override
-  void paint(Canvas c, Size z) {
-    final s = z.width;
-    Offset p(double x, double y) => Offset(x * s, y * s);
-    void face(List<Offset> l, Color a) => c.drawPath(Path()..addPolygon(l, true), Paint()..color = a);
-    final o = Path()..addPolygon([p(.26, .16), p(.74, .16), p(.95, .42), p(.5, .92), p(.05, .42)], true);
-    c.drawPath(o.shift(Offset(0, s * .035)), Paint()..color = const Color(0x66000000));
-    face([p(.26, .16), p(.38, .42), p(.05, .42)], const Color(0xFFF7B4FF));
-    face([p(.26, .16), p(.5, .16), p(.38, .42)], const Color(0xFFEE82FF));
-    face([p(.5, .16), p(.62, .42), p(.38, .42)], const Color(0xFFFFD9FF));
-    face([p(.5, .16), p(.74, .16), p(.62, .42)], const Color(0xFFDD5CFF));
-    face([p(.74, .16), p(.95, .42), p(.62, .42)], const Color(0xFFB82BE8));
-    face([p(.05, .42), p(.38, .42), p(.5, .92)], const Color(0xFFD94BFF));
-    face([p(.38, .42), p(.62, .42), p(.5, .92)], const Color(0xFFC032F2));
-    face([p(.62, .42), p(.95, .42), p(.5, .92)], const Color(0xFF8E14C4));
-    c.drawPath(o, Paint()..style = PaintingStyle.stroke..strokeWidth = s * .03..color = const Color(0xFF5E0A8A));
-    c.drawCircle(p(.33, .27), s * .035, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
 
 class _CoinP extends CustomPainter {
   @override

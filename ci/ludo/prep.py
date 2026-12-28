@@ -86,17 +86,7 @@ from PIL import ImageDraw
 
 
 def gem(z):
-    k = z * 3
-    im = Image.new('RGBA', (k, k))
-    d = ImageDraw.Draw(im)
-    P = lambda x, y: (x * k, y * k)
-    A, B, C, D, E = P(.26, .14), P(.74, .14), P(.95, .42), P(.5, .93), P(.05, .42)
-    F, G = P(.36, .42), P(.64, .42)
-    M = P(.5, .14)
-    for pts, c in [((A, F, E), '#F7B4FF'), ((A, M, F), '#EE82FF'), ((M, G, F), '#FFD6FF'), ((M, B, G), '#D65BFF'), ((B, C, G), '#B23CF0'),
-                   ((E, F, D), '#C04DFF'), ((F, G, D), '#9A25F0'), ((G, C, D), '#6A10C0')]:
-        d.polygon(pts, fill=c)
-    return im.resize((z, z), Image.LANCZOS)
+    return Image.open('assets/ludo/gem.webp').convert('RGBA').resize((z, z), Image.LANCZOS)  # his own diamond
 
 
 for p in ['coin.png', 'coin_big.png']:

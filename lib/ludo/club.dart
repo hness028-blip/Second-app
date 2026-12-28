@@ -14,6 +14,12 @@ import 'sfx.dart';
 import 'wallet.dart';
 
 typedef Row1 = Map<String, dynamic>;
+/// badge of a club: his 3D pictures; the names stay, so clubs that are there keep their badge
+const _clubPic = {'lion_face': 'lion', 'eagle': 'eagle', 'crown': 'crown', 'dragon_face': 'dragon', 'fire': 'fire', 'high_voltage': 'bolt', 'trophy': 'cup', 'shield': 'shield', 'rocket': 'rocket', 'tiger_face': 'tiger', 'wolf': 'wolf', 'unicorn': 'unicorn'};
+Widget clubBadge(String icon, double s) => ClipRRect(
+      borderRadius: BorderRadius.circular(s * .2),
+      child: Image.asset('assets/ludo/c_${_clubPic[icon] ?? 'shield'}.webp', width: s, height: s, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+    );
 const kClubIcons = ['lion_face', 'eagle', 'crown', 'dragon_face', 'fire', 'high_voltage', 'trophy', 'shield', 'rocket', 'tiger_face', 'wolf', 'unicorn'];
 
 Future<List<Row1>> _top(String col, int n) async {
@@ -236,7 +242,7 @@ class _ClubsPageState extends State<ClubsPage> {
           title: 'Make a club',
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, maxLength: 18, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18), decoration: const InputDecoration(hintText: 'Name of the club', hintStyle: TextStyle(color: Colors.white54), filled: true, fillColor: Color(0x55000000))),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final i in kClubIcons) GestureDetector(onTap: () => set(() => icon = i), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: icon == i ? const Color(0xFFFFB300) : const Color(0x33000000)), child: pic3d(i, 38)))]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final i in kClubIcons) GestureDetector(onTap: () => set(() => icon = i), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: icon == i ? const Color(0xFFFFB300) : const Color(0x33000000)), child: clubBadge(i, 38)))]),
             const SizedBox(height: 14),
             Btn3(onTap: () => Navigator.pop(c, true), child: Row(mainAxisSize: MainAxisSize.min, children: [gemIcon(24), const SizedBox(width: 6), GT.white(Me.isOwner ? 'Free' : '$cost', size: 21, edge: const Color(0xFF14480A))])),
           ]),
@@ -332,7 +338,7 @@ class _ClubsPageState extends State<ClubsPage> {
                       else if (d is (Row1, List<Row1>)) ...[
                         Panel3(
                           child: Row(children: [
-                            pic3d('${d.$1['icon']}', 76),
+                            clubBadge('${d.$1['icon']}', 76),
                             const SizedBox(width: 12),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [FittedBox(child: GT('${d.$1['name']}', size: 25)), Text('${d.$2.length} members', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), Text('Host: ${d.$1['hostName'] ?? ''}', style: const TextStyle(color: Colors.white70))])),
                             IconButton(onPressed: () => _leave(d.$1), icon: const Icon(Icons.logout_rounded, color: Colors.white)),
@@ -349,7 +355,7 @@ class _ClubsPageState extends State<ClubsPage> {
                             final c = d[i] as Row1;
                             return GestureDetector(
                               onTap: () => c['id'] == my || my.isNotEmpty ? null : _enter('${c['id']}'),
-                              child: RankLine(i, pic3d('${c['icon']}', 46), '${c['name']}', ((c[tab == 'rank' ? 'pts' : 'n'] as num?) ?? 0).toInt(), me: c['id'] == my, sub: '${c['n']}/50 members${my.isEmpty ? '  -  tap to join' : ''}'),
+                              child: RankLine(i, clubBadge('${c['icon']}', 46), '${c['name']}', ((c[tab == 'rank' ? 'pts' : 'n'] as num?) ?? 0).toInt(), me: c['id'] == my, sub: '${c['n']}/50 members${my.isEmpty ? '  -  tap to join' : ''}'),
                             );
                           }(),
                     ]),
