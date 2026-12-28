@@ -87,6 +87,19 @@ final _inRooms = <String>{};
 /// room pages open right now, newest last: only the newest one may say "I'm here" / beat a seat
 /// (owner 21 Dec: an ID showed in the old room AND the new one - the old page under the new one kept beating)
 final _roomStack = <String>[];
+
+/// the pages of the rooms open right now (a private chat can lie on top of its room)
+final _roomPages = <String, BuildContext>{};
+
+/// Room [id] is open under this page: closes what lies over it. false = it is not open.
+bool backToRoom(String id) {
+  final c = _roomPages[id];
+  if (c == null || !c.mounted || _roomStack.isEmpty || _roomStack.last != id) return false;
+  final route = ModalRoute.of(c);
+  if (route == null || !route.isActive) return false;
+  Navigator.of(c).popUntil((r) => r == route || r.isFirst);
+  return true;
+}
 /// a minimized room keeps its chat: when I entered + what was already there (cleared on a real exit)
 final _keptChat = <String, (DateTime, Set<String>)>{};
 
@@ -1149,6 +1162,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniHb = null;
     var hbN = 0;
     _roomStack..remove(widget.roomId)..add(widget.roomId);
+    _roomPages[widget.roomId] = context;
     _hb = Timer.periodic(const Duration(seconds: 15), (_) {
       if (_roomStack.isNotEmpty && _roomStack.last != widget.roomId) return; // another room is open on top: this one is left
       // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
@@ -4105,6 +4119,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _hb?.cancel();
     Me.saved.removeListener(_tagsChanged);
     _tagT?.cancel();
+    if (_roomPages[widget.roomId] == context) _roomPages.remove(widget.roomId);
     _roomStack.removeWhere((r) => r == widget.roomId); // page gone (minimized rooms beat from the bubble)
     for (final s in subs) {
       s.cancel();
