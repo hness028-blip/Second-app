@@ -15,6 +15,7 @@ import 'package:affiludo/ludo/roombar.dart';
 import 'package:affiludo/ludo/shop.dart';
 import 'package:affiludo/ludo/skins.dart';
 import 'package:affiludo/ludo/table.dart';
+import 'package:affiludo/ludo/topflags.dart';
 import 'package:affiludo/ludo/wallet.dart';
 import 'package:affiludo/state.dart';
 import 'package:flutter/material.dart';
@@ -105,6 +106,7 @@ void main() {
     await shot(t, 'crowns', const StylePage(shelf: 'crown'));
     await shot(t, 'events', const EventsPage());
     await shot(t, 'profile', const LudoProfile());
+    await shot(t, 'flags', const ColoredBox(color: Color(0xFFD9C8FF), child: Align(child: TopFlags())));
     await shot(t, 'clubs', const ClubsPage());
     for (final sh in const ['snake', 'cloth', 'patti', 'domino']) {
       await shot(t, 'shelf_$sh', StylePage(shelf: sh));

@@ -15,6 +15,7 @@ import 'state.dart';
 import 'svga.dart';
 import 'ui.dart';
 import 'flavor.dart';
+import 'ludo/topflags.dart' show TopFlags;
 import 'royalpanel.dart';
 import 'roomlock.dart' show askRoomUnlock;
 import 'fx.dart' show tierOf, tagsOf, ShinyLevelBar;
@@ -765,6 +766,7 @@ class _Top3BannersState extends State<Top3Banners> {
 
   @override
   Widget build(BuildContext context) {
+    if (kLudo) return const TopFlags();
     if (!kVibe) {
       final w = (MediaQuery.of(context).size.width - 20 - 2 * 6) / 3;
       return Padding(
