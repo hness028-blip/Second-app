@@ -63,7 +63,8 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
               child: Stack(children: [
                 for (var i = 0; i < f.holes.length; i++)
                   () {
-                    final o = f.holes[i], d = pw * o[2], (name, pic) = who(i);
+                    final o = f.holes[i], d = pw * o[2];
+                    final (name, pic) = who(i);
                     return Positioned(
                       left: pw * o[0] - d / 2,
                       top: ph * o[1] - d / 2,
