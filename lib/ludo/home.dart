@@ -19,6 +19,7 @@ import 'play.dart';
 import 'profile.dart';
 import 'sfx.dart';
 import 'shop.dart';
+import 'skins.dart' show diceOf;
 import 'table.dart';
 import 'wallet.dart';
 
@@ -476,7 +477,7 @@ class _SideRowState extends State<_SideRow> with SingleTickerProviderStateMixin 
           height: 72,
           child: Stack(alignment: Alignment.center, children: [
             AnimatedBuilder(animation: a, builder: (_, __) => CustomPaint(size: const Size(90, 72), painter: _OrbitP(a.value))),
-            Floating(by: 3, child: DieCube(LM.skin('dice'), size: 58)),
+            Floating(by: 3, child: DieCube(diceOf('emperor'), size: 64)),
           ]),
         ),
         'Dice', const [Color(0xFF2F8BF5), Color(0xFF0E2E8E)], () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DicePage()))),
