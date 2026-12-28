@@ -2565,6 +2565,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   final _winKey = GlobalKey<WinStripState>();
+
+  /// AFFI Ludo (owner 28 Dec): every gift plays under the mics, also under 15 of them. The line below the last row.
+  double _underMics(double h) {
+    if (!kLudo) return 0;
+    var y = 0.0;
+    for (var i = 0; i < nSeats; i++) {
+      final c = _centerOf(seatKeys[i]), rb = seatKeys[i].currentContext?.findRenderObject() as RenderBox?;
+      if (c != null && rb != null) y = max(y, c.dy + rb.size.height / 2);
+    }
+    return min(y + 16, h * .64); // the name under the picture
+  }
   /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
   /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
   /// Only ONE love (Couple) CP each; Brother / Sister / Best Friend ... are unlimited.
@@ -2659,6 +2670,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         combo: combo,
         won: ii(m['won'], 0),
         times: ii(m['wx'], 0),
+        under: _underMics(size.height),
       );
       return;
     }
@@ -2669,6 +2681,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       key: ValueKey('g$k'),
       quick: quick,
       scale: lineScale,
+      top: _underMics(size.height),
       gift: giftByName(gname),
       label: '${m['name'] ?? ''} → ${to.isEmpty ? 'room' : to}  x${ii(m['count'], 1)}${combo > 1 ? '  combo x$combo' : ''}',
       show: lucky

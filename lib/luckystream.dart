@@ -42,7 +42,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _img = <String, int>{};
   final _streams = <(ImageStream, ImageStreamListener)>[];
   final frames = <ImageInfo?>[];
-  double _next = 0;
+  double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
   ({String name, String pic, int won, int times, double born, double till})? win;
 
   @override
@@ -75,8 +75,9 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     });
   }
 
-  void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0}) {
+  void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0, double under = 0}) {
     if (!mounted) return;
+    if (under > 0) this.under = under;
     final t = now.value, img = _picture(gift);
     // one tap = one gift; quick taps = one behind the other, a whole line
     if (_next < t) _next = t;
@@ -215,8 +216,9 @@ class _StreamP extends CustomPainter {
 
   @override
   void paint(Canvas c, Size z) {
-    final w = z.width, h = z.height, big = min(w * .42, 210.0), t = s.now.value;
-    final low = Offset(w * .5, h * .9), mid = Offset(w * .5, h * .5);
+    final w = z.width, h = z.height, t = s.now.value, top = s.under > 0 ? s.under : h * .4;
+    final low = Offset(w * .5, h * .93), room = low.dy - top;
+    final big = min(min(w * .44, 220.0), room * .55), mid = Offset(w * .5, top + big * .5);
     void put(_Bit b, Offset o, double size, double a) {
       final img = s.frames[b.img]?.image;
       if (img == null || a <= 0) return;
@@ -235,7 +237,7 @@ class _StreamP extends CustomPainter {
       // from the middle a line of its own to every chosen mic
       final k = Curves.easeIn.transform((u - .6) / .4);
       for (final to in b.to.isEmpty ? [Offset(w * .5, h * .14)] : b.to) {
-        final up = Offset(w * .5 + (to.dx - w * .5) * .25, h * .38);
+        final up = Offset(w * .5 + (to.dx - w * .5) * .45, top - big * .1);
         put(b, Offset.lerp(Offset.lerp(mid, up, k), Offset.lerp(up, to, k), k)!, big * (1 - .7 * k), (1 - .5 * k) * fade);
       }
     }
@@ -243,7 +245,7 @@ class _StreamP extends CustomPainter {
     // golden light behind the middle
     final on = s.bits.where((b) => t > b.born + .4).length;
     if (on > 0) {
-      final o = Offset(w * .5, h * .55), r = big * .95;
+      final o = Offset(w * .5, mid.dy + big * .3), r = big * .95;
       c.drawCircle(o, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD54F).withValues(alpha: .5 * min(1, on / 4)), const Color(0x00FFD54F)]).createShader(Rect.fromCircle(center: o, radius: r)));
     }
     // the older ones first, so every head stays in sight
@@ -263,7 +265,7 @@ class _StreamP extends CustomPainter {
     if (on > 0) {
       for (var i = 0; i < 14; i++) {
         final p = (t * .9 + i * .37) % 1, side = i.isEven ? 1 : -1, v = sin(p * pi);
-        final o = Offset(w * .5 + side * big * (.3 + .35 * ((i * 53) % 10) / 10), h * (.82 - .4 * ((i * 29 % 14) / 14)) - p * 30), r = 4 + 7 * v;
+        final o = Offset(w * .5 + side * big * (.3 + .35 * ((i * 53) % 10) / 10), low.dy - room * (.1 + .75 * ((i * 29 % 14) / 14)) - p * 30), r = 4 + 7 * v;
         final q = Path();
         for (var k = 0; k < 8; k++) {
           final a = k * pi / 4, d = k.isEven ? r : r * .22;

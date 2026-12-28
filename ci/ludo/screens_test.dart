@@ -125,13 +125,13 @@ void main() {
     final lk = GlobalKey<LuckyStreamLayerState>();
     await shot(t, 'lucky', Stack(children: [
       Positioned.fill(child: Image.asset('assets/room_bg_royal.jpg', fit: BoxFit.cover)),
-      for (final (x, y) in const [(60.0, 190.0), (160.0, 190.0), (255.0, 190.0), (350.0, 190.0), (60.0, 300.0), (160.0, 300.0), (255.0, 300.0), (350.0, 300.0)]) Positioned(left: x - 28, top: y - 28, child: const CircleAvatar(radius: 28, backgroundColor: Colors.white24)),
+      for (var i = 0; i < 15; i++) Positioned(left: 14 + (i % 5) * 79.0, top: 130 + (i ~/ 5) * 92.0, child: const CircleAvatar(radius: 28, backgroundColor: Colors.white24)),
       Positioned.fill(child: LuckyStreamLayer(key: lk)),
     ]), then: () async {
       const g = Gift('Lucky Clover', 'lk_clover', 50, 'Lucky');
-      const to = [(name: 'Sana', pic: '', at: Offset(255, 190)), (name: 'Hina', pic: '', at: Offset(60, 300))];
+      const to = [(name: 'Sana', pic: '', at: Offset(279, 158)), (name: 'Hina', pic: '', at: Offset(42, 342))];
       for (var k = 0; k < 14; k++) {
-        lk.currentState!.play(gift: g, from: 'Affi', fromPic: '', to: to, count: 77, combo: k + 1, won: k == 9 ? 13597 : 0, times: 5);
+        lk.currentState!.play(gift: g, from: 'Affi', fromPic: '', to: to, count: 77, combo: k + 1, won: k == 9 ? 13597 : 0, times: 5, under: 390);
         if (k == 0) expect(lk.currentState!.bits.length, 1); // one tap = one gift
         for (var i = 0; i < 2; i++) {
           await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));

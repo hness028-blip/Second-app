@@ -56,6 +56,7 @@ class GiftFly extends StatefulWidget {
   final List<Offset> targets; // seat centres (in the overlay)
   final VoidCallback onDone;
   final double scale; // lucky line: each next gift in the line a little smaller
+  final double top; // the shows play below this line (under the mics)
   final bool quick; // boost / fast plays: no big show again, the gift flies straight away (many make a line)
   const GiftFly(
       {super.key,
@@ -65,6 +66,7 @@ class GiftFly extends StatefulWidget {
       required this.targets,
       required this.onDone,
       this.scale = 1,
+      this.top = 0,
       this.quick = false});
   @override
   State<GiftFly> createState() => _GiftFlyState();
@@ -129,17 +131,17 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
           // the 100+ 3D gifts: each its own full-room show
           // his gift videos (rose, heart): played over the room as they are
           if (!flying && widget.gift.pic.startsWith('gx_'))
-            Positioned.fill(child: GxShow(name: widget.gift.pic.substring(3), onDone: _showDone))
+            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: GxShow(name: widget.gift.pic.substring(3), onDone: _showDone))
           else if (!flying && kVideoGift.contains(widget.gift.pic))
-            Positioned.fill(child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
+            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
           // every other gift: the same show as his videos - golden swirl, grows, bursts over the room
           // (lucky gifts keep their lucky show; lion run / rocket keep their own full-room ride)
           else if (!flying && widget.gift.tab != 'Lucky' && !kFullGift.contains(widget.gift.pic))
-            Positioned.fill(child: SwirlBurstShow(gift: widget.gift, onDone: _showDone))
+            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: SwirlBurstShow(gift: widget.gift, onDone: _showDone))
           else if (!flying && isGift3d(widget.gift))
-            Positioned.fill(child: Gift3dShow(gift: widget.gift, onDone: _showDone))
+            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: Gift3dShow(gift: widget.gift, onDone: _showDone))
           else if (!flying && (giftAnimPath(widget.gift) != null || kFullGift.contains(widget.gift.pic)))
-            Positioned.fill(child: BigGiftShow(gift: widget.gift, onDone: _showDone))
+            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: BigGiftShow(gift: widget.gift, onDone: _showDone))
           else if (!flying)
             Positioned(
               left: widget.show.dx - showW / 2,
