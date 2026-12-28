@@ -60,7 +60,7 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
               top: h * .6 - ph / 2,
               width: pw,
               height: ph,
-              child: Stack(children: [
+              child: Stack(clipBehavior: Clip.none, children: [
                 for (var i = 0; i < f.holes.length; i++)
                   () {
                     final o = f.holes[i], d = pw * o[2];
@@ -84,7 +84,7 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
                   for (var i = 1; i < 3; i++)
                     Positioned(
                       left: pw * f.holes[i][0] - w * .045,
-                      top: ph * f.holes[i][1] + pw * f.holes[i][2] * .52,
+                      top: ph * f.holes[i][1] + pw * f.holes[i][2] * .36,
                       child: Container(
                         width: w * .09,
                         height: w * .09,

@@ -111,7 +111,7 @@ class _LudoProfileState extends State<LudoProfile> {
                   const SizedBox(height: 4),
                   Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: room ? const Color(0x66000000) : Colors.white), child: Text('ID ${Me.shownId}', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 16))),
                   const SizedBox(height: 8),
-                  if (LM.worn('crown').isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: CrownBadge(LM.worn('crown'), h: 32)),
+                  if (LM.worn('crown').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 20, bottom: 8), child: CrownBadge(LM.worn('crown'), h: 32)),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (Me.vipNow > 0) Transform.scale(scale: 1.35, child: vipBadge(Me.vipNow)), if (Me.svipNow > 0) ...[const SizedBox(width: 34), Transform.scale(scale: 1.35, child: svipBadge(Me.svipNow))]]),
                   const SizedBox(height: 14),
                   if (!room)
