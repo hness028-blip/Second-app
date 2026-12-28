@@ -26,7 +26,11 @@ bool giftIsLuxury(Gift g) => sheetForPic(g.pic) != null;
 
 /// Gifts that have his real moving animation (MP4s keyed to animated WebP).
 const kGiftAnim = {'gift_v_teddy', 'gift_heart', 'gift_rose'};
-String? giftAnimPath(Gift g) => kGiftAnim.contains(g.pic)
+/// the first golden lucky gifts: their videos were cut out badly (dark, with holes), the clean pictures are used instead
+const _stillOnly = {'lk_peacock', 'lk_clover', 'lk_bell', 'lk_moon', 'lk_diamond', 'lk_rose', 'lk_orb', 'lk_heart', 'lk_lamp'};
+String? giftAnimPath(Gift g) => _stillOnly.contains(g.pic)
+    ? 'assets/still_${g.pic}.webp'
+    : kGiftAnim.contains(g.pic)
     ? 'assets/${g.pic}_anim.webp'
     : (g.pic.startsWith('gift_box_')
         ? 'assets/box_${g.pic.substring(9)}.webp' // his moving creature boxes
@@ -38,10 +42,15 @@ const kFullGift = {'ga_lionrun', 'ga_rkt_l'};
 /// one clear big picture for the stream of gifts (lucky gifts: the clean ones of AFFI Ludo), else the usual one
 String giftStill(Gift g) => g.pic.startsWith('lk_') ? 'assets/still_${g.pic}.webp' : giftAnimPath(g) ?? g.path;
 
+bool _hasStill(Gift g) => g.tab != 'Old' && g.tab != 'Custom' && !g.pic.startsWith('f3d/');
+
 /// The gift's picture: moving version when there is one.
 Widget giftPic(Gift g, double size, {bool moving = false}) {
-  // his long videos are big files: small they stand still, big (and when picked in the panel) they move
-  if (size < 100 && !moving && (kVideoGift.containsKey(g.pic) || g.pic == kWholeScreenGift)) return pic(g.path, size);
+  // small (lists, chat, strips): one bright picture with a golden light round it, large in its place, so everybody sees which
+  // gift it is (owner 28 Dec); it moves when it is big or picked in the panel
+  if (size < 100 && !moving && !kVibe && _hasStill(g)) {
+    return Image.asset('assets/still_g_${g.pic}.webp', width: size, height: size, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => pic(g.path, size));
+  }
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
   if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? 22 : 0);
@@ -366,7 +375,7 @@ class ComboButton extends StatelessWidget {
                   boxShadow: [BoxShadow(color: Color(0x99FF3D7F), blurRadius: 14)],
                 ),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  pic(gift.path, 30),
+                  giftPic(gift, 34),
                   const Text('BOOST',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1)),
                 ]),

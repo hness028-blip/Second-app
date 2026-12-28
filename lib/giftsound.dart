@@ -38,7 +38,7 @@ class GiftSound {
     if (has(const ['emerald', 'diamond', 'lk_key'])) return 'glass';
     if (has(const ['lamp', 'lantern', 'orb', 'moon', 'crescent', 'chariot'])) return 'magic';
     if (p.contains('rose')) return 'rose';
-    if (has(const ['heart', 'teddy', 'love', 'cp_'])) return 'love';
+    if (has(const ['heart', 'teddy', 'cp_', 'gift_love'])) return 'love';
     return 'sparkle';
   }
 

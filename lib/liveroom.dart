@@ -2591,7 +2591,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final c = _centerOf(seatKeys[i]), rb = seatKeys[i].currentContext?.findRenderObject() as RenderBox?;
       if (c != null && rb != null) y = max(y, c.dy + rb.size.height / 2);
     }
-    return min(y + 16, h * .64); // the name under the picture
+    return min(y + 30, h * .66); // below the names under the pictures
   }
   /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
   /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
@@ -4032,52 +4032,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   crossAxisCount: 4,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: 0.82,
+                  childAspectRatio: 0.8,
                   children: [
                     for (final g in kGifts.where((g) => g.tab == tab && AppCfg.giftOn(g.name)))
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => set(() => sel = g),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            color: sel == g ? const Color(0x33FFD45E) : const Color(0xFF231E2C),
-                            border: Border.all(
-                                color: sel == g ? const Color(0xFFFFD45E) : Colors.transparent, width: 1.5),
-                          ),
-                          padding: const EdgeInsets.all(4),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            // the picked gift moves (its real SVGA) right inside the panel
-                            Stack(clipBehavior: Clip.none, children: [
-                              SizedBox(
-                                width: 52,
-                                height: 52,
-                                child: sel == g && giftAnimPath(g) == null && !g.pic.startsWith('f3d/')
-                                    ? SvgaView(giftSvga(g), placeholder: pic(g.path, 46))
-                                    : giftPic(g, 46, moving: sel == g),
-                              ),
-                              // green "Lucky" tag on lucky gifts (like his reference panel)
-                              if (g.tab == 'Lucky')
-                                Positioned(
-                                  left: -6,
-                                  top: -4,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(6),
-                                      gradient: const LinearGradient(colors: [Color(0xFF2ECC71), Color(0xFF1E8E4E)]),
-                                    ),
-                                    child: const Text('Lucky', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white)),
-                                  ),
-                                ),
-                            ]),
-                            Text(g.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                            Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
-                          ]),
-                        ),
+                        child: _GiftCell(g, sel == g),
                       ),
                   ],
                 ),
@@ -4207,7 +4168,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           // the person's bought seat frame (armchair / throne) sits behind them on the mic
           if (taken && (d['ss'] ?? '').toString().isNotEmpty)
             IgnorePointer(
-              child: Image.asset('assets/${d['ss']}.png', width: sz * 1.45, height: sz * 1.45, fit: BoxFit.contain,
+              child: Image.asset('assets/${seatNow(d['ss'].toString())}.png', width: sz * 1.45, height: sz * 1.45, fit: BoxFit.contain,
                   gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
             ),
           // empty mic: the room's seat style (picked by the owner from what he bought)
@@ -4215,7 +4176,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             IgnorePointer(
               child: Opacity(
                 opacity: d?['locked'] == true ? 0.5 : 1,
-                child: Image.asset('assets/${info['seatSkin']}.png', width: sz * 1.0, height: sz * 1.0, fit: BoxFit.contain,
+                child: Image.asset('assets/${seatNow(info['seatSkin'].toString())}.png', width: sz * 1.0, height: sz * 1.0, fit: BoxFit.contain,
                     gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
               ),
             ),
@@ -5530,4 +5491,48 @@ class _DayChatPageState extends State<DayChatPage> {
                 ),
         ),
       );
+}
+
+/// one gift in the panel (owner 28 Dec, like his two screenshots): no card behind it, the picture bright and large on the
+/// dark panel, name and coin price below; only the picked one has a frame and moves
+class _GiftCell extends StatelessWidget {
+  final Gift g;
+  final bool on;
+  const _GiftCell(this.g, this.on);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        final s = min(box.maxWidth - 6, box.maxHeight - 38);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: on ? const Color(0x26FFD45E) : Colors.transparent,
+            border: Border.all(color: on ? const Color(0xFFFFD45E) : Colors.transparent, width: 1.5),
+          ),
+          child: Stack(children: [
+            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              SizedBox(
+                width: s,
+                height: s,
+                child: on && giftAnimPath(g) == null && !g.pic.startsWith('f3d/') ? SvgaView(giftSvga(g), placeholder: giftPic(g, s)) : giftPic(g, s, moving: on && g.tab != 'Old'),
+              ),
+              Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Image.asset('assets/coin.png', width: 12, height: 12, errorBuilder: (_, __, ___) => const Icon(Icons.monetization_on_rounded, size: 12, color: kGold)),
+                Text(' ${fmt(g.price)}', style: const TextStyle(fontSize: 11.5, height: 1.25, color: Color(0xFFE6DFC8))),
+              ]),
+            ]),
+            if (g.tab == 'Lucky')
+              Positioned(
+                left: 2,
+                top: 2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: const LinearGradient(colors: [Color(0xFF2ECC71), Color(0xFF1E8E4E)])),
+                  child: const Text('Lucky', style: TextStyle(fontSize: 8.5, height: 1.1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white)),
+                ),
+              ),
+          ]),
+        );
+      });
 }
