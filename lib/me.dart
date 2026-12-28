@@ -411,8 +411,8 @@ const kCards = [
   ['card_bro', 'Brother Card', 'assets/cp_brother.webp', 12999 * kCoinX, 'Make a Brother CP - a green handshake with wings moves when you sit on mics side by side', 'Brother'],
   ['card_sis', 'Sister Card', 'assets/cp_sister.webp', 10999 * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
   ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', 8888 * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
-  ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', 6666 * kCoinX, 'Make a Cousin CP - a handshake badge with wings moves when you sit on mics side by side', 'Cousin'],
-  ['card_rel', 'Relative Card', 'assets/cp_relative.webp', 4999 * kCoinX, 'Make a Relative CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Relative'],
+  ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', 6666 * kCoinX, 'Make a Cousin CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Cousin'],
+  ['card_rel', 'Relative Card', 'assets/cp_relative.webp', 4999 * kCoinX, 'Make a Relative CP - a pink heart with wings moves when you sit on mics side by side', 'Relative'],
   ['card_sep', 'Love Separation Card', 'assets/cp_heart_wings.webp', 5200 * kCoinX, 'End a Love CP', 'sep'],
   ['card_bsep', 'Relation Separation Card', 'assets/cp_friend.webp', 2999 * kCoinX, 'End a Brother / Sister / Friend / Cousin / Relative CP', 'sep'],
 ];

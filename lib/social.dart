@@ -33,7 +33,7 @@ import 'powers.dart' show tickPower;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
-import 'cpfx.dart' show cpTag, CpHeart, cpLook;
+import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
@@ -2250,14 +2250,15 @@ class BigCpCard extends StatelessWidget {
         child: Row(children: [
           // two big pictures with the heart between them
           Expanded(
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            child: Stack(alignment: Alignment.center, children: [
+             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 ring(Avatar(myName, size: ds, pic: myPic, ring: false)),
                 const SizedBox(height: 4),
                 SizedBox(width: ds + 6, child: Text(myName, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
               ]),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: CpHeart(type: type, size: 34)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: has ? const SizedBox(width: 34) : CpHeart(type: type, size: 34)),
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 has
                     ? FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -2271,6 +2272,9 @@ class BigCpCard extends StatelessWidget {
                 SizedBox(width: ds + 6, child: Text(has ? partner : 'Find CP', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
               ]),
+             ]),
+             // the moving design of this very CP, the same one as between the mics (owner 28 Dec)
+             if (has) Transform.translate(offset: const Offset(0, -9), child: CpArt(type: type, w: type == 'Couple' ? 92 : 78)),
             ]),
           ),
           // relation on the side

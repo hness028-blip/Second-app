@@ -187,13 +187,13 @@ const kCpSeatArt = <String, String>{
   'Couple': 'cpseat_love', // arrow heart on top, red heart with the heartbeat line below: his GIF, whole
   'Brother': 'cpseat_brother', // green handshake with wings
   'Best Friend': 'cpseat_friend', // handshake badge with the shield
-  'Cousin': 'cpseat_friend',
+  'Cousin': 'cpseat_ruby', // ruby heart with the arrow
   'Sister': 'cpseat_wings', // pink heart with wings
-  'Relative': 'cpseat_ruby', // ruby heart with the arrow
+  'Relative': 'cpseat_wings',
 };
 
 /// The CP of the people on mic [i] and mic [i] + 1: (type, name, name), or null.
-/// Owner 28 Dec: a CP design runs only while the two sit on mics right next to each other, and nowhere else.
+/// Owner 28 Dec: a CP design runs only while the two sit on mics right next to each other, and nowhere else in the room.
 /// The last mic of a row and the first of the next row are not next to each other.
 (String, Map<String, dynamic>, Map<String, dynamic>)? cpBetween(List<Map<String, dynamic>?> seats, int i, int nSeats, String myUid) {
   final perRow = nSeats <= 20 ? 5 : 6;
@@ -216,7 +216,23 @@ const kCpSeatArt = <String, String>{
   return null;
 }
 
-/// One moving CP design, a little bigger with every CP level.
+/// The moving design of a CP type, [w] wide: on the mics and on the CP card of a profile the very same one.
+class CpArt extends StatelessWidget {
+  final String type;
+  final double w;
+  const CpArt({super.key, required this.type, required this.w});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: RepaintBoundary(
+          child: Image.asset('assets/${kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
+              width: w, height: w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => const SizedBox()),
+        ),
+      );
+}
+
+/// on the mics: a little bigger with every CP level
 class CpSeatArt extends StatelessWidget {
   final String type;
   final int level;
@@ -224,16 +240,10 @@ class CpSeatArt extends StatelessWidget {
   const CpSeatArt({super.key, required this.type, required this.level, required this.seat});
 
   @override
-  Widget build(BuildContext context) {
-    final w = seat * (0.76 + 0.02 * level.clamp(1, 10));
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: Image.asset('assets/${kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
-            width: w, height: w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => const SizedBox()),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CpArt(
+      type: type,
+      // his Love design has air around it, so it is shown a little larger than the round ones
+      w: seat * (0.76 + 0.02 * level.clamp(1, 10)) * (kCpSeatArt[type] == 'cpseat_love' ? 1.18 : 1));
 }
 
 /// CP level from the couple's CP points (gifts they send each other).

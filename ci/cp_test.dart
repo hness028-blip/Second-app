@@ -42,7 +42,7 @@ void main() {
     final col = (w / 5).floorToDouble();
     final sz = w / 5 * .84;
     const cols = [Color(0xFFD98C5F), Color(0xFF6C8EBF), Color(0xFF8E6BBF), Color(0xFF5FA37A), Color(0xFFBF6B7E)];
-    final cps = {1: ('Couple', 1), 3: ('Brother', 1), 6: ('Best Friend', 1), 8: ('Sister', 5), 11: ('Relative', 10)};
+    final cps = {1: ('Couple', 1), 3: ('Brother', 1), 6: ('Best Friend', 1), 8: ('Sister', 5), 11: ('Cousin', 10)};
     Widget seat(int i, bool on) => SizedBox(
         width: col,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -57,20 +57,22 @@ void main() {
         child: Wrap(alignment: WrapAlignment.center, children: [for (var i = 0; i < 15; i++) seat(i, on)]))));
     final dir = Platform.environment['CP_SHOTS'];
     final seen = <int>{};
-    await t.runAsync(() async {
-      await t.pumpWidget(page(true));
-      for (final f in kCpSeatArt.values.toSet()) {
-        await precacheImage(AssetImage('assets/$f.webp'), key.currentContext!);
-      }
-      for (var k = 0; k < 24; k++) {
-        await Future.delayed(const Duration(milliseconds: 90));
-        await t.pump(const Duration(milliseconds: 90));
+    await t.pumpWidget(page(true));
+    // an animated picture gives its first frame only with a pump, so waiting for precacheImage would hang
+    for (var k = 0; k < 12; k++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    for (var k = 0; k < 24; k++) {
+      await t.pump(const Duration(milliseconds: 90));
+      await t.runAsync(() async {
+        await Future.delayed(const Duration(milliseconds: 60));
         final im = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 2.75);
         final raw = (await im.toByteData())!.buffer.asUint32List();
         seen.add(Object.hashAll([for (var i = 0; i < raw.length; i += 97) raw[i]]));
         if (dir != null) File('$dir/${k.toString().padLeft(2, '0')}.png').writeAsBytesSync((await im.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
-      }
-    });
+      });
+    }
     expect(seen.length, greaterThan(8));
     await t.pumpWidget(page(false));
     expect(find.byType(CpSeatArt), findsNothing);
