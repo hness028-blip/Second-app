@@ -619,7 +619,7 @@ class _FindPageState extends State<FindPage> with SingleTickerProviderStateMixin
       setState(() => t = x);
       _c();
     } catch (_) {
-      if (mounted) setState(() => why = 'No answer from the server. Check your internet.');
+      if (mounted) setState(() => why = Me.uid.isEmpty ? 'The server is full right now. Close the app and open it again later for online play; offline games work.' : 'No answer from the server. Check your internet or try again later.');
     }
   }
 

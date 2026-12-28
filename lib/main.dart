@@ -179,6 +179,14 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         ok = Me.name.isNotEmpty; // no internet: use what is saved on the phone
       }
     }
+    // AFFI Ludo: a guest who came in while the server was full gets his ID now
+    if (kLudo && Me.name.isNotEmpty && Me.uid.isEmpty) {
+      try {
+        if (Cloud.user == null) await Cloud.auth.signInAnonymously().timeout(const Duration(seconds: 8));
+        await ludoMakeId(Me.name, secs: 15);
+      } catch (_) {}
+      ok = true;
+    }
     unawaited(refreshMyRole().then((_) => kVibe || kLudo || !ok ? null : SalaryData.syncTeam()));
     if (ok) unawaited(Names.keep()); // my name belongs to me in the whole app
     if (ok && !kLudo) unawaited(BdReward.touch().catchError((_) => <String, dynamic>{})); // the month a BD started
@@ -219,6 +227,25 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       ),
     );
   }
+}
+
+/// AFFI Ludo: a new ID; the owner (his password was right on this phone) stays ID 143 with his name
+Future<void> ludoMakeId(String name, {int secs = 45}) async {
+  final key = Owner.pass, coins = Map<String, dynamic>.of(Me.lg);
+  try {
+    await Cloud.loadOrCreate(name: name, fresh: true).timeout(Duration(seconds: secs));
+  } finally {
+    // a failed try must not empty the phone
+    if (Me.name.isEmpty) Me.name = name;
+    if (Me.lg.isEmpty) Me.lg = coins;
+    if (key.isNotEmpty) {
+      await Owner.setPass(key);
+      Me.prettyId = '143';
+    }
+    if (Me.uid.isEmpty) Me.authUid = '';
+    await Me.save();
+  }
+  if (key.isNotEmpty) await Cloud.markOwner();
 }
 
 class LoginPage extends StatefulWidget {
@@ -267,11 +294,17 @@ class _LoginPageState extends State<LoginPage> {
           .timeout(const Duration(seconds: 25));
       }
       final g = Cloud.auth.currentUser;
-      final has = await Cloud.loadOrCreate(name: '').timeout(const Duration(seconds: 35));
+      bool has;
+      try {
+        has = await Cloud.loadOrCreate(name: '').timeout(const Duration(seconds: 35));
+      } catch (_) {
+        if (!guest) rethrow;
+        has = false; // server full / no internet: a guest plays anyway, the ID comes later
+      }
       if (!has) {
         // the owner's own Google account may use the name ShutUp; everyone else gets
         // their typed name, else their Google name, else the start of their email
-        final owner = (g?.email ?? '').toLowerCase() == 'hness028@gmail.com';
+        final owner = (g?.email ?? '').toLowerCase() == 'hness028@gmail.com' || (kLudo && Owner.pass.isNotEmpty);
         bool reserved(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '').contains('shutup');
         final cands = [ctl.text.trim(), (g?.displayName ?? '').trim(), 'User']; // never the Gmail address (owner 21 Dec: users must not see their Gmail)
         var nm = cands.firstWhere((x) => x.length >= 2 && (owner || !reserved(x)), orElse: () => 'User');
@@ -291,7 +324,7 @@ class _LoginPageState extends State<LoginPage> {
         Object? err;
         for (var t = 0; t < 3; t++) {
           try {
-            await Cloud.loadOrCreate(name: info['name']!, fresh: true).timeout(const Duration(seconds: 45));
+            kLudo ? await ludoMakeId(info['name']!) : await Cloud.loadOrCreate(name: info['name']!, fresh: true).timeout(const Duration(seconds: 45));
             err = null;
             break;
           } catch (e) {
@@ -300,7 +333,14 @@ class _LoginPageState extends State<LoginPage> {
             await Future.delayed(const Duration(seconds: 2));
           }
         }
-        if (err != null) throw err;
+        if (err != null && kLudo && guest) {
+          // no ID yet: into the game with the name; the next start asks the server again
+          Me.name = info['name']!;
+          if (Owner.pass.isNotEmpty) Me.prettyId = '143';
+          _say('The server is full right now. Offline games work; online play and your ID come when it is free again.');
+        } else if (err != null) {
+          throw err;
+        }
         Me.gender = info['gender'] ?? '';
         Me.country = info['country'] ?? '';
         Me.birthday = info['birthday'] ?? '';
@@ -339,7 +379,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (kLudo) return LudoLogin(busy: busy, google: _google, guest: () => _google(guest: true));
+    if (kLudo) return LudoLogin(busy: busy, google: _google, guest: () => _google(guest: true), owner: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerPage())));
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(

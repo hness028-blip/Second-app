@@ -311,7 +311,10 @@ class Cloud {
     }
     if (name.trim().length < 2) return false;
     // a NEW account starts new: nothing from the account that was on this phone before (no VIP, gold, name)
+    // AFFI Ludo: he may have played as a guest while the server was full - those games stay his
+    final played = kLudo && Me.authUid.isEmpty ? Map<String, dynamic>.of(Me.lg) : null;
     await Me.reset();
+    if (played != null) Me.lg = played;
     Me.authUid = u.uid;
     // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
     String? id;

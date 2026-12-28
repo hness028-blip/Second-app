@@ -20,9 +20,9 @@ class LudoSplash extends StatelessWidget {
 }
 
 class LudoLogin extends StatelessWidget {
-  const LudoLogin({super.key, required this.busy, required this.google, required this.guest});
+  const LudoLogin({super.key, required this.busy, required this.google, required this.guest, required this.owner});
   final bool busy;
-  final VoidCallback google, guest;
+  final VoidCallback google, guest, owner;
   @override
   Widget build(BuildContext context) => Scaffold(
         body: ThemeBg(
@@ -32,7 +32,8 @@ class LudoLogin extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 36),
               child: Column(children: [
                 const Spacer(),
-                Image.asset('assets/ludo/name.webp', width: MediaQuery.of(context).size.width * .78),
+                // the owner's door: hold the logo
+                GestureDetector(onLongPress: owner, child: Image.asset('assets/ludo/name.webp', width: MediaQuery.of(context).size.width * .78)),
                 const Spacer(),
                 if (busy) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(color: lGold)),
                 Btn3(a: Colors.white, b: const Color(0xFFDCE4F5), edge: Colors.white, r: 26, onTap: busy ? null : google, child: const Center(child: Text('G   Continue with Google', style: TextStyle(fontFamily: kFont, color: Color(0xFF1F3B8F), fontSize: 19)))),

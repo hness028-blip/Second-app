@@ -77,7 +77,7 @@ void main() {
     Me.gold = 125000;
     Me.lg = {'v': 1, 'c': 58200, 'xp': 1900, 'st': 1200, 'g': 40, 'w': 22, 'kc': 9, 'w_crown': '', 'day': ''};
     final a = AnimationController(vsync: const TestVSync(), value: 1);
-    await shot(t, 'login', LudoLogin(busy: false, google: () {}, guest: () {}));
+    await shot(t, 'login', LudoLogin(busy: false, google: () {}, guest: () {}, owner: () {}));
     LM.takeDaily();
     await shot(t, 'home', const LudoHome());
     await shot(t, 'home2', const Down());
