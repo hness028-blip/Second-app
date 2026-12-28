@@ -20,7 +20,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
-import 'cpfx.dart' show CpHeart, cpLook;
+import 'cpfx.dart' show cpLook;
 import 'follow.dart' show Follow;
 import 'invite.dart' show openPostShare;
 import 'liveroom.dart' show SeatFrame;
@@ -788,7 +788,8 @@ class _FullPictures extends StatelessWidget {
       );
 }
 
-/// both partners, their names and the beating heart between them
+/// both partners, their names and a heart. Stands still: the moving CP designs run only between two neighbouring
+/// mics in a room and nowhere else (owner 28 Dec)
 class CpPostCard extends StatelessWidget {
   final Map<String, dynamic> cp; // n1 p1 n2 p2 t
   const CpPostCard(this.cp, {super.key});
@@ -830,7 +831,7 @@ class CpPostCard extends StatelessWidget {
               SizedBox(
                 width: w * .2,
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  CpHeart(type: type, size: w * .125),
+                  Icon(type == 'Couple' ? Icons.favorite_rounded : Icons.handshake_rounded, color: c, size: w * .13, shadows: [Shadow(color: c, blurRadius: 12)]),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
