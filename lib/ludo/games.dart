@@ -7,16 +7,38 @@ import 'package:flutter/scheduler.dart';
 
 import '../carrom.dart' show Piece, simulate;
 import '../fx.dart' show vipBadge, svipBadge;
+import '../ledger.dart' show Ledger;
 import '../social.dart' show showUserCard;
+import '../state.dart' show Me;
 import 'art.dart';
 import 'board3d.dart';
 import 'dice.dart';
 import 'frames.dart';
+import 'pictable.dart';
 import 'play.dart' show LudoDialog;
 import 'rules.dart';
 import 'sfx.dart';
 import 'skins.dart';
 import 'table.dart';
+
+/// dark blue plate with a gold edge, as under the players of his pictures
+class Plate3 extends StatelessWidget {
+  const Plate3({super.key, required this.child, this.a = const Color(0xFF24357E), this.b = const Color(0xFF0B1240), this.pad = const EdgeInsets.symmetric(horizontal: 11, vertical: 5)});
+  final Widget child;
+  final Color a, b;
+  final EdgeInsets pad;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: pad,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [a, b]),
+          border: Border.all(color: const Color(0xFFFFC23C), width: 2),
+          boxShadow: const [BoxShadow(color: Color(0xFF6A3A06), offset: Offset(0, 3)), BoxShadow(color: Color(0x88000000), blurRadius: 6, offset: Offset(0, 5))],
+        ),
+        child: child,
+      );
+}
 
 typedef Chip3 = Widget Function(int seat, {bool right, double size, Widget? extra});
 
@@ -254,15 +276,36 @@ class _LudoView3State extends GState<LudoView3> {
   }
 
   /// only one way to go: the token goes by itself
+  int get _used => (s['ag'] as int?) ?? 0;
+  bool get _mayAgain => t.online && t.handSeat >= 0 && !walking && s['rolled'] == true && s['over'] != true && _used < kAgain.length;
+
+  /// the number did not fit: once more for diamonds
+  Future<void> _again5() async {
+    final cost = kAgain[_used];
+    if (!Me.isOwner && Me.gold < cost) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('You need $cost diamonds to roll again')));
+      return;
+    }
+    _auto?.cancel();
+    if (!await t.act({'t': 'again'}) || Me.isOwner) return;
+    Me.gold -= cost;
+    Me.save();
+    Ledger.log('Ludo', 'Rolled again', coins: -cost);
+  }
+
   void _autoMove() {
     _auto?.cancel();
     final h = t.handSeat;
     if (h < 0 || walking || s['rolled'] != true) return;
+    if (s['stuck'] == true) {
+      _auto = Timer(Duration(milliseconds: _used < kAgain.length ? 4200 : 1200), () => t.act({'t': 'pass'}));
+      return;
+    }
     final can = LudoRules.movable(s, h);
     if (can.isEmpty) return;
     final p = LudoRules.pos(s, h);
     if (can.map((k) => p[k]).toSet().length > 1) return;
-    _auto = Timer(const Duration(milliseconds: 950), () => _move(can.first));
+    _auto = Timer(Duration(milliseconds: _mayAgain ? 3000 : 950), () => _move(can.first));
   }
 
   void _move(int k) {
@@ -360,7 +403,7 @@ class _LudoView3State extends GState<LudoView3> {
                   const SizedBox(height: 2),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: rollNow ? () => t.act({'t': 'roll'}) : null,
+                    onTap: rollNow ? () => t.act({'t': 'roll', if (t.online) 'wait': true}) : null,
                     child: CustomPaint(
                       painter: _PadP(rollNow),
                       child: AnimatedBuilder(
@@ -388,9 +431,19 @@ class _LudoView3State extends GState<LudoView3> {
               ]),
             ),
             const SizedBox(width: 12),
+            if (_mayAgain)
+              Btn3(
+                a: const Color(0xFFC77BFF), b: const Color(0xFF6A1FD0), edge: const Color(0xFFF0D8FF), r: 26, deep: 6, pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                onTap: _again5,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  GT.white('Roll again ${_used + 1}/5', size: 14, edge: const Color(0xFF34086B)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [gemIcon(22), const SizedBox(width: 4), GT(Me.isOwner ? 'Free' : '${kAgain[_used]}', size: 18)]),
+                ]),
+              )
+            else
             Btn3(
               a: const Color(0xFFFFC53D), b: const Color(0xFFF0591E), edge: const Color(0xFFFFF0B0), r: 26, deep: 6, pad: const EdgeInsets.symmetric(horizontal: 26, vertical: 9),
-              onTap: rollNow ? () => t.act({'t': 'roll'}) : null,
+              onTap: rollNow ? () => t.act({'t': 'roll', if (t.online) 'wait': true}) : null,
               child: const GT.white('ROLL', size: 24, edge: Color(0xFF7A1E00)),
             ),
           ]),
@@ -493,8 +546,9 @@ class _SnakeView3State extends GState<SnakeView3> {
         ? Dice3(value: i == by ? (s['dice'] as int) : 0, roll: i == by ? rolls : 0, skin: diceOf('${t.seats[i]['dice']}'), size: 34, glow: t.turn == i)
         : const SizedBox(width: 34);
     return LayoutBuilder(builder: (_, box) {
-      var side = min(box.maxWidth - 20, 520.0);
-      while (side > 200 && Board3D.heightOf(side, angle: .2) > box.maxHeight - 290) {
+      var side = min(box.maxWidth - 4, 520.0);
+      final ratio = tableQuad('snakes', skin.look).ratio;
+      while (side > 200 && side * ratio > box.maxHeight - 290) {
         side -= 6;
       }
       final pieces = [
@@ -512,7 +566,7 @@ class _SnakeView3State extends GState<SnakeView3> {
           padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final i in other) Flexible(child: FittedBox(child: widget.chip(i, extra: small(i), size: 46)))]),
         ),
-        Board3D(side: side, angle: .2, step: skin.look, frame: frameMetal(skin.look), board: SnakeBoardP(skin), pieces: pieces, hop: hop, cells: 10),
+        Board3D(side: side, game: 'snakes', step: skin.look, frame: frameMetal(skin.look), board: SnakeBoardP(skin), pieces: pieces, hop: hop, cells: 10),
         const SizedBox(height: 10),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [widget.chip(meAt), Expanded(child: Center(child: turnRibbon())), const SizedBox(width: 62)])),
         RollBar(value: by == mine ? (s['dice'] as int) : 0, roll: by == mine ? rolls : 0, skin: diceOf('${t.seats[mine]['dice']}'), can: h >= 0 && !walking, onRoll: () => t.act({'t': 'roll'}), pulse: widget.pulse),
@@ -750,21 +804,23 @@ class _PattiView3State extends GState<PattiView3> {
     return Column(children: [
       Expanded(
         child: Container(
-          margin: const EdgeInsets.fromLTRB(10, 14, 10, 6),
-          child: CustomPaint(
-            painter: ClothP(t.skin('patti'), 16, 130),
-            child: Stack(alignment: Alignment.center, children: [
+          margin: const EdgeInsets.fromLTRB(2, 10, 2, 4),
+          child: Stack(alignment: Alignment.center, children: [
+            Positioned.fill(child: tableImage('patti', t.skin('patti').look)),
+            Positioned.fill(child: Padding(padding: const EdgeInsets.all(12), child: Stack(alignment: Alignment.center, children: [
             Column(mainAxisSize: MainAxisSize.min, children: [
-              pic3d('money_bag', 54),
-              GT(short((s['pot'] as int?) ?? 0), size: 26),
-              Text('Chaal ${short(s['stake'] as int)}', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
+              Image.asset('assets/ludo/chips.webp', width: 104, height: 76, fit: BoxFit.cover),
+              Plate3(child: Row(mainAxisSize: MainAxisSize.min, children: [coinIcon(22), const SizedBox(width: 6), GT(short((s['pot'] as int?) ?? 0), size: 23)])),
+              const SizedBox(height: 4),
+              Plate3(a: const Color(0xFFA3142E), b: const Color(0xFF5E0618), child: Text('Chaal ${short(s['stake'] as int)}', style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 14))),
             ]),
             for (var k = 0; k < other.length; k++)
               Align(
                 alignment: switch (other.length) { 1 => const Alignment(0, -.92), 2 => Alignment(k == 0 ? -.86 : .86, -.7), 3 => [const Alignment(-.95, 0), const Alignment(0, -.95), const Alignment(.95, 0)][k], _ => [const Alignment(-.95, .5), const Alignment(-.72, -.85), const Alignment(.72, -.85), const Alignment(.95, .5)][k] },
                 child: FittedBox(child: seat(other[k], other.length > 1 && k >= other.length / 2)),
               ),
-          ])),
+            ]))),
+          ]),
         ),
       ),
       Padding(
@@ -867,15 +923,16 @@ class _CarromView3State extends GState<CarromView3> {
     // my line is always in front of me: seat 1 sees the board turned round
     Offset turn(Offset p) => me == 0 ? p : Offset(1 - p.dx, 1 - p.dy);
     final st = Offset(sx, kCarBase[me]);
-    Widget info(int i) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Widget info(int i) => Plate3(
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 22, height: 22, decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? const Color(0xFFFFF3DC) : const Color(0xFF2A2320), border: Border.all(color: Colors.white70, width: 2))),
           const SizedBox(width: 6),
           Text('${score[i]}/9${s['queen'] == i ? '  Q' : ''}', style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 18)),
-        ]);
+        ]));
     return LayoutBuilder(builder: (_, box) {
-      final w = max(220.0, min(box.maxWidth - 16, box.maxHeight - 312));
-      final e = w * .07, inn = w - 2 * e;
-      Offset toB(Offset l) => turn(Offset((l.dx - e) / inn, (l.dy - e) / inn));
+      final quad = tableQuad('carrom', skin.look);
+      final w = max(220.0, min(box.maxWidth, (box.maxHeight - 312) / quad.ratio));
+      Offset toB(Offset l) => turn(quad.back(l / w));
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Padding(padding: const EdgeInsets.fromLTRB(12, 16, 12, 8), child: Row(children: [widget.chip(other), const Spacer(), info(other)])),
         GestureDetector(
@@ -894,7 +951,10 @@ class _CarromView3State extends GState<CarromView3> {
                   sx = .5;
                 }
               : null,
-          child: CustomPaint(size: Size(w, w), painter: _CarP(skin: skin, turned: me == 1, coins: film == null ? cs : null, film: film?[min(frame, film!.length - 1)], cols: cols, striker: can ? st : null, aim: aim, sk: skinOf('striker', '${t.seats[film == null ? me : ((s['last'] as Map?)?['seat'] as int? ?? me)]['str'] ?? 'k0'}'), ok: CarromRules.free(cs, sx, st.dy))),
+          child: Stack(children: [
+            tableImage('carrom', skin.look, w: w, h: w * quad.ratio),
+            CustomPaint(size: Size(w, w * quad.ratio), painter: _CarP(quad: quad, turned: me == 1, coins: film == null ? cs : null, film: film?[min(frame, film!.length - 1)], cols: cols, striker: can ? st : null, aim: aim, sk: skinOf('striker', '${t.seats[film == null ? me : ((s['last'] as Map?)?['seat'] as int? ?? me)]['str'] ?? 'k0'}'), ok: CarromRules.free(cs, sx, st.dy))),
+          ]),
         ),
         SizedBox(
           height: 44,
@@ -926,18 +986,10 @@ class _CarromView3State extends GState<CarromView3> {
   }
 }
 
-class CarromPic extends CustomPainter {
-  CarromPic(this.k);
-  final Skin1 k;
-  @override
-  void paint(Canvas c, Size z) => _CarP(skin: k, turned: false, cols: const [], sk: kStrikers.first, ok: true).paint(c, z);
-  @override
-  bool shouldRepaint(CarromPic o) => o.k.id != k.id;
-}
-
 class _CarP extends CustomPainter {
-  _CarP({required this.skin, required this.turned, this.coins, this.film, required this.cols, this.striker, this.aim, required this.sk, required this.ok});
-  final Skin1 skin, sk;
+  _CarP({required this.quad, required this.turned, this.coins, this.film, required this.cols, this.striker, this.aim, required this.sk, required this.ok});
+  final Quad quad;
+  final Skin1 sk;
   final bool turned, ok;
   final List<Piece>? coins;
   final List<Offset?>? film;
@@ -946,66 +998,37 @@ class _CarP extends CustomPainter {
 
   @override
   void paint(Canvas c, Size z) {
-    final w = z.width, e = w * .07, q = w - 2 * e;
+    final w = z.width, q = w * .8;
     Offset p(Offset o) {
       final x = turned ? Offset(1 - o.dx, 1 - o.dy) : o;
-      return Offset(e + x.dx * q, e + x.dy * q);
+      return quad.at(x.dx, x.dy) * w;
     }
 
-    paintFrame(c, Offset.zero & z, e, skin.look);
-    final r = Rect.fromLTWH(e, e, q, q);
-    c.drawRect(r, Paint()..shader = RadialGradient(radius: .8, colors: [Color.lerp(skin.a, Colors.white, .3)!, skin.a, Color.lerp(skin.a, skin.b, .22)!]).createShader(r));
-    final gr = Random(5); // grain of the wood
-    for (var i = 0; i < 60; i++) {
-      final x = e + q * gr.nextDouble();
-      c.drawLine(Offset(x, e), Offset(x + q * .012 * (gr.nextDouble() - .5), e + q), Paint()..strokeWidth = q * .002 * (1 + gr.nextInt(4))..color = skin.b.withValues(alpha: .05));
-    }
-    c.drawRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = e * .3..color = const Color(0x55000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, e * .16));
-    final ln = Paint()..style = PaintingStyle.stroke..strokeWidth = w * .005..color = skin.ink;
-    for (var i = 0; i < 4; i++) {
-      c.save();
-      c.translate(w / 2, w / 2);
-      c.rotate(i * pi / 2);
-      c.translate(-w / 2, -w / 2);
-      double x(double v) => e + v * q;
-      c.drawLine(Offset(x(.2), x(.855)), Offset(x(.8), x(.855)), ln);
-      c.drawLine(Offset(x(.2), x(.911)), Offset(x(.8), x(.911)), ln);
-      for (final v in const [.175, .825]) {
-        c.drawCircle(Offset(x(v), x(.883)), q * .028, Paint()..color = skin.ink);
-        c.drawCircle(Offset(x(v), x(.883)), q * .018, Paint()..color = const Color(0xFFD32F2F));
-      }
-      c.drawLine(Offset(x(.11), x(.89)), Offset(x(.27), x(.73)), ln);
-      c.drawArc(Rect.fromCircle(center: Offset(x(.3), x(.7)), radius: q * .04), pi * .9, pi * 1.2, false, ln);
-      c.restore();
-    }
-    final m = Offset(w / 2, w / 2);
-    c.drawCircle(m, q * .17, ln..strokeWidth = w * .007);
-    // the star of his design: every point half dark, half light
-    for (var i = 0; i < 8; i++) {
-      final g = -pi / 2 + i * pi / 4, l = q * (i.isEven ? .165 : .118);
-      final tip = m + Offset(cos(g), sin(g)) * l;
-      for (final s1 in const [-1, 1]) {
-        c.drawPath(Path()..addPolygon([m, tip, m + Offset(cos(g + s1 * pi / 8), sin(g + s1 * pi / 8)) * q * .062], true), Paint()..color = s1 < 0 ? skin.ink : Color.lerp(skin.ink, Colors.white, .55)!);
-      }
-    }
-    c.drawCircle(m, q * .036, Paint()..color = const Color(0xFFD32F2F));
-    for (final h in const [Offset(.045, .045), Offset(.955, .045), Offset(.045, .955), Offset(.955, .955)]) {
-      final o = p(h);
-      c.drawCircle(o, q * .061, Paint()..color = frameMetal(skin.look));
-      c.drawCircle(o, q * .056, Paint()..color = Color.lerp(skin.b, Colors.black, .5)!);
-      c.drawCircle(o, q * .051, Paint()..shader = const RadialGradient(colors: [Colors.black, Color(0xFF2A2320)]).createShader(Rect.fromCircle(center: o, radius: q * .05)));
-    }
+    // a coin lies on the board: seen from the front, thick at the lower edge
     void piece(Offset at, int k) {
-      final o = p(at), rad = (k == 3 ? kCarStriker : kCarCoin) * q;
-      final a = switch (k) { 0 => const Color(0xFFFFF6E4), 1 => const Color(0xFF453B36), 2 => const Color(0xFFFF5B6E), _ => sk.a };
-      final b = switch (k) { 0 => const Color(0xFFD9BE8C), 1 => const Color(0xFF120E0C), 2 => const Color(0xFFA00B22), _ => sk.b };
-      c.drawCircle(o.translate(rad * .12, rad * .26), rad, Paint()..color = const Color(0x66000000));
-      c.drawCircle(o.translate(0, rad * .1), rad, Paint()..color = Color.lerp(b, Colors.black, .3)!);
-      c.drawCircle(o, rad, Paint()..shader = RadialGradient(center: const Alignment(-.4, -.5), radius: 1.1, colors: [Color.lerp(a, Colors.white, .4)!, a, b]).createShader(Rect.fromCircle(center: o, radius: rad)));
-      final l = Paint()..style = PaintingStyle.stroke..strokeWidth = rad * .1..color = b;
-      c.drawCircle(o, rad * .7, l);
-      c.drawCircle(o, rad * .42, l);
-      if (k == 3) c.drawPath(starPath(o, rad * .36), Paint()..color = sk.ink);
+      final x = turned ? Offset(1 - at.dx, 1 - at.dy) : at, o = p(at), sz = quad.size(x.dx, x.dy) * (w * (k == 3 ? kCarStriker : kCarCoin));
+      final rx = sz.dx, ry = sz.dy * 1.04, th = rx * .42;
+      Rect el(Offset c0, double f) => Rect.fromCenter(center: c0, width: rx * 2 * f, height: ry * 2 * f);
+      final a = switch (k) { 0 => const Color(0xFFFFFBF0), 1 => const Color(0xFF4A464E), 2 => const Color(0xFFFF4B5C), _ => sk.a };
+      final b = switch (k) { 0 => const Color(0xFFD6C8AE), 1 => const Color(0xFF131216), 2 => const Color(0xFFA30A1E), _ => sk.b };
+      final top = o.translate(0, -th * .55), dark = Color.lerp(b, Colors.black, .35)!;
+      c.drawOval(el(o.translate(rx * .12, th * .6), 1.06), Paint()..color = const Color(0x77000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, rx * .12));
+      if (k == 3) c.drawOval(el(o, 1.35), Paint()..style = PaintingStyle.stroke..strokeWidth = rx * .14..color = const Color(0x99FFE57F)..maskFilter = MaskFilter.blur(BlurStyle.normal, rx * .12));
+      final side = Path()
+        ..addOval(el(top.translate(0, th), 1))
+        ..addRect(Rect.fromLTRB(top.dx - rx, top.dy, top.dx + rx, top.dy + th));
+      c.drawPath(side, Paint()..shader = LinearGradient(colors: [dark, b, Color.lerp(a, b, .45)!, b, dark]).createShader(el(top, 1)));
+      c.drawOval(el(top, 1), Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(a, Colors.white, .5)!, a, Color.lerp(a, b, .6)!]).createShader(el(top, 1)));
+      final l = Paint()..style = PaintingStyle.stroke..strokeWidth = rx * .075..color = b.withValues(alpha: .85);
+      c.drawOval(el(top, .72), l);
+      c.drawOval(el(top, .44), l);
+      if (k == 3) {
+        c.save();
+        c.translate(top.dx, top.dy);
+        c.scale(1, ry / rx);
+        c.drawPath(starPath(Offset.zero, rx * .42, 8, .45), Paint()..color = sk.ink);
+        c.restore();
+      }
     }
 
     if (striker != null && aim != null) {
@@ -1020,11 +1043,14 @@ class _CarP extends CustomPainter {
       }
     }
     if (film != null) {
-      for (var i = 0; i < film!.length; i++) {
-        if (film![i] != null) piece(film![i]!, i < cols.length ? cols[i] : 3);
+      // the far ones first
+      final l = [for (var i = 0; i < film!.length; i++) if (film![i] != null) (film![i]!, i < cols.length ? cols[i] : 3)]..sort((a, b) => p(a.$1).dy.compareTo(p(b.$1).dy));
+      for (final x in l) {
+        piece(x.$1, x.$2);
       }
     } else {
-      for (final x in coins ?? const <Piece>[]) {
+      final l = [...?coins]..sort((a, b) => p(Offset(a.x, a.y)).dy.compareTo(p(Offset(b.x, b.y)).dy));
+      for (final x in l) {
         piece(Offset(x.x, x.y), x.c);
       }
       if (striker != null) {
@@ -1119,19 +1145,21 @@ class _PoolView3State extends GState<PoolView3> {
     final w = can && s['hand'] == true && white != null ? white! : w0;
     Widget info(int i) {
       final g = PoolRules.groupOf(s, i), left = PoolRules.left(s, i);
-      if (g == 0) return const Text('Open table', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 12));
-      return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (g == 0) return const Plate3(child: Text('Open table', style: TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 13)));
+      return Plate3(child: Row(mainAxisSize: MainAxisSize.min, children: [
         for (final b in left.isEmpty ? const [8] : left) Padding(padding: const EdgeInsets.only(right: 2), child: CustomPaint(size: const Size(17, 17), painter: _OneBall(b))),
-      ]);
+      ]));
     }
 
     return LayoutBuilder(builder: (_, box) {
-      final hh = box.maxHeight - 236;
-      final tw = min(box.maxWidth - 74, hh / 1.86), th = tw * 1.86; // the table stands upright: x runs up
-      final e = tw * .075;
-      final ux = (th - 2 * e) / 2, uy = tw - 2 * e;
-      Offset scr(Offset p) => Offset(e + p.dy * uy, th - e - p.dx * ux);
-      Offset tab(Offset l) => Offset((th - e - l.dy) / ux, (l.dx - e) / uy);
+      final look = t.skin('cloth').look, quad = tableQuad('pool', look);
+      final tw = min(box.maxWidth - 50, (box.maxHeight - 236) / quad.ratio), th = tw * quad.ratio; // the table stands upright: x runs up
+      Offset scr(Offset p) => quad.at(p.dy, 1 - p.dx / 2) * tw;
+      Offset tab(Offset l) {
+        final q = quad.back(l / tw);
+        return Offset((1 - q.dy) * 2, q.dx);
+      }
+
       void touch(Offset l, bool first) {
         final p = tab(l);
         if (first) dragBall = s['hand'] == true && (scr(w) - l).distance < 30;
@@ -1152,9 +1180,9 @@ class _PoolView3State extends GState<PoolView3> {
             onPanStart: can ? (d) => touch(d.localPosition, true) : null,
             onPanUpdate: can ? (d) => touch(d.localPosition, false) : null,
             onTapDown: can ? (d) => touch(d.localPosition, true) : null,
-            child: CustomPaint(size: Size(tw, th), painter: _PoolP(cloth: t.skin('cloth'), cue: skinOf('cue', '${t.seats[me]['cue'] ?? 'q0'}'), balls: film == null ? bs : null, white: w, film: film?.frames[min(frame, film!.frames.length - 1)], ids: ids, aim: can ? dir : null, power: power, hand: can && s['hand'] == true, e: e)),
+            child: Stack(children: [tableImage('pool', look, w: tw, h: th), CustomPaint(size: Size(tw, th), painter: _PoolP(quad: quad, cue: skinOf('cue', '${t.seats[me]['cue'] ?? 'q0'}'), balls: film == null ? bs : null, white: w, film: film?.frames[min(frame, film!.frames.length - 1)], ids: ids, aim: can ? dir : null, power: power, hand: can && s['hand'] == true))]),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 4),
           // the power bar
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1207,40 +1235,32 @@ class _OneBall extends CustomPainter {
 }
 
 class _PoolP extends CustomPainter {
-  _PoolP({required this.cloth, required this.cue, this.balls, required this.white, this.film, required this.ids, this.aim, required this.power, required this.hand, required this.e});
-  final Skin1 cloth, cue;
+  _PoolP({required this.quad, required this.cue, this.balls, required this.white, this.film, required this.ids, this.aim, required this.power, required this.hand});
+  final Quad quad;
+  final Skin1 cue;
   final List<PBall>? balls;
   final Offset white;
   final List<Point<double>?>? film;
   final List<int> ids;
   final Offset? aim;
-  final double power, e;
+  final double power;
   final bool hand;
 
   @override
   void paint(Canvas c, Size z) {
-    final ux = (z.height - 2 * e) / 2, uy = z.width - 2 * e;
-    Offset p(double x, double y) => Offset(e + y * uy, z.height - e - x * ux);
-    paintFrame(c, Offset.zero & z, e, cloth.look);
-    final r = Rect.fromLTWH(e, e, uy, z.height - 2 * e);
-    c.drawRect(r.inflate(e * .22), Paint()..color = Color.lerp(cloth.b, Colors.black, .15)!);
-    c.drawRect(r, Paint()..shader = RadialGradient(radius: 1, colors: [Color.lerp(cloth.a, Colors.white, .1)!, cloth.a, cloth.b]).createShader(r));
-    c.drawOval(Rect.fromCenter(center: r.center, width: r.width * .9, height: r.height * .6), Paint()..color = const Color(0x1CFFFFFF)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24));
-    c.drawRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = e * .4..color = const Color(0x55000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, e * .2));
-    c.drawLine(p(.5, 0), p(.5, 1), Paint()..strokeWidth = 1..color = const Color(0x55FFFFFF));
-    for (final d in const [Offset(.5, .5), Offset(1.42, .5)]) {
-      c.drawCircle(p(d.dx, d.dy), 2, Paint()..color = const Color(0x88FFFFFF));
+    final uy = z.width * .75;
+    Offset p(double x, double y) => quad.at(y, 1 - x / 2) * z.width;
+    double big(double x, double y) => quad.size(y.clamp(0.0, 1.0), (1 - x / 2).clamp(0.0, 1.0)).dx * z.width * kBall * 1.16;
+    void ball(double x, double y, int i) {
+      final r = big(x, y);
+      _ball(c, p(x, y).translate(0, -r * .3), r, i);
     }
-    for (final h in kPoolHoles) {
-      final o = p(h.x, h.y);
-      c.drawCircle(o, uy * .066, Paint()..color = frameMetal(cloth.look));
-      c.drawCircle(o, uy * .056, Paint()..color = Colors.black);
-    }
-    final rad = kBall * uy;
+
+    final rad = big(white.dx, white.dy);
     if (film != null) {
       for (var i = 0; i < film!.length; i++) {
         final q = film![i];
-        if (q != null) _ball(c, p(q.x, q.y), rad, ids[i]);
+        if (q != null) ball(q.x, q.y, ids[i]);
       }
       return;
     }
@@ -1278,12 +1298,12 @@ class _PoolP extends CustomPainter {
         c.drawLine(p(hit.x, hit.y), p(hit.x + n.dx * .22, hit.y + n.dy * .22), ln);
       }
     }
-    for (final b in l) {
-      if (b.i != 0) _ball(c, p(b.x, b.y), rad, b.i);
+    for (final b in [...l]..sort((a, b) => b.x.compareTo(a.x))) {
+      if (b.i != 0) ball(b.x, b.y, b.i);
     }
     final o = p(white.dx, white.dy);
     if (hand) c.drawCircle(o, rad * 2, Paint()..color = const Color(0x55FFFFFF));
-    _ball(c, o, rad, 0);
+    ball(white.dx, white.dy, 0);
     if (aim != null) {
       final a = p(white.dx + aim!.dx * .1, white.dy + aim!.dy * .1) - o, u = a / a.distance;
       final s = o - u * (rad * 1.5 + power * 60), t = s - u * (uy * 1.05);

@@ -522,7 +522,7 @@ class ThemeBg extends StatelessWidget {
           Image.asset('assets/ludo/sky.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox())
         else ...[
           Image.asset('assets/ludo/bg_$name.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
-          Opacity(opacity: .3, child: Image.asset('assets/ludo/sky.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox())),
+          if (!const {'carrom', 'pool', 'patti', 'snakes', 'candy', 'neon'}.contains(name)) Opacity(opacity: .3, child: Image.asset('assets/ludo/sky.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox())),
         ],
         child,
       ]);

@@ -185,8 +185,8 @@ const kPattiTables = <Skin1>[
 
 /// domino: a, b = cloth, ink = wood
 const kDominoTables = <Skin1>[
-  Skin1('g0', 'Basic', Color(0xFF1FA06A), Color(0xFF0B5638), Color(0xFF5D2F0E), look: 0),
-  Skin1('g1', 'Silver', Color(0xFF2F6FD0), Color(0xFF10356E), Color(0xFF3E3A3A), look: 1, price: 800),
+  Skin1('g0', 'Basic', Color(0xFF1FA06A), Color(0xFF0B5638), Color(0xFF5D2F0E), look: 2),
+  Skin1('g1', 'Silver', Color(0xFF2F6FD0), Color(0xFF10356E), Color(0xFF3E3A3A), look: 2, price: 800),
   Skin1('g2', 'Gold', Color(0xFFB86A1E), Color(0xFF5E2C08), Color(0xFF6B2A10), look: 2, price: 1800),
   Skin1('g3', 'Royal', Color(0xFF8A3AD6), Color(0xFF3A0C84), Color(0xFF2A0E52), look: 3, price: 3500),
   Skin1('g4', 'Diamond', Color(0xFF12A6C4), Color(0xFF06506E), Color(0xFF0B2E66), look: 4, price: 6000),

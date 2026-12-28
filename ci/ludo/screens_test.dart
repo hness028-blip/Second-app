@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:affiludo/ludo/dicepage.dart';
 import 'package:affiludo/ludo/events.dart';
+import 'package:affiludo/ludo/club.dart';
 import 'package:affiludo/ludo/dice.dart';
 import 'package:affiludo/ludo/home.dart';
 import 'package:affiludo/ludo/login.dart';
@@ -95,9 +96,14 @@ void main() {
     await shot(t, 'crowns', const StylePage(shelf: 'crown'));
     await shot(t, 'events', const EventsPage());
     await shot(t, 'profile', const LudoProfile());
+    await shot(t, 'clubs', const ClubsPage());
+    for (final sh in const ['snake', 'cloth', 'patti', 'domino']) {
+      await shot(t, 'shelf_$sh', StylePage(shelf: sh));
+    }
     for (final (g, n, m) in const [('ludo', 4, 'classic'), ('ludo', 2, 'arrow'), ('snakes', 3, ''), ('domino', 3, ''), ('patti', 4, ''), ('carrom', 2, ''), ('pool', 2, '')]) {
       await shot(t, '$g$m', PlayPage(LTable.local(Want(game: g, n: n, mode: m))));
     }
+    LTable.allTables = true;
     Me.lg['own'] = ['b1', 'b2', 's5', 'm3', 'm5', 'p4', 'a5', 'g3', 'dragon', 'royalruby', 'toxic', 'emperor'];
     Me.lg.addAll({'w_board': 'b1', 'w_dice': 'dragon', 'w_snake': 's5', 'w_carrom': 'm5', 'w_cloth': 'p4', 'w_patti': 'a5', 'w_domino': 'g3'});
     await shot(t, 'shahi', PlayPage(LTable.local(const Want(game: 'ludo', n: 4, mode: 'quick'))), ms: 16000);
@@ -108,6 +114,7 @@ void main() {
       for (final d in kDice) SizedBox(width: 58, height: 58, child: DieFace(1 + d.id.length % 6, d, size: 54)),
       for (final d in const ['dragon', 'royalruby', 'pencil', 'emperor']) SizedBox(width: 100, height: 100, child: CustomPaint(painter: DiceP(diceOf(d), 3, .7, .6))),
     ]));
+    LTable.allTables = false;
     await shot(t, 'offline', const OfflinePage());
     a.dispose();
   }, timeout: const Timeout(Duration(minutes: 7)));

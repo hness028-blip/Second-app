@@ -13,9 +13,10 @@ import 'art.dart';
 import 'dice.dart';
 import 'dicepage.dart' show DicePage;
 import 'frames.dart';
-import 'games.dart' show CarromPic, DominoTile;
+import 'games.dart' show DominoTile;
 import 'home.dart';
 import 'owner3.dart' show packBonus;
+import 'pictable.dart' show TablePic;
 import 'play.dart' show LudoDialog;
 import 'sfx.dart';
 import 'skins.dart';
@@ -203,10 +204,7 @@ class _StylePageState extends State<StylePage> {
           borderRadius: BorderRadius.circular(12),
           child: Image.asset('assets/ludo/th_${s.id}.webp', width: z * 1.1, height: z, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => SizedBox(width: z, height: z, child: CustomPaint(painter: LudoBoardP(s)))),
         ),
-      'snake' => SizedBox(width: z, height: z, child: CustomPaint(painter: FrameP(s.look, z * .06), child: Padding(padding: EdgeInsets.all(z * .06), child: CustomPaint(painter: SnakeBoardP(s))))),
-      'carrom' => SizedBox(width: z, height: z, child: CustomPaint(painter: CarromPic(s))),
-      'cloth' => SizedBox(width: z * .62, height: z, child: CustomPaint(painter: ClothP(s, z * .08, z * .1))),
-      'patti' => SizedBox(width: z * 1.1, height: z * .8, child: CustomPaint(painter: ClothP(s, z * .08, z * .4))),
+      'snake' || 'carrom' || 'cloth' || 'patti' => TablePic(sh, s, z),
       'domino' => SizedBox(width: z * 1.05, height: z * .85, child: CustomPaint(painter: ClothP(s, z * .08, z * .16))),
       'cue' => Transform.rotate(angle: -.8, child: Container(width: z * 1.15, height: z * .12, decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: [s.b, s.a]), border: Border.all(color: Colors.white54)))),
       'striker' => Container(width: z * .8, height: z * .8, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(center: const Alignment(-.4, -.5), colors: [Color.lerp(s.a, Colors.white, .5)!, s.a, s.b]), border: Border.all(color: s.b, width: 3), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 4))]), child: Center(child: s.emoji.isEmpty ? null : pic3d(s.emoji, z * .45))),

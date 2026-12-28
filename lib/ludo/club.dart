@@ -238,11 +238,11 @@ class _ClubsPageState extends State<ClubsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
-        builder: (c, set) => LudoDialog(
+        builder: (c, set) => LudoDialog(neon: true, 
           title: 'Make a club',
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, maxLength: 18, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18), decoration: const InputDecoration(hintText: 'Name of the club', hintStyle: TextStyle(color: Colors.white54), filled: true, fillColor: Color(0x55000000))),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final i in kClubIcons) GestureDetector(onTap: () => set(() => icon = i), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: icon == i ? const Color(0xFFFFB300) : const Color(0x33000000)), child: clubBadge(i, 38)))]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final i in kClubIcons) GestureDetector(onTap: () => set(() => icon = i), child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: icon == i ? const Color(0xFF35D6FF) : const Color(0x33000000), boxShadow: icon == i ? const [BoxShadow(color: Color(0xFF35D6FF), blurRadius: 10)] : null), child: clubBadge(i, 44)))]),
             const SizedBox(height: 14),
             Btn3(onTap: () => Navigator.pop(c, true), child: Row(mainAxisSize: MainAxisSize.min, children: [gemIcon(24), const SizedBox(width: 6), GT.white(Me.isOwner ? 'Free' : '$cost', size: 21, edge: const Color(0xFF14480A))])),
           ]),
@@ -296,7 +296,7 @@ class _ClubsPageState extends State<ClubsPage> {
     if (u == null) return;
     final sure = await showDialog<bool>(
       context: context,
-      builder: (x) => LudoDialog(title: c['host'] == u ? 'Close the club?' : 'Leave the club?', child: Row(children: [
+      builder: (x) => LudoDialog(neon: true, title: c['host'] == u ? 'Close the club?' : 'Leave the club?', child: Row(children: [
         Expanded(child: Btn3(a: const Color(0xFFFF6B6B), b: const Color(0xFFC62828), onTap: () => Navigator.pop(x, true), child: const GT.white('Yes', edge: Color(0xFF5C0A0A)))),
         const SizedBox(width: 12),
         Expanded(child: Btn3(onTap: () => Navigator.pop(x), child: const GT.white('No', edge: Color(0xFF14480A)))),
@@ -315,12 +315,12 @@ class _ClubsPageState extends State<ClubsPage> {
 
   @override
   Widget build(BuildContext context) => ThemeBg(
-        'home',
+        'neon',
         child: SafeArea(
           bottom: false,
           child: Column(children: [
             const TopBar3(),
-            const GT('Clubs', size: 30),
+            const GT('Clubs', size: 38),
             const SizedBox(height: 8),
             Pick3([if (my.isNotEmpty) ('mine', 'My club'), ('all', 'All clubs'), ('rank', 'Ranking')], my.isEmpty && tab == 'mine' ? 'all' : tab, _again),
             Expanded(
@@ -331,12 +331,12 @@ class _ClubsPageState extends State<ClubsPage> {
                   return RefreshIndicator(
                     onRefresh: () async => _again(),
                     child: ListView(padding: EdgeInsets.fromLTRB(14, 12, 14, 100 + MediaQuery.of(context).padding.bottom), children: [
-                      if (tab == 'rank') ...[Panel3(child: Column(children: [Text('Every member who played gets the prize. Ends in ${leftText(weekLeft())}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)), const SizedBox(height: 10), const PrizeRow(kClubPrize)])), const SizedBox(height: 8)],
+                      if (tab == 'rank') ...[NeonBox(child: Column(children: [Text('Every member who played gets the prize. Ends in ${leftText(weekLeft())}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)), const SizedBox(height: 10), const PrizeRow(kClubPrize)])), const SizedBox(height: 8)],
                       if (tab != 'rank' && my.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Btn3(a: const Color(0xFFFFC53D), b: const Color(0xFFF0591E), onTap: _make, child: const GT.white('Make a club', size: 20, edge: Color(0xFF7A1E00))))),
                       if (s.connectionState != ConnectionState.done || d == null)
                         _wait(s, 'No clubs yet')
                       else if (d is (Row1, List<Row1>)) ...[
-                        Panel3(
+                        NeonBox(
                           child: Row(children: [
                             clubBadge('${d.$1['icon']}', 76),
                             const SizedBox(width: 12),

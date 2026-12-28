@@ -103,10 +103,13 @@ class LTable extends ChangeNotifier {
     return turn < _people ? turn : -1;
   }
 
+  static bool allTables = false; // only for the test pictures
+
   /// the table everybody sees: the owner's when he plays, else the best one that somebody at the table wears
   Skin1 skin(String shelf) {
     var best = -1;
     final l = kShelves[shelf]!;
+    if (!online && !allTables) return l.first; // offline: one good table for everybody, the first one of online
     for (final p in seats) {
       if (p['bot'] == true) continue;
       final i = l.indexWhere((x) => x.id == '${(p['tb'] as Map?)?[shelf]}');

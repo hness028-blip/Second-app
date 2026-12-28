@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'art.dart';
 import 'frames.dart';
+import 'pictable.dart';
 import 'skins.dart';
 
 // ------------------------------------------------------------------ the tilted board
@@ -39,13 +40,14 @@ class Piece3 {
 }
 
 class Board3D extends StatelessWidget {
-  const Board3D({super.key, required this.side, required this.board, required this.pieces, required this.frame, this.angle = .82, this.flat = false, this.cells = 15, this.step, this.pulse, this.hop = const {}});
+  const Board3D({super.key, required this.side, required this.board, required this.pieces, required this.frame, this.angle = .82, this.flat = false, this.cells = 15, this.step, this.game, this.pulse, this.hop = const {}});
   final double side; // width on the screen
   final CustomPainter board;
   final List<Piece3> pieces;
   final Color frame;
   final double angle, cells;
   final bool flat;
+  final String? game; // lies on the table picture of this game
   final int? step; // a table with its own frame
   final Animation<double>? pulse;
   final Map<String, double> hop; // how high a piece jumps right now (in cells)
@@ -54,6 +56,7 @@ class Board3D extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (game != null) return _onPicture();
     final m = flat ? Matrix4.identity() : tiltOf(side, angle);
     final edge = side * (step == null ? .026 : .042), inner = side - edge * 2;
     Offset at(double u, double v) => MatrixUtils.transformPoint(m, Offset(edge + u * inner, edge + v * inner));
@@ -99,6 +102,34 @@ class Board3D extends StatelessWidget {
                     ? TokenView(p.colour, p.skin, size: w)
                     : AnimatedBuilder(animation: pulse!, builder: (_, __) => Transform.translate(offset: Offset(0, -w * .14 * pulse!.value), child: TokenView(p.colour, p.skin, size: w, glow: true, t: pulse!.value))),
               ),
+            );
+          }(),
+      ]),
+    );
+  }
+}
+
+extension on Board3D {
+  Widget _onPicture() {
+    final q = tableQuad(game!, step ?? 0), list = [...pieces]..sort((a, b) => a.v.compareTo(b.v));
+    return SizedBox(
+      width: side,
+      height: side * q.ratio,
+      child: Stack(clipBehavior: Clip.none, children: [
+        tableImage(game!, step ?? 0, w: side, h: side * q.ratio),
+        Positioned(left: 0, top: 0, width: side, height: side, child: Transform(transform: q.lay(side, side), child: RepaintBoundary(child: CustomPaint(size: Size(side, side), painter: board)))),
+        for (final p in list)
+          () {
+            final o = q.at(p.u, p.v) * side, z = q.size(p.u.clamp(0.0, 1.0), p.v.clamp(0.0, 1.0)), w = z.dx * side / cells * (p.small ? .98 : 1.2);
+            final h = (hop[p.id] ?? 0) * z.dx * side / cells;
+            return AnimatedPositioned(
+              key: ValueKey(p.id),
+              duration: const Duration(milliseconds: 150),
+              left: o.dx - w / 2,
+              top: o.dy - w * .86 - h,
+              width: w,
+              height: w,
+              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: p.onTap, child: TokenView(p.colour, p.skin, size: w, glow: p.glow)),
             );
           }(),
       ]),

@@ -129,6 +129,9 @@ int arrowTo(int c, int p) {
 /// where on the 52 cells colour [c] stands with progress [p]; null = yard, home lane or home
 int? trackAt(int c, int p) => p >= 0 && p <= 50 ? (c * 13 + p) % 52 : null;
 
+/// diamonds for rolling once more, dearer every time (owner 27 Dec: the fifth 100-120)
+const kAgain = [20, 40, 60, 80, 120];
+
 class LudoRules extends Rules {
   const LudoRules();
   @override
@@ -183,12 +186,16 @@ class LudoRules extends Rules {
     s['pos'] = m;
     if (s['turn'] == seat) {
       s['rolled'] = false;
+      s['stuck'] = false;
+      s['ag'] = 0;
       s['six'] = 0;
     }
   }
 
   void _pass(J s) {
     s['rolled'] = false;
+    s['stuck'] = false;
+    s['ag'] = 0;
     s['six'] = 0;
     var t = nextSeat(s, s['turn'] as int);
     // a partner who is home already waits
@@ -201,8 +208,19 @@ class LudoRules extends Rules {
   @override
   bool act(J s, int seat, J a, Random r) {
     if (s['over'] == true || s['turn'] != seat) return false;
-    if (a['t'] == 'roll') {
-      if (s['rolled'] == true) return false;
+    if (a['t'] == 'pass') {
+      if (s['stuck'] != true) return false;
+      bump(s);
+      _pass(s);
+      return true;
+    }
+    final again = a['t'] == 'again';
+    if (again && (s['rolled'] != true || (s['ag'] as int? ?? 0) >= kAgain.length)) return false;
+    if (a['t'] == 'roll' || again) {
+      if (!again && s['rolled'] == true) return false;
+      if (again && s['dice'] == 6) s['six'] = max(0, (s['six'] as int? ?? 0) - 1); // the taken back 6 does not count
+      s['ag'] = again ? (s['ag'] as int? ?? 0) + 1 : 0;
+      s['stuck'] = false;
       final d = 1 + r.nextInt(6);
       s['dice'] = d;
       s['rolled'] = true;
@@ -218,7 +236,14 @@ class LudoRules extends Rules {
           return true;
         }
       }
-      if (movable(s, seat).isEmpty) _pass(s);
+      if (movable(s, seat).isEmpty) {
+        // a person online may still roll again, he passes by himself after a moment
+        if (again || a['wait'] == true) {
+          s['stuck'] = true;
+        } else {
+          _pass(s);
+        }
+      }
       return true;
     }
     if (a['t'] != 'move') return false;
@@ -263,6 +288,7 @@ class LudoRules extends Rules {
   @override
   J? bot(J s, int seat, Random r) {
     if (s['rolled'] != true) return {'t': 'roll'};
+    if (s['stuck'] == true) return {'t': 'pass'};
     final can = movable(s, seat);
     if (can.isEmpty) return null;
     final c = col(s, seat), mine = pos(s, seat), d = s['dice'] as int;

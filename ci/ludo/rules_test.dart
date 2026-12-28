@@ -36,6 +36,34 @@ void main() {
     });
   }
 
+  test('roll again with diamonds: five times at most, then the turn goes on', () {
+    const rules = LudoRules();
+    var most = 0, stuck = 0;
+    for (var k = 0; k < 200; k++) {
+      final r = Random(k);
+      final s = rules.start(2, mode: 'classic', r: r);
+      for (var i = 0; i < 40 && s['over'] != true; i++) {
+        final t = s['turn'] as int;
+        expect(rules.act(s, t, {'t': 'roll', 'wait': true}, r), true);
+        var n = 0;
+        while (s['turn'] == t && s['rolled'] == true && rules.act(s, t, {'t': 'again'}, r)) {
+          n++;
+        }
+        most = max(most, n);
+        expect(n <= kAgain.length, true);
+        if (s['stuck'] == true) stuck++;
+        if (s['turn'] == t && s['rolled'] == true) {
+          final a = rules.bot(s, t, r);
+          expect(a, isNotNull);
+          expect(rules.act(s, t, a!, r), true);
+        }
+        expect(s['stuck'] == true, false);
+      }
+    }
+    expect(most, kAgain.length);
+    expect(stuck > 0, true);
+  });
+
   for (final m in ['classic', 'quick', 'arrow']) {
     run('ludo', 2, m, 30);
     run('ludo', 4, m, 30);

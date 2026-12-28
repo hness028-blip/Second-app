@@ -281,7 +281,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
         height: size + 12,
         child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
           if (on) SizedBox(width: size + 10, height: size + 10, child: CircularProgressIndicator(value: part, strokeWidth: 4, color: part < .3 ? const Color(0xFFFF5252) : const Color(0xFF69F0AE), backgroundColor: Colors.white24)),
-          Opacity(opacity: here ? 1 : .35, child: Face('${p['name']}', '${p['pic'] ?? ''}', size: size, crown: '${p['crn'] ?? ''}', ring: col, bot: p['bot'] == true, level: ((p['lv'] as num?) ?? 0).toInt())),
+          Opacity(opacity: here ? 1 : .35, child: Face('${p['name']}', '${p['pic'] ?? ''}', size: size, crown: '${p['crn'] ?? ''}', ring: size == 58 ? col : lGold, bot: p['bot'] == true, level: ((p['lv'] as num?) ?? 0).toInt())),
           if (fresh && pop.$1.contains(':')) _PopIn(key: ValueKey('${pop.$2}'), child: emoPic(pop.$1, size * 1.15)),
           if (!here) const Icon(Icons.logout_rounded, color: Colors.white, size: 26),
         ]),
@@ -334,18 +334,28 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
           ),
       ]);
     }
-    final name = SizedBox(
-      width: 84,
-      child: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: right ? TextAlign.right : TextAlign.left, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800, shadows: [Shadow(color: Colors.black87, blurRadius: 3)])),
-    );
-    final row = [face, if (extra != null) ...[const SizedBox(width: 4), extra]];
-    return Stack(clipBehavior: Clip.none, children: [
-      Column(crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: right ? row.reversed.toList() : row),
-        name,
-        if (p['c'] != null)
-          Row(mainAxisSize: MainAxisSize.min, children: [coinIcon(13), const SizedBox(width: 3), Text(short((p['c'] as num).toInt()), style: const TextStyle(fontFamily: kFont, color: lGold, fontSize: 12.5))]),
+    final card = SizedBox(
+      width: 98,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        face,
+        Transform.translate(
+          offset: const Offset(0, -6),
+          child: Plate3(
+            pad: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: SizedBox(
+              width: 82,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                if (p['c'] != null) Row(mainAxisSize: MainAxisSize.min, children: [coinIcon(14), const SizedBox(width: 3), Text(short((p['c'] as num).toInt()), style: const TextStyle(fontFamily: kFont, color: lGold, fontSize: 13))]),
+              ]),
+            ),
+          ),
+        ),
       ]),
+    );
+    final row = [card, if (extra != null) ...[const SizedBox(width: 2), extra]];
+    return Stack(clipBehavior: Clip.none, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: right ? row.reversed.toList() : row),
       if (fresh && !pop.$1.contains(':'))
         Positioned(
           left: right ? null : size * .7,
@@ -384,7 +394,11 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 child: Row(children: [
                   Btn3(a: const Color(0xFF5B7BE8), b: const Color(0xFF2B3F9E), r: 14, deep: 4, pad: const EdgeInsets.all(7), onTap: _askLeave, child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20)),
                   const SizedBox(width: 8),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: GT('${kGameNames[w.game]}$mode', size: 19))),
+                  Expanded(
+                    child: const {'carrom', 'pool', 'patti', 'snakes'}.contains(w.game)
+                        ? SizedBox(height: 62, child: Image.asset('assets/ludo/ti_${w.game}.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium))
+                        : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: GT('${kGameNames[w.game]}$mode', size: 19)),
+                  ),
                   if (w.bet > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -410,7 +424,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   if (t.online)
                     _round(voiceBusy ? Icons.hourglass_top_rounded : inVoice ? (talk ? Icons.mic_rounded : Icons.mic_off_rounded) : Icons.headset_mic_rounded, inVoice && talk ? const Color(0xFF43D17A) : const Color(0xFF5B7BE8), _voice, inVoice ? (talk ? 'Mic on' : 'Mic off') : 'Voice'),
-                  _round(Icons.emoji_emotions_rounded, const Color(0xFFFFB300), _emojis, 'Emoji'),
+                  _round(Icons.emoji_emotions_rounded, const Color(0xFF9A4DFF), _emojis, 'Emoji'),
                   _round(Icons.chat_bubble_rounded, const Color(0xFF29B6F6), _chat, 'Chat'),
                 ]),
               ),
@@ -421,11 +435,15 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _round(IconData i, Color c, VoidCallback f, String l) => Column(mainAxisSize: MainAxisSize.min, children: [
-        Btn3(a: Color.lerp(c, Colors.white, .15)!, b: Color.lerp(c, Colors.black, .25)!, r: 22, deep: 4, pad: const EdgeInsets.symmetric(horizontal: 22, vertical: 8), onTap: f, child: Icon(i, color: Colors.white, size: 24)),
-        const SizedBox(height: 2),
-        Text(l, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
-      ]);
+  Widget _round(IconData i, Color c, VoidCallback f, String l) => Btn3(
+        a: Color.lerp(c, Colors.white, .2)!, b: Color.lerp(c, Colors.black, .3)!, edge: const Color(0xFFFFC23C), r: 24, deep: 5, pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        onTap: f,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (l == 'Emoji') pic3d('grinning_face_with_smiling_eyes', 28) else Icon(i, color: Colors.white, size: 24),
+          const SizedBox(width: 7),
+          GT.white(l, size: 17, edge: Color.lerp(c, Colors.black, .65)!),
+        ]),
+      );
 }
 
 class _PopIn extends StatelessWidget {
@@ -439,10 +457,10 @@ class _PopIn extends StatelessWidget {
 
 /// blue box with a gold edge and a ribbon, used for every small window
 class LudoDialog extends StatelessWidget {
-  const LudoDialog({super.key, required this.title, required this.child, this.close = true});
+  const LudoDialog({super.key, required this.title, required this.child, this.close = true, this.neon = false});
   final String title;
   final Widget child;
-  final bool close;
+  final bool close, neon;
   @override
   Widget build(BuildContext context) => Dialog(
         backgroundColor: Colors.transparent,
@@ -454,9 +472,9 @@ class LudoDialog extends StatelessWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2C7BE5), Color(0xFF123A94)]),
-              border: Border.all(color: lGold, width: 3),
-              boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 24, offset: Offset(0, 10))],
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: neon ? const [Color(0xF2101A5A), Color(0xF2070A2A)] : const [Color(0xFF2C7BE5), Color(0xFF123A94)]),
+              border: Border.all(color: neon ? const Color(0xFF4CC9FF) : lGold, width: 3),
+              boxShadow: [BoxShadow(color: neon ? const Color(0xAA7A3AFF) : const Color(0xAA000000), blurRadius: 24, offset: Offset(0, neon ? 0 : 10))],
             ),
             child: child,
           ),

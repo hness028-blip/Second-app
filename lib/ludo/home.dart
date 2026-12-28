@@ -977,6 +977,27 @@ class Panel3 extends StatelessWidget {
       );
 }
 
+/// dark glass with light round it, as on his Clubs and neon Profile pages
+class NeonBox extends StatelessWidget {
+  const NeonBox({super.key, required this.child, this.pad = const EdgeInsets.all(14)});
+  final Widget child;
+  final EdgeInsets pad;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(2.4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF35D6FF), Color(0xFF6A5CFF), Color(0xFFE03AFF), Color(0xFF35B6FF)]),
+          boxShadow: const [BoxShadow(color: Color(0x995A4CFF), blurRadius: 16)],
+        ),
+        child: Container(
+          padding: pad,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(21.6), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0E1748), Color(0xFF060920)])),
+          child: child,
+        ),
+      );
+}
+
 class Pick3 extends StatelessWidget {
   const Pick3(this.list, this.value, this.go, {super.key});
   final List<(String, String)> list;
