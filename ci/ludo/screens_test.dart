@@ -129,11 +129,11 @@ void main() {
       Positioned.fill(child: LuckyStreamLayer(key: lk)),
     ]), then: () async {
       const g = Gift('Lucky Clover', 'lk_clover', 50, 'Lucky');
-      const to = [(name: 'Sana', pic: '', at: Offset(255, 190))];
-      for (var k = 0; k < 3; k++) {
-        lk.currentState!.play(gift: g, from: 'Affi', fromPic: '', to: to, count: 77, combo: k + 1, won: k == 2 ? 13597 : 0, times: 5);
-        if (k == 1) lk.currentState!.play(gift: g, from: 'Ali', fromPic: '', to: const [(name: 'Hina', pic: '', at: Offset(60, 300))], count: 1);
-        for (var i = 0; i < 9; i++) {
+      const to = [(name: 'Sana', pic: '', at: Offset(255, 190)), (name: 'Hina', pic: '', at: Offset(60, 300))];
+      for (var k = 0; k < 14; k++) {
+        lk.currentState!.play(gift: g, from: 'Affi', fromPic: '', to: to, count: 77, combo: k + 1, won: k == 9 ? 13597 : 0, times: 5);
+        if (k == 0) expect(lk.currentState!.bits.length, 1); // one tap = one gift
+        for (var i = 0; i < 2; i++) {
           await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));
           await t.pump(const Duration(milliseconds: 90));
         }

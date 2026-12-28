@@ -2644,7 +2644,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // big animated gifts: only their animation (no sticker flying to the DP);
     // all other gifts: play in the lower part of the screen
     final lucky = gg.tab == 'Lucky';
-    if (lucky) {
+    final animated = !lucky && (giftIsLuxury(gg) || giftAnimPath(gg) != null);
+    final quick = lucky || (now.difference(_lastGiftAt).inMilliseconds < 4000 && gname == _lastGift && kLudo && gg.price < kWorldGiftPrice) || (flyFx.isNotEmpty && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000);
+    _lastGift = gname;
+    _lastGiftAt = now;
+    // one tap = one gift, quick taps = a line of big gifts, in the middle it parts to every chosen mic
+    if (lucky || (kLudo && quick)) {
       _streamKey.currentState?.play(
         gift: gg,
         from: (m['name'] ?? '').toString(),
@@ -2657,10 +2662,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       );
       return;
     }
-    final animated = !lucky && (giftIsLuxury(gg) || giftAnimPath(gg) != null);
-    final quick = lucky || (flyFx.isNotEmpty && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000);
-    _lastGift = gname;
-    _lastGiftAt = now;
     late Widget w;
     // lucky / quick plays: like petals - the first ones small, every next one in the line a bit smaller
     final lineScale = lucky ? max(0.25, 0.38 - 0.03 * _lineN) : (quick ? max(0.45, 1 - 0.1 * _lineN) : 1.0);

@@ -6,18 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'flavor.dart';
-import 'giftfly.dart' show giftAnimPath, giftPic;
+import 'giftfly.dart' show giftStill;
 import 'me.dart' show fmt;
 import 'ui.dart' show Avatar, Gift;
 
 typedef LuckyTo = ({String name, String pic, Offset? at});
 
 class _Bit {
-  _Bit(this.born, this.img, this.to, this.sway);
+  _Bit(this.born, this.img, this.to);
   final double born; // seconds
   final int img;
-  final Offset? to;
-  final double sway;
+  final List<Offset> to; // in the middle it parts: one for every chosen mic
 }
 
 class _Line {
@@ -35,7 +34,7 @@ class LuckyStreamLayer extends StatefulWidget {
 }
 
 class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerProviderStateMixin {
-  static const life = 2.3, every = .15; // a gift needs so long from the bottom to the seat; one starts every .15 s
+  static const life = 2.3, every = .13; // a gift needs so long from the bottom to the seat; at least .13 s between two
   late final Ticker tick = createTicker(_go);
   final now = ValueNotifier<double>(0);
   final bits = <_Bit>[];
@@ -60,7 +59,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   }
 
   int _picture(Gift g) {
-    final path = giftAnimPath(g) ?? g.path;
+    final path = giftStill(g);
     return _img.putIfAbsent(path, () {
       final n = frames.length;
       frames.add(null);
@@ -79,14 +78,12 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0}) {
     if (!mounted) return;
     final t = now.value, img = _picture(gift);
-    // the stream: more gifts, a longer stream; quick plays make it go on without a break
-    final n = min(10 + count * combo ~/ 2, 26) + (to.length > 1 ? to.length : 0);
+    // one tap = one gift; quick taps = one behind the other, a whole line
     if (_next < t) _next = t;
-    for (var i = 0; i < n && bits.length < 70; i++) {
-      bits.add(_Bit(_next, img, to.isEmpty ? null : to[i % to.length].at, i.isEven ? 1 : -1));
+    if (bits.length < 60) {
+      bits.add(_Bit(_next, img, [for (final p in to) if (p.at != null) p.at!]));
       _next += every;
     }
-    if (_next > t + 5) _next = t + 5;
     for (final p in to.isEmpty ? const <LuckyTo>[(name: 'room', pic: '', at: null)] : to.take(4)) {
       final key = '$from|${p.name}|${gift.name}';
       var l = lines.where((x) => x.key == key).firstOrNull;
@@ -144,7 +141,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
                 const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFE68A), size: 22),
                 Avatar(l.to, pic: l.toPic, size: 28, ring: false),
                 const SizedBox(width: 5),
-                SizedBox(width: 32, height: 32, child: giftPic(l.gift, 32)),
+                SizedBox(width: 32, height: 32, child: Image.asset(giftStill(l.gift), width: 32, height: 32, gaplessPlayback: true)),
                 const SizedBox(width: 5),
                 Text('x ${l.count}', style: const TextStyle(fontSize: 24, height: 1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Color(0xFFFFEE58), shadows: [Shadow(color: Color(0xFF7A3E00), offset: Offset(1.5, 2)), Shadow(color: Colors.black54, blurRadius: 4)])),
               ]),
@@ -220,33 +217,33 @@ class _StreamP extends CustomPainter {
   void paint(Canvas c, Size z) {
     final w = z.width, h = z.height, big = min(w * .42, 210.0), t = s.now.value;
     final low = Offset(w * .5, h * .9), mid = Offset(w * .5, h * .5);
+    void put(_Bit b, Offset o, double size, double a) {
+      final img = s.frames[b.img]?.image;
+      if (img == null || a <= 0) return;
+      final r = img.width / img.height, sw = r >= 1 ? size : size * r, sh = r >= 1 ? size / r : size;
+      c.drawImageRect(img, Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), Rect.fromCenter(center: o, width: sw, height: sh), Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: a.clamp(0.0, 1.0)));
+    }
+
     void draw(_Bit b, double u, double fade) {
       if (u <= 0 || u >= 1) return;
-      final img = s.frames[b.img]?.image;
-      if (img == null) return;
-      Offset o;
-      double size, a;
       if (u < .6) {
         // out of the bottom, bigger and bigger
         final k = u / .6;
-        o = Offset.lerp(low, mid, k)!;
-        size = big * (.14 + .86 * pow(k, 1.25));
-        a = (k * 5).clamp(0.0, 1.0);
-      } else {
-        // over the middle and away to the seat
-        final k = Curves.easeIn.transform((u - .6) / .4), to = b.to ?? Offset(w * .5, h * .14), up = Offset(w * .5 + b.sway * w * .02, h * .36);
-        o = Offset.lerp(Offset.lerp(mid, up, k), Offset.lerp(up, to, k), k)!;
-        size = big * (1 - .68 * k);
-        a = 1 - .55 * k;
+        put(b, Offset.lerp(low, mid, k)!, big * (.14 + .86 * pow(k, 1.25)), (k * 5).clamp(0.0, 1.0) * fade);
+        return;
       }
-      final r = img.width / img.height, sw = r >= 1 ? size : size * r, sh = r >= 1 ? size / r : size;
-      c.drawImageRect(img, Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), Rect.fromCenter(center: o, width: sw, height: sh), Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: (a * fade).clamp(0.0, 1.0)));
+      // from the middle a line of its own to every chosen mic
+      final k = Curves.easeIn.transform((u - .6) / .4);
+      for (final to in b.to.isEmpty ? [Offset(w * .5, h * .14)] : b.to) {
+        final up = Offset(w * .5 + (to.dx - w * .5) * .25, h * .38);
+        put(b, Offset.lerp(Offset.lerp(mid, up, k), Offset.lerp(up, to, k), k)!, big * (1 - .7 * k), (1 - .5 * k) * fade);
+      }
     }
 
     // golden light behind the middle
     final on = s.bits.where((b) => t > b.born + .4).length;
     if (on > 0) {
-      final o = Offset(w * .5, h * .55), r = big * 1.1;
+      final o = Offset(w * .5, h * .55), r = big * .95;
       c.drawCircle(o, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD54F).withValues(alpha: .5 * min(1, on / 4)), const Color(0x00FFD54F)]).createShader(Rect.fromCircle(center: o, radius: r)));
     }
     // the older ones first, so every head stays in sight
@@ -258,7 +255,9 @@ class _StreamP extends CustomPainter {
       }
       draw(b, u, 1);
       // it lands: a ring of light
-      if (u > .9 && b.to != null) c.drawCircle(b.to!, w * .05 + w * .07 * (u - .9) * 10, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .9) * 10).clamp(0.0, 1.0)));
+      for (final to in u > .9 && u < 1 ? b.to : const <Offset>[]) {
+        c.drawCircle(to, w * .05 + w * .07 * (u - .9) * 10, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .9) * 10).clamp(0.0, 1.0)));
+      }
     }
     // stars round the stream
     if (on > 0) {

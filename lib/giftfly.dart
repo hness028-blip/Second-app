@@ -34,8 +34,13 @@ String? giftAnimPath(Gift g) => kGiftAnim.contains(g.pic)
 /// tall gifts from his art that play across the whole screen
 const kFullGift = {'ga_lionrun', 'ga_rkt_l'};
 
+/// one clear big picture (lucky gifts of AFFI Ludo), else the usual one
+String giftStill(Gift g) => kLudo && g.pic.startsWith('lk_') ? 'assets/ludo/${g.pic}.webp' : giftAnimPath(g) ?? g.path;
+
 /// The gift's picture: moving version when there is one.
 Widget giftPic(Gift g, double size) {
+  // these two lost their green when they were cut out: the clean pictures in their place
+  if (kLudo && (g.pic == 'lk_clover' || g.pic == 'lk_peacock')) return Image.asset(giftStill(g), width: size, height: size, gaplessPlayback: true);
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
   if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? 22 : 0);
