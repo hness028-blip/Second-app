@@ -130,7 +130,7 @@ jobs:
         run: flutter pub get
 
       - name: Check code
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib ci/ludo/rules_test.dart ci/ludo/screens_test.dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib ci/ludo/rules_test.dart ci/ludo/screens_test.dart ci/ludo/pack_test.dart
 
       - name: Play every game (computers against each other)
         run: flutter test ci/ludo/rules_test.dart
@@ -161,6 +161,9 @@ jobs:
             pack.txt
           prerelease: true
           make_latest: false
+
+      - name: Do the gift pictures arrive?
+        run: flutter test --dart-define=APP=ludo ci/ludo/pack_test.dart
 
       - name: Same signing key every build
         env:

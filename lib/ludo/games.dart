@@ -286,9 +286,9 @@ class _LudoView3State extends GState<LudoView3> {
     final mineDice = t.passPhone ? (h >= 0 ? h : meAt) : meAt;
     final myVal = by == mineDice && (t.turn == mineDice ? s['rolled'] == true : true) ? (s['dice'] as int) : 0;
     return LayoutBuilder(builder: (_, box) {
-      const angle = .2; // almost straight, like his design (27 Dec: "seedha nazar aaye")
+      const angle = .13; // almost straight, like his design (27 Dec: "seedha nazar aaye")
       var side = min(box.maxWidth - 14, 520.0);
-      while (side > 200 && Board3D.heightOf(side, angle: angle) > box.maxHeight - 326) {
+      while (side > 200 && Board3D.heightOf(side, angle: angle) > box.maxHeight - 346) {
         side -= 6;
       }
       final cellCount = <String, List<String>>{};
@@ -320,7 +320,7 @@ class _LudoView3State extends GState<LudoView3> {
       final cup = turnLudo(const Offset(7.5, 7.5), turns);
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         SizedBox(
-          height: 124,
+          height: 134,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -347,7 +347,7 @@ class _LudoView3State extends GState<LudoView3> {
         ),
         const SizedBox(height: 4),
         SizedBox(
-          height: 124,
+          height: 134,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
