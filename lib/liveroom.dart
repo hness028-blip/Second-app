@@ -4796,7 +4796,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 micOn: on && !muted,
                 onSeat: on,
                 mic: () {
-                  if (on) return _toggleMute();
+                  if (on) {
+                    _toggleMute();
+                    return;
+                  }
                   final free = List.generate(nSeats, (i) => i).where((i) => seats[i] == null || (seats[i]!['uid'] == null && seats[i]!['locked'] != true));
                   free.isEmpty ? toast(context, 'All seats are taken') : _takeSeat(free.first);
                 },
