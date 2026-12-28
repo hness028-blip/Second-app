@@ -1,6 +1,6 @@
 // Lucky gifts (owner 28 Dec, from his video): the gifts come out small at the bottom, one behind the other, grow big in the
 // middle of the room, gather in one place right under the last mics, and from there they fly on to everybody who gets them, getting small on
-// the way (never dots of light). Until that flight the gifts stay UNDER the last row of mics (owner 28 Dec: lower, each one to be seen whole, 3D, as quick as the finger). Above them, line under line: who sent what to whom, how many. The win is a slim plate on the row of All / Chat / Gifts.
+// the way (never dots of light). Until that flight the gifts stay UNDER the last row of mics (owner 28 Dec: lower, each one to be seen whole, 3D, as quick as the finger). Above them, line under line: who sent what to whom, how many. The win is a small plate on the row of All / Chat / Gifts, beside the gifts.
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -45,8 +45,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _streams = <(ImageStream, ImageStreamListener)>[];
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
-  static const bar = 32.0; // height of the win plate, on the row of All / Chat / Gifts (owner 28 Dec)
-  double drop = 0; // 0..1: the gathering place makes room under the win plate while one is shown
+  static double bigOf(double w, double room) => min(min(w * .35, 170.0), room * .5); // a gift where all gather; the win plate stands beside it
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
   ({String name, String pic, int won, int times, double born, double till})? win;
 
@@ -143,8 +142,6 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   double _t0 = 0;
   void _go(Duration e) {
     final t = _t0 + e.inMicroseconds / 1e6;
-    final way = (t - now.value) * 6;
-    drop = win != null ? min(1, drop + way) : max(0, drop - way);
     now.value = t;
     bits.removeWhere((b) => t > b.born + life);
     final old = lines.length, hadWin = win != null;
@@ -207,33 +204,40 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
             Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _StreamP(this)))),
             Positioned(left: 6, top: h * .15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final l in lines) _line(l, w)])),
             if (g != null)
+              // the win: on the row of All / Chat / Gifts, right beside the gathering gifts, so neither hides the other (owner 28 Dec)
               Positioned(
-                left: 0,
-                right: 0,
-                top: (under > 0 ? under : h * .4) + 3,
-                child: Center(
+                left: w * .5 + bigOf(w, h * .93 - (under > 0 ? under : h * .4)) / 2 + 6,
+                right: 5,
+                top: (under > 0 ? under : h * .4) + 5,
+                child: Align(
+                  alignment: Alignment.topRight,
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey(g.born),
                     tween: Tween(begin: 0, end: 1),
                     duration: const Duration(milliseconds: 600),
                     curve: Curves.elasticOut,
-                    builder: (_, s, c) => Transform.scale(scale: s, child: c),
+                    builder: (_, s, c) => Transform.scale(scale: s, alignment: Alignment.centerRight, child: c),
                     child: Container(
-                      height: bar,
-                      constraints: BoxConstraints(maxWidth: w * .86),
-                      padding: const EdgeInsets.fromLTRB(3, 2, 14, 2),
+                      height: 40,
+                      padding: const EdgeInsets.fromLTRB(4, 2, 12, 2),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(bar / 2),
+                        borderRadius: BorderRadius.circular(20),
                         gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2E8B4A), Color(0xFF0C3F20)]),
                         border: Border.all(color: const Color(0xFFFFD54F), width: 1.8),
                         boxShadow: const [BoxShadow(color: Color(0xCCFFB300), blurRadius: 12)],
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Avatar(g.name, pic: g.pic, size: 24, ring: false),
+                        Avatar(g.name, pic: g.pic, size: 28, ring: false),
                         const SizedBox(width: 6),
-                        Flexible(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w800, fontSize: 13))),
-                        const SizedBox(width: 8),
-                        Text('GOT ${fmt(g.won)} $kCoinName${g.times > 1 ? '  x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 17, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text('GOT ${fmt(g.won)}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 17, height: 1.1, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
+                              Text('$kCoinName${g.times > 1 ? '  x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w900, fontSize: 13, height: 1.1)),
+                            ]),
+                          ),
+                        ),
                       ]),
                     ),
                   ),
@@ -252,7 +256,7 @@ class _StreamP extends CustomPainter {
   void paint(Canvas c, Size z) {
     final w = z.width, h = z.height, t = s.now.value, top = s.under > 0 ? s.under : h * .4;
     final low = Offset(w * .5, h * .93), room = low.dy - top;
-    final big = min(min(w * .42, 190.0), room * .5), mid = Offset(w * .5, top + big * .56);
+    final big = LuckyStreamLayerState.bigOf(w, room), mid = Offset(w * .5, top + big * .56);
     // half the height a picture of this size really has: the row hangs right under the names of the last mics
     double half(_Bit b, double size) {
       final i = s.frames[b.img]?.image;
@@ -281,7 +285,7 @@ class _StreamP extends CustomPainter {
 
     void draw(_Bit b, double u, double fade) {
       if (u <= 0 || u >= 1) return;
-      final hub = Offset(w * .5, top + (LuckyStreamLayerState.bar + 8) * s.drop + half(b, big)); // all of them gather here, right under the names of the last mics
+      final hub = Offset(w * .5, top + half(b, big)); // all of them gather here, right under the names of the last mics
       if (u < .62) {
         // out of the bottom, bigger and bigger, and a moment together
         final k = min(1.0, u / .55);

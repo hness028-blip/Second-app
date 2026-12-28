@@ -174,9 +174,9 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
             Positioned(
               left: 0,
               right: 0,
-              // his videos fill the place: the names go below the gift, not over it
-              top: (kVideoGift.containsKey(widget.gift.pic) || widget.gift.pic == kWholeScreenGift) && box.maxHeight.isFinite
-                  ? box.maxHeight * 0.88
+              // the names go below the gift, over the button bar, never across the gift (owner 28 Dec)
+              top: box.maxHeight.isFinite
+                  ? box.maxHeight - giftFloor(context) + 5
                   : widget.show.dy + showH / 2 - 6,
               child: Center(
                 child: ScaleTransition(
@@ -527,7 +527,7 @@ class _BigGiftShowState extends State<BigGiftShow> with SingleTickerProviderStat
             if (rocket) {
               kids.addAll(_rocket(v, w, h, dim));
             } else {
-              kids.addAll(_creature(v, w, h, dim));
+              kids.addAll(_creature(v, w, h - giftFloor(context), dim)); // above the button bar
             }
             return IgnorePointer(child: Stack(clipBehavior: Clip.hardEdge, children: kids));
           },
@@ -600,7 +600,7 @@ class _BigGiftShowState extends State<BigGiftShow> with SingleTickerProviderStat
   // ---- jets / yachts / lions / dragons / boxes
   List<Widget> _creature(double v, double w, double h, double dim) {
     final out = <Widget>[];
-    final size = w * (jet ? 1.05 : 1.15);
+    final size = min(w * (jet ? 1.05 : 1.15), h * 1.2);
     final inV = Curves.easeOutBack.transform((v / 0.22).clamp(0.0, 1.0));
     final t = v * 4.4 * 2 * pi;
     // turning light rays behind

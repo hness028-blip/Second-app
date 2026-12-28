@@ -2670,7 +2670,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         combo: combo,
         won: ii(m['won'], 0),
         times: ii(m['wx'], 0),
-        under: _underMics(size.height, 14), // right under the names, where the glowing dots were (owner 28 Dec)
+        under: _underMics(size.height, 9), // right under the names, where the glowing dots were (owner 28 Dec)
       );
       return;
     }
@@ -2681,7 +2681,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       key: ValueKey('g$k'),
       quick: quick,
       scale: lineScale,
-      top: _underMics(size.height),
+      top: _underMics(size.height, 14),
       gift: giftByName(gname),
       label: '${m['name'] ?? ''} → ${to.isEmpty ? 'room' : to}  x${ii(m['count'], 1)}${combo > 1 ? '  combo x$combo' : ''}',
       show: lucky

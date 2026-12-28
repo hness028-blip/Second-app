@@ -33,6 +33,9 @@ const kVideoGift = <String, List<double>>{
 /// his lion video (28 Dec): 9:16, over the whole screen, 8 s
 const kWholeScreenGift = 'ga_roarlion';
 
+/// owner 28 Dec: the big gifts stand a little higher, their feet above the button bar of the room. So much place stays free below them.
+double giftFloor(BuildContext c) => max(70, 46 + MediaQuery.viewPaddingOf(c).bottom);
+
 class VideoGiftShow extends StatefulWidget {
   final Gift gift;
   final VoidCallback onDone;
@@ -86,9 +89,9 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
         if (!whole && c != null) {
           // the dearer, the bigger: from 88% of the free place up to all of it
           final f = 0.88 + 0.12 * (log(max(1, widget.gift.price) / 2000) / log(450)).clamp(0.0, 1.0);
-          final cw = c[1] - c[0], ch = c[3] - c[2];
-          final fw = min(w * 1.04 * f / cw, h * 0.94 * f / (ch * 0.5625)), fh = fw * 0.5625;
-          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, h * 0.5 - (c[2] + ch / 2) * fh, fw, fh);
+          final cw = c[1] - c[0], ch = c[3] - c[2], free = h - giftFloor(context);
+          final fw = min(w * 1.04 * f / cw, free * f / (ch * 0.5625)), fh = fw * 0.5625;
+          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, free * 0.5 - (c[2] + ch / 2) * fh, fw, fh);
         }
         return AnimatedBuilder(
           animation: a,
@@ -146,7 +149,7 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.of(context).size.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
-        final cx = w / 2, cy = h * 0.42;
+        final free = h - giftFloor(context), cx = w / 2, cy = min(free * 0.5, h * 0.42);
         final art = giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
         final small = giftPic(widget.gift, w * 0.16);
         return AnimatedBuilder(
@@ -155,7 +158,7 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
             final v = a.value;
             final dim = ((v / 0.06).clamp(0.0, 1.0) * (v > 0.9 ? 1 - (v - 0.9) / 0.1 : 1.0)).clamp(0.0, 1.0);
             final grow = Curves.easeOutBack.transform(((v - 0.04) / 0.36).clamp(0.0, 1.0));
-            final size = min(w, h * 1.1) * (0.24 + 0.58 * grow) * (1 + 0.04 * sin(v * 40));
+            final size = min(w, free * 1.2) * (0.24 + 0.58 * grow) * (1 + 0.04 * sin(v * 40));
             const burstAt = 0.6;
             final mainOp = v < burstAt ? 1.0 : (1 - (v - burstAt) / 0.14).clamp(0.0, 1.0);
             final kids = <Widget>[
