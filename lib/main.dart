@@ -616,7 +616,7 @@ class _HomePageState extends State<HomePage> {
           // Second: his orange palace bar art with his gold 3D icons
           ? SizedBox(
               // a little smaller than before (he liked the curve, wanted it slimmer)
-              height: 64 + MediaQuery.of(context).padding.bottom,
+              height: 68 + MediaQuery.of(context).padding.bottom,
               child: Stack(children: [
                 Positioned.fill(child: goldTint(Image.asset('assets/home_bar_day.webp', fit: BoxFit.fill, gaplessPlayback: true))),
                 // a little lower than the line, so the icons sit inside the bar

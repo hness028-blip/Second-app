@@ -277,7 +277,8 @@ class _RoomsHomeState extends State<RoomsHome> {
                           HomeRooms.restart();
                           await Future.delayed(const Duration(seconds: 1));
                         },
-                        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(12, 6, 12, 90), children: [
+                        child: ListView(physics: const AlwaysScrollableScrollPhysics(), // Second: the list runs behind the bar, so the last room needs the bar's height below it
+                            padding: EdgeInsets.fromLTRB(12, 6, 12, kVibe ? 90 : MediaQuery.of(context).padding.bottom + 24), children: [
                         if (AppCfg.notice.isNotEmpty)
                           Container(
                             margin: const EdgeInsets.only(bottom: 6),
