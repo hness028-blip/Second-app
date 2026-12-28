@@ -162,7 +162,7 @@ class Gift {
   int get price => _price * kCoinX; // VIBE WORLD coins are 10x the number
   final String tab; // Popular, Lucky, Couple, Relation, SVIP
   const Gift(this.name, this.pic, this._price, [this.tab = 'Popular']);
-  String get path => pic.endsWith('.gif') ? 'assets/$pic' : 'assets/$pic.png';
+  String get path => pic.startsWith('lk_') ? 'assets/still_$pic.webp' : pic.startsWith('cp_') ? 'assets/$pic.webp' : pic.endsWith('.gif') ? 'assets/$pic' : 'assets/$pic.png';
 }
 
 // + 100 more 3D gifts with their own shows (lib/gifts100.dart), 4 coins up to 1,000,000
@@ -186,11 +186,11 @@ const kGiftsBase = [
   Gift('Rose Yacht', 'svga_yacht_rose_icon', 49999, 'Relation'),
   // his own pictures (26 Dec): cars, tiger, macaw, helicopter, paper plane - full-room shows
   if (!kVibe) Gift('Flame Supercar', 'gx_flame', 150000, 'Luxury'),
-  if (!kVibe) Gift('White Pearl Limo', 'gx_pearl', 200000, 'Luxury'),
+  if (!kVibe) Gift('White Pearl Limo', 'gx_pearl', 180000, 'Luxury'),
   if (!kVibe) Gift('Gold Storm Jeep', 'gx_storm', 200000, 'Luxury'),
   if (!kVibe) Gift('Crown King Car', 'gx_king', 400000, 'Luxury'),
   if (!kVibe) Gift('Thunder Hypercar', 'gx_volt', 250000, 'Luxury'),
-  if (!kVibe) Gift('Silver Classic Car', 'gx_vintage', 250000, 'Luxury'),
+  if (!kVibe) Gift('Silver Classic Car', 'gx_vintage', 220000, 'Luxury'),
   if (!kVibe) Gift('Paper Plane', 'gx_plane', 2999, 'Popular'),
   if (!kVibe) Gift('Golden Fire Tiger', 'gx_tiger', 350000, 'Luxury'),
   if (!kVibe) Gift('Rainbow Macaw', 'gx_macaw', 14999, 'Popular'),
@@ -219,13 +219,13 @@ const kGiftsBase = [
   Gift('Mini Rocket', 'ga_rkt_s', 2999, 'Popular'),
   Gift('Silver Rocket', 'ga_rkt_m', 19999, 'Luxury'),
   Gift('Crown Rocket', 'ga_rkt_b', 79999, 'Luxury'),
-  // Lucky: his moving 3D gifts, small and cheap, fly as a petal line
-  Gift('Lucky Yacht', 'ga_yacht_s', 99, 'Lucky'),
-  Gift('Lucky Cub', 'ga_lion_s', 199, 'Lucky'),
-  Gift('Lucky Dragon', 'ga_dragon_s', 299, 'Lucky'),
-  Gift('Lucky Lion', 'ga_lion_m', 499, 'Lucky'),
-  Gift('Lucky Jet', 'ga_jet', 999, 'Lucky'),
-  Gift('Lucky Rocket', 'ga_rkt_s', 399, 'Lucky'),
+  // his small moving 3D gifts: were Lucky until 28 Dec, now with the ordinary gifts (names stay: old lines look them up)
+  Gift('Lucky Yacht', 'ga_yacht_s', 99, 'Popular'),
+  Gift('Lucky Cub', 'ga_lion_s', 199, 'Popular'),
+  Gift('Lucky Dragon', 'ga_dragon_s', 299, 'Popular'),
+  Gift('Lucky Lion', 'ga_lion_m', 499, 'Popular'),
+  Gift('Lucky Jet', 'ga_jet', 999, 'Popular'),
+  Gift('Lucky Rocket', 'ga_rkt_s', 399, 'Popular'),
   // his moving creature gift boxes: big gifts, worldwide banner (19,999 and up)
   Gift('Lion Box', 'gift_box_lion', 29999),
   Gift('Panther Box', 'gift_box_panther', 39999),

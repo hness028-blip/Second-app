@@ -32,6 +32,7 @@ import 'winstrip.dart';
 import 'invite.dart';
 import 'roomthemes.dart';
 import 'roomlock.dart';
+import 'giftsound.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
@@ -86,6 +87,19 @@ final _inRooms = <String>{};
 /// room pages open right now, newest last: only the newest one may say "I'm here" / beat a seat
 /// (owner 21 Dec: an ID showed in the old room AND the new one - the old page under the new one kept beating)
 final _roomStack = <String>[];
+
+/// the pages of the rooms open right now (a private chat can lie on top of its room)
+final _roomPages = <String, BuildContext>{};
+
+/// Room [id] is open under this page: closes what lies over it. false = it is not open.
+bool backToRoom(String id) {
+  final c = _roomPages[id];
+  if (c == null || !c.mounted || _roomStack.isEmpty || _roomStack.last != id) return false;
+  final route = ModalRoute.of(c);
+  if (route == null || !route.isActive) return false;
+  Navigator.of(c).popUntil((r) => r == route || r.isFirst);
+  return true;
+}
 /// a minimized room keeps its chat: when I entered + what was already there (cleared on a real exit)
 final _keptChat = <String, (DateTime, Set<String>)>{};
 
@@ -808,6 +822,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _cameIn; // fix the chat start now (before this room is marked as entered)
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
+    GiftSound.on = roomSound;
+    WorldGifts.showFx = () => showFx;
     WorldGifts.toStrip = (d) {
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
       if ((d['roomId'] ?? '').toString() == widget.roomId) return true; // this room's own gift is already in the strip
@@ -1146,6 +1162,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniHb = null;
     var hbN = 0;
     _roomStack..remove(widget.roomId)..add(widget.roomId);
+    _roomPages[widget.roomId] = context;
     _hb = Timer.periodic(const Duration(seconds: 15), (_) {
       if (_roomStack.isNotEmpty && _roomStack.last != widget.roomId) return; // another room is open on top: this one is left
       // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
@@ -1621,6 +1638,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       MenuItem('On-mic list', Icons.mic_external_on_rounded, g4, _onMicList, dot: _onMic.isNotEmpty, pic: 'onmic'),
       MenuItem(roomSound ? 'Sound: ON' : 'Sound: OFF', roomSound ? Icons.volume_up_rounded : Icons.volume_off_rounded, g5, () {
         setState(() => roomSound = !roomSound);
+        GiftSound.on = roomSound;
         Rtc.engine?.muteAllRemoteAudioStreams(!roomSound);
         toast(context, roomSound ? 'Room sound ON' : 'Room sound OFF (only for you)');
       }, state: roomSound ? 'ON' : 'OFF'),
@@ -2587,7 +2605,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final c = _centerOf(seatKeys[i]), rb = seatKeys[i].currentContext?.findRenderObject() as RenderBox?;
       if (c != null && rb != null) y = max(y, c.dy + rb.size.height / 2);
     }
-    return min(y + 16, h * .64); // the name under the picture
+    return min(y + 30, h * .66); // below the names under the pictures
   }
   /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
   /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
@@ -3868,7 +3886,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     var count = 1;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xB31A1424), // a little see-through (owner asked)
+      backgroundColor: const Color(0xE80E0F26), // dark, only a little see-through: the gifts must stand out
       barrierColor: Colors.black12,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
@@ -4028,52 +4046,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   crossAxisCount: 4,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: 0.82,
+                  childAspectRatio: 0.8,
                   children: [
                     for (final g in kGifts.where((g) => g.tab == tab && AppCfg.giftOn(g.name)))
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => set(() => sel = g),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            color: sel == g ? const Color(0x33FFD45E) : const Color(0xFF231E2C),
-                            border: Border.all(
-                                color: sel == g ? const Color(0xFFFFD45E) : Colors.transparent, width: 1.5),
-                          ),
-                          padding: const EdgeInsets.all(4),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            // the picked gift moves (its real SVGA) right inside the panel
-                            Stack(clipBehavior: Clip.none, children: [
-                              SizedBox(
-                                width: 52,
-                                height: 52,
-                                child: sel == g && giftAnimPath(g) == null && !g.pic.startsWith('f3d/')
-                                    ? SvgaView(giftSvga(g), placeholder: pic(g.path, 46))
-                                    : giftPic(g, 46),
-                              ),
-                              // green "Lucky" tag on lucky gifts (like his reference panel)
-                              if (g.tab == 'Lucky')
-                                Positioned(
-                                  left: -6,
-                                  top: -4,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(6),
-                                      gradient: const LinearGradient(colors: [Color(0xFF2ECC71), Color(0xFF1E8E4E)]),
-                                    ),
-                                    child: const Text('Lucky', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white)),
-                                  ),
-                                ),
-                            ]),
-                            Text(g.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                            Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
-                          ]),
-                        ),
+                        child: _GiftCell(g, sel == g),
                       ),
                   ],
                 ),
@@ -4126,6 +4105,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _musicMarkOff?.call();
     CpReq.onAccepted = null;
     if (WorldGifts.toStrip != null) WorldGifts.toStrip = null;
+    WorldGifts.showFx = null;
+    GiftSound.on = true;
     cardMentionHook = null;
     if (Updater.inRoom == widget.roomId && MiniRoom.roomId != widget.roomId) Updater.inRoom = '';
     RoomRoles.admins = {};
@@ -4138,6 +4119,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _hb?.cancel();
     Me.saved.removeListener(_tagsChanged);
     _tagT?.cancel();
+    if (_roomPages[widget.roomId] == context) _roomPages.remove(widget.roomId);
     _roomStack.removeWhere((r) => r == widget.roomId); // page gone (minimized rooms beat from the bubble)
     for (final s in subs) {
       s.cancel();
@@ -4201,7 +4183,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           // the person's bought seat frame (armchair / throne) sits behind them on the mic
           if (taken && (d['ss'] ?? '').toString().isNotEmpty)
             IgnorePointer(
-              child: Image.asset('assets/${d['ss']}.png', width: sz * 1.45, height: sz * 1.45, fit: BoxFit.contain,
+              child: Image.asset('assets/${seatNow(d['ss'].toString())}.png', width: sz * 1.45, height: sz * 1.45, fit: BoxFit.contain,
                   gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
             ),
           // empty mic: the room's seat style (picked by the owner from what he bought)
@@ -4209,7 +4191,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             IgnorePointer(
               child: Opacity(
                 opacity: d?['locked'] == true ? 0.5 : 1,
-                child: Image.asset('assets/${info['seatSkin']}.png', width: sz * 1.0, height: sz * 1.0, fit: BoxFit.contain,
+                child: Image.asset('assets/${seatNow(info['seatSkin'].toString())}.png', width: sz * 1.0, height: sz * 1.0, fit: BoxFit.contain,
                     gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
               ),
             ),
@@ -5524,4 +5506,48 @@ class _DayChatPageState extends State<DayChatPage> {
                 ),
         ),
       );
+}
+
+/// one gift in the panel (owner 28 Dec, like his two screenshots): no card behind it, the picture bright and large on the
+/// dark panel, name and coin price below; only the picked one has a frame and moves
+class _GiftCell extends StatelessWidget {
+  final Gift g;
+  final bool on;
+  const _GiftCell(this.g, this.on);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        final s = min(box.maxWidth - 6, box.maxHeight - 38);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: on ? const Color(0x26FFD45E) : Colors.transparent,
+            border: Border.all(color: on ? const Color(0xFFFFD45E) : Colors.transparent, width: 1.5),
+          ),
+          child: Stack(children: [
+            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              SizedBox(
+                width: s,
+                height: s,
+                child: on && giftAnimPath(g) == null && !g.pic.startsWith('f3d/') ? SvgaView(giftSvga(g), placeholder: giftPic(g, s)) : giftPic(g, s, moving: on && g.tab != 'Old'),
+              ),
+              Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Image.asset('assets/coin.png', width: 12, height: 12, errorBuilder: (_, __, ___) => const Icon(Icons.monetization_on_rounded, size: 12, color: kGold)),
+                Text(' ${fmt(g.price)}', style: const TextStyle(fontSize: 11.5, height: 1.25, color: Color(0xFFE6DFC8))),
+              ]),
+            ]),
+            if (g.tab == 'Lucky')
+              Positioned(
+                left: 2,
+                top: 2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: const LinearGradient(colors: [Color(0xFF2ECC71), Color(0xFF1E8E4E)])),
+                  child: const Text('Lucky', style: TextStyle(fontSize: 8.5, height: 1.1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white)),
+                ),
+              ),
+          ]),
+        );
+      });
 }

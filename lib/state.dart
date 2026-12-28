@@ -11,6 +11,15 @@ const int kDay = 86400;
 
 int nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+/// seats taken out of the app (owner 28 Dec) -> the one that takes their place, also for people and rooms that had them
+const kSeatGone = {'throne': 't_gold_ring', 'throne_ruby': 't_crown_ruby', 'throne_emerald': 't_crown_emerald', 'throne_violet': 't_crown_amethyst'};
+String seatNow(String key) {
+  for (final p in const ['seat_', 'seatskin_']) {
+    if (key.startsWith(p)) return '$p${kSeatGone[key.substring(p.length)] ?? key.substring(p.length)}';
+  }
+  return key;
+}
+
 class Me {
   static String _name = '';
   // the app owner (ID 143) is always shown as SHUT UP everywhere: seats, chat, cards, rankings
@@ -131,10 +140,22 @@ class Me {
     if (isOwner) return true; // the app owner: every store item is his, free, forever
     final w = vipWave.indexOf(key);
     if (w >= 0 && vipNow >= w + 1) return true; // VIP mic wave, yours while you have that VIP
-    return (bag[key] ?? 0) > nowSec();
+    return _until(key) > nowSec();
   }
+  /// till when an item is mine (a seat that took the place of an old one: as long as the old one was paid)
+  static int _until(String key) {
+    var v = bag[key] ?? 0;
+    if (key.startsWith('seat_t_')) {
+      for (final e in kSeatGone.entries) {
+        final o = 'seat_${e.value}' == key ? (bag['seat_${e.key}'] ?? 0) : 0;
+        if (o > v) v = o;
+      }
+    }
+    return v;
+  }
+
   static int daysLeft(String key) {
-    final v = bag[key] ?? 0;
+    final v = _until(key);
     if (v <= nowSec()) return 0;
     return ((v - nowSec()) ~/ kDay) + 1;
   }
@@ -200,7 +221,7 @@ class Me {
       prettyId = d['prettyId'] ?? '';
       car = d['car'] ?? '';
       frame = d['frame'] ?? '';
-      seat = d['seat'] ?? '';
+      seat = seatNow((d['seat'] ?? '').toString());
       wave = d['wave'] ?? '';
       badge = d['badge'] ?? '';
       plate = d['plate'] ?? '';

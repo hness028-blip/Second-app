@@ -176,6 +176,19 @@ const kFrameHole = {
   'frame_pulse_svip8': [0.0, 0.006, 0.538],
 };
 const kSeats = [
+  // 12 new mixed ones (owner 28 Dec); the four thrones with a mic on them went out, see kSeatGone in state.dart
+  Item('seat_t_crown_ruby', 'Ruby Crown Seat', 'seatskin_t_crown_ruby', 999),
+  Item('seat_t_crown_sapphire', 'Sapphire Crown Seat', 'seatskin_t_crown_sapphire', 999),
+  Item('seat_t_crown_emerald', 'Emerald Crown Seat', 'seatskin_t_crown_emerald', 999),
+  Item('seat_t_crown_amethyst', 'Amethyst Crown Seat', 'seatskin_t_crown_amethyst', 999),
+  Item('seat_t_diamond_pearl', 'Pearl Diamond Seat', 'seatskin_t_diamond_pearl', 899),
+  Item('seat_t_diamond_ocean', 'Ocean Diamond Seat', 'seatskin_t_diamond_ocean', 899),
+  Item('seat_t_diamond_noir', 'Black Diamond Seat', 'seatskin_t_diamond_noir', 899),
+  Item('seat_t_gold_rose', 'Golden Rose Seat', 'seatskin_t_gold_rose', 799),
+  Item('seat_t_gold_teal', 'Golden Teal Seat', 'seatskin_t_gold_teal', 799),
+  Item('seat_t_marble_blossom', 'Marble Blossom Seat', 'seatskin_t_marble_blossom', 799),
+  Item('seat_t_lavender_bow', 'Lavender Bow Seat', 'seatskin_t_lavender_bow', 699),
+  Item('seat_t_pearl_throne', 'Pearl Throne Seat', 'seatskin_t_pearl_throne', 699),
   // his 20 room-theme seat designs + his gold ring sofa (2026-12-20)
   Item('seat_t_pink_diamond', 'Pink Diamond Seat', 'seatskin_t_pink_diamond', 699),
   Item('seat_t_pink_bow', 'Pink Bow Seat', 'seatskin_t_pink_bow', 799),
@@ -205,10 +218,6 @@ const kSeats = [
   Item('seat_armchair_rose', 'Rose Armchair', 'seatskin_armchair_rose', 577),
   Item('seat_armchair_silver', 'Silver Armchair', 'seatskin_armchair_silver', 577),
   Item('seat_armchair_sapphire', 'Sapphire Armchair', 'seatskin_armchair_sapphire', 577),
-  Item('seat_throne', 'Royal Throne', 'seatskin_throne', 999),
-  Item('seat_throne_ruby', 'Ruby Throne', 'seatskin_throne_ruby', 999),
-  Item('seat_throne_emerald', 'Emerald Throne', 'seatskin_throne_emerald', 999),
-  Item('seat_throne_violet', 'Violet Throne', 'seatskin_throne_violet', 999),
 ];
 final kWaves = [
   // the newest 80 first (owner 23 Dec)

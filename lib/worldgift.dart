@@ -4,10 +4,14 @@ import 'dart:async';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'lightloop.dart' show appHidden;
+import 'updater.dart';
 import 'cloud.dart';
+import 'fx.dart' show giftByName;
 import 'guard.dart' show Guard;
 import 'state.dart';
 import 'roomplus.dart' show navKey;
+import 'swirlshow.dart' show VideoGiftShow, kWholeScreenGift;
 import 'ui.dart';
 
 const kWorldGiftPrice = 19999; // gifts from this price are worldwide
@@ -22,6 +26,26 @@ class WorldGifts {
   // set by the open room: worldwide gifts go into its one strip above the mics (no second banner on top)
   static bool Function(Map<String, dynamic> d)? toStrip;
 
+  /// Menu > Animation of the open room
+  static bool Function()? showFx;
+
+  /// the roaring lion (owner 28 Dec: "poori screen pe worldwide show"): over the whole screen of everybody who has the
+  /// app open. Touches go through it. The room it was sent in plays it by itself.
+  static bool _lion = false;
+  static void _wholeScreen(Map<String, dynamic> d) {
+    final g = giftByName((d['gift'] ?? '').toString());
+    if (appHidden || g.pic != kWholeScreenGift || _lion || (d['roomId'] ?? '').toString() == (Updater.inRoom) || !(showFx?.call() ?? true)) return;
+    final ov = navKey.currentState?.overlay;
+    if (ov == null) return;
+    _lion = true;
+    late OverlayEntry e;
+    e = OverlayEntry(builder: (_) => Positioned.fill(child: VideoGiftShow(gift: g, onDone: () {
+          e.remove();
+          _lion = false;
+        })));
+    ov.insert(e);
+  }
+
   static void start() {
     if (_sub != null) return;
     try {
@@ -33,6 +57,7 @@ class WorldGifts {
         for (final ch in q.docChanges) {
           final d = ch.doc.data();
           if (ch.type != DocumentChangeType.added || d == null || !Guard.justNow(d['at']) || !_seen.add(ch.doc.id)) continue;
+          _wholeScreen(d);
           _queue.add(d);
         }
         _next();

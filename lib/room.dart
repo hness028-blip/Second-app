@@ -800,7 +800,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
     final speaking = u != null && !(me && muted);
     Widget face;
     if (u == null && i == 0) {
-      face = Image.asset('assets/seatskin_throne.png', width: 66, height: 66);
+      face = Image.asset('assets/seatskin_t_gold_ring.png', width: 66, height: 66);
     } else if (u == null) {
       // empty seat = glass mic ball (or the seat style you bought)
       face = Me.seat.startsWith('seat_')
@@ -824,7 +824,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
               ),
             ),
           ),
-        if (i == 0) Image.asset('assets/seatskin_throne.png', width: 72, height: 72),
+        if (i == 0) Image.asset('assets/seatskin_t_gold_ring.png', width: 72, height: 72),
         Avatar(u, size: i == 0 ? 44 : 54, seed: i),
         if (emo[i] != null) emoImg(emo[i]!, 52),
         if (me && muted)

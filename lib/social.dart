@@ -38,6 +38,7 @@ import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
 import 'lightloop.dart';
+import 'track.dart' show trackUser;
 
 int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 
@@ -460,9 +461,6 @@ double _roleH(String r) {
 Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, double scale = 1}) {
   final tier = tierOf(d);
   final c = tier > 10 ? const Color(0xFFFF8AC6) : (tier > 0 ? vipColors(tier).first : kGold);
-  final fam = (d['fam'] ?? '').toString();
-  final wl = (d['wl'] is num) ? (d['wl'] as num).toInt() : 1;
-  final cl = (d['cl'] is num) ? (d['cl'] as num).toInt() : 1;
   return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
     after == null
         ? ShinyName((d['name'] ?? '').toString(), font: (d['nf'] ?? '').toString(), tier: tier, size: size, color: c, roleCols: roleShine(d))
@@ -472,8 +470,17 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
             after,
           ]),
     const SizedBox(height: 3),
-    // every badge the same height, in one even line that simply continues on the next line
-    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4 * scale, runSpacing: 3 * scale, children: [
+    badgeLine(d, scale: scale),
+  ]);
+}
+
+/// The badges of a person without the name (chat lines, the card on top of a private chat).
+Widget badgeLine(Map<String, dynamic> d, {double scale = 1}) {
+  final fam = (d['fam'] ?? '').toString();
+  final wl = (d['wl'] is num) ? (d['wl'] as num).toInt() : 1;
+  final cl = (d['cl'] is num) ? (d['cl'] as num).toInt() : 1;
+  // every badge the same height, in one even line that simply continues on the next line
+  return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4 * scale, runSpacing: 3 * scale, children: [
       // same order as the user card: roles (Owner > CEO > Official...), SVIP, VIP,
       // then sending level, family, receiving level. Each kind has its own height:
       // Owner big, CEO a bit smaller, Official small; SVIP big, VIP a bit smaller;
@@ -491,8 +498,7 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
           (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
       ])
         SizedBox(height: e.$1 * scale, child: FittedBox(fit: BoxFit.contain, child: e.$2)),
-    ]),
-  ]);
+    ]);
 }
 
 /// Small card at the bottom: who is this. ID gets copied right away.
@@ -517,10 +523,12 @@ void startPublishing() {
   Future<void> push() async {
     if (Cloud.user == null || Me.shownId.isEmpty) return;
     final p = Map<String, dynamic>.from(myPublic())..remove('ghost'); // profile stays normal in Hidden mode
+    p['hid'] = Me.hidden; // Hidden mode switched on or off: known within a minute, also without entering a room
+    if (Me.hidden) p['room'] = '';
     final key = p.toString();
     if (key == _pubLast) return;
     try {
-      await Cloud.db.collection('pub').doc(Me.shownId).set({...p, 'at': FieldValue.serverTimestamp()});
+      await Cloud.db.collection('pub').doc(Me.shownId).set({...p, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)); // merge: without it the 'in room' mark was wiped and Track found nobody
       _pubLast = key;
     } catch (_) {}
   }
@@ -544,6 +552,7 @@ void startPublishing() {
     cpEnds();
   });
   _pubTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+    if (appHidden) return;
     push();
     cpEnds();
   });
@@ -790,21 +799,9 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 }),
               // Track: go to the room this person is sitting in right now (hidden IDs can't be tracked)
               if (id.isNotEmpty && id != Me.shownId)
-                _btn(c, Icons.my_location_rounded, 'Track', () async {
+                _btn(c, Icons.my_location_rounded, 'Track', () {
                   Navigator.pop(c);
-                  try {
-                    final p = (await Cloud.db.collection('pub').doc(id).get()).data() ?? {};
-                    final rid = (p['room'] ?? '').toString();
-                    final at = p['roomAt'];
-                    final fresh = at is Timestamp && DateTime.now().difference(at.toDate()).inMinutes <= 3;
-                    if (p['hid'] == true || rid.isEmpty || !fresh) {
-                      if (context.mounted) toast(context, '${name.isEmpty ? 'This person' : name} is not in any room right now');
-                      return;
-                    }
-                    if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: rid)));
-                  } catch (_) {
-                    if (context.mounted) toast(context, 'Could not find the room - try again');
-                  }
+                  trackUser(context, id, name);
                 }),
               if (id.isNotEmpty)
                 _btn(c, Icons.share_rounded, 'Share ID', () {

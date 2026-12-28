@@ -93,34 +93,44 @@ final List<Gift> kMoreGifts = () {
     if (have.isNotEmpty && !have.contains(slug)) continue;
     out.add(Gift(g[1] as String, 'f3d/$slug', price, 'Old')); // emoji gifts not sold any more
   }
-  // HIS two gift videos (21 Dec): rose that grows + heart that bursts, first in the panel
-  out.insert(0, const Gift('Heart Burst', 'ga_heartburst', 199, 'Popular'));
-  out.insert(0, const Gift('Rose Bloom', 'ga_rosebloom', 99, 'Popular'));
-  // HIS 12 new gift videos (26 Dec): the same WebP shows as Rose Bloom / Heart Burst, first in the panel.
-  // Owner 27 Dec: Exclusive 500K / 600K / 800K, the other moving cars and the helicopter 150K-400K; small ones stay cheap.
+  // HIS gift videos (green-screen MP4s -> see-through moving pictures), first in the panel.
+  // Prices, owner 28 Dec: Exclusive goes up in steps of 1 lakh, the better the gift the dearer and the bigger its show.
+  // To change a price: only the number here.
   out.insertAll(0, const [
+    Gift('Roaring Lion', 'ga_roarlion', 1000000, 'Exclusive'), // whole screen, for everybody in the app, with its own roar
+    Gift('Crown Black Luxury', 'ga_crownluxury', 900000, 'Exclusive'),
     Gift('Fire Tiger', 'ga_firetiger', 800000, 'Exclusive'),
-    Gift('Parrot', 'ga_parrot', 14999, 'Popular'),
-    Gift('Paper Airplane', 'ga_airplane', 2999, 'Popular'),
-    Gift('White Luxury Sedan', 'ga_sedan', 600000, 'Exclusive'),
-    Gift('Black SUV', 'ga_blacksuv', 500000, 'Exclusive'),
+    Gift('Lion', 'ga_lion', 700000, 'Exclusive'),
     Gift('Helicopter', 'ga_helicopter', 600000, 'Exclusive'),
     Gift('Blue Sports Car', 'ga_bluesports', 500000, 'Exclusive'),
-    Gift('Silver Vintage Car', 'ga_vintagecar', 250000, 'Luxury'),
-    Gift('Red Sports Car', 'ga_redsports', 200000, 'Luxury'),
-    Gift('Crown Black Luxury', 'ga_crownluxury', 800000, 'Exclusive'),
-    Gift('Golden Rose', 'ga_goldrose', 999, 'Popular'),
-    Gift('Lion', 'ga_lion', 800000, 'Exclusive'),
+    Gift('White Luxury Sedan', 'ga_sedan', 400000, 'Exclusive'),
+    Gift('Black SUV', 'ga_blacksuv', 300000, 'Exclusive'),
+    Gift('Red Sports Car', 'ga_redsports', 200000, 'Exclusive'),
+    Gift('Silver Vintage Car', 'ga_vintagecar', 100000, 'Exclusive'),
+    Gift('Parrot', 'ga_parrot', 14999, 'Popular'),
+    Gift('Golden Rose', 'ga_goldrose', 4999, 'Popular'),
+    Gift('Paper Airplane', 'ga_airplane', 2999, 'Popular'),
+    Gift('Heart Burst', 'ga_heartburst', 2999, 'Popular'),
+    Gift('Rose Bloom', 'ga_rosebloom', 1999, 'Popular'),
   ]);
-  // lucky 3D gifts like his reference panel, all shining gold: may win back 2x ... 500x
-  // HIS moving golden lucky gifts (green-screen MP4s -> assets/lk_*.webp): these come first
+  // Lucky (owner 28 Dec): only HIS 13 new golden gifts; may win back 2x ... 500x
   for (final l in const [
-    ['lk_peacock', 'Peacock Feather', 10], ['lk_clover', 'Lucky Clover', 50], ['lk_bell', 'Lucky Bell', 50],
-    ['lk_moon', 'Lucky Moon', 70], ['lk_diamond', 'Lucky Diamond', 100], ['lk_rose', 'Golden Rose', 200],
-    ['lk_orb', 'Lucky Orb', 300], ['lk_heart', 'Lucky Heart', 399], ['lk_lamp', 'Magic Lamp', 999],
+    ['lk_feather', 'Royal Feather', 10], ['lk_leaf', 'Clover Charm', 50], ['lk_jbell', 'Jingle Bell', 50],
+    ['lk_crescent', 'Crescent Star', 70], ['lk_butterfly', 'Lucky Butterfly', 99], ['lk_smile', 'Smiling Star', 100],
+    ['lk_fish', 'Lucky Fish', 199], ['lk_horseshoe', 'Lucky Horseshoe', 200], ['lk_lantern', 'Lucky Lantern', 299],
+    ['lk_coin', 'Clover Coin', 300], ['lk_key', 'Lucky Key', 399], ['lk_emerald', 'Emerald Cup', 499], ['lk_sack', 'Lucky Sack', 999],
   ]) {
     out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Lucky'));
   }
+  // the golden lucky gifts of before: ordinary gifts now, same names and prices (old lines look them up by name)
+  for (final l in const [
+    ['lk_peacock', 'Peacock Feather', 10], ['lk_clover', 'Lucky Clover', 50], ['lk_bell', 'Lucky Bell', 50],
+    ['lk_moon', 'Lucky Moon', 70], ['lk_diamond', 'Lucky Diamond', 100], ['lk_orb', 'Lucky Orb', 300], ['lk_lamp', 'Magic Lamp', 999],
+  ]) {
+    out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Popular'));
+  }
+  out.add(const Gift('Golden Rose Bud', 'lk_rose', 200, 'Couple')); // was a second 'Golden Rose'
+  out.add(const Gift('Lucky Heart', 'lk_heart', 399, 'Couple'));
   // (the recoloured 3D lucky gifts looked fake - removed; only his own golden lucky gifts stay)
   return out;
 }();

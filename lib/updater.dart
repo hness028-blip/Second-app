@@ -11,6 +11,7 @@ import 'flavor.dart';
 import 'roomplus.dart' show navKey, MiniRoom;
 import 'ownerplus.dart' show AppCfg;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'lightloop.dart';
 
 const int kMyBuild = int.fromEnvironment('BUILD', defaultValue: 0);
 /// Play Store build: Google Play updates it, so the app never downloads APKs itself (Play rule)
@@ -39,7 +40,9 @@ class Updater {
     if (kMyBuild == 0 || kPlayBuild) return; // test build or Play Store build: no own update checks
     Future.delayed(const Duration(seconds: 8), check);
     _t?.cancel();
-    _t = Timer.periodic(const Duration(minutes: 3), (_) => check()); // every phone looks every 3 min
+    _t = Timer.periodic(const Duration(minutes: 3), (_) {
+      if (!appHidden) check();
+    }); // every phone looks every 3 min while the app is open
   }
 
   static int _age = 999;

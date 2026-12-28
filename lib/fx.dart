@@ -247,7 +247,7 @@ class PulseRing extends StatefulWidget {
 
 class _PulseRingState extends State<PulseRing> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
 
   @override
   void dispose() {
