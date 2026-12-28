@@ -1,0 +1,195 @@
+name: AFFI Ludo for Google Play
+
+# AFFI Ludo (lib/ludo + the voice rooms). Runs only when the branch ludo-play moves: makes the .aab and puts it as a DRAFT into Internal testing. Never public.
+# Same recipe as build-mehfil.yml: when build.yml changes, change this one too.
+on:
+  push:
+    branches: [ludo-play]
+
+concurrency:
+  group: ludo-play
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build number (new repo continues after old numbers)
+        run: echo "BN=$(( ${{ github.run_number }} + 1000 ))" >> $GITHUB_ENV
+
+      - uses: actions/checkout@v4
+
+      - name: May we work on this app in Play Console?
+        continue-on-error: true
+        env:
+          PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+        run: |
+          pip install -q --break-system-packages google-auth requests
+          PKG=com.shutup.affiludo python3 ci/play_status.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project files
+        run: |
+          flutter create --org com.shutup --project-name affiludo --platforms android .
+          rm -rf test
+          # app name shown under the icon
+          sed -i 's/android:label="affiludo"/android:label="AFFI Ludo"/' android/app/src/main/AndroidManifest.xml
+          # ONE copy of the app only (owner 21 Dec: two Second windows were open at once - the room in one, Home in
+          # the other - so one ID sat in two places and joined twice). singleTask: every open goes to the same app.
+          sed -i 's/android:launchMode="singleTop"/android:launchMode="singleTask"/' android/app/src/main/AndroidManifest.xml
+          grep -n "launchMode" android/app/src/main/AndroidManifest.xml
+          # internet + mic + camera for live streaming
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed 's/com.shutup.second/com.shutup.affiludo/' firebase/google-services.json > android/app/google-services.json
+          # its own icon (his picture)
+          cp -r ci/ludo/res/* android/app/src/main/res/
+          # stay in the room with the app in the background (foreground service)
+          kd=android/app/src/main/kotlin/com/shutup/affiludo
+          mkdir -p $kd
+          cp ci/MainActivity.kt ci/KeepAliveService.kt $kd/
+          sed -i 's/^package com.shutup.second/package com.shutup.affiludo/' $kd/*.kt
+          sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#    <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          # Play asks a video for every foreground permission: the mic is always off in the background and there is no
+          # screen share (Agora brings that permission), so only media playback stays (23 Dec)
+          grep -q 'xmlns:tools' android/app/src/main/AndroidManifest.xml || sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' android/app/src/main/AndroidManifest.xml
+          grep -n "KeepAlive\|FOREGROUND" android/app/src/main/AndroidManifest.xml
+          # Firebase needs Android 7+ (minSdk 24)
+          f=$(ls android/app/build.gradle* | head -1)
+          sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/' "$f"
+          grep -n minSdk "$f" || true
+          # leave out Agora video add-ons we never use (beauty, face, AI video...) = smaller APK
+          if [ "${f##*.}" = "kts" ]; then cat ci/app-extra.kts ci/ludo/app-extra.kts >> "$f"; fi
+          # skip Android lint on release (it crashes on the Firebase plugin)
+          if [ -f android/build.gradle.kts ]; then
+            printf '\nsubprojects {\n    tasks.configureEach { if (name.startsWith("lintVital")) enabled = false }\n}\n' >> android/build.gradle.kts
+            cat ci/root-extra.kts >> android/build.gradle.kts
+          else
+            printf '\nsubprojects {\n    tasks.configureEach { if (it.name.startsWith("lintVital")) it.enabled = false }\n}\n' >> android/build.gradle
+          fi
+
+      - name: Owner name font (Cinzel Decorative, OFL)
+        run: |
+          curl -fsSL -o fonts/CinzelDecorative-Black.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/cinzeldecorative/CinzelDecorative-Black.ttf \
+            || cp fonts/Anton-Regular.ttf fonts/CinzelDecorative-Black.ttf
+          sh ci/fonts.sh
+          curl -fsSL -o fonts/LilitaOne-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf
+          ls -la fonts
+
+      - name: Animated emojis (Google Noto, CC BY 4.0)
+        run: |
+          mkdir -p assets/noto
+          ok=""
+          while read c; do
+            [ -z "$c" ] && continue
+            if curl -fsSL --max-time 20 -o "assets/noto/$c.webp" "https://fonts.gstatic.com/s/e/notoemoji/latest/$c/512.webp"; then
+              ok="$ok'$c', "
+            else
+              rm -f "assets/noto/$c.webp"
+            fi
+          done < ci/noto_codes.txt
+          printf "// Google Noto animated emojis (CC BY 4.0), downloaded by the build.\nconst kNoto = <String>[%s];\n" "$ok" > lib/noto_list.dart
+          cat lib/noto_list.dart; du -sh assets/noto
+
+      - name: 3D emojis (Microsoft Fluent Emoji, MIT)
+        run: |
+          mkdir -p assets/f3d
+          base="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets"
+          cat > /tmp/getone.sh <<'SH'
+          n="$1"; base="$2"
+          slug=$(echo "$n" | tr 'A-Z' 'a-z' | tr ' ' '_')
+          dir=$(echo "$n" | sed 's/ /%20/g')
+          out="assets/f3d/$slug.png"
+          curl -fsSL --max-time 20 -o "$out" "$base/$dir/3D/${slug}_3d.png" || curl -fsSL --max-time 20 -o "$out" "$base/$dir/Default/3D/${slug}_3d_default.png" || rm -f "$out"
+          SH
+          # 800+ pictures: fetched 12 at a time
+          grep -v '^$' ci/fluent3d.txt | tr -d '\r' | xargs -d '\n' -P 12 -I{} sh /tmp/getone.sh "{}" "$base"
+          # make them smaller (192 px) so the app stays light
+          if command -v mogrify >/dev/null; then mogrify -resize 192x192 assets/f3d/*.png || true; fi
+          ok=""
+          while IFS= read -r n; do
+            [ -z "$n" ] && continue
+            slug=$(echo "$n" | tr 'A-Z' 'a-z' | tr ' ' '_')
+            if [ -s "assets/f3d/$slug.png" ]; then ok="$ok'$slug', "; fi
+          done < ci/fluent3d.txt
+          printf "// Microsoft Fluent 3D emojis (MIT), downloaded by the build.\nconst kF3d = <String>[%s];\n" "$ok" > lib/f3d_list.dart
+          ls assets/f3d | wc -l; du -sh assets/f3d
+
+      - name: AFFI Ludo's own words, colours, pictures and sounds
+        run: |
+          pip install --quiet pillow numpy || pip install --quiet --break-system-packages pillow numpy
+          python3 ci/ludo/sounds.py assets/ludo
+          python3 ci/ludo/prep.py
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Check code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib ci/ludo/rules_test.dart ci/ludo/screens_test.dart
+
+      - name: Big pictures out of the app, into one file that comes later
+        id: pack
+        run: |
+          no=$(sed -n 's/^const kPackNo = \([0-9]*\);.*/\1/p' lib/ludo/pack.dart)
+          echo "no=$no" >> $GITHUB_OUTPUT
+          if curl -fsSL -o pack.txt https://github.com/${{ github.repository }}/releases/download/ludo-pack-$no/pack.txt; then
+            python3 ci/ludo/pack.py
+          else
+            python3 ci/ludo/pack.py make
+            echo "made=1" >> $GITHUB_OUTPUT
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        if: steps.pack.outputs.made == '1'
+        with:
+          tag_name: ludo-pack-${{ steps.pack.outputs.no }}
+          name: AFFI Ludo pictures ${{ steps.pack.outputs.no }}
+          files: |
+            pack.bin
+            pack.txt
+          prerelease: true
+          make_latest: false
+
+      - name: Same signing key every build
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          mkdir -p ~/.android
+          # the signing key is kept encrypted; its password is the KS_PASS secret (Settings > Secrets > Actions)
+          openssl enc -d -aes-256-cbc -pbkdf2 -in keys/upload.enc -out ~/.android/debug.keystore -pass env:KS_PASS
+
+      - name: Build app bundle
+        run: |
+          flutter build appbundle --release --target-platform android-arm,android-arm64 --build-number=${{ env.BN }} --build-name=1.0.${{ env.BN }} --dart-define=BUILD=${{ env.BN }} --dart-define=APP=ludo --dart-define=PLAY=1
+          cp build/app/outputs/bundle/release/app-release.aab AFFI-Ludo.aab
+          if unzip -p AFFI-Ludo.aab base/manifest/AndroidManifest.xml | grep -aq "FOREGROUND_SERVICE_MICROPHONE\|FOREGROUND_SERVICE_MEDIA_PROJECTION"; then echo "::error::a removed permission is back"; exit 1; fi
+          ls -la AFFI-Ludo.aab
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ludoplay-${{ env.BN }}
+          name: AFFI Ludo for Play Store ${{ env.BN }}
+          files: AFFI-Ludo.aab
+          prerelease: true
+          make_latest: false
+
+      - name: Draft in Internal testing
+        env:
+          PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+          PKG: com.shutup.affiludo
+          DRAFT: "1"
+        run: |
+          pip install -q --break-system-packages google-auth requests
+          python3 ci/play_upload.py AFFI-Ludo.aab internal

@@ -6,7 +6,7 @@ import requests
 from google.auth.transport.requests import Request
 from google.oauth2 import service_account
 
-PKG = 'com.shutup.second'
+PKG = os.environ.get('PKG') or 'com.shutup.second'
 API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG
 UP = 'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/' + PKG
 CHUNK = 32 * 1024 * 1024
@@ -85,6 +85,10 @@ def main():
              json={'track': t, 'releases': now + [{'name': f'1.0.{code} mic', 'versionCodes': [code], 'status': 'draft'}]})
         call('POST', f'{API}/edits/{edit}:commit')
         print(f'DONE: {code} is a DRAFT on {t}; still live: {[r.get("versionCodes") for r in now]}')
+        return
+    if os.environ.get('DRAFT') == '1':
+        release(edit, 'draft')
+        print(f'DONE: {code} is a DRAFT on {", ".join(tracks)} of {PKG}')
         return
     try:
         release(edit, 'completed')
