@@ -20,9 +20,9 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
   late final a = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
 
   static const List<_F> flags = [
-    (board: 'game', title: 'Game', pic: 'tf_game', ratio: 416 / 331, a: Color(0xFFE0202C), b: Color(0xFF7E0512), gem: Color(0xFF2FE07A), holes: [[.496, .434, .303], [.27, .586, .181], [.728, .583, .175]]),
-    (board: 'cp2', title: 'CP', pic: 'tf_cp', ratio: 420 / 330, a: Color(0xFF8E2BC9), b: Color(0xFF3E0A6E), gem: Color(0xFFFF5BB8), holes: [[.32, .477, .243], [.676, .479, .241]]),
-    (board: 'family', title: 'Family', pic: 'tf_family', ratio: 383 / 351, a: Color(0xFF2463E8), b: Color(0xFF0A1F7A), gem: Color(0xFFFF4B4B), holes: [[.499, .412, .299], [.364, .749, .171], [.632, .749, .174]]),
+    (board: 'game', title: 'Game', pic: 'tf_game', ratio: 718 / 653, a: Color(0xFFFF2E3C), b: Color(0xFF9A0616), gem: Color(0xFF2FE07A), holes: [[.5, .5421, .3384], [.1657, .8178, .1797], [.8343, .8178, .1797]]),
+    (board: 'cp2', title: 'CP', pic: 'tf_cp', ratio: 864 / 477, a: Color(0xFFB53BF5), b: Color(0xFF560E9C), gem: Color(0xFFFF5BB8), holes: [[.3264, .5618, .2396], [.6736, .5618, .2396]]),
+    (board: 'family', title: 'Family', pic: 'tf_family', ratio: 746 / 727, a: Color(0xFF2F80FF), b: Color(0xFF0B2AA8), gem: Color(0xFFFF4B4B), holes: [[.5, .4897, .3257], [.2909, .8281, .189], [.7091, .8281, .189]]),
   ];
 
   late final streams = [for (final f in flags) Cloud.user == null ? null : Cloud.db.collection('tops').doc(f.board).snapshots()];
@@ -34,9 +34,9 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
   }
 
   Widget _flag(int n, double w) {
-    final f = flags[n], h = w * .98;
+    final f = flags[n], h = w * 1.05;
     // the picture stands on the cloth, wings nearly to the edges
-    final pw = w * (f.board == 'family' ? .76 : .9), ph = pw / f.ratio;
+    final pw = w * const [.74, .87, .67][n], ph = pw / f.ratio;
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: streams[n],
       builder: (_, snap) {
@@ -54,10 +54,10 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
           height: h,
           child: Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _ClothFlagP(f.a, f.b, f.gem, a, n * .12)))),
-            Positioned(left: 0, right: 0, top: h * .125, child: Center(child: GT(f.title, size: w * .15))),
+            Positioned(left: 0, right: 0, top: h * .125, child: Center(child: _Shine(a, shift: n * .12, child: GT(f.title, size: w * .165, a: const Color(0xFFFFFBD6), b: const Color(0xFFFFC21F), edge: const Color(0xFF5A2300))))),
             Positioned(
               left: (w - pw) / 2,
-              top: h * .27 + (f.board == 'family' ? -h * .005 : h * .01),
+              top: h * .6 - ph / 2,
               width: pw,
               height: ph,
               child: Stack(children: [
@@ -78,9 +78,24 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
                       ),
                     );
                   }(),
-                Positioned.fill(child: IgnorePointer(child: Image.asset('assets/ludo/${f.pic}.webp', fit: BoxFit.fill, gaplessPlayback: true, filterQuality: FilterQuality.medium))),
+                Positioned.fill(child: IgnorePointer(child: _Shine(a, shift: n * .12 + .08, child: Image.asset('assets/ludo/${f.pic}.webp', fit: BoxFit.fill, gaplessPlayback: true, filterQuality: FilterQuality.medium)))),
+                // places 2 and 3
+                if (f.holes.length == 3)
+                  for (var i = 1; i < 3; i++)
+                    Positioned(
+                      left: pw * f.holes[i][0] - w * .045,
+                      top: ph * f.holes[i][1] + pw * f.holes[i][2] * .52,
+                      child: Container(
+                        width: w * .09,
+                        height: w * .09,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFB00020), border: Border.all(color: const Color(0xFFFFE58A), width: 1)),
+                        child: Text('${i + 1}', style: TextStyle(fontFamily: kFont, color: Colors.white, fontSize: w * .055, height: 1)),
+                      ),
+                    ),
               ]),
             ),
+            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _TwinkleP(a, n)))),
           ]),
         );
       },
@@ -95,6 +110,53 @@ class _TopFlagsState extends State<TopFlags> with SingleTickerProviderStateMixin
           return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (var i = 0; i < 3; i++) _flag(i, w)]);
         }),
       );
+}
+
+/// a bright light runs over the gold, again and again
+class _Shine extends StatelessWidget {
+  const _Shine(this.a, {required this.child, this.shift = 0});
+  final Animation<double> a;
+  final Widget child;
+  final double shift;
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        child: child,
+        builder: (_, c) {
+          final p = ((a.value * 2 + shift) % 1) * 1.8 - .4;
+          return ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (r) => LinearGradient(
+              begin: const Alignment(-1, -.35),
+              end: const Alignment(1, .35),
+              colors: const [Color(0x00FFFFFF), Color(0xD9FFFFFF), Color(0x00FFFFFF)],
+              stops: [(p - .13).clamp(0.0, 1.0), p.clamp(0.0, 1.0), (p + .13).clamp(0.0, 1.0)],
+            ).createShader(r),
+            child: c,
+          );
+        },
+      );
+}
+
+/// stars that come and go on the flag
+class _TwinkleP extends CustomPainter {
+  _TwinkleP(this.t, this.n) : super(repaint: t);
+  final Animation<double> t;
+  final int n;
+  static const at = [[.5, .06, .11], [.13, .3, .08], [.88, .36, .09], [.3, .56, .07], [.72, .5, .08], [.5, .93, .09], [.04, .07, .08], [.96, .07, .08], [.18, .8, .07], [.83, .78, .07]];
+  @override
+  void paint(Canvas c, Size z) {
+    for (var i = 0; i < at.length; i++) {
+      final v = sin(((t.value * 2 + i * .37 + n * .21) % 1) * pi * 2);
+      if (v <= 0) continue;
+      final o = Offset(z.width * at[i][0], z.height * at[i][1]), s = z.width * at[i][2] * v;
+      c.drawCircle(o, s * .55, Paint()..color = const Color(0x88FFF3B0)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .3));
+      c.drawPath(starPath(o, s, 4, .14), Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TwinkleP o) => false;
 }
 
 /// cloth with a pointed lower edge, gold hem, rod with knobs, a jewel in the middle and tassels at the sides
@@ -117,16 +179,17 @@ class _ClothFlagP extends CustomPainter {
       ..close();
     final box = Offset.zero & z;
     c.drawPath(cloth.shift(Offset(0, h * .025)), Paint()..color = const Color(0x55000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .03));
+    c.drawPath(cloth, Paint()..style = PaintingStyle.stroke..strokeWidth = w * .05..color = const Color(0xFFFFC83A).withValues(alpha: .35 + .3 * sin((t.value * 2 + shift) * 2 * pi).abs())..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .035));
     c.drawPath(cloth, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [a, Color.lerp(a, b, .55)!, b]).createShader(box));
     c.save();
     c.clipPath(cloth);
     // folds of the cloth
     for (var i = 0; i < 6; i++) {
       final x = l + (r - l) * (i + .5) / 6 + sin((t.value + shift) * 2 * pi + i) * w * .008;
-      c.drawRect(Rect.fromCenter(center: Offset(x, h / 2), width: w * .1, height: h), Paint()..shader = LinearGradient(colors: [const Color(0x00000000), i.isEven ? const Color(0x22FFFFFF) : const Color(0x2A000000), const Color(0x00000000)]).createShader(Rect.fromCenter(center: Offset(x, h / 2), width: w * .1, height: h)));
+      c.drawRect(Rect.fromCenter(center: Offset(x, h / 2), width: w * .1, height: h), Paint()..shader = LinearGradient(colors: [const Color(0x00000000), i.isEven ? const Color(0x3DFFFFFF) : const Color(0x24000000), const Color(0x00000000)]).createShader(Rect.fromCenter(center: Offset(x, h / 2), width: w * .1, height: h)));
     }
     // glow behind the picture
-    c.drawCircle(Offset(w / 2, h * .55), w * .5, Paint()..shader = RadialGradient(colors: [const Color(0x77FFD76A), const Color(0x00FFD76A)]).createShader(Rect.fromCircle(center: Offset(w / 2, h * .55), radius: w * .5)));
+    c.drawCircle(Offset(w / 2, h * .55), w * .5, Paint()..shader = RadialGradient(colors: [const Color(0xAAFFE28A), const Color(0x00FFD76A)]).createShader(Rect.fromCircle(center: Offset(w / 2, h * .55), radius: w * .5)));
     // a light runs over it
     final p = ((t.value + shift) % 1) * 2.6 - .6;
     c.drawRect(box, Paint()..shader = LinearGradient(begin: const Alignment(-1, -.4), end: const Alignment(1, .4), colors: const [Color(0x00FFFFFF), Color(0x55FFFFFF), Color(0x00FFFFFF)], stops: [(p - .12).clamp(0.0, 1.0), p.clamp(0.0, 1.0), (p + .12).clamp(0.0, 1.0)]).createShader(box));
