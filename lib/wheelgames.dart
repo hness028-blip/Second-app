@@ -50,17 +50,17 @@ const _ringA = [9, 1, 2, 0, 6, 5, 4, 3, 8, 0, 5, 3, 7, 4, 2, 1];
 
 // order of the items = order on the board (left, right, next line ...)
 const kFootball = WheelGame('bf', 'BOUNTY FOOTBALL', 'football', [
-  WheelItem('Owls', 2, Icons.sports_soccer_rounded, Color(0xFF5AA9FF), Color(0xFF143B8F), '', 'wg_club0'),
+  WheelItem('Lahore', 2, Icons.sports_soccer_rounded, Color(0xFF5AA9FF), Color(0xFF143B8F), '', 'wg_club0'),
   WheelItem('Sharks', 5, Icons.sports_soccer_rounded, Color(0xFFFF7A6B), Color(0xFF9B1420), '', 'wg_club1'),
   WheelItem('Dragons', 8, Icons.sports_soccer_rounded, Color(0xFFFFD24A), Color(0xFFB02A00), '', 'wg_club2'),
-  WheelItem('Pines', 18, Icons.sports_soccer_rounded, Color(0xFFB9C7DA), Color(0xFF33445F), '', 'wg_club3'),
+  WheelItem('Wings', 18, Icons.sports_soccer_rounded, Color(0xFFB9C7DA), Color(0xFF33445F), '', 'wg_club3'),
   WheelItem('Anchor', 20, Icons.sports_soccer_rounded, Color(0xFF6FF0E0), Color(0xFF00647A), '', 'wg_club4'),
-  WheelItem('Castle', 30, Icons.sports_soccer_rounded, Color(0xFF7CF08A), Color(0xFF0C6B35), '', 'wg_club5'),
-  WheelItem('Knights', 50, Icons.sports_soccer_rounded, Color(0xFFFFB3EC), Color(0xFF8A1F8F), '', 'wg_club6'),
-  WheelItem('Tuskers', 66, Icons.sports_soccer_rounded, Color(0xFFFFFFFF), Color(0xFF4A4A55), '', 'wg_club7'),
-  WheelItem('Harbour', 88, Icons.sports_soccer_rounded, Color(0xFFCDB8FF), Color(0xFF4A22A8), '', 'wg_club8'),
+  WheelItem('Owls', 30, Icons.sports_soccer_rounded, Color(0xFF7CF08A), Color(0xFF0C6B35), '', 'wg_club5'),
+  WheelItem('Crowns', 50, Icons.sports_soccer_rounded, Color(0xFFFFB3EC), Color(0xFF8A1F8F), '', 'wg_club6'),
+  WheelItem('Pigeons', 66, Icons.sports_soccer_rounded, Color(0xFFFFFFFF), Color(0xFF4A4A55), '', 'wg_club7'),
+  WheelItem('Doves', 88, Icons.sports_soccer_rounded, Color(0xFFCDB8FF), Color(0xFF4A22A8), '', 'wg_club8'),
   WheelItem('Royals', 100, Icons.sports_soccer_rounded, Color(0xFFFFE79A), Color(0xFFB8860B), '', 'wg_club9'),
-], _ringA, [Color(0xFF0B3A8C), Color(0xFF1E7A34), Color(0xFF0E4A1D)], Color(0xFFFFB52E), Color(0xFF0E8A34), Color(0xFF0B4A18), true);
+], _ringA, [Color(0xFF0B3A8C), Color(0xFF1E7A34), Color(0xFF0E4A1D)], Color(0xFFFFB52E), Color(0xFF3E9A4E), Color(0xFF123F1A), true);
 
 const _cars = [
   ['Volt', Icons.bolt_rounded, Color(0xFF7CC4FF), Color(0xFF0B4FB0)],
@@ -291,7 +291,10 @@ class WheelSign extends StatelessWidget {
       width: size,
       height: size,
       child: Stack(alignment: Alignment.center, children: [
-        if (it.base.isNotEmpty) Image.asset('assets/${it.base}.webp', width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true),
+        if (it.base.isNotEmpty)
+          Transform.scale(
+              scale: const {'wg_car4', 'wg_car8', 'wg_car9'}.contains(it.base) ? 1.25 : 1, // ovals and wings are wide, not high
+              child: Image.asset('assets/${it.base}.webp', width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium)),
         if (art != null) Transform.translate(offset: Offset(0, it.base.isEmpty ? 0 : -size * 0.13), child: art),
       ]),
     );
@@ -747,7 +750,7 @@ class _WheelSheetState extends State<WheelSheet> {
       height: s,
       decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))]),
       child: CustomPaint(
-        painter: _ChipPaint(c, light: lux),
+        painter: _ChipPaint(c, light: lux, plain: g.kind == 'cars'),
         child: Center(
             child: Text(_k(_chips[i]),
                 style: TextStyle(
@@ -829,7 +832,7 @@ class _WheelSheetState extends State<WheelSheet> {
       final my = mine[i] ?? 0, all = max(total[i] ?? 0, my);
       final hit = show && result == i;
       // Bounty Football: signs inside the boxes are small in every game (owner 23 Dec)
-      final sz = d * (g.shield ? (pos < 2 || pos > 7 ? 0.074 : 0.086) : (pos < 2 || pos > 7 ? 0.064 : 0.074));
+      final sz = d * (g.shield ? (pos < 2 || pos > 7 ? 0.077 : 0.092) : (pos < 2 || pos > 7 ? 0.07 : 0.088));
       final shift = pos < 2 ? d * 0.014 : (pos > 7 ? -d * 0.014 : 0.0);
       Widget at(double from, Widget w, double width, double height) => Positioned(
             left: left ? null : from,
@@ -847,7 +850,7 @@ class _WheelSheetState extends State<WheelSheet> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: hit ? const Color(0x88FFE04A) : (my > 0 ? const Color(0x2EFFFFFF) : null),
-              border: Border.all(color: hit ? const Color(0xFFFFE04A) : const Color(0x8CD8E89A), width: hit ? 2.5 : 0.5),
+              border: Border.all(color: hit ? const Color(0xFFFFE04A) : Color.lerp(g.board, Colors.black, 0.35)!.withValues(alpha: 0.55), width: hit ? 2.5 : 0.8),
             ),
             child: Stack(clipBehavior: Clip.none, children: [
               at(d * far[pos ~/ 2] - sz / 2, Opacity(opacity: hit || canPlay ? 1 : 0.8, child: WheelSign(it, size: sz, shield: g.shield)), sz, sz),
@@ -857,9 +860,9 @@ class _WheelSheetState extends State<WheelSheet> {
                     fit: BoxFit.scaleDown,
                     alignment: left ? Alignment.centerRight : Alignment.centerLeft,
                     child: Text(_lux ? 'X${it.x}' : 'x${it.x}',
-                        style: TextStyle(color: Colors.white.withValues(alpha: hit || canPlay ? 1 : 0.8), fontSize: d * (_lux ? 0.05 : 0.043), fontWeight: FontWeight.w700, shadows: const [Shadow(color: Colors.black38, blurRadius: 2)])),
+                        style: TextStyle(color: Colors.white.withValues(alpha: hit || canPlay ? 1 : 0.8), fontSize: d * (g.shield ? 0.045 : 0.05), fontWeight: FontWeight.w700, shadows: const [Shadow(color: Colors.black38, blurRadius: 2)])),
                   ),
-                  d * (_lux ? 0.125 : 0.1),
+                  d * (_lux ? 0.125 : 0.115),
                   d * 0.06),
               if (all > 0)
                 Positioned(
@@ -1100,7 +1103,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
-                  gradient: LinearGradient(colors: _canRepeat ? const [Color(0xFFFF8A2A), Color(0xFFD8451A)] : const [Color(0xFF9A6A4A), Color(0xFF6E4030)]),
+                  gradient: LinearGradient(colors: _canRepeat ? const [Color(0xFFFF8A2A), Color(0xFFD8451A)] : const [Color(0xFFC8622A), Color(0xFF9A3A18)]),
                   border: Border.all(color: const Color(0xFFD5D8E8), width: 2),
                 ),
                 child: _white('Renew', Colors.white, 15),
@@ -2543,7 +2546,7 @@ class _CoinThrowState extends State<_CoinThrow> with SingleTickerProviderStateMi
         opacity: 1 - gone,
         child: Transform.rotate(
           angle: c.turn * (1 - e),
-          child: Transform.scale(scale: 1.5 - 0.5 * e, child: CustomPaint(painter: _ChipPaint(widget.chips[c.c % widget.chips.length], light: identical(widget.chips, _chipLux)))),
+          child: Transform.scale(scale: 1.5 - 0.5 * e, child: CustomPaint(painter: _ChipPaint(widget.chips[c.c % widget.chips.length], light: identical(widget.chips, _chipLux), plain: identical(widget.chips, _chipCar)))),
         ),
       ),
     );
@@ -2677,11 +2680,18 @@ void openCoinGames(BuildContext context) => showModalBottomSheet(
 // ------------------------------------------------------------------ the drawings of the boards
 class _ChipPaint extends CustomPainter {
   final Color c;
-  final bool light; // white in the middle
-  const _ChipPaint(this.c, {this.light = false});
+  final bool light, plain; // light = white in the middle, plain = one colour in a silver edge
+  const _ChipPaint(this.c, {this.light = false, this.plain = false});
   @override
   void paint(Canvas k, Size s) {
     final o = s.center(Offset.zero), r = s.width / 2;
+    if (plain) {
+      final a = Rect.fromCircle(center: o, radius: r);
+      k.drawCircle(o, r, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF4F6FA), Color(0xFF8E96A6), Color(0xFFE2E6EE)]).createShader(a));
+      k.drawCircle(o, r * 0.86, Paint()..color = Color.lerp(c, Colors.black, 0.35)!);
+      k.drawCircle(o, r * 0.8, Paint()..shader = RadialGradient(center: const Alignment(0, -0.4), colors: [Color.lerp(c, Colors.white, 0.25)!, c, Color.lerp(c, Colors.black, 0.25)!]).createShader(a));
+      return;
+    }
     k.drawCircle(o, r, Paint()..color = c);
     final w = Paint()
       ..color = Colors.white
@@ -2744,9 +2754,20 @@ class _RimPaint extends CustomPainter {
       return;
     }
     if (!gold) {
-      ringLine(r * 0.97, r * 0.05, const [Color(0xFF4A5AA8), Color(0xFF232A66)]);
-      ringLine(r * 0.93, r * 0.014, [rim, rim]);
-      ringLine(r * 0.9, r * 0.02, const [Color(0xFF16206A), Color(0xFF2C46C0)]);
+      k.drawCircle(o, r, Paint()..color = const Color(0xFF3A3768));
+      ringLine(r * 0.925, r * 0.05, [Color.lerp(rim, const Color(0xFF101A5A), 0.75)!, Color.lerp(rim, const Color(0xFF101A5A), 0.55)!]);
+      ringLine(r * 0.948, r * 0.012, [rim.withValues(alpha: 0.35), rim]);
+      k.drawCircle(o, r * 0.9, Paint()..shader = RadialGradient(colors: [ring, ring, Color.lerp(ring, Colors.white, 0.14)!], stops: const [0, 0.86, 1]).createShader(Rect.fromCircle(center: o, radius: r * 0.9)));
+      // pink light on four sides, as on the owner's screenshot
+      k.save();
+      k.clipPath(Path()..addOval(Rect.fromCircle(center: o, radius: r * 0.9)));
+      final lit = Paint()
+        ..color = Color.lerp(ring, Colors.white, 0.45)!.withValues(alpha: 0.75)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.05);
+      for (final x in const [0.82, 2.32, 3.96, 5.46, pi / 2, pi * 1.5]) {
+        k.drawCircle(o + Offset(sin(x), -cos(x)) * r * 0.9, r * 0.055, lit);
+      }
+      k.restore();
       return;
     }
     // soft dark edge inside the ring
