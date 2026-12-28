@@ -239,13 +239,13 @@ const kCrowns = <Skin1>[
   Skin1('n1', 'Bronze Crown', Color(0xFFE8A26B), Color(0xFF8A4A1C), _w, price: 10000),
   Skin1('n2', 'Silver Crown', Color(0xFFF1F5F9), Color(0xFF8495A6), _w, price: 20000),
   Skin1('n3', 'Gold Crown', Color(0xFFFFE57F), Color(0xFFE08A00), _w, price: 40000),
-  Skin1('n4', 'Ruby Crown', Color(0xFFFF6B81), Color(0xFF9C0024), _w, price: 70000),
+  Skin1('n4', 'Ruby Crown', Color(0xFFFFD35C), Color(0xFFC8102E), _w, price: 70000),
   Skin1('n5', 'Emerald Crown', Color(0xFF6BF2A6), Color(0xFF00733A), _w, price: 100000),
   Skin1('n6', 'Sapphire Crown', Color(0xFF7AB8FF), Color(0xFF0D3FB5), _w, price: 150000),
   Skin1('n7', 'Royal Crown', Color(0xFFD9A3FF), Color(0xFF5A0AA8), _w, price: 250000),
   Skin1('n8', 'Fire Crown', Color(0xFFFFC04D), Color(0xFFD50000), _w, price: 400000, look: 1),
-  Skin1('n9', 'Diamond Crown', Color(0xFFE6FBFF), Color(0xFF3FA9F5), _w, price: 700000, look: 1),
-  Skin1('n10', 'Emperor Crown', Color(0xFFFFF3B0), Color(0xFFFF2D95), _w, price: 1000000, look: 1),
+  Skin1('n9', 'Dragon Crown', Color(0xFFFFD86B), Color(0xFFB00018), _w, price: 700000, look: 1),
+  Skin1('n10', 'Emperor Crown', Color(0xFFFFF6C8), Color(0xFFFF8A00), _w, price: 1000000, look: 1),
 ];
 
 /// shelf -> list; the first one of each is free
