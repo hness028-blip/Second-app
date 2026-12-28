@@ -27,6 +27,7 @@ import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'ownerplus.dart' show AppCfg;
 import 'lightloop.dart';
+import 'homelook.dart';
 
 // VIBE WORLD: dark smooth teal (Yumi look); Second: warm light orange
 const _ink = kVibe ? Color(0xFFF2FFFC) : Color(0xFF2A1A10);
@@ -36,6 +37,7 @@ const _teal = kVibe ? Color(0xFF97D9C7) : Color(0xFF13B5A6); // Mehfil: rose-cha
 const kCountries = [
   ['Hot', '\u{1F525}', ''],
   ['Pakistan', '\u{1F1F5}\u{1F1F0}', 'PK'],
+  ['Bangladesh', '\u{1F1E7}\u{1F1E9}', 'BD'],
   ['India', '\u{1F1EE}\u{1F1F3}', 'IN'],
   ['Canada', '\u{1F1E8}\u{1F1E6}', 'CA'],
   ['UAE', '\u{1F1E6}\u{1F1EA}', 'AE'],
@@ -105,6 +107,35 @@ class _RoomsHomeState extends State<RoomsHome> {
   // search opens a full page with a browser-style search bar: finds the person AND their room
   void _search() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()));
 
+  // the small arrow beside the country chips: all of them at once
+  Future<void> _countries() async {
+    final i = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: const Color(0xFFFFF8EC),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var k = 0; k < kCountries.length; k++)
+              GestureDetector(
+                onTap: () => Navigator.pop(c, k),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: country == k ? _teal : const Color(0xFFF1CF98), width: 1.5)),
+                  child: Text('${kCountries[k][1]} ${kCountries[k][0]}', style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (i != null && mounted) setState(() => country = i);
+  }
+
   Future<void> _open(String id, Map<String, dynamic> d) async {
     // my own room: open it straight (and open it again if I had closed it)
     if (d['ownerId'] == Cloud.user?.uid && Cloud.user != null) {
@@ -146,17 +177,19 @@ class _RoomsHomeState extends State<RoomsHome> {
               ).createShader(r),
               blendMode: BlendMode.dstIn,
               child: Stack(children: [
-                launchTint(Image.asset('assets/home_header_bg.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true)),
+                (kVibe ? launchTint : goldTint)(Image.asset('assets/home_header_day.jpg', fit: BoxFit.fitWidth, gaplessPlayback: true)),
                 Positioned.fill(child: DecoratedBox(decoration: launchWash(alpha: 0.10))),
               ]),
             ),
           ),
         SafeArea(
+        bottom: kVibe, // Second: the rooms run on behind the bar
         child: Column(children: [
           // top tabs + home + search
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 8, 0),
             child: Row(children: [
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < (kVibe ? 3 : 4); i++) // Mehfil: voice only, no Video tab
                 GestureDetector(
                   onTap: () => setState(() => tab = i),
@@ -167,22 +200,27 @@ class _RoomsHomeState extends State<RoomsHome> {
                           style: TextStyle(
                               fontSize: tab == i ? 24 : 17,
                               fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600,
-                              color: kVibe ? (tab == i ? _ink : _ink.withValues(alpha: 0.7)) : (tab == i ? Colors.white : Colors.white70),
-                              shadows: kVibe ? null : const [Shadow(color: Color(0xAA000000), blurRadius: 6)])),
+                              color: tab == i ? _ink : _ink.withValues(alpha: kVibe ? 0.7 : 0.85),
+                              shadows: kVibe ? null : const [Shadow(color: Color(0x99FFE6B0), blurRadius: 6)])),
                       Container(
-                          width: 22,
+                          width: kVibe ? 22 : 54,
                           height: 4,
                           decoration: BoxDecoration(
-                              color: tab == i ? _teal : Colors.transparent, borderRadius: BorderRadius.circular(2))),
+                              gradient: !kVibe && tab == i ? const LinearGradient(colors: [Color(0xFF5AA8FF), Color(0xFF1C62E0)]) : null,
+                              color: tab == i ? (kVibe ? _teal : null) : Colors.transparent, borderRadius: BorderRadius.circular(2))),
                     ]),
                   ),
                 ),
-              const Spacer(),
-              IconButton(
+              ]))),
+              if (!kVibe) ...[
+                HomeGoldButton(Icons.home_rounded, 'My room', () => createRoom(context, '')),
+                HomeGoldButton(Icons.search_rounded, 'Search', _search),
+              ],
+              if (kVibe) IconButton(
                   tooltip: 'My room',
                   onPressed: () => createRoom(context, ''),
                   icon: const Icon(Icons.home_outlined, color: _ink, size: 28)),
-              IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded, color: _ink, size: 28)),
+              if (kVibe) IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded, color: _ink, size: 28)),
             ]),
           ),
           Expanded(
@@ -290,13 +328,13 @@ class _RoomsHomeState extends State<RoomsHome> {
                           ]),
                         if (tab == 0 && myTab == 0 && followSub == 1) _FriendsInRooms(onOpen: _open, row: _row),
                         if (tab != 0) const _GiftBanner(),
-                        if (tab != 0) const SizedBox(height: 8),
-                        if (tab != 0) const Top3Banners(),
+                        if (tab != 0) const SizedBox(height: kVibe ? 8 : 5),
+                        if (tab != 0) kVibe ? const Top3Banners() : const HomeTops(),
                         const SizedBox(height: 10),
                         if (tab != 0)
                         SizedBox(
                           height: 40,
-                          child: ListView(scrollDirection: Axis.horizontal, children: [
+                          child: Row(children: [Expanded(child: ListView(scrollDirection: Axis.horizontal, children: [
                             for (var i = 0; i < kCountries.length; i++)
                               GestureDetector(
                                 onTap: () => setState(() => country = i),
@@ -307,11 +345,19 @@ class _RoomsHomeState extends State<RoomsHome> {
                                   decoration: BoxDecoration(
                                     color: kVibe ? const Color(0xFF123E3A) : Colors.white,
                                     borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: country == i ? _teal : (kVibe ? const Color(0x334FE0C8) : const Color(0xFFEDE3D8)), width: 1.5),
+                                    gradient: kVibe ? null : LinearGradient(colors: country == i ? const [Color(0xFFFFFFFF), Color(0xFFDDFBF5)] : const [Color(0xFFFFFFFF), Color(0xFFFFF6E8)]),
+                                    border: Border.all(color: country == i ? _teal : (kVibe ? const Color(0x334FE0C8) : const Color(0xFFF1CF98)), width: 1.5),
                                   ),
                                   child: Text('${kCountries[i][1]} ${kCountries[i][0]}',
                                       style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w600)),
                                 ),
+                              ),
+                          ])),
+                            if (!kVibe)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _countries,
+                                child: const Padding(padding: EdgeInsets.fromLTRB(6, 8, 2, 8), child: Icon(Icons.keyboard_arrow_down_rounded, color: _ink, size: 26)),
                               ),
                           ]),
                         ),
@@ -356,10 +402,10 @@ class _RoomsHomeState extends State<RoomsHome> {
     final rowB = kVibe ? Color.lerp(const Color(0xFF060F16), tint, 0.06)! : tint;
     return GestureDetector(
       onTap: () => _open(id, d),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.fromLTRB(4, 6, 10, 6),
-        decoration: BoxDecoration(
+      child: _card(id, fr, Container(
+        margin: const EdgeInsets.only(bottom: kVibe ? 6 : 0),
+        padding: kVibe ? const EdgeInsets.fromLTRB(4, 6, 10, 6) : const EdgeInsets.fromLTRB(0, 4, 10, 4),
+        decoration: !kVibe ? null : BoxDecoration(
           gradient: LinearGradient(colors: [rowA, rowB]),
           border: kVibe ? Border.all(color: const Color(0x66E9C58E), width: 1) : null,
           borderRadius: BorderRadius.circular(kVibe ? 22 : 18),
@@ -389,10 +435,11 @@ class _RoomsHomeState extends State<RoomsHome> {
               ]),
               const SizedBox(height: 5),
               // room level progress (all gifts towards the next level)
-              Builder(builder: (_) {
+              LayoutBuilder(builder: (_, b) {
                 final unit = 50000 * kCoinX;
                 final f = lv >= 100 ? 1.0 : (roomAllGifts(d) % unit) / unit;
                 return Row(children: [
+                  if (!kVibe) _InRoom(id, most: b.maxWidth < 230 ? 3 : 5), // one line less, like the owner's picture
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(4),
@@ -404,7 +451,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                 ]);
               }),
               const SizedBox(height: 3),
-              _InRoom(id),
+              if (kVibe) _InRoom(id),
               Row(children: [
                 Expanded(
                   child: Text(notice,
@@ -417,9 +464,11 @@ class _RoomsHomeState extends State<RoomsHome> {
           // owner (ID 143) only: three dots on every room card - delete and other room powers from Home
           if (Me.isOwner) _OwnerRoomDots(id: id, d: d),
         ]),
-      ),
+      )),
     );
   }
+
+  Widget _card(String id, String frame, Widget child) => kVibe ? child : HomeRoomCard(id: id, frame: frame, child: child);
 }
 
 /// owner's three-dot menu on a Home room card (owner 21 Dec: delete any room right from the list)
@@ -541,11 +590,17 @@ class _GiftBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // owner's moving gift-stage banner with the title written on it
+    if (!kVibe) return HomeBannerFrame(child: _pic());
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: AspectRatio(
         aspectRatio: 4.3, // slim, like the AYOME home banner
-        child: Stack(fit: StackFit.expand, children: [
+        child: _pic(),
+      ),
+    );
+  }
+
+  Widget _pic() => Stack(fit: StackFit.expand, children: [
           Image.asset('assets/home_gift_banner.webp', fit: BoxFit.cover, gaplessPlayback: true),
           Align(
             alignment: const Alignment(-0.62, 0),
@@ -560,10 +615,7 @@ class _GiftBanner extends StatelessWidget {
               ]),
             ),
           ),
-        ]),
-      ),
-    );
-  }
+        ]);
 }
 
 class _VideoNote extends StatelessWidget {
@@ -608,7 +660,7 @@ class RoomPic extends StatelessWidget {
                       style: TextStyle(fontSize: inner * 0.45, fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
         ),
-        IgnorePointer(child: Image.asset('assets/rframe_$fr.png', width: size, height: size)),
+        IgnorePointer(child: Image.asset(kVibe ? 'assets/rframe_$fr.png' : 'assets/home_rf_$fr.png', width: size, height: size)),
         // locked room: a gold padlock on the picture (everyone sees the room needs a code)
         if ((d['pin'] ?? '').toString().isNotEmpty)
           Container(
@@ -729,7 +781,7 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: frame == f ? kGold : Colors.white12, width: 2),
                     ),
-                    child: Image.asset('assets/rframe_$f.png', width: 58, height: 58),
+                    child: Image.asset(kVibe ? 'assets/rframe_$f.png' : 'assets/home_rf_$f.png', width: 58, height: 58),
                   ),
                 ),
             ]),
@@ -770,7 +822,8 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
 /// the people sitting in a room right now: small overlapping pictures + how many (like AYOME)
 class _InRoom extends StatelessWidget {
   final String id;
-  const _InRoom(this.id);
+  final int most; // pictures shown
+  const _InRoom(this.id, {this.most = 5});
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -779,11 +832,12 @@ class _InRoom extends StatelessWidget {
       builder: (_, snap) {
         final ppl = _sitting(snap.data);
         if (ppl.isEmpty) return const SizedBox.shrink();
-        final show = ppl.take(5).toList();
+        final show = ppl.take(most).toList();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 3),
+          padding: kVibe ? const EdgeInsets.only(bottom: 3) : const EdgeInsets.only(right: 8),
           child: SizedBox(
             height: 24,
+            width: kVibe ? null : show.length * 16.0 + 28,
             child: Stack(children: [
               for (var i = 0; i < show.length; i++)
                 Positioned(
@@ -929,6 +983,7 @@ class _Fire extends StatelessWidget {
       stream: _seatsOf(id),
       builder: (_, snap) {
         final n = _sitting(snap.data).length * 40;
+        if (!kVibe) return HomeFirePill(n);
         return Container(
           padding: const EdgeInsets.fromLTRB(6, 2, 9, 2),
           decoration: BoxDecoration(color: kVibe ? const Color(0x22FFFFFF) : const Color(0x14000000), borderRadius: BorderRadius.circular(12)),
