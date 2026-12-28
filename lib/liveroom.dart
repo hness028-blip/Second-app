@@ -2567,13 +2567,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final _streamKey = GlobalKey<LuckyStreamLayerState>();
 
   /// owner 28 Dec: every gift plays under the mics, also under 15 of them. The line below the last row.
-  double _underMics(double h) {
+  double _underMics(double h, [double names = 30]) {
     var y = 0.0;
     for (var i = 0; i < nSeats; i++) {
       final c = _centerOf(seatKeys[i]), rb = seatKeys[i].currentContext?.findRenderObject() as RenderBox?;
       if (c != null && rb != null) y = max(y, c.dy + rb.size.height / 2);
     }
-    return min(y + 30, h * .66); // below the names under the pictures
+    return min(y + names, h * .66); // below the names under the pictures
   }
   /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
   /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
@@ -2670,7 +2670,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         combo: combo,
         won: ii(m['won'], 0),
         times: ii(m['wx'], 0),
-        under: _underMics(size.height),
+        under: _underMics(size.height, 14), // right under the names, where the glowing dots were (owner 28 Dec)
       );
       return;
     }
