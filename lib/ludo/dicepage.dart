@@ -140,8 +140,8 @@ class DicePage extends StatefulWidget {
 }
 
 class _DicePageState extends State<DicePage> {
-  late Skin1 pick = LM.skin('dice');
-  late String part = widget.part ?? (pick.kind == 'event' ? 'event' : pick.kind);
+  late Skin1 pick = diceOf('emperor'); // the best one on top, so that everybody sees it (owner 27 Dec)
+  late String part = widget.part ?? 'basic';
 
   @override
   Widget build(BuildContext context) {

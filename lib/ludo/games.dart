@@ -282,8 +282,8 @@ class _LudoView3State extends GState<LudoView3> {
     final corner = {for (var i = 0; i < n; i++) (cols[i] - cols[meAt] + 4) % 4: i};
     final by = s['by'] as int?;
     Widget small(int i) => i == by || t.turn == i
-        ? Dice3(value: i == by ? (s['dice'] as int) : 0, roll: i == by ? rolls : 0, skin: diceOf('${t.seats[i]['dice']}'), size: 38, glow: t.turn == i && s['rolled'] != true)
-        : const SizedBox(width: 38);
+        ? Dice3(value: i == by ? (s['dice'] as int) : 0, roll: i == by ? rolls : 0, skin: diceOf('${t.seats[i]['dice']}'), size: 46, glow: t.turn == i && s['rolled'] != true)
+        : const SizedBox(width: 46);
     final mineDice = t.passPhone ? (h >= 0 ? h : meAt) : meAt;
     final myVal = by == mineDice && (t.turn == mineDice ? s['rolled'] == true : true) ? (s['dice'] as int) : 0;
     return LayoutBuilder(builder: (_, box) {
@@ -366,7 +366,7 @@ class _LudoView3State extends GState<LudoView3> {
                       child: AnimatedBuilder(
                         animation: widget.pulse,
                         builder: (_, c) => Transform.scale(scale: rollNow ? 1 + .08 * widget.pulse.value : 1, child: c),
-                        child: Padding(padding: const EdgeInsets.fromLTRB(26, 0, 26, 10), child: Dice3(value: myVal, roll: by == mineDice ? rolls : 0, skin: diceOf('${t.seats[mineDice]['dice']}'), size: 72, glow: rollNow)),
+                        child: Padding(padding: const EdgeInsets.all(12), child: Dice3(value: myVal, roll: by == mineDice ? rolls : 0, skin: diceOf('${t.seats[mineDice]['dice']}'), size: 62, glow: rollNow)),
                       ),
                     ),
                   ),
@@ -406,9 +406,10 @@ class _PadP extends CustomPainter {
   final bool on;
   @override
   void paint(Canvas c, Size z) {
-    final o = Offset(z.width / 2, z.height * .8);
+    // a full round stand that faces the player, like the pictures and names (27 Dec)
+    final o = Offset(z.width / 2, z.height / 2), d = z.shortestSide * 1.12;
     for (var i = 0; i < 3; i++) {
-      final r = Rect.fromCenter(center: o, width: z.width * (1 - i * .2), height: z.height * (.36 - i * .08));
+      final r = Rect.fromCenter(center: o, width: d * (1 - i * .1), height: d * (1 - i * .1));
       c.drawOval(r, Paint()..color = (on ? const Color(0xFF6FE8FF) : const Color(0xFF8C9BFF)).withValues(alpha: .16 + i * .1));
       c.drawOval(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = on ? const Color(0xFFB8F6FF) : const Color(0x88B9C4FF));
     }

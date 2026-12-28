@@ -71,9 +71,9 @@ const _pipAt = {
 
 /// the cube. ax, ay = how far it is still turned; 0, 0 = stands straight, the number looks at the player
 class DiceP extends CustomPainter {
-  DiceP(this.k, this.n, this.ax, this.ay, {this.glow = false, this.up = 0, this.pitch = -.3}) : super(repaint: DiceSheets.i);
+  DiceP(this.k, this.n, this.ax, this.ay, {this.glow = false, this.up = 0, this.pitch = 0}) : super(repaint: DiceSheets.i);
   final Skin1 k;
-  final int n;
+  final int n; // 0 = its picture in front
   final double ax, ay, up, pitch;
   final bool glow;
   // middle, right, down of every side (z to the eye)
@@ -85,14 +85,14 @@ class DiceP extends CustomPainter {
   @override
   void paint(Canvas c, Size z) {
     final s = z.width, h = s * .4, o = Offset(s / 2, s * .53);
-    c.drawOval(Rect.fromCenter(center: Offset(s / 2, s * .95 + up * s * .4), width: s * (.86 - up * .25), height: s * .15), Paint()..color = const Color(0x66000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .04));
+    c.drawOval(Rect.fromCenter(center: Offset(s / 2, s * .94 + up * s * .4), width: s * (.8 - up * .25), height: s * .1), Paint()..color = const Color(0x66000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .04));
     if (glow) c.drawCircle(o, s * .54, Paint()..color = const Color(0x88FFE57F)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .12));
     if (k.id == 'emperor') return _emperor(c, s);
     final tex = DiceSheets.i.of(k.id);
     V3 t(V3 p) => _turn(_turn(p, ax, ay), pitch, 0);
     // numbers: front = rolled, back = 7 - rolled, the others around it
-    final rest = [for (var i = 1; i <= 6; i++) if (i != n && i != 7 - n) i];
-    final nums = [n, 0, rest[0], 7 - rest[0], rest[1], 7 - n];
+    final f = n == 0 ? 1 : n, rest = [for (var i = 1; i <= 6; i++) if (i != f && i != 7 - f) i];
+    final nums = [n, n == 0 ? f : 0, rest[0], 7 - rest[0], rest[1], 7 - f];
     final list = [for (var i = 0; i < 6; i++) (i, t(_sides[i].$1), t(_sides[i].$2), t(_sides[i].$3))].where((f) => f.$2.$3 > .012).toList()
       ..sort((a, b) => a.$2.$3.compareTo(b.$2.$3));
     for (final (i, m, u, v) in list) {
@@ -144,7 +144,7 @@ class DiceP extends CustomPainter {
     for (var i = 0; i < 5; i++) {
       paintNumber(c, '${others[i]}', at[i] * s, s * .125, k.ink);
     }
-    paintNumber(c, '$n', Offset(s * .513, s * .655), s * .27, k.ink, glow: true);
+    paintNumber(c, '${n == 0 ? 6 : n}', Offset(s * .513, s * .655), s * .27, k.ink, glow: true);
     c.restore();
   }
 
@@ -155,7 +155,7 @@ class DiceP extends CustomPainter {
 /// the dice of a player: a new [roll] = it turns over and stops straight
 class Dice3 extends StatefulWidget {
   const Dice3({super.key, required this.value, required this.roll, required this.skin, this.size = 60, this.glow = false});
-  final int value; // 0 = nobody rolled yet: the whole dice as in the collection
+  final int value; // 0 = nobody rolled yet: its picture looks at the player
   final int roll;
   final Skin1 skin;
   final double size;
@@ -189,13 +189,9 @@ class _Dice3State extends State<Dice3> with SingleTickerProviderStateMixin {
         animation: a,
         builder: (_, __) {
           final t = Curves.easeOutCubic.transform(a.value), up = sin(a.value * pi);
-          if (widget.value == 0 && a.isCompleted) {
-            DiceSheets.i.of(widget.skin.id); // ready before the first roll
-            return DieCube(widget.skin, size: widget.size, glow: widget.glow);
-          }
           return Transform.translate(
             offset: Offset(0, -up * widget.size * .45),
-            child: CustomPaint(size: Size.square(widget.size), painter: DiceP(widget.skin, widget.value == 0 ? 1 : widget.value, tx * (1 - t), ty * (1 - t), glow: widget.glow, up: up)),
+            child: CustomPaint(size: Size.square(widget.size), painter: DiceP(widget.skin, widget.value == 0 && widget.skin.id == 'd0' ? 6 : widget.value, tx * (1 - t), ty * (1 - t), glow: widget.glow, up: up)),
           );
         },
       );
