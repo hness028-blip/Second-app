@@ -788,8 +788,9 @@ class _FullPictures extends StatelessWidget {
       );
 }
 
-/// both partners, their names and a heart. Stands still: the moving CP designs run only between two neighbouring
-/// mics in a room and nowhere else (owner 28 Dec)
+/// both partners, their names and the CP between them. Love = the owner's own design (tools/make_cp_post.py), moving like
+/// the one on the mics: arrow heart on top, big ruby heart below, the partners at the two ends of the heartbeat line.
+/// It moves only while the card is on the screen (the list drops cards that are far away, hidden pages stand still).
 class CpPostCard extends StatelessWidget {
   final Map<String, dynamic> cp; // n1 p1 n2 p2 t
   const CpPostCard(this.cp, {super.key});
@@ -799,6 +800,7 @@ class CpPostCard extends StatelessWidget {
     final c = cpLook(type)[0] as Color, c2 = cpLook(type)[1] as Color;
     return LayoutBuilder(builder: (_, b) {
       final w = b.maxWidth, face = w * .3;
+      if (type == 'Couple') return _love(w);
       Widget one(String n, String p) => Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(
@@ -846,6 +848,48 @@ class CpPostCard extends StatelessWidget {
         ),
       );
     });
+  }
+
+  Widget _love(double w) {
+    final h = w * 732 / 1050, face = w * .235;
+    List<Widget> one(String n, String p, double at) => [
+          Positioned(
+            left: w * at - face / 2,
+            top: h * .674 - face / 2,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF3C4), Color(0xFFE0A93B), Color(0xFFFFE9A8)]),
+                  boxShadow: [BoxShadow(color: Color(0xFFFF4FD8), blurRadius: 14)]),
+              child: Avatar(n, pic: p, size: face - 6, ring: false),
+            ),
+          ),
+          Positioned(
+            left: w * at - w * .15,
+            width: w * .3,
+            top: h * .86,
+            child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 17, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0xCC000000), blurRadius: 4)])),
+          ),
+        ];
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: Stack(children: [
+            Positioned.fill(child: Image.asset('assets/cp_post_love.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+            // the moving design exactly over the same place of the still one
+            Positioned(left: w * .1781, top: 0, width: w * .6438, height: h * .8197,
+                child: Image.asset('assets/cp_post_move.webp', fit: BoxFit.fill, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            ...one((cp['n1'] ?? '').toString(), (cp['p1'] ?? '').toString(), .158),
+            ...one((cp['n2'] ?? '').toString(), (cp['p2'] ?? '').toString(), .842),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
