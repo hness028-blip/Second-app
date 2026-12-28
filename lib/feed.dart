@@ -799,7 +799,7 @@ class CpPostCard extends StatelessWidget {
     final type = (cp['t'] ?? 'Couple').toString();
     final c = cpLook(type)[0] as Color, c2 = cpLook(type)[1] as Color;
     return LayoutBuilder(builder: (_, b) {
-      final w = b.maxWidth, face = w * .3;
+      final w = b.maxWidth, face = w * .25;
       if (type == 'Couple') return _love(w);
       Widget one(String n, String p) => Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -830,17 +830,11 @@ class CpPostCard extends StatelessWidget {
             painter: _CpBack(c, c2),
             child: Row(children: [
               one((cp['n1'] ?? '').toString(), (cp['p1'] ?? '').toString()),
+              // the owner's own moving 3D design of this CP, never a flat drawn sign (owner 28 Dec)
               SizedBox(
-                width: w * .2,
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(type == 'Couple' ? Icons.favorite_rounded : Icons.handshake_rounded, color: c, size: w * .13, shadows: [Shadow(color: c, blurRadius: 12)]),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: Colors.black38, border: Border.all(color: const Color(0xFFFFD66E))),
-                    child: FittedBox(child: Text(type == 'Couple' ? 'CP' : type, style: const TextStyle(color: Color(0xFFFFE9A8), fontWeight: FontWeight.w900, fontSize: 12))),
-                  ),
-                ]),
+                width: w * .36,
+                child: Image.asset('assets/${_kCpPostArt[type] ?? 'cpseat_ruby'}.webp', fit: BoxFit.contain, gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
               one((cp['n2'] ?? '').toString(), (cp['p2'] ?? '').toString()),
             ]),
@@ -893,45 +887,22 @@ class CpPostCard extends StatelessWidget {
   }
 }
 
-/// soft light, small hearts and a heartbeat line; stands still
+/// the CP designs of the mics (tools/make_cp_seats.py) on the post card; Love has its own card
+const _kCpPostArt = {'Brother': 'cpseat_brother', 'Best Friend': 'cpseat_friend', 'Sister': 'cpseat_wings', 'Relative': 'cpseat_wings', 'Cousin': 'cpseat_ruby'};
+
+/// soft light and small sparks behind the design; stands still
 class _CpBack extends CustomPainter {
   final Color a, b;
   const _CpBack(this.a, this.b);
   @override
   void paint(Canvas c, Size s) {
-    final m = Offset(s.width / 2, s.height * .42);
+    final m = Offset(s.width / 2, s.height * .5);
     c.drawCircle(m, s.width * .42, Paint()..shader = ui.Gradient.radial(m, s.width * .42, [a.withValues(alpha: .65), a.withValues(alpha: 0)]));
     final r = Random(5);
-    for (var i = 0; i < 26; i++) {
-      final o = Offset(r.nextDouble() * s.width, r.nextDouble() * s.height);
-      if (o.dy > s.height * .7 && o.dy < s.height * .92 && (o.dx < s.width * .4 || o.dx > s.width * .6)) continue; // the names stay clear
-      final z = 3 + r.nextDouble() * 6;
-      final p = Paint()..color = (i.isEven ? b : const Color(0xFFFFE08A)).withValues(alpha: .25 + r.nextDouble() * .45);
-      if (i % 3 == 0) {
-        c.drawCircle(o, z * .25, p);
-      } else {
-        c.drawPath(
-            Path()
-              ..moveTo(o.dx, o.dy + z)
-              ..cubicTo(o.dx - z * 1.6, o.dy - z * .1, o.dx - z * .7, o.dy - z * 1.1, o.dx, o.dy - z * .3)
-              ..cubicTo(o.dx + z * .7, o.dy - z * 1.1, o.dx + z * 1.6, o.dy - z * .1, o.dx, o.dy + z),
-            p);
-      }
+    for (var i = 0; i < 40; i++) {
+      c.drawCircle(Offset(r.nextDouble() * s.width, r.nextDouble() * s.height), .6 + r.nextDouble() * 1.5,
+          Paint()..color = (i.isEven ? b : const Color(0xFFFFE08A)).withValues(alpha: .3 + r.nextDouble() * .5));
     }
-    final y = s.height * .76, w = s.width;
-    final line = Path()
-      ..moveTo(w * .36, y)
-      ..lineTo(w * .43, y)
-      ..lineTo(w * .455, y - 9)
-      ..lineTo(w * .48, y + 9)
-      ..lineTo(w * .51, y - 14)
-      ..lineTo(w * .54, y + 7)
-      ..lineTo(w * .56, y)
-      ..lineTo(w * .64, y);
-    c.drawPath(line, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = b.withValues(alpha: .55));
   }
 
   @override
