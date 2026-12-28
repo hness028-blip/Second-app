@@ -16,7 +16,7 @@ import 'vipentry.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'cpfx.dart' show CpSeatLinks, cpLevel, cpLook, showCpCelebration;
+import 'cpfx.dart' show CpSeatArt, cpBetween, cpLevel, cpLook, showCpCelebration;
 import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
@@ -596,52 +596,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   int comboCount = 1, comboN = 0, comboTick = 0;
 
   String get myUid => Cloud.user?.uid ?? '';
-  final GlobalKey _seatArea = GlobalKey();
-  final List<GlobalKey> _seatKeys = List.generate(40, (_) => GlobalKey());
-
-  /// CP partners who are both on the mic get a glowing heart-line between their seats.
   /// CP points of every couple (gifts they send each other), from tops/cp - gives the CP level
   Map<String, int> cpPoints = {};
 
-  List<(GlobalKey, GlobalKey, String, int)> _cpPairs() {
-    final out = <(GlobalKey, GlobalKey, String, int)>[];
-    final byName = <String, int>{};
-    for (var i = 0; i < nSeats && i < seats.length; i++) {
-      final d = seats[i];
-      if (d != null && d['uid'] != null) byName[(d['name'] ?? '').toString()] = i;
-    }
-    final done = <int>{};
-    for (final e in byName.entries) {
-      final d = seats[e.value]!;
-      // every CP this person has (not only the first one): the first partner sitting here is linked
-      final all = [...((d['cps'] as List?) ?? const []).map((x) => x.toString()), (d['cp'] ?? '').toString()];
-      var cp = '';
-      int? j;
-      final off = ((d['cpOff'] as List?) ?? const []).map((x) => x.toString()).toSet();
-      for (final c in all) {
-        if (!c.contains('|')) continue;
-        final pn = c.split('|').first;
-        if (off.contains(pn)) continue; // this CP is switched OFF for the mics
-        final k = byName[pn];
-        // only when the two sit close: next mic, or one mic between them (no long line across the room)
-        if (k != null && k != e.value && (k - e.value).abs() <= 2) {
-          final pOff = ((seats[k]?['cpOff'] as List?) ?? const []).map((x) => x.toString());
-          if (pOff.contains(e.key)) continue; // the partner switched it OFF
-
-          cp = c;
-          j = k;
-          break;
-        }
-      }
-      if (j == null || done.contains(j) || done.contains(e.value)) continue;
-      done..add(j)..add(e.value);
-      final u1 = (d['uid'] ?? '').toString(), u2 = (seats[j]?['uid'] ?? '').toString();
-      final key = u1.compareTo(u2) < 0 ? '${u1}_$u2' : '${u2}_$u1';
-      final lv = cpLevel(cpPoints[key] ?? 0);
-      // shows between the mics as soon as they are CP (Lv.1), bigger as the level grows
-      out.add((_seatKeys[e.value], _seatKeys[j], cp.split('|').last, lv));
-    }
-    return out;
+  /// the CP design between mic i - 1 and mic i, on top of the edge where the two mics meet (never over a face)
+  Widget? _cpLeftOf(int i, double sz, double colW) {
+    final cp = cpBetween(seats, i - 1, nSeats, myUid);
+    if (cp == null) return null;
+    final u1 = (cp.$2['uid'] ?? '').toString(), u2 = (cp.$3['uid'] ?? '').toString();
+    final lv = cpLevel(cpPoints[u1.compareTo(u2) < 0 ? '${u1}_$u2' : '${u2}_$u1'] ?? 0);
+    return Transform.translate(
+      key: ValueKey('cp${cp.$1}'),
+      offset: Offset(-colW / 2, 0),
+      child: CpSeatArt(type: cp.$1, level: lv, seat: sz),
+    );
   }
 
   int get nSeats {
@@ -4171,6 +4139,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
     // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
     final colW = (w / perRow).floorToDouble();
+    final cp = _cpLeftOf(i, sz, colW);
     return GestureDetector(
       // opaque: an empty mic in a room with a seat style is only a picture that ignores taps - the whole
       // seat must still catch the tap (in his own room no empty mic could be tapped at all)
@@ -4233,6 +4202,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 width: sz, height: sz, fit: BoxFit.contain, gaplessPlayback: true),
                           )),
           ),
+          if (cp != null) cp,
           // empty seat with its mic permanently off: a small red mic-off mark
           if (!taken && d?['micOff'] == true)
             const Positioned(
@@ -4705,15 +4675,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               valueListenable: Rtc.talking,
               builder: (_, talking, __) => Padding(
                 padding: const EdgeInsets.only(top: 2, bottom: 6), // mics close under the top strip (no big empty gap)
-                child: Stack(key: _seatArea, children: [
-                  // CP link lines go BEHIND the mics (they were drawn over people's pictures)
-                  Positioned.fill(child: IgnorePointer(child: CpSeatLinks(pairs: _cpPairs(), area: _seatArea))),
+                child: Stack(children: [
                   Wrap(
                     // a bit more room between mics (side to side and row to row)
                     alignment: WrapAlignment.center,
                     spacing: 0,
                     runSpacing: 0,
-                    children: [for (var i = 0; i < nSeats; i++) KeyedSubtree(key: _seatKeys[i], child: _seat(i, talking))],
+                    children: [for (var i = 0; i < nSeats; i++) _seat(i, talking)],
                   ),
                 ]),
               ),

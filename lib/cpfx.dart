@@ -19,24 +19,6 @@ const kCpLook = <String, List<Object>>{
   'Relative': [Color(0xFF9B6BFF), Color(0xFFD9C8FF), 'party_lantern'],
 };
 
-/// his moving emblem for each CP type between the two mics (Couple / Love = the winged ruby heart)
-const kCpArt = <String, String>{
-  'Relative': 'cp_relative', // rings and house
-  'Best Friend': 'cp_friend', // two stars with a ribbon
-  'Brother': 'cp_brother', // shield and swords
-  'Sister': 'cp_sister', // butterflies and flower
-  'Cousin': 'cp_cousin', // green stars
-};
-
-/// sign shown inside the CP heart (Love has the plain heart)
-const kCpIcon = <String, IconData>{
-  'Best Friend': Icons.handshake_rounded,
-  'Brother': Icons.boy_rounded,
-  'Sister': Icons.girl_rounded,
-  'Cousin': Icons.diversity_3_rounded,
-  'Relative': Icons.family_restroom_rounded,
-};
-
 List<Object> cpLook(String type) => kCpLook[type] ?? kCpLook['Couple']!;
 
 /// Big CP celebration: both pictures in a glowing heart, hearts flying up, names and the CP type.
@@ -199,165 +181,60 @@ Widget cpTag(String partner, String type, {double size = 11}) {
   );
 }
 
-/// Glowing animated link between two CP partners sitting on the mic: a beating heart-line
-/// (heartbeat wave) with a heart in the middle, in the CP type's colours. [pairs] holds the
-/// two seat keys and the CP type; the positions are read after layout.
-class CpSeatLinks extends StatefulWidget {
-  final List<(GlobalKey, GlobalKey, String, int)> pairs; // seat, seat, CP type, CP level
-  final GlobalKey area;
-  const CpSeatLinks({super.key, required this.pairs, required this.area});
-  @override
-  State<CpSeatLinks> createState() => _CpSeatLinksState();
-}
+/// The owner's moving CP designs between two mics (28 Dec). They are light animated pictures: no clock of our own,
+/// a picture that is not on the screen does not move. tools/make_cp_seats.py makes them from his GIF, videos and picture.
+const kCpSeatArt = <String, String>{
+  'Couple': 'cpseat_love', // arrow heart on top, red heart with the heartbeat line below: his GIF, whole
+  'Brother': 'cpseat_brother', // green handshake with wings
+  'Best Friend': 'cpseat_friend', // handshake badge with the shield
+  'Cousin': 'cpseat_friend',
+  'Sister': 'cpseat_wings', // pink heart with wings
+  'Relative': 'cpseat_ruby', // ruby heart with the arrow
+};
 
-class _CpSeatLinksState extends State<CpSeatLinks> with SingleTickerProviderStateMixin {
-  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
-  @override
-  void dispose() {
-    a.dispose();
-    super.dispose();
-  }
-
-  Offset? _centre(GlobalKey k) {
-    final box = k.currentContext?.findRenderObject() as RenderBox?;
-    final area = widget.area.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || area == null || !box.attached || !area.attached) return null;
-    final p = box.localToGlobal(Offset(box.size.width / 2, box.size.width * 0.42), ancestor: area);
-    return p;
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: AnimatedBuilder(
-          animation: a,
-          builder: (_, __) {
-            final lines = <(Offset, Offset, Color, Color, String)>[];
-            final hearts = <Widget>[];
-            for (final p in widget.pairs) {
-              final x = _centre(p.$1), y = _centre(p.$2);
-              if (x == null || y == null) continue;
-              final look = cpLook(p.$3);
-              lines.add((x, y, look[0] as Color, look[1] as Color, p.$3));
-              // his moving winged ruby heart between the two mics, bigger as the CP level grows, level under it
-              final mid = (x + y) / 2;
-              final lv = p.$4;
-              // like his reference: a small moving emblem that sits in the gap between the two mics -
-              // love = beating heart with an arrow + heartbeat line, friends / family = a glowing winged crest
-              final w = 46.0 + 1.6 * lv.clamp(0, 10);
-              hearts.add(Positioned(
-                left: mid.dx - w * 0.65,
-                top: mid.dy - w * 0.45,
-                width: w * 1.3,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(
-                    width: w * 1.3,
-                    height: w * 0.9,
-                    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                      CustomPaint(size: Size(w * 1.3, w * 0.9), painter: _CpEmblem(p.$3, a.value, cpLvColors(look[0] as Color, lv).$1, cpLvColors(look[1] as Color, lv).$2)),
-                      for (var k = 0; k < 4; k++)
-                        Transform.translate(
-                          offset: Offset(cos(a.value * 2 * pi + k * pi / 2) * w * 0.62, sin(a.value * 2 * pi + k * pi / 2) * w * 0.4),
-                          child: Opacity(
-                            opacity: 0.4 + 0.6 * sin(a.value * 4 * pi + k).abs(),
-                            child: Icon(k.isEven ? Icons.auto_awesome : Icons.favorite_rounded,
-                                size: 7 + 2.0 * (k % 2),
-                                color: k.isEven ? const Color(0xFFFFE9A8) : (look[1] as Color),
-                                shadows: [Shadow(color: look[0] as Color, blurRadius: 5)]),
-                          ),
-                        ),
-                    ]),
-                  ),
-                  // no 'CP Lv' label here - the CP level already shows in the chat bubble (owner 20 Dec)
-                ]),
-              ));
-            }
-            return Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: CustomPaint(painter: _CpLinkPainter(lines, a.value, heart: false))),
-              ...hearts,
-            ]);
-          },
-        ),
-      );
-}
-
-class _CpLinkPainter extends CustomPainter {
-  final List<(Offset, Offset, Color, Color, String)> lines;
-  final double t;
-  final bool heart; // false: his winged heart picture is drawn on top instead
-  _CpLinkPainter(this.lines, this.t, {this.heart = true});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final l in lines) {
-      final a = l.$1, b = l.$2, c1 = l.$3, c2 = l.$4;
-      final d = b - a;
-      final len = d.distance;
-      if (len < 10) continue;
-      final dir = d / len;
-      final nrm = Offset(-dir.dy, dir.dx);
-      // heartbeat wave along the line, the pulse running from one partner to the other
-      final path = Path()..moveTo(a.dx, a.dy);
-      const steps = 60;
-      for (var i = 1; i <= steps; i++) {
-        final f = i / steps;
-        final dist = (f - t).abs();
-        final beat = dist < 0.08 ? sin(dist / 0.08 * pi * 2) * 12 * (1 - dist / 0.08) : sin(f * pi * 6 + t * 2 * pi) * 1.5;
-        final p = a + d * f + nrm * beat;
-        path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(
-          path,
-          Paint()
-            ..color = c1.withValues(alpha: 0.55)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 7
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-      canvas.drawPath(
-          path,
-          Paint()
-            ..shader = LinearGradient(colors: [c2, Colors.white, c1]).createShader(Rect.fromPoints(a, b))
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2);
-      if (!heart) continue;
-      // beating heart in the middle with sparkles
-      final mid = a + d / 2 - nrm * 2;
-      final s = 13 + 3 * sin(t * 2 * pi * 2).abs();
-      _heart(canvas, mid, s + 6, Paint()..color = c1.withValues(alpha: 0.6)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
-      _heart(canvas, mid, s,
-          Paint()..shader = RadialGradient(colors: [Colors.white, c2, c1], stops: const [0, 0.35, 1]).createShader(Rect.fromCircle(center: mid, radius: s)));
-      // every CP type has its own sign inside the heart: friends = handshake, brother/sister = pair, etc.
-      final ic = kCpIcon[l.$5];
-      if (ic != null) {
-        final tp = TextPainter(
-            text: TextSpan(
-                text: String.fromCharCode(ic.codePoint),
-                style: TextStyle(fontFamily: ic.fontFamily, package: ic.fontPackage, fontSize: s * 1.05, color: Colors.white,
-                    shadows: [Shadow(color: c1, blurRadius: 4)])),
-            textDirection: TextDirection.ltr)
-          ..layout();
-        tp.paint(canvas, mid - Offset(tp.width / 2, tp.height / 2 + 1));
-      }
-      for (var k = 0; k < 4; k++) {
-        final ang = t * 2 * pi + k * pi / 2;
-        final r = s + 6 + 4 * sin(t * 2 * pi * 3 + k);
-        canvas.drawCircle(mid + Offset(cos(ang), sin(ang)) * r, 1.6, Paint()..color = Colors.white.withValues(alpha: 0.9));
-      }
+/// The CP of the people on mic [i] and mic [i] + 1: (type, name, name), or null.
+/// Owner 28 Dec: a CP design runs only while the two sit on mics right next to each other, and nowhere else.
+/// The last mic of a row and the first of the next row are not next to each other.
+(String, Map<String, dynamic>, Map<String, dynamic>)? cpBetween(List<Map<String, dynamic>?> seats, int i, int nSeats, String myUid) {
+  final perRow = nSeats <= 20 ? 5 : 6;
+  if (i < 0 || i + 1 >= nSeats || i + 1 >= seats.length || (i + 1) % perRow == 0) return null;
+  final a = seats[i], b = seats[i + 1];
+  // a hidden owner's mic looks empty to everybody else, so no design may show that he sits there
+  bool here(Map<String, dynamic>? d) => d != null && d['uid'] != null && (d['ghost'] != true || d['uid'] == myUid);
+  if (!here(a) || !here(b)) return null;
+  String name(Map<String, dynamic> d) => (d['name'] ?? '').toString();
+  Iterable<String> list(Map<String, dynamic> d, String k) => ((d[k] as List?) ?? const []).map((x) => x.toString());
+  if (name(a!).isEmpty || name(b!).isEmpty) return null;
+  // one of the two switched this CP off for the mics
+  if (list(a, 'cpOff').contains(name(b)) || list(b, 'cpOff').contains(name(a))) return null;
+  for (final (me, other) in [(a, b), (b, a)]) {
+    for (final c in [...list(me, 'cps'), (me['cp'] ?? '').toString()]) {
+      final p = c.split('|');
+      if (p.length > 1 && p.first == name(other)) return (p.last, a, b);
     }
   }
-
-  void _heart(Canvas c, Offset o, double s, Paint p) {
-    final path = Path()
-      ..moveTo(o.dx, o.dy + s * 0.75)
-      ..cubicTo(o.dx - s * 1.3, o.dy - s * 0.1, o.dx - s * 0.6, o.dy - s * 1.0, o.dx, o.dy - s * 0.35)
-      ..cubicTo(o.dx + s * 0.6, o.dy - s * 1.0, o.dx + s * 1.3, o.dy - s * 0.1, o.dx, o.dy + s * 0.75)
-      ..close();
-    c.drawPath(path, p);
-  }
-
-  @override
-  bool shouldRepaint(_CpLinkPainter o) => true;
+  return null;
 }
 
+/// One moving CP design, a little bigger with every CP level.
+class CpSeatArt extends StatelessWidget {
+  final String type;
+  final int level;
+  final double seat; // size of one mic
+  const CpSeatArt({super.key, required this.type, required this.level, required this.seat});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = seat * (0.76 + 0.02 * level.clamp(1, 10));
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: Image.asset('assets/${kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
+            width: w, height: w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => const SizedBox()),
+      ),
+    );
+  }
+}
 
 /// CP level from the couple's CP points (gifts they send each other).
 const kCpLevelAt = [0, 1000, 20000, 60000, 150000, 400000, 1000000, 3000000, 8000000, 20000000, 50000000];
@@ -368,118 +245,4 @@ int cpLevel(int points0) {
     if (points >= kCpLevelAt[i]) lv = i + 1;
   }
   return lv.clamp(1, 10);
-}
-
-
-/// Code-drawn CP emblem between two mics (owner 20 Dec, from his reference video):
-/// Couple = beating heart with an arrow through it, a heartbeat line and little hearts rising;
-/// every other CP = a glowing shield with two flapping wings and the CP's own sign, in the CP colour.
-class _CpEmblem extends CustomPainter {
-  final String type;
-  final double t;
-  final Color c1, c2;
-  _CpEmblem(this.type, this.t, this.c1, this.c2);
-
-  Path _heart(Offset o, double r) => Path()
-    ..moveTo(o.dx, o.dy + r * 0.9)
-    ..cubicTo(o.dx - r * 1.5, o.dy - r * 0.1, o.dx - r * 0.7, o.dy - r * 1.25, o.dx, o.dy - r * 0.45)
-    ..cubicTo(o.dx + r * 0.7, o.dy - r * 1.25, o.dx + r * 1.5, o.dy - r * 0.1, o.dx, o.dy + r * 0.9)
-    ..close();
-
-  @override
-  void paint(Canvas c, Size s) {
-    final o = Offset(s.width / 2, s.height * 0.48);
-    final r = s.height * 0.36;
-    final beat = 1 + 0.12 * pow(sin(t * 2 * pi * 2).abs(), 3);
-    // no round glow circle behind it (owner: no circles)
-    if (type == 'Couple' || !kCpIcon.containsKey(type)) {
-      // heartbeat line across
-      final line = Path();
-      for (var i = 0; i <= 40; i++) {
-        final x = s.width * i / 40;
-        final ph = ((i / 40) - t * 2) % 1;
-        final spike = (ph > 0.45 && ph < 0.55) ? sin((ph - 0.45) / 0.1 * pi * 2) * r * 0.7 : 0.0;
-        final y = o.dy + r * 0.55 - spike;
-        i == 0 ? line.moveTo(x, y) : line.lineTo(x, y);
-      }
-      c.drawPath(line, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = c2.withValues(alpha: 0.9)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2));
-      c.save();
-      c.translate(o.dx, o.dy);
-      c.scale(beat);
-      c.translate(-o.dx, -o.dy);
-      final h = _heart(o, r);
-      c.drawPath(h, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [c2, c1, const Color(0xFFB0145A)]).createShader(Rect.fromCircle(center: o, radius: r * 1.3)));
-      c.drawPath(h, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = const Color(0xFFFFE9A8));
-      // shine
-      c.drawCircle(o + Offset(-r * 0.45, -r * 0.35), r * 0.16, Paint()..color = Colors.white.withValues(alpha: 0.75));
-      c.restore();
-      // arrow through the heart
-      final a1 = o + Offset(-r * 1.6, r * 0.7), a2 = o + Offset(r * 1.6, -r * 0.7);
-      final ap = Paint()..color = const Color(0xFFFFE9A8)..strokeWidth = 2..strokeCap = StrokeCap.round;
-      c.drawLine(a1, a2, ap);
-      final dir = (a2 - a1) / (a2 - a1).distance;
-      final n = Offset(-dir.dy, dir.dx);
-      c.drawPath(Path()..moveTo(a2.dx, a2.dy)..lineTo((a2 - dir * 7 + n * 4).dx, (a2 - dir * 7 + n * 4).dy)
-        ..lineTo((a2 - dir * 7 - n * 4).dx, (a2 - dir * 7 - n * 4).dy)..close(), Paint()..color = const Color(0xFFFFE9A8));
-      c.drawLine(a1, a1 + dir * 6 + n * 4, ap);
-      c.drawLine(a1, a1 + dir * 6 - n * 4, ap);
-      // little hearts rising
-      for (var k = 0; k < 2; k++) {
-        final ph = (t * 1.5 + k * 0.5) % 1;
-        final hp = o + Offset((k == 0 ? -1 : 1) * r * 1.1, -ph * r * 1.6);
-        c.drawPath(_heart(hp, r * 0.22), Paint()..color = c2.withValues(alpha: 1 - ph));
-      }
-    } else {
-      // winged crest
-      final flap = sin(t * 2 * pi * 1.5) * 0.12;
-      for (final side in [-1.0, 1.0]) {
-        for (var f = 0; f < 3; f++) {
-          c.save();
-          c.translate(o.dx + side * r * 0.55, o.dy - r * 0.1);
-          c.rotate(side * (-0.35 - f * 0.32 - flap));
-          final len = r * (1.25 - f * 0.22);
-          final rect = Rect.fromLTWH(side > 0 ? 0 : -len, -r * 0.16, len, r * 0.32);
-          c.drawOval(rect, Paint()..shader = LinearGradient(colors: side > 0 ? [c1, c2] : [c2, c1]).createShader(rect));
-          c.restore();
-        }
-      }
-      final sh = Path()
-        ..moveTo(o.dx - r * 0.6, o.dy - r * 0.75)
-        ..lineTo(o.dx + r * 0.6, o.dy - r * 0.75)
-        ..lineTo(o.dx + r * 0.6, o.dy + r * 0.1)
-        ..quadraticBezierTo(o.dx + r * 0.55, o.dy + r * 0.7, o.dx, o.dy + r * 0.95)
-        ..quadraticBezierTo(o.dx - r * 0.55, o.dy + r * 0.7, o.dx - r * 0.6, o.dy + r * 0.1)
-        ..close();
-      c.save();
-      c.translate(o.dx, o.dy);
-      c.scale(beat * 0.96);
-      c.translate(-o.dx, -o.dy);
-      c.drawPath(sh, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [c2, c1, c1.withValues(alpha: 0.8)]).createShader(Rect.fromCircle(center: o, radius: r)));
-      c.drawPath(sh, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = const Color(0xFFFFE9A8));
-      final ic = kCpIcon[type]!;
-      final tp = TextPainter(
-        text: TextSpan(text: String.fromCharCode(ic.codePoint),
-            style: TextStyle(fontFamily: ic.fontFamily, package: ic.fontPackage, fontSize: r * 0.9, color: Colors.white)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(c, o - Offset(tp.width / 2, tp.height / 2 + r * 0.05));
-      c.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CpEmblem o) => true;
-}
-
-
-/// CP colours get richer as the CP level goes up (owner 20 Dec):
-/// Lv1-3 the CP's own colour, Lv4-6 warmer with gold, Lv7-9 royal purple-gold, Lv10 shining diamond-gold.
-(Color, Color) cpLvColors(Color base, int lv) {
-  if (lv >= 10) return (const Color(0xFFFFD45E), const Color(0xFFFFFFFF));
-  if (lv >= 7) return (Color.lerp(base, const Color(0xFF9B30FF), 0.45)!, const Color(0xFFFFE08A));
-  if (lv >= 4) return (Color.lerp(base, const Color(0xFFFFB300), 0.25)!, Color.lerp(base, const Color(0xFFFFF3C4), 0.6)!);
-  return (base, Color.lerp(base, Colors.white, 0.55)!);
 }
