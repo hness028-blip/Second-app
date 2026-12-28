@@ -10,6 +10,7 @@ import '../errlog.dart';
 import '../guard.dart' show Guard;
 import '../state.dart';
 import 'rules.dart';
+import 'skins.dart';
 import 'wallet.dart';
 
 /// what kind of table somebody wants
@@ -40,11 +41,13 @@ Map<String, dynamic> meAtTable() => {
       'cue': LM.worn('cue'),
       'til': LM.worn('tile'),
       'bck': LM.worn('back'),
+      'tb': {for (final k in kTableShelves) k: LM.worn(k)},
+      if (Me.isOwner) 'own': true,
     };
 
 const _botNames = ['Computer A', 'Computer B', 'Computer C', 'Computer D', 'Computer E'];
 Map<String, dynamic> _bot(int i, Random r) => {
-      'uid': 'bot$i', 'sid': '', 'name': _botNames[i % 5], 'pic': '', 'bot': true, 'lv': 1 + r.nextInt(20), 'crn': '', 'dice': 'b${r.nextInt(24)}', //
+      'uid': 'bot$i', 'sid': '', 'name': _botNames[i % 5], 'pic': '', 'bot': true, 'lv': 1 + r.nextInt(20), 'crn': '', 'dice': kDice[r.nextInt(12)].id, //
       'tok': 't0', 'str': 'k${r.nextInt(4)}', 'cue': 'q${r.nextInt(4)}', 'til': 'o0', 'bck': 'r0',
     };
 
@@ -98,6 +101,19 @@ class LTable extends ChangeNotifier {
     if (st != 'play' || s['over'] == true) return -1;
     if (online) return mySeat == turn ? turn : -1;
     return turn < _people ? turn : -1;
+  }
+
+  /// the table everybody sees: the owner's when he plays, else the best one that somebody at the table wears
+  Skin1 skin(String shelf) {
+    var best = -1;
+    final l = kShelves[shelf]!;
+    for (final p in seats) {
+      if (p['bot'] == true) continue;
+      final i = l.indexWhere((x) => x.id == '${(p['tb'] as Map?)?[shelf]}');
+      if (p['own'] == true && i >= 0) return l[i];
+      if (i > best) best = i;
+    }
+    return best < 0 ? LM.skin(shelf) : l[best];
   }
 
   bool get myTurn => handSeat >= 0;

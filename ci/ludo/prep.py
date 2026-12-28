@@ -154,7 +154,7 @@ for f in glob.glob('assets/*.zip'):
 print('pictures: %.1f MB -> %.1f MB' % (was / 1e6, now / 1e6))
 
 s = open('pubspec.yaml', encoding='utf-8').read()
-s = s.replace("    - assets/f3d/\n", "    - assets/f3d/\n    - assets/ludo/\n", 1)
+s = s.replace("    - assets/f3d/\n", "    - assets/f3d/\n    - assets/ludo/\n    - assets/ludo/dice/\n", 1)
 s = s.replace("  fonts:\n", "  fonts:\n    - family: Lilita\n      fonts:\n        - asset: fonts/LilitaOne-Regular.ttf\n", 1)
 s = s.replace("  in_app_purchase: ^3.2.0\n", "  in_app_purchase: ^3.2.0\n  audioplayers: ^6.1.0\n", 1)
 s = s.replace('name: second\n', 'name: affiludo\n', 1).replace('description: Second - live video, audio rooms, gifts.', 'description: AFFI Ludo - board games and voice rooms.', 1)

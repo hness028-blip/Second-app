@@ -376,7 +376,7 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
       child: Scaffold(
         backgroundColor: lDeep,
         body: ThemeBg(
-          w.game == 'ludo' ? boardBg(LM.worn('board')) : 'home',
+          switch (w.game) { 'ludo' => boardBg(t.seats.isEmpty ? LM.worn('board') : t.skin('board').id), 'domino' => 'home', _ => w.game },
           child: SafeArea(
             child: Column(children: [
               Padding(

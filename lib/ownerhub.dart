@@ -8,6 +8,7 @@ import 'posts.dart' show PostRequestsPage;
 import 'cloud.dart';
 import 'flavor.dart';
 import 'guard.dart';
+import 'ludo/owner3.dart' show OwnerLudoPage;
 import 'me.dart' show fmt;
 import 'owner.dart' show Owner;
 import 'ownerplus.dart';
@@ -127,6 +128,9 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
             },
           ),
         ),
+        if (kLudo)
+          section(Icons.card_giftcard_rounded, const Color(0xFF9C4DFF), 'Give items, diamond bonus', 'Any dice, table, token or crown to an ID; bonus on packs for Eid and other days',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => OwnerLudoPage(pass: p)))),
         section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'Enter an ID, send or take back coins',
             () => _open('Send coins', _CoinsBox(pass: p))),
         section(Icons.sports_esports_rounded, const Color(0xFFE0602A), 'Games control', 'Luck, on/off, chips, played and won, leaderboard',

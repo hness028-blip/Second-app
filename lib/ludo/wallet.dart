@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue, SetOption
 import '../cloud.dart';
 import '../guard.dart' show Guard;
 import '../ledger.dart' show Ledger;
+import '../ownerplus.dart' show AppCfg;
 import '../state.dart';
 import 'skins.dart';
 
@@ -72,7 +73,7 @@ class LM {
   // ---- things I own and wear
   static List<String> get own => ((m['own'] as List?) ?? const []).map((e) => '$e').toList();
   static bool has(String shelf, String id) =>
-      (shelf != 'crown' && kShelves[shelf]!.first.id == id) || own.contains(id) || (kVipOnly.contains(id) && Me.vipNow >= kVipNeed) ||
+      (shelf != 'crown' && kShelves[shelf]!.first.id == id) || own.contains(id) || given(id) || (openLevel(shelf, id) > 0 && level >= openLevel(shelf, id)) || (kVipOnly.contains(id) && Me.vipNow >= kVipNeed) ||
       (Me.isOwner && kShelves[shelf]!.any((x) => x.id == id)); // the owner has everything for free
   static String worn(String shelf) {
     final v = '${m['w_$shelf'] ?? ''}';
@@ -94,8 +95,9 @@ class LM {
   static String buy(String shelf, Skin1 s) {
     if (has(shelf, s.id)) return 'You have it already';
     if (s.kind == 'event') return 'Opens only in its event';
+    if (shelf == 'dice') return 'Opens with boxes from playing';
     if (kVipOnly.contains(s.id)) return 'Only for VIP $kVipNeed and up';
-    final cost = priceOf(s);
+    final cost = s.price;
     if (Me.gold < cost) return 'Not enough diamonds';
     Me.gold -= cost;
     give(s.id);
@@ -105,41 +107,96 @@ class LM {
     return '';
   }
 
-  // ---- dice pieces: the more pieces I have, the fewer diamonds it costs
-  static int piecesNeed(Skin1 s) => s.kind == 'craft' ? 12 : 6;
-  static int pieces(String id) => (((m['pc'] as Map?)?[id] as num?) ?? 0).toInt();
-  static int priceOf(Skin1 s) {
-    if (s.price == 0 || !kDice.contains(s)) return s.price;
-    final n = piecesNeed(s);
-    return (s.price * (n - pieces(s.id).clamp(0, n)) / n).ceil();
+  // ---- things the owner gave me: id -> until when (0 = for ever)
+  static bool given(String id) {
+    final t = (m['gv'] as Map?)?[id];
+    if (t is! num) return false;
+    return t == 0 || t > DateTime.now().add(Guard.skew).millisecondsSinceEpoch;
   }
 
-  static void addPiece(String id, [int n = 1]) {
-    final p = Map<String, dynamic>.from((m['pc'] as Map?) ?? {});
-    p[id] = pieces(id) + n;
-    m['pc'] = p;
-    final s = diceOf(id);
-    if (pieces(id) >= piecesNeed(s)) give(id);
-  }
-
-  /// a free chest (kills, daily): coins and pieces of dice I don't have yet
-  static (int, List<Skin1>) openChest(Random r, {int n = 3}) {
-    final open = kDice.where((d) => d.kind != 'event' && d.price > 0 && !kVipOnly.contains(d.id) && !own.contains(d.id)).toList();
-    final got = <Skin1>[];
-    for (var i = 0; i < n && open.isNotEmpty; i++) {
-      final basic = open.where((d) => d.kind == 'basic').toList();
-      final from = basic.isNotEmpty && r.nextInt(10) < 7 ? basic : open;
-      final d = from[r.nextInt(from.length)];
-      got.add(d);
-      addPiece(d.id);
+  /// the owner's list (he writes it from his phone): new things for my ID. Returns what to show me: (shelf, id, his words)
+  static List<(String, String, String)> takeGifts() {
+    final l = AppCfg.c['lgive'];
+    if (l is! List) return const [];
+    final done = ((m['gdone'] as List?) ?? const []).map((e) => '$e').toList();
+    final out = <(String, String, String)>[];
+    final g = Map<String, dynamic>.from((m['gv'] as Map?) ?? {});
+    var change = false;
+    for (final x in l) {
+      if (x is! Map || '${x['to']}' != '${Me.shownId}' || done.contains('${x['k']}')) continue;
+      final shelf = '${x['s']}', id = '${x['i']}';
+      done.add('${x['k']}');
+      change = true;
+      if (!kShelves.containsKey(shelf) || !kShelves[shelf]!.any((e) => e.id == id)) continue;
+      if (x['back'] == true) {
+        g.remove(id);
+        m['own'] = own.where((e) => e != id).toList();
+      } else {
+        g[id] = (x['t'] as num?)?.toInt() ?? 0;
+        out.add((shelf, id, '${x['w'] ?? ''}'));
+      }
     }
-    final c = 300 + r.nextInt(8) * 100;
-    add('c', c);
-    Me.save();
-    return (c, got);
+    if (change) {
+      m['gv'] = g;
+      m['gdone'] = done.length > 200 ? done.sublist(done.length - 200) : done;
+      Me.save();
+    }
+    return out;
   }
 
-  static const kChestKills = 15;
+  // ---- dice from boxes: kills fill the box, every box brings one side of the dice whose turn it is, 6 sides = the dice
+  static const kFaces = 6;
+  static int faces(String id) => own.contains(id) ? kFaces : (((m['fc'] as Map?)?[id] as num?) ?? 0).toInt();
+
+  /// first all of Basic, one after the other, then Craft
+  static Skin1? get nextDice {
+    for (final d in kDice) {
+      if (d.id != 'd0' && d.kind != 'event' && !own.contains(d.id)) return d;
+    }
+    return null;
+  }
+
+  /// how many dice of this shelf are still to finish before the turn of [s] comes (0 = now)
+  static int before(Skin1 s) {
+    var n = 0;
+    for (final d in kDice) {
+      if (d.id == s.id) return n;
+      if (d.id != 'd0' && d.kind != 'event' && !own.contains(d.id)) n++;
+    }
+    return n;
+  }
+
+  /// tokens to kill for the next box: 5 for the very first dice, 10 in Basic, 20 in Craft (owner 27 Dec)
+  static int get boxNeed {
+    final d = nextDice;
+    return d == null || d.kind == 'craft' ? 20 : d.id == kDice[1].id ? 5 : 10;
+  }
+
+  static bool get boxReady => _i('kc') >= boxNeed;
+
+  /// opens the box: coins, the dice (null = I have them all), its sides now, free diamonds when it is complete
+  static (int, Skin1?, int, int) openBox(Random r) {
+    final need = boxNeed, d = nextDice, c = 300 + r.nextInt(8) * 100;
+    m['kc'] = max(0, _i('kc') - need);
+    add('c', c);
+    var n = 0, gems = 0;
+    if (d != null) {
+      n = faces(d.id) + 1;
+      final f = Map<String, dynamic>.from((m['fc'] as Map?) ?? {});
+      if (n >= kFaces) {
+        f.remove(d.id);
+        give(d.id);
+        gems = d.kind == 'craft' ? 150 : 50;
+        Me.gold += gems;
+        Ledger.log('Store', 'Dice ${d.name} complete', coins: gems);
+      } else {
+        f[d.id] = n;
+      }
+      m['fc'] = f;
+    }
+    Me.save();
+    return (c, d, n, gems);
+  }
 
   // ---- free coins
   static String get _today {

@@ -12,70 +12,71 @@ class Skin1 {
 
 const _w = Color(0xFFFFFFFF), _k = Color(0xFF1B1B2A);
 
-/// a dice opens with diamonds, or with pieces from the chests (basic 6 pieces, craft 12). Event dice only in their event.
-final List<Skin1> kDice = [
-  const Skin1('d0', 'Classic', Color(0xFFFFFFFF), Color(0xFFC9D3EA), _k),
-  const Skin1('d1', 'Night', Color(0xFF3B4470), Color(0xFF141833), _w, price: 150),
-  const Skin1('d2', 'Ruby', Color(0xFFFF5A6E), Color(0xFFA30B24), _w, price: 200),
-  const Skin1('d3', 'Emerald', Color(0xFF4BE38A), Color(0xFF07743A), _w, price: 200),
-  const Skin1('d4', 'Sapphire', Color(0xFF57A8FF), Color(0xFF0C3FB0), _w, price: 200),
-  const Skin1('d5', 'Sunny', Color(0xFFFFE168), Color(0xFFE08A00), _k, price: 200),
-  const Skin1('d6', 'Candy', Color(0xFFFF9BD6), Color(0xFFC62A8B), _w, price: 250),
-  const Skin1('d7', 'Violet', Color(0xFFB58BFF), Color(0xFF5317B8), _w, price: 250),
-  ..._many('b', 'basic', 400, 40, const [
-    ('Chai', 'teacup_without_handle', 0xFFE8B27A, 0xFF8A4B1E), ('Mango', 'mango', 0xFFFFD257, 0xFFE07A00), ('Cricket', 'cricket_game', 0xFF7BE07B, 0xFF1C7A33), //
-    ('Patang', 'kite', 0xFF7FD6FF, 0xFF1B6FC2), ('Chand', 'crescent_moon', 0xFF5C6BC0, 0xFF1A237E), ('Diya', 'diya_lamp', 0xFFFFB74D, 0xFFB5470B), //
-    ('Rose', 'rose', 0xFFFF8A9A, 0xFFB01232), ('Butterfly', 'butterfly', 0xFFB2EBF2, 0xFF00838F), ('Football', 'soccer_ball', 0xFFA5D6A7, 0xFF2E7D32), //
-    ('Rocket', 'rocket', 0xFF90A4FF, 0xFF283593), ('Doughnut', 'doughnut', 0xFFFFC1E3, 0xFFAD1457), ('Pizza', 'pizza', 0xFFFFCC80, 0xFFD84315), //
-    ('Cherry', 'cherries', 0xFFFFABAB, 0xFFC62828), ('Cactus', 'cactus', 0xFFC5E1A5, 0xFF558B2F), ('Snowman', 'snowman', 0xFFE1F5FE, 0xFF0288D1), //
-    ('Guitar', 'guitar', 0xFFFFCCBC, 0xFF6D4C41), ('Bear', 'teddy_bear', 0xFFD7CCC8, 0xFF5D4037), ('Penguin', 'penguin', 0xFFB3E5FC, 0xFF01579B), //
-    ('Panda', 'panda', 0xFFEEEEEE, 0xFF37474F), ('Watermelon', 'watermelon', 0xFFB9F6CA, 0xFF1B5E20), ('Star', 'star', 0xFF7E57C2, 0xFF311B92), //
-    ('Heart', 'red_heart', 0xFFFFCDD2, 0xFFD50000), ('Clover', 'four_leaf_clover', 0xFFDCEDC8, 0xFF33691E), ('Bell', 'bell', 0xFFFFF59D, 0xFFF57F17), //
-  ]),
-  ..._many('c', 'craft', 1500, 150, const [
-    ('Sher', 'lion', 0xFFFFD180, 0xFFBF360C), ('Cheeta', 'tiger_face', 0xFFFFAB40, 0xFF8D2B00), ('Eagle', 'eagle', 0xFFBCAAA4, 0xFF3E2723), //
-    ('Peacock', 'peacock', 0xFF4DD0E1, 0xFF004D66), ('Unicorn', 'unicorn', 0xFFF8BBD0, 0xFF7B1FA2), ('Dragon', 'dragon_face', 0xFF9CCC65, 0xFF1B5E20), //
-    ('Shark', 'shark', 0xFF81D4FA, 0xFF0D47A1), ('Octopus', 'octopus', 0xFFF48FB1, 0xFF880E4F), ('Dolphin', 'dolphin', 0xFF80DEEA, 0xFF006064), //
-    ('Elephant', 'elephant', 0xFFCFD8DC, 0xFF455A64), ('Camel', 'camel', 0xFFFFE0B2, 0xFFA1662F), ('Horse', 'horse_face', 0xFFD7A574, 0xFF5D2F0E), //
-    ('Wolf', 'wolf', 0xFFB0BEC5, 0xFF263238), ('Parrot', 'parrot', 0xFFA5F28A, 0xFF1A7F2E), ('Flamingo', 'flamingo', 0xFFFFC4D6, 0xFFC2185B), //
-    ('T-Rex', 't-rex', 0xFFAED581, 0xFF33691E), ('Phoenix', 'phoenix', 0xFFFF8A65, 0xFFB71C1C), ('Scorpion', 'scorpion', 0xFFA1887F, 0xFF3E0E0E), //
-    ('Racing', 'racing_car', 0xFFFF7070, 0xFF8E0000), ('Bike', 'motorcycle', 0xFF90A4AE, 0xFF102027), ('Truck', 'articulated_lorry', 0xFFFFD54F, 0xFFC62828), //
-    ('Heli', 'helicopter', 0xFF9FA8DA, 0xFF1A237E), ('Jahaz', 'airplane', 0xFFBBDEFB, 0xFF1565C0), ('UFO', 'flying_saucer', 0xFFB388FF, 0xFF1A0050), //
-    ('Castle', 'castle', 0xFFD1C4E9, 0xFF4527A0), ('Masjid', 'mosque', 0xFFB2DFDB, 0xFF00695C), ('Volcano', 'volcano', 0xFFFF9E80, 0xFF4E0D00), //
-    ('Island', 'desert_island', 0xFF84FFFF, 0xFF00838F), ('Planet', 'ringed_planet', 0xFF9575CD, 0xFF12005E), ('Rainbow', 'rainbow', 0xFFB3E5FC, 0xFF5E35B1), //
-    ('Boxing', 'boxing_glove', 0xFFFF8A80, 0xFF9A0007), ('Shield', 'shield', 0xFF90CAF9, 0xFF0D3C78), ('Magic', 'magic_wand', 0xFFCE93D8, 0xFF38006B), //
-    ('Crystal', 'crystal_ball', 0xFFD1A3FF, 0xFF4A0072), ('Ghost', 'ghost', 0xFFE8EAF6, 0xFF37306B), ('Skull', 'skull', 0xFFCFCFCF, 0xFF1A1A1A), //
-    ('Joker', 'joker', 0xFFFFEB3B, 0xFF6A1B9A), ('Clown', 'clown_face', 0xFFFFCDD2, 0xFF1976D2), ('Robot', 'robot', 0xFF80CBC4, 0xFF004D40), //
-    ('Alien', 'alien', 0xFFCCFF90, 0xFF1B3A0A), ('Goblin', 'goblin', 0xFFFF8A80, 0xFF7F0000), ('Pumpkin', 'jack-o-lantern', 0xFFFFB74D, 0xFF4E2600), //
-    ('Fireworks', 'fireworks', 0xFF7986CB, 0xFF0A0A3C), ('Dhol', 'long_drum', 0xFFFFCC80, 0xFF8D1B1B), ('Saxophone', 'saxophone', 0xFFFFE082, 0xFF7A4A00), //
-    ('Burger', 'hamburger', 0xFFFFE0B2, 0xFF9C4A00), ('Falooda', 'shaved_ice', 0xFFF8BBD0, 0xFF6A1B9A), ('Mithai', 'custard', 0xFFFFF3C4, 0xFFC17900), //
-    ('Biryani', 'curry_rice', 0xFFFFE082, 0xFFBF5600), ('Taj', 'crown', 0xFFFFE57F, 0xFF8D5A00), ('Heera', 'gem_stone', 0xFFB3E5FC, 0xFF1A237E), //
-    ('Trophy', 'trophy', 0xFFFFF176, 0xFF6D4C00), ('Mehel', 'japanese_castle', 0xFFFFCDD2, 0xFF7B1C2E), ('Jugnu', 'sparkles', 0xFF546E7A, 0xFF0B1B24), //
-    ('Bijli', 'high_voltage', 0xFFFFF59D, 0xFF303030), ('Toofan', 'tornado', 0xFFB0BEC5, 0xFF1C313A), ('Lotus', 'lotus', 0xFFF8BBD0, 0xFF00695C), //
-    ('Diamond Ring', 'ring', 0xFFE1F5FE, 0xFF4A148C), ('Honey', 'honey_pot', 0xFFFFE082, 0xFFA65A00), ('Turtle', 'turtle', 0xFFC8E6C9, 0xFF2E5D32), //
-  ]),
+/// his dice, in the order in which they open. Nobody can buy a basic or craft dice: boxes from playing open them,
+/// one side after the other. Event dice come from the event of the week.
+const List<Skin1> kDice = [
+  Skin1('d0', 'White', Color(0xFFFFFFFF), Color(0xFFB9C4DC), _k),
+  Skin1('pencil', 'Pencil', Color(0xFF5E1FA0), Color(0xFF5E1FA0), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('icecream', 'Ice Cream', Color(0xFFE8E4E0), Color(0xFFE8E4E0), Color(0xFFFF6B85), kind: 'basic'),
+  Skin1('donut', 'Donut', Color(0xFFE3CDA6), Color(0xFFE3CDA6), Color(0xFFFF4F7E), kind: 'basic'),
+  Skin1('pizza', 'Pizza', Color(0xFFD9600C), Color(0xFFD9600C), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('pineapple', 'Pineapple', Color(0xFFA9BC08), Color(0xFFA9BC08), Color(0xFF0F6B3A), kind: 'basic'),
+  Skin1('cactus', 'Cactus', Color(0xFF3A3A3C), Color(0xFF3A3A3C), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('panda', 'Panda', Color(0xFFDADDE2), Color(0xFFDADDE2), Color(0xFF23252B), kind: 'basic'),
+  Skin1('ghost', 'Ghost', Color(0xFF9DA3AD), Color(0xFF9DA3AD), Color(0xFF2C3345), kind: 'basic'),
+  Skin1('moon', 'Moon Night', Color(0xFF0B6B40), Color(0xFF0B6B40), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('butterfly', 'Butterfly', Color(0xFF2C2F3A), Color(0xFF2C2F3A), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('football', 'Football', Color(0xFF084A36), Color(0xFF084A36), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('butterflies', 'Garden', Color(0xFF0E8E1C), Color(0xFF0E8E1C), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('xmas', 'Winter Tree', Color(0xFF0B4A30), Color(0xFF0B4A30), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('rocket', 'Rocket', Color(0xFF0A2E96), Color(0xFF0A2E96), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('guitar', 'Guitar', Color(0xFFC99A5E), Color(0xFFC99A5E), Color(0xFF5A2810), kind: 'basic'),
+  Skin1('santa', 'Santa', Color(0xFFDCD8D4), Color(0xFFDCD8D4), Color(0xFFE02424), kind: 'basic'),
+  Skin1('zombie', 'Zombie', Color(0xFF5E6672), Color(0xFF5E6672), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('helmet', 'Racer', Color(0xFF3E3F44), Color(0xFF3E3F44), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('pirate', 'Pirate', Color(0xFF0C0C0E), Color(0xFF0C0C0E), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('joker', 'Joker', Color(0xFF0A0A0C), Color(0xFF0A0A0C), Color(0xFFFFFFFF), kind: 'basic'),
+  Skin1('shark', 'Shark', Color(0xFF0A2348), Color(0xFF0A2348), Color(0xFFE8F4FF), kind: 'craft'),
+  Skin1('scorpion', 'Scorpion', Color(0xFF5A0A10), Color(0xFF5A0A10), Color(0xFFFFC857), kind: 'craft'),
+  Skin1('cobra', 'Cobra', Color(0xFF063A20), Color(0xFF063A20), Color(0xFFFFD15C), kind: 'craft'),
+  Skin1('spider', 'Spider', Color(0xFF2A0E5C), Color(0xFF2A0E5C), Color(0xFFFFD15C), kind: 'craft'),
+  Skin1('tiger', 'Tiger', Color(0xFF1A0D06), Color(0xFF1A0D06), Color(0xFFFF8A1E), kind: 'craft'),
+  Skin1('fire', 'Fire', Color(0xFF0E0806), Color(0xFF0E0806), Color(0xFFFFA01E), kind: 'craft'),
+  Skin1('demon', 'Demon', Color(0xFF0A0A0E), Color(0xFF0A0A0E), Color(0xFFFF3B30), kind: 'craft'),
+  Skin1('dragon', 'Red Dragon', Color(0xFF0C0606), Color(0xFF0C0606), Color(0xFFFF3A2E), kind: 'craft'),
+  Skin1('king', 'King', Color(0xFF0B0906), Color(0xFF0B0906), Color(0xFFFFC857), kind: 'craft'),
+  Skin1('volcano', 'Volcano', Color(0xFF2A1E1A), Color(0xFF2A1E1A), Color(0xFFFF7A1E), kind: 'craft'),
+  Skin1('gargoyle', 'Gargoyle', Color(0xFF26272B), Color(0xFF26272B), Color(0xFFFF5A2A), kind: 'craft'),
+  Skin1('toxic', 'Toxic', Color(0xFF3A322C), Color(0xFF3A322C), Color(0xFF9CFF1E), kind: 'craft'),
+  Skin1('warrior', 'Warrior', Color(0xFF3A2E2A), Color(0xFF3A2E2A), Color(0xFFFF4A2A), kind: 'craft'),
+  Skin1('machine', 'Machine', Color(0xFF26282C), Color(0xFF26282C), Color(0xFFFF4A3A), kind: 'craft'),
+  Skin1('viper', 'Viper', Color(0xFF0C2A18), Color(0xFF0C2A18), Color(0xFF7CFF2E), kind: 'craft'),
+  Skin1('lavaskull', 'Lava Skull', Color(0xFF1E1614), Color(0xFF1E1614), Color(0xFFFF7A1E), kind: 'craft'),
+  Skin1('chainskull', 'Chain Skull', Color(0xFF241C1C), Color(0xFF241C1C), Color(0xFFFF6A1E), kind: 'craft'),
+  Skin1('reaper', 'Reaper', Color(0xFF22222C), Color(0xFF22222C), Color(0xFF9C8BFF), kind: 'craft'),
+  Skin1('kraken', 'Kraken', Color(0xFF14141E), Color(0xFF14141E), Color(0xFFC06BFF), kind: 'craft'),
   // two for every event: the first with stones, the second (the best ones) with diamonds
-  ..._many('e', 'event', 0, 0, const [
-    ('Lava', 'fire', 0xFFFF7043, 0xFF3E0000), ('Lava King', 'volcano', 0xFFFFC400, 0xFF5B0000), //
-    ('Ocean', 'water_wave', 0xFF4FC3F7, 0xFF01305C), ('Ocean King', 'spouting_whale', 0xFF18FFFF, 0xFF002B5C), //
-    ('Jungle', 'monkey_face', 0xFF9CCC65, 0xFF14401A), ('Jungle King', 'lion_face', 0xFFFFD740, 0xFF1B5E20), //
-    ('Space', 'comet', 0xFF7C4DFF, 0xFF0A0030), ('Space King', 'milky_way', 0xFFEA80FC, 0xFF12003B), //
-    ('Shahi', 'kimono', 0xFFFF8A80, 0xFF6A0030), ('Shahi Taj', 'crown', 0xFFFFE57F, 0xFF7A0019), //
-    ('Ice', 'snowflake', 0xFFE1F5FE, 0xFF0277BD), ('Ice King', 'polar_bear', 0xFFB3FFFF, 0xFF0B3C6E), //
-    ('Robot X', 'alien_monster', 0xFF80DEEA, 0xFF1A2A33), ('Robot King', 'robot', 0xFF64FFDA, 0xFF00251A), //
-    ('Mela', 'ferris_wheel', 0xFFFFCC80, 0xFF6A1B9A), ('Mela King', 'carousel_horse', 0xFFFF80AB, 0xFF4A0072), //
-  ]),
+  Skin1('royalspade', 'Emerald Spade', Color(0xFF7A5A10), Color(0xFF7A5A10), Color(0xFFFFD15C), kind: 'event'),
+  Skin1('royalruby', 'Ruby Star', Color(0xFF8A1010), Color(0xFF8A1010), Color(0xFFFFD15C), kind: 'event'),
+  Skin1('royalclub', 'White Club', Color(0xFFB98A2A), Color(0xFFB98A2A), Color(0xFF1A1A1E), kind: 'event'),
+  Skin1('royalgem', 'Violet Gem', Color(0xFF5A2A9A), Color(0xFF5A2A9A), Color(0xFFFFD15C), kind: 'event'),
+  Skin1('steam', 'Steam Works', Color(0xFF7A4A1C), Color(0xFF7A4A1C), Color(0xFFFFE0A0), kind: 'event'),
+  Skin1('wizard', 'Wizard', Color(0xFF5A2A9A), Color(0xFF5A2A9A), Color(0xFFFFE57F), kind: 'event'),
+  Skin1('royallion', 'Blue Lion', Color(0xFF0A3A9A), Color(0xFF0A3A9A), Color(0xFFFFD15C), kind: 'event'),
+  Skin1('royalwhite', 'White Crown', Color(0xFFB98A2A), Color(0xFFB98A2A), Color(0xFFD99A1E), kind: 'event'),
+  Skin1('unicorn', 'Unicorn', Color(0xFFF0B8CC), Color(0xFFF0B8CC), Color(0xFFF0458A), kind: 'event'),
+  Skin1('royalwolf', 'Silver Wolf', Color(0xFF6A6A72), Color(0xFF6A6A72), Color(0xFFF2F4F8), kind: 'event'),
+  Skin1('portal', 'Portal', Color(0xFF0A4A58), Color(0xFF0A4A58), Color(0xFF5CF0FF), kind: 'event'),
+  Skin1('royalnight', 'Night Royal', Color(0xFF4A1A8A), Color(0xFF4A1A8A), Color(0xFFD98BFF), kind: 'event'),
+  Skin1('pharaoh', 'Pharaoh', Color(0xFF14100A), Color(0xFF14100A), Color(0xFFFFC857), kind: 'event'),
+  Skin1('royalgold', 'Gold Crown', Color(0xFFB87A10), Color(0xFFB87A10), Color(0xFFFFD15C), kind: 'event'),
+  Skin1('royalblack', 'Black Crown', Color(0xFF8A6410), Color(0xFF8A6410), Color(0xFFFFD15C), kind: 'event'),
+  Skin1('emperor', 'Emperor', Color(0xFFB87A10), Color(0xFFB87A10), Color(0xFFFFD15C), kind: 'event'),
 ];
-
-List<Skin1> _many(String p, String kind, int from, int step, List<(String, String, int, int)> l) => [
-      for (var i = 0; i < l.length; i++)
-        Skin1('$p$i', l[i].$1, Color(l[i].$3), Color(l[i].$4), Color(l[i].$4).computeLuminance() > 0.35 ? _k : _w,
-            emoji: l[i].$2, price: from + step * i, kind: kind),
-    ];
 
 Skin1 diceOf(String id) => kDice.firstWhere((d) => d.id == id, orElse: () => kDice.first);
 
-/// events: name, 3D picture, colours; its two dice are e(2i) and e(2i+1)
+/// events: name, 3D picture, colours; its two dice are kEventDice[2i] and [2i+1]
 const kEvents = <(String, String, Color, Color)>[
   ('Volcano Week', 'volcano', Color(0xFFFF7043), Color(0xFF4A0A12)),
   ('Deep Ocean', 'spouting_whale', Color(0xFF29B6F6), Color(0xFF05305E)),
@@ -86,6 +87,8 @@ const kEvents = <(String, String, Color, Color)>[
   ('Robot City', 'robot', Color(0xFF4DB6AC), Color(0xFF0E2A33)),
   ('Mela', 'ferris_wheel', Color(0xFFFF80AB), Color(0xFF3F0A5E)),
 ];
+
+final List<Skin1> kEventDice = kDice.where((d) => d.kind == 'event').toList();
 
 /// tokens: look 0 = pawn, 1 = coin, 2 = shield, 3 = gem, 4 = crown piece, 5 = ball; the colour stays the seat's colour
 const kTokens = <Skin1>[
@@ -135,31 +138,62 @@ const kHouses = <List<Color>>[
   [Color(0xFFD35B5B), Color(0xFF4FA574), Color(0xFFDDB748), Color(0xFF4F7FC6)],
 ];
 
-/// snakes board: a, b = the two squares
+/// tables: six steps, every one nicer than the one before. They open with the level (or earlier with diamonds).
+/// look = step, it decides the frame (frames.dart)
+const kStepNames = ['Basic', 'Silver', 'Gold', 'Royal', 'Diamond', 'Legend'];
+const kStepLevel = [1, 3, 6, 10, 15, 22];
+
+/// snakes: a, b = the two squares, ink = numbers
 const kSnakeBoards = <Skin1>[
-  Skin1('s0', 'Classic', Color(0xFFFFE9B8), Color(0xFFFFC266), Color(0xFF7A3E12)),
-  Skin1('s1', 'Ice', Color(0xFFE1F5FE), Color(0xFF90CAF9), Color(0xFF0D47A1), price: 600),
-  Skin1('s2', 'Jungle', Color(0xFFDCEDC8), Color(0xFF9CCC65), Color(0xFF1B5E20), price: 800),
-  Skin1('s3', 'Candy', Color(0xFFFFE4F0), Color(0xFFFF9EC7), Color(0xFF880E4F), price: 800),
-  Skin1('s4', 'Night', Color(0xFF3A4278), Color(0xFF262C57), Color(0xFFFFD54F), price: 1500),
-  Skin1('s5', 'Royal', Color(0xFFFFF3C4), Color(0xFFC49A3A), Color(0xFF4A0B1E), price: 2500),
+  Skin1('s0', 'Basic', Color(0xFFFFF1CF), Color(0xFFF3B24A), Color(0xFF5A2C0A), look: 0),
+  Skin1('s1', 'Silver', Color(0xFFFFFFFF), Color(0xFF6FA8F0), Color(0xFF12336E), look: 1, price: 800),
+  Skin1('s2', 'Gold', Color(0xFFFFF6D8), Color(0xFFF6A81E), Color(0xFF5E1F00), look: 2, price: 1800),
+  Skin1('s3', 'Royal', Color(0xFFF4E6FF), Color(0xFFA46BF0), Color(0xFF35086E), look: 3, price: 3500),
+  Skin1('s4', 'Diamond', Color(0xFFF2FDFF), Color(0xFF4FC9F5), Color(0xFF06466E), look: 4, price: 6000),
+  Skin1('s5', 'Legend', Color(0xFF3A3050), Color(0xFF1C1530), Color(0xFFFFD54F), look: 5, price: 10000),
 ];
 
-/// carrom surface: a = wood, b = frame, ink = lines
+/// carrom: a = wood, b = dark wood, ink = lines
 const kCarromBoards = <Skin1>[
-  Skin1('m0', 'Classic', Color(0xFFF0CD94), Color(0xFF4A2410), Color(0xFF8A2B12)),
-  Skin1('m1', 'Walnut', Color(0xFFB9834F), Color(0xFF2B1408), Color(0xFFFFE0B2), price: 600),
-  Skin1('m2', 'Green Felt', Color(0xFF2E8B57), Color(0xFF3B1F0B), Color(0xFFFFFFFF), price: 800),
-  Skin1('m3', 'Royal Blue', Color(0xFF2B57C4), Color(0xFF141C3D), Color(0xFFFFD54F), price: 1000),
-  Skin1('m4', 'Ruby', Color(0xFFB3203A), Color(0xFF2A060D), Color(0xFFFFE57F), price: 1200),
-  Skin1('m5', 'Marble', Color(0xFFECEFF1), Color(0xFF546E7A), Color(0xFF37474F), price: 1500),
-  Skin1('m6', 'Black Gold', Color(0xFF221F1A), Color(0xFFB8922E), Color(0xFFFFD54F), price: 3000),
-  Skin1('m7', 'Neon', Color(0xFF10142B), Color(0xFF00B8D4), Color(0xFF18FFFF), price: 3500),
-  Skin1('m8', 'Rose', Color(0xFFF8BBD0), Color(0xFF880E4F), Color(0xFFAD1457), price: 1500),
-  Skin1('m9', 'Galaxy', Color(0xFF2A1458), Color(0xFFB388FF), Color(0xFFEA80FC), price: 5000),
+  Skin1('m0', 'Basic', Color(0xFFEFCB8E), Color(0xFF5B3012), Color(0xFF7A2A10), look: 0),
+  Skin1('m1', 'Silver', Color(0xFFF3D7A4), Color(0xFF46301F), Color(0xFF2E2E38), look: 1, price: 800),
+  Skin1('m2', 'Gold', Color(0xFFF6D594), Color(0xFF6B2A10), Color(0xFF8E1420), look: 2, price: 1800),
+  Skin1('m3', 'Royal', Color(0xFFE9C6A0), Color(0xFF3D1470), Color(0xFF5A0FA0), look: 3, price: 3500),
+  Skin1('m4', 'Diamond', Color(0xFFDDEFFA), Color(0xFF0E3C86), Color(0xFF0B57C4), look: 4, price: 6000),
+  Skin1('m5', 'Legend', Color(0xFF2B2230), Color(0xFF120C18), Color(0xFFFFCB4A), look: 5, price: 10000),
 ];
 
-/// carrom striker and pool cue / cloth
+/// pool: a, b = cloth, ink = wood
+const kCloths = <Skin1>[
+  Skin1('p0', 'Basic', Color(0xFF1FA35B), Color(0xFF0B5E32), Color(0xFF5D2F0E), look: 0),
+  Skin1('p1', 'Silver', Color(0xFF2A7DE1), Color(0xFF0E3F87), Color(0xFF3A2A22), look: 1, price: 800),
+  Skin1('p2', 'Gold', Color(0xFFC22F43), Color(0xFF6E0E1C), Color(0xFF5A220A), look: 2, price: 1800),
+  Skin1('p3', 'Royal', Color(0xFF7E45D8), Color(0xFF35107E), Color(0xFF2A0E52), look: 3, price: 3500),
+  Skin1('p4', 'Diamond', Color(0xFF14B0C8), Color(0xFF075A78), Color(0xFF0B2E66), look: 4, price: 6000),
+  Skin1('p5', 'Legend', Color(0xFF2E2A3A), Color(0xFF0E0B16), Color(0xFF14101E), look: 5, price: 10000),
+];
+
+/// teen patti: a, b = cloth, ink = wood
+const kPattiTables = <Skin1>[
+  Skin1('a0', 'Basic', Color(0xFFB5243F), Color(0xFF5A0B1E), Color(0xFF4A2410), look: 0),
+  Skin1('a1', 'Silver', Color(0xFF1E7E52), Color(0xFF07402A), Color(0xFF3E3A3A), look: 1, price: 800),
+  Skin1('a2', 'Gold', Color(0xFFC2203A), Color(0xFF62081C), Color(0xFF6B2A10), look: 2, price: 1800),
+  Skin1('a3', 'Royal', Color(0xFF7A2FD0), Color(0xFF33087A), Color(0xFF2A0E52), look: 3, price: 3500),
+  Skin1('a4', 'Diamond', Color(0xFF1C6FE0), Color(0xFF082C7E), Color(0xFF0B2E66), look: 4, price: 6000),
+  Skin1('a5', 'Legend', Color(0xFF38202C), Color(0xFF10080E), Color(0xFF14101E), look: 5, price: 10000),
+];
+
+/// domino: a, b = cloth, ink = wood
+const kDominoTables = <Skin1>[
+  Skin1('g0', 'Basic', Color(0xFF1FA06A), Color(0xFF0B5638), Color(0xFF5D2F0E), look: 0),
+  Skin1('g1', 'Silver', Color(0xFF2F6FD0), Color(0xFF10356E), Color(0xFF3E3A3A), look: 1, price: 800),
+  Skin1('g2', 'Gold', Color(0xFFB86A1E), Color(0xFF5E2C08), Color(0xFF6B2A10), look: 2, price: 1800),
+  Skin1('g3', 'Royal', Color(0xFF8A3AD6), Color(0xFF3A0C84), Color(0xFF2A0E52), look: 3, price: 3500),
+  Skin1('g4', 'Diamond', Color(0xFF12A6C4), Color(0xFF06506E), Color(0xFF0B2E66), look: 4, price: 6000),
+  Skin1('g5', 'Legend', Color(0xFF322A40), Color(0xFF0E0A18), Color(0xFF14101E), look: 5, price: 10000),
+];
+
+/// carrom striker and pool cue
 const kStrikers = <Skin1>[
   Skin1('k0', 'Ivory', Color(0xFFFFF8E7), Color(0xFFCBB68A), Color(0xFF8A2B12)),
   Skin1('k1', 'Sky', Color(0xFF64B5F6), Color(0xFF0D47A1), _w, price: 250),
@@ -171,16 +205,6 @@ const kStrikers = <Skin1>[
   Skin1('k7', 'Eight', Color(0xFF616161), Color(0xFF111111), _w, emoji: 'pool_8_ball', price: 900),
   Skin1('k8', 'Diamond', Color(0xFFE1F5FE), Color(0xFF0277BD), _w, emoji: 'gem_stone', price: 2000),
   Skin1('k9', 'Sher', Color(0xFFFFD180), Color(0xFF8D4A00), _w, emoji: 'lion', price: 2500),
-];
-const kCloths = <Skin1>[
-  Skin1('p0', 'Green', Color(0xFF1FA35B), Color(0xFF0B5E32), Color(0xFF5D2F0E)),
-  Skin1('p1', 'Blue', Color(0xFF2A7DE1), Color(0xFF0E3F87), Color(0xFF3A1E0A), price: 500),
-  Skin1('p2', 'Red', Color(0xFFD1364A), Color(0xFF7D1020), Color(0xFF2A0E08), price: 700),
-  Skin1('p3', 'Purple', Color(0xFF8E4FE0), Color(0xFF431390), Color(0xFF1E0B33), price: 900),
-  Skin1('p4', 'Black', Color(0xFF3A3F4B), Color(0xFF14161C), Color(0xFFB8922E), price: 1500),
-  Skin1('p5', 'Pink', Color(0xFFFF7FB4), Color(0xFFB02A66), Color(0xFF4A0A2A), price: 1200),
-  Skin1('p6', 'Desert', Color(0xFFD9A85F), Color(0xFF8A5A1E), Color(0xFF3E2208), price: 900),
-  Skin1('p7', 'Teal', Color(0xFF1FC7B6), Color(0xFF0A645C), Color(0xFF12302C), price: 900),
 ];
 const kCues = <Skin1>[
   Skin1('q0', 'Wood', Color(0xFFE7C28B), Color(0xFF6B3A14), _w),
@@ -226,13 +250,21 @@ const kCrowns = <Skin1>[
 
 /// shelf -> list; the first one of each is free
 final kShelves = <String, List<Skin1>>{
-  'dice': kDice, 'token': kTokens, 'board': kBoards, 'snake': kSnakeBoards, 'carrom': kCarromBoards, 'striker': kStrikers,
-  'cloth': kCloths, 'cue': kCues, 'tile': kTiles, 'back': kBacks, 'crown': kCrowns,
+  'dice': kDice, 'token': kTokens, 'board': kBoards, 'snake': kSnakeBoards, 'carrom': kCarromBoards, 'cloth': kCloths, 'patti': kPattiTables, 'domino': kDominoTables, 'striker': kStrikers,
+  'cue': kCues, 'tile': kTiles, 'back': kBacks, 'crown': kCrowns,
 };
 const kShelfNames = <String, String>{
-  'dice': 'Dice', 'token': 'Tokens', 'board': 'Ludo board', 'snake': 'Snake board', 'carrom': 'Carrom board', 'striker': 'Striker',
-  'cloth': 'Pool table', 'cue': 'Pool cue', 'tile': 'Domino', 'back': 'Cards', 'crown': 'Crowns',
+  'dice': 'Dice', 'token': 'Tokens', 'board': 'Ludo board', 'snake': 'Snakes', 'carrom': 'Carrom', 'cloth': 'Pool table', 'patti': 'Teen Patti', 'domino': 'Domino table', 'striker': 'Striker',
+  'cue': 'Pool cue', 'tile': 'Domino tiles', 'back': 'Cards', 'crown': 'Crowns',
 };
+
+/// the tables a player opens with his level; 0 = this thing does not open by level
+const kTableShelves = {'board', 'snake', 'carrom', 'cloth', 'patti', 'domino'};
+int openLevel(String shelf, String id) {
+  if (!kTableShelves.contains(shelf) || kVipOnly.contains(id)) return 0;
+  final i = kShelves[shelf]!.indexWhere((x) => x.id == id);
+  return i < 0 ? 0 : shelf == 'board' ? (i == 0 ? 1 : 1 + i * 2) : kStepLevel[i];
+}
 
 Skin1 skinOf(String shelf, String id) {
   final l = kShelves[shelf]!;
@@ -240,5 +272,5 @@ Skin1 skinOf(String shelf, String id) {
 }
 
 /// only for VIP 6 and up (owner 27 Dec): free to wear while the VIP lasts, nobody can buy them
-const kVipOnly = <String>{'t7', 'b11', 's5', 'm9', 'k9', 'p4', 'q7', 'r4', 'o5', 'c49', 'c50', 'c28'};
+const kVipOnly = <String>{'t7', 'b11', 'k9', 'q7', 'r4', 'o5'};
 const kVipNeed = 6;

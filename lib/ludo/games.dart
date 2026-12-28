@@ -10,6 +10,8 @@ import '../fx.dart' show vipBadge, svipBadge;
 import '../social.dart' show showUserCard;
 import 'art.dart';
 import 'board3d.dart';
+import 'dice.dart';
+import 'frames.dart';
 import 'play.dart' show LudoDialog;
 import 'rules.dart';
 import 'sfx.dart';
@@ -23,7 +25,7 @@ Color kGameSeatColour(LTable t, int i) {
   final g = t.want.game;
   if (g == 'ludo' || g == 'snakes') {
     final c = ints(t.s['cols']);
-    if (i < c.length) return kHouses[g == 'ludo' ? LM.skin('board').look : 0][c[i]];
+    if (i < c.length) return kHouses[g == 'ludo' ? t.skin('board').look : 0][c[i]];
   }
   return const [Color(0xFF29B6F6), Color(0xFFFF7043), Color(0xFF66BB6A), Color(0xFFFFCA28), Color(0xFFAB47BC)][i % 5];
 }
@@ -272,7 +274,7 @@ class _LudoView3State extends GState<LudoView3> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = LM.skin('board'), n = t.seats.length, cols = ints(s['cols']);
+    final skin = t.skin('board'), n = t.seats.length, cols = ints(s['cols']);
     final turns = (3 - cols[meAt] + 4) % 4; // my colour in front, bottom left
     final h = t.handSeat;
     final can = h >= 0 && !walking ? LudoRules.movable(s, h) : const <int>[];
@@ -484,7 +486,7 @@ class _SnakeView3State extends GState<SnakeView3> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = LM.skin('snake'), n = t.seats.length, h = t.handSeat, by = s['by'] as int?;
+    final skin = t.skin('snake'), n = t.seats.length, h = t.handSeat, by = s['by'] as int?;
     final other = [for (var i = 0; i < n; i++) if (i != meAt) i];
     final mine = t.passPhone && h >= 0 ? h : meAt;
     Widget small(int i) => i == by || t.turn == i
@@ -510,7 +512,7 @@ class _SnakeView3State extends GState<SnakeView3> {
           padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final i in other) Flexible(child: FittedBox(child: widget.chip(i, extra: small(i), size: 46)))]),
         ),
-        Board3D(side: side, angle: .2, frame: skin.ink, board: SnakeBoardP(skin), pieces: pieces, hop: hop, cells: 10),
+        Board3D(side: side, angle: .2, step: skin.look, frame: frameMetal(skin.look), board: SnakeBoardP(skin), pieces: pieces, hop: hop, cells: 10),
         const SizedBox(height: 10),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [widget.chip(meAt), Expanded(child: Center(child: turnRibbon())), const SizedBox(width: 62)])),
         RollBar(value: by == mine ? (s['dice'] as int) : 0, roll: by == mine ? rolls : 0, skin: diceOf('${t.seats[mine]['dice']}'), can: h >= 0 && !walking, onRoll: () => t.act({'t': 'roll'}), pulse: widget.pulse),
@@ -566,13 +568,9 @@ class _DominoView3State extends GState<DominoView3> {
       Expanded(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            gradient: const RadialGradient(colors: [Color(0xFF1FA06A), Color(0xFF0B5638)], radius: 1),
-            border: Border.all(color: const Color(0xFFD9A32B), width: 6),
-            boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 14, offset: Offset(0, 6))],
-          ),
-          child: Stack(children: [
+          child: CustomPaint(
+            painter: ClothP(t.skin('domino'), 13, 30),
+            child: Stack(children: [
             Positioned.fill(child: LayoutBuilder(builder: (_, b) => _chain(ch, b.biggest, skin))),
             Positioned(right: 10, bottom: 8, child: Row(children: [DominoTile(-1, -1, skin, 14), const SizedBox(width: 5), Text('x $yard', style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 15))])),
             if (pick != null)
@@ -588,7 +586,7 @@ class _DominoView3State extends GState<DominoView3> {
                     ),
                 ]),
               ),
-          ]),
+          ])),
         ),
       ),
       Padding(
@@ -753,13 +751,9 @@ class _PattiView3State extends GState<PattiView3> {
       Expanded(
         child: Container(
           margin: const EdgeInsets.fromLTRB(10, 14, 10, 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(120),
-            gradient: const RadialGradient(colors: [Color(0xFFB5243F), Color(0xFF5A0B1E)], radius: .9),
-            border: Border.all(color: const Color(0xFFE0A93A), width: 8),
-            boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, 8))],
-          ),
-          child: Stack(alignment: Alignment.center, children: [
+          child: CustomPaint(
+            painter: ClothP(t.skin('patti'), 16, 130),
+            child: Stack(alignment: Alignment.center, children: [
             Column(mainAxisSize: MainAxisSize.min, children: [
               pic3d('money_bag', 54),
               GT(short((s['pot'] as int?) ?? 0), size: 26),
@@ -770,7 +764,7 @@ class _PattiView3State extends GState<PattiView3> {
                 alignment: switch (other.length) { 1 => const Alignment(0, -.92), 2 => Alignment(k == 0 ? -.86 : .86, -.7), 3 => [const Alignment(-.95, 0), const Alignment(0, -.95), const Alignment(.95, 0)][k], _ => [const Alignment(-.95, .5), const Alignment(-.72, -.85), const Alignment(.72, -.85), const Alignment(.95, .5)][k] },
                 child: FittedBox(child: seat(other[k], other.length > 1 && k >= other.length / 2)),
               ),
-          ]),
+          ])),
         ),
       ),
       Padding(
@@ -868,7 +862,7 @@ class _CarromView3State extends GState<CarromView3> {
   @override
   Widget build(BuildContext context) {
     final h = t.handSeat, me = t.passPhone && h >= 0 ? h : meAt, other = 1 - me;
-    final can = h >= 0 && film == null, score = ints(s['score']), skin = LM.skin('carrom');
+    final can = h >= 0 && film == null, score = ints(s['score']), skin = t.skin('carrom');
     final cs = CarromRules.coins(s['coins']);
     // my line is always in front of me: seat 1 sees the board turned round
     Offset turn(Offset p) => me == 0 ? p : Offset(1 - p.dx, 1 - p.dy);
@@ -879,7 +873,7 @@ class _CarromView3State extends GState<CarromView3> {
           Text('${score[i]}/9${s['queen'] == i ? '  Q' : ''}', style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 18)),
         ]);
     return LayoutBuilder(builder: (_, box) {
-      final w = max(220.0, min(box.maxWidth - 16, box.maxHeight - 262));
+      final w = max(220.0, min(box.maxWidth - 16, box.maxHeight - 312));
       final e = w * .07, inn = w - 2 * e;
       Offset toB(Offset l) => turn(Offset((l.dx - e) / inn, (l.dy - e) / inn));
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -912,10 +906,33 @@ class _CarromView3State extends GState<CarromView3> {
               : null,
         ),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [widget.chip(me), Expanded(child: Center(child: turnRibbon())), info(me)])),
-        SizedBox(height: 18, child: can ? const Text('Slide the striker, pull back on the board and let go', style: TextStyle(color: Colors.white70, fontSize: 12.5)) : null),
+        if (can)
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 4),
+            child: Btn3(
+              a: const Color(0xFFFFC53D), b: const Color(0xFFF0591E), edge: const Color(0xFFFFF0B0), r: 24, deep: 5, pad: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
+              onTap: CarromRules.free(cs, sx, st.dy)
+                  ? () {
+                      t.act({'t': 'shot', 'sx': sx, 'vx': 0.0, 'vy': (me == 0 ? -1 : 1) * kCarSpeed * .8});
+                      sx = .5;
+                    }
+                  : null,
+              child: const GT.white('Strike', size: 22, edge: Color(0xFF7A1E00)),
+            ),
+          ),
+        SizedBox(height: 18, child: can ? const Text('Pull back on the board to aim, or press Strike', style: TextStyle(color: Colors.white70, fontSize: 12.5)) : null),
       ]);
     });
   }
+}
+
+class CarromPic extends CustomPainter {
+  CarromPic(this.k);
+  final Skin1 k;
+  @override
+  void paint(Canvas c, Size z) => _CarP(skin: k, turned: false, cols: const [], sk: kStrikers.first, ok: true).paint(c, z);
+  @override
+  bool shouldRepaint(CarromPic o) => o.k.id != k.id;
 }
 
 class _CarP extends CustomPainter {
@@ -935,12 +952,15 @@ class _CarP extends CustomPainter {
       return Offset(e + x.dx * q, e + x.dy * q);
     }
 
-    final out = RRect.fromRectAndRadius(Offset.zero & z, Radius.circular(w * .05));
-    c.drawRRect(out.shift(Offset(0, w * .025)), Paint()..color = const Color(0x99000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .02));
-    c.drawRRect(out, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(skin.b, Colors.white, .35)!, skin.b, Color.lerp(skin.b, Colors.black, .4)!]).createShader(out.outerRect));
+    paintFrame(c, Offset.zero & z, e, skin.look);
     final r = Rect.fromLTWH(e, e, q, q);
-    c.drawRect(r.inflate(w * .012), Paint()..color = Color.lerp(skin.b, Colors.black, .6)!);
-    c.drawRect(r, Paint()..shader = RadialGradient(colors: [Color.lerp(skin.a, Colors.white, .18)!, skin.a, Color.lerp(skin.a, Colors.black, .14)!]).createShader(r));
+    c.drawRect(r, Paint()..shader = RadialGradient(radius: .8, colors: [Color.lerp(skin.a, Colors.white, .3)!, skin.a, Color.lerp(skin.a, skin.b, .22)!]).createShader(r));
+    final gr = Random(5); // grain of the wood
+    for (var i = 0; i < 60; i++) {
+      final x = e + q * gr.nextDouble();
+      c.drawLine(Offset(x, e), Offset(x + q * .012 * (gr.nextDouble() - .5), e + q), Paint()..strokeWidth = q * .002 * (1 + gr.nextInt(4))..color = skin.b.withValues(alpha: .05));
+    }
+    c.drawRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = e * .3..color = const Color(0x55000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, e * .16));
     final ln = Paint()..style = PaintingStyle.stroke..strokeWidth = w * .005..color = skin.ink;
     for (var i = 0; i < 4; i++) {
       c.save();
@@ -960,11 +980,19 @@ class _CarP extends CustomPainter {
     }
     final m = Offset(w / 2, w / 2);
     c.drawCircle(m, q * .17, ln..strokeWidth = w * .007);
-    c.drawPath(starPath(m, q * .16, 8, .42), Paint()..color = skin.ink.withValues(alpha: .35));
+    // the star of his design: every point half dark, half light
+    for (var i = 0; i < 8; i++) {
+      final g = -pi / 2 + i * pi / 4, l = q * (i.isEven ? .165 : .118);
+      final tip = m + Offset(cos(g), sin(g)) * l;
+      for (final s1 in const [-1, 1]) {
+        c.drawPath(Path()..addPolygon([m, tip, m + Offset(cos(g + s1 * pi / 8), sin(g + s1 * pi / 8)) * q * .062], true), Paint()..color = s1 < 0 ? skin.ink : Color.lerp(skin.ink, Colors.white, .55)!);
+      }
+    }
     c.drawCircle(m, q * .036, Paint()..color = const Color(0xFFD32F2F));
     for (final h in const [Offset(.045, .045), Offset(.955, .045), Offset(.045, .955), Offset(.955, .955)]) {
       final o = p(h);
-      c.drawCircle(o, q * .058, Paint()..color = Color.lerp(skin.b, Colors.black, .3)!);
+      c.drawCircle(o, q * .061, Paint()..color = frameMetal(skin.look));
+      c.drawCircle(o, q * .056, Paint()..color = Color.lerp(skin.b, Colors.black, .5)!);
       c.drawCircle(o, q * .051, Paint()..shader = const RadialGradient(colors: [Colors.black, Color(0xFF2A2320)]).createShader(Rect.fromCircle(center: o, radius: q * .05)));
     }
     void piece(Offset at, int k) {
@@ -1124,7 +1152,7 @@ class _PoolView3State extends GState<PoolView3> {
             onPanStart: can ? (d) => touch(d.localPosition, true) : null,
             onPanUpdate: can ? (d) => touch(d.localPosition, false) : null,
             onTapDown: can ? (d) => touch(d.localPosition, true) : null,
-            child: CustomPaint(size: Size(tw, th), painter: _PoolP(cloth: LM.skin('cloth'), cue: skinOf('cue', '${t.seats[me]['cue'] ?? 'q0'}'), balls: film == null ? bs : null, white: w, film: film?.frames[min(frame, film!.frames.length - 1)], ids: ids, aim: can ? dir : null, power: power, hand: can && s['hand'] == true, e: e)),
+            child: CustomPaint(size: Size(tw, th), painter: _PoolP(cloth: t.skin('cloth'), cue: skinOf('cue', '${t.seats[me]['cue'] ?? 'q0'}'), balls: film == null ? bs : null, white: w, film: film?.frames[min(frame, film!.frames.length - 1)], ids: ids, aim: can ? dir : null, power: power, hand: can && s['hand'] == true, e: e)),
           ),
           const SizedBox(width: 10),
           // the power bar
@@ -1193,19 +1221,19 @@ class _PoolP extends CustomPainter {
   void paint(Canvas c, Size z) {
     final ux = (z.height - 2 * e) / 2, uy = z.width - 2 * e;
     Offset p(double x, double y) => Offset(e + y * uy, z.height - e - x * ux);
-    final out = RRect.fromRectAndRadius(Offset.zero & z, Radius.circular(e * 1.1));
-    c.drawRRect(out.shift(const Offset(0, 7)), Paint()..color = const Color(0x99000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
-    c.drawRRect(out, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(cloth.ink, Colors.white, .3)!, cloth.ink, Color.lerp(cloth.ink, Colors.black, .4)!]).createShader(out.outerRect));
+    paintFrame(c, Offset.zero & z, e, cloth.look);
     final r = Rect.fromLTWH(e, e, uy, z.height - 2 * e);
-    c.drawRect(r.inflate(e * .28), Paint()..color = Color.lerp(cloth.b, Colors.black, .15)!);
+    c.drawRect(r.inflate(e * .22), Paint()..color = Color.lerp(cloth.b, Colors.black, .15)!);
     c.drawRect(r, Paint()..shader = RadialGradient(radius: 1, colors: [Color.lerp(cloth.a, Colors.white, .1)!, cloth.a, cloth.b]).createShader(r));
+    c.drawOval(Rect.fromCenter(center: r.center, width: r.width * .9, height: r.height * .6), Paint()..color = const Color(0x1CFFFFFF)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24));
+    c.drawRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = e * .4..color = const Color(0x55000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, e * .2));
     c.drawLine(p(.5, 0), p(.5, 1), Paint()..strokeWidth = 1..color = const Color(0x55FFFFFF));
     for (final d in const [Offset(.5, .5), Offset(1.42, .5)]) {
       c.drawCircle(p(d.dx, d.dy), 2, Paint()..color = const Color(0x88FFFFFF));
     }
     for (final h in kPoolHoles) {
       final o = p(h.x, h.y);
-      c.drawCircle(o, uy * .066, Paint()..color = const Color(0xFFC9A24A));
+      c.drawCircle(o, uy * .066, Paint()..color = frameMetal(cloth.look));
       c.drawCircle(o, uy * .056, Paint()..color = Colors.black);
     }
     final rad = kBall * uy;

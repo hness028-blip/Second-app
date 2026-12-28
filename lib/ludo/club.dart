@@ -7,6 +7,7 @@ import '../ledger.dart' show Ledger;
 import '../state.dart';
 import '../words.dart' show Words;
 import 'art.dart';
+import 'dice.dart' show Floating;
 import 'home.dart';
 import 'play.dart' show LudoDialog;
 import 'sfx.dart';
@@ -99,6 +100,40 @@ class RankLine extends StatelessWidget {
       );
 }
 
+/// the first three on their gold, silver and bronze steps
+class Podium extends StatelessWidget {
+  const Podium(this.l, {super.key});
+  final List<(Widget, String, int)> l; // picture, name, points - best first
+  @override
+  Widget build(BuildContext context) {
+    Widget one(int i) {
+      final h = const [104.0, 78.0, 58.0][i];
+      const cols = [[Color(0xFFFFF1A8), Color(0xFFFFB52E), Color(0xFF9A5A00)], [Color(0xFFFFFFFF), Color(0xFFB9C6D6), Color(0xFF5F6E80)], [Color(0xFFFFD9B0), Color(0xFFD9833A), Color(0xFF7A3A0E)]];
+      return Expanded(
+        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Floating(by: 3, turn: .02, ms: 2400 + i * 400, child: l[i].$1),
+          const SizedBox(height: 6),
+          Text(l[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+          const SizedBox(height: 4),
+          Container(
+            height: h,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cols[i]),
+              border: Border.all(color: Colors.white54, width: 1.6),
+              boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 8, offset: Offset(0, 5))],
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [GT('${i + 1}', size: 34), Text(short(l[i].$3), style: const TextStyle(fontFamily: kFont, color: Color(0xFF3A1A00), fontSize: 15))]),
+          ),
+        ]),
+      );
+    }
+
+    return SizedBox(height: 236, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [if (l.length > 1) one(1), one(0), if (l.length > 2) one(2)]));
+  }
+}
+
 Widget _wait(AsyncSnapshot s, String empty) => Padding(
       padding: const EdgeInsets.all(30),
       child: Center(child: s.connectionState != ConnectionState.done ? const CircularProgressIndicator(color: lGold) : Text(s.hasError ? 'No connection - try again' : empty, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700))),
@@ -137,9 +172,12 @@ class _LeaguePageState extends State<LeaguePage> {
             const SizedBox(height: 8),
             if (!s.hasData || s.data!.isEmpty)
               _wait(s, 'Nobody has points yet. Win an online game and be the first!')
-            else
+            else ...[
+              Podium([for (final d in s.data!.take(3)) (Face('${d['name']}', '${d['pic'] ?? ''}', size: 58, crown: '${d['crn'] ?? ''}'), '${d['name']}', ((d['pts'] as num?) ?? 0).toInt())]),
+              const SizedBox(height: 8),
               for (var i = 0; i < s.data!.length; i++)
                 RankLine(i, Face('${s.data![i]['name']}', '${s.data![i]['pic'] ?? ''}', size: 44, crown: '${s.data![i]['crn'] ?? ''}'), '${s.data![i]['name']}', ((s.data![i]['pts'] as num?) ?? 0).toInt(), me: s.data![i]['id'] == Cloud.user?.uid, sub: 'Level ${s.data![i]['lv'] ?? 1}   ID ${s.data![i]['sid'] ?? ''}'),
+            ],
           ]),
         ),
       );

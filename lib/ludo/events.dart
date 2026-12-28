@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../ledger.dart' show Ledger;
 import '../state.dart';
 import 'art.dart';
+import 'dice.dart';
 import 'home.dart';
 import 'sfx.dart';
 import 'skins.dart';
@@ -37,7 +38,7 @@ class _EventsPageState extends State<EventsPage> with SingleTickerProviderStateM
   int pick = 0; // 0 = the dice for stones, 1 = the best one for diamonds
   String said = '';
   int get no => weekNo() % kEvents.length;
-  Skin1 get die => diceOf('e${no * 2 + pick}');
+  Skin1 get die => kEventDice[(no * 2 + pick) % kEventDice.length];
   String get _k => 'ev${weekKey()}_$pick';
   int get hp => LM.stat(_k);
 
@@ -99,8 +100,7 @@ class _EventsPageState extends State<EventsPage> with SingleTickerProviderStateM
               AnimatedBuilder(
                 animation: a,
                 builder: (_, c) => Transform.translate(offset: Offset(sin(a.value * pi * 7) * 9 * (1 - a.value), 0), child: Transform.scale(scale: 1 - .1 * sin(a.value * pi), child: c)),
-                // half open at 50: the dice comes out of the dark
-                child: DieCube(die, size: 150, grey: part < .5),
+                child: Floating(child: DieCube(die, size: 150, glow: have)),
               ),
               AnimatedBuilder(
                 animation: a,
@@ -129,7 +129,7 @@ class _EventsPageState extends State<EventsPage> with SingleTickerProviderStateM
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: pick == p ? const Color(0xAAFFB300) : const Color(0x66000000), border: Border.all(color: pick == p ? Colors.white : Colors.white30, width: 2)),
-                  child: Column(children: [DieCube(diceOf('e${no * 2 + p}'), size: 56), Text(diceOf('e${no * 2 + p}').name, style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 15)), Text(p == 0 ? 'with stones' : 'the best, with diamonds', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))]),
+                  child: Column(children: [DieCube(kEventDice[(no * 2 + p) % kEventDice.length], size: 56), Text(kEventDice[(no * 2 + p) % kEventDice.length].name, style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 15)), Text(p == 0 ? 'with stones' : 'the best, with diamonds', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))]),
                 ),
               ),
           ]),

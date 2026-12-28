@@ -13,6 +13,7 @@ import 'errlog.dart' show ErrLog;
 import 'flavor.dart';
 import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
+import 'ludo/owner3.dart' show packBonus;
 import 'me.dart' show kPacks;
 import 'rewards.dart' show Rw;
 import 'state.dart';
@@ -119,15 +120,16 @@ class PlayBill {
           final extra = Me.firstBonusUsed ? 0 : n ~/ 5;
           Me.firstBonusUsed = true;
           Me.demoWiped = true;
-          Me.gold += n + extra;
+          final more = kLudo ? packBonus(n)?.$1 ?? 0 : 0; // the owner's feast bonus (Owner Panel)
+          Me.gold += n + extra + more;
           Me.bought += n; // counts towards VIP
           Rw.addBought(n);
           await Me.save();
-          Ledger.log('Coins', 'Bought $n coins on Google Play${extra > 0 ? ' + $extra bonus' : ''}', coins: n + extra);
+          Ledger.log('Coins', 'Bought $n coins on Google Play${extra + more > 0 ? ' + ${extra + more} bonus' : ''}', coins: n + extra + more);
           // gold is saved first, then the note "counted": paid gold can never get lost
           done = [token, ...done].take(100).toList();
           await prefs.setStringList('iapDone', done);
-          _say('+${n + extra} gold${extra > 0 ? ' (first recharge bonus +$extra)' : ''}');
+          _say('+${n + extra + more} gold${extra > 0 ? ' (first recharge bonus +$extra)' : ''}');
         }
       }
       // tell the server it is delivered, then let the pack be bought again

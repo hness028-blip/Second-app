@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 
 import '../dm.dart' show InboxPage, dmUnread;
 import 'art.dart';
+import 'dice.dart' show Floating;
 
 class LudoRoomBar extends StatelessWidget {
   const LudoRoomBar({super.key, required this.micOn, required this.onSeat, required this.mic, required this.chat, required this.emoji, required this.games, required this.menu, required this.gift});
   final bool micOn, onSeat;
   final VoidCallback mic, chat, emoji, games, menu, gift;
 
-  Widget _b(IconData i, Color a, Color b, VoidCallback f, {double z = 38, int n = 0}) => GestureDetector(
+  Widget _b(IconData i, Color a, Color b, VoidCallback f, {double z = 40, int n = 0, String pic = ''}) => GestureDetector(
         onTap: f,
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
@@ -19,9 +20,9 @@ class LudoRoomBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(z * .34),
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(a, Colors.white, .2)!, a, b]),
               border: Border.all(color: Color.lerp(a, Colors.white, .6)!, width: 1.6),
-              boxShadow: [BoxShadow(color: Color.lerp(b, Colors.black, .45)!, offset: const Offset(0, 3))],
+              boxShadow: [BoxShadow(color: Color.lerp(b, Colors.black, .45)!, offset: const Offset(0, 4)), const BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 6))],
             ),
-            child: Icon(i, color: Colors.white, size: z * .6, shadows: const [Shadow(color: Color(0x88000000), blurRadius: 2, offset: Offset(0, 1))]),
+            child: pic.isNotEmpty ? Center(child: pic3d(pic, z * .76)) : Icon(i, color: Colors.white, size: z * .6, shadows: const [Shadow(color: Color(0x88000000), blurRadius: 2, offset: Offset(0, 1))]),
           ),
           if (n > 0)
             Positioned(
@@ -43,7 +44,7 @@ class LudoRoomBar extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xE64A5BE8), Color(0xE62A1C8C)]),
-          border: Border.all(color: const Color(0xFF9DB4FF), width: 1.6),
+          border: Border.all(color: const Color(0xFFFFC23C), width: 2.2),
           boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 10, offset: Offset(0, 4))],
         ),
         child: Row(children: [
@@ -66,15 +67,15 @@ class LudoRoomBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          _b(Icons.emoji_emotions_rounded, const Color(0xFFFFB92E), const Color(0xFFDB7A06), emoji),
+          _b(Icons.emoji_emotions_rounded, const Color(0xFFFFB92E), const Color(0xFFDB7A06), emoji, pic: 'face_with_tears_of_joy'),
           const SizedBox(width: 6),
-          _b(Icons.casino_rounded, const Color(0xFFB067FF), const Color(0xFF6A1FD0), games),
+          _b(Icons.casino_rounded, const Color(0xFFB067FF), const Color(0xFF6A1FD0), games, pic: 'game_die'),
           const SizedBox(width: 6),
-          StreamBuilder<int>(stream: dmUnread(), builder: (_, s) => _b(Icons.mail_rounded, const Color(0xFF35B6FF), const Color(0xFF0E6BD6), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InboxPage())), n: s.data ?? 0)),
+          StreamBuilder<int>(stream: dmUnread(), builder: (_, s) => _b(Icons.mail_rounded, const Color(0xFF35B6FF), const Color(0xFF0E6BD6), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InboxPage())), pic: 'envelope', n: s.data ?? 0)),
           const SizedBox(width: 6),
           _b(Icons.apps_rounded, const Color(0xFFFF7DB5), const Color(0xFFCB2B75), menu),
           const SizedBox(width: 5),
-          GestureDetector(onTap: gift, child: pic3d('wrapped_gift', 50)),
+          GestureDetector(onTap: gift, child: Floating(by: 2.5, child: pic3d('wrapped_gift', 50))),
         ]),
       );
 }

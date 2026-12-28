@@ -12,6 +12,8 @@ import '../roomhome.dart' show RoomsHome;
 import '../state.dart';
 import 'art.dart';
 import 'club.dart';
+import 'dice.dart';
+import 'dicepage.dart';
 import 'events.dart';
 import 'play.dart';
 import 'profile.dart';
@@ -45,6 +47,7 @@ class _LudoHomeState extends State<LudoHome> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (LM.dailyOpen && mounted) await showDialog(context: context, builder: (_) => const DailyBox());
       if (mounted) await claimWeek(context);
+      if (mounted) await showOwnerGifts(context);
     });
   }
 
@@ -101,14 +104,16 @@ class NavBar3 extends StatelessWidget {
   const NavBar3(this.tab, this.go, {super.key});
   final int tab;
   final void Function(int) go;
-  static const _t = [('Shop', 'shopping_cart'), ('Clubs', 'shield'), ('Home', 'house'), ('Events', 'calendar'), ('AFFI Voice', 'studio_microphone')];
+  static const _t = [('Shop', 'n_shop'), ('Clubs', 'n_clubs'), ('Home', 'n_home'), ('Events', 'n_events'), ('AFFI Voice', 'n_voice')];
   @override
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF23A2390), Color(0xFF150B42)]),
-          border: Border(top: BorderSide(color: Color(0xFFE0A93A), width: 2)),
-          boxShadow: [BoxShadow(color: Color(0x99000000), blurRadius: 14)],
+        margin: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2C86), Color(0xFF0A1040)]),
+          border: Border.all(color: const Color(0xFFFFC23C), width: 2.6),
+          boxShadow: const [BoxShadow(color: Color(0xBB000000), blurRadius: 14, offset: Offset(0, 4)), BoxShadow(color: Color(0x66FFB52E), blurRadius: 10)],
         ),
         child: SizedBox(
           height: 66,
@@ -118,19 +123,82 @@ class NavBar3 extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => go(i),
-                  child: Stack(alignment: Alignment.center, children: [
-                    if (i == tab) Positioned.fill(child: Container(decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, .3), radius: .75, colors: [Color(0x99FFC94D), Color(0x00FFC94D)])))),
-                    Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      AnimatedScale(scale: i == tab ? 1.18 : .92, duration: const Duration(milliseconds: 220), curve: Curves.easeOutBack, child: pic3d(_t[i].$2, 32)),
-                      const SizedBox(height: 3),
-                      Text(_t[i].$1, maxLines: 1, style: TextStyle(fontFamily: kFont, fontSize: 12.5, color: i == tab ? lGold : Colors.white70)),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutBack,
+                    margin: EdgeInsets.fromLTRB(2, i == tab ? 0 : 4, 2, 3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: i == tab ? const RadialGradient(center: Alignment(0, .9), radius: 1.1, colors: [Color(0xFFFFB02E), Color(0xFF8A4A08), Color(0xFF3A1C06)]) : null,
+                      border: i == tab ? Border.all(color: const Color(0xFFFFE08A), width: 1.8) : null,
+                    ),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      SizedBox(height: 40, child: OverflowBox(maxHeight: 60, maxWidth: 60, child: NavPic(_t[i].$2, i, on: i == tab))),
+                      const SizedBox(height: 1),
+                      FittedBox(child: Text(_t[i].$1, maxLines: 1, style: TextStyle(fontFamily: kFont, fontSize: 12.5, color: i == tab ? const Color(0xFFFFF1C0) : Colors.white, shadows: const [Shadow(color: Colors.black, blurRadius: 3)]))),
                     ]),
-                  ]),
+                  ),
                 ),
               ),
           ]),
         ),
       );
+}
+
+/// a picture of the lower bar; the chosen one moves in its own way: the cart rolls, the shield shines, the house hops, the calendar rings, the mic sends waves
+class NavPic extends StatefulWidget {
+  const NavPic(this.pic, this.kind, {super.key, this.on = false});
+  final String pic;
+  final int kind;
+  final bool on;
+  @override
+  State<NavPic> createState() => _NavPicState();
+}
+
+class _NavPicState extends State<NavPic> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+  @override
+  void initState() {
+    super.initState();
+    if (widget.on) a.repeat();
+  }
+
+  @override
+  void didUpdateWidget(NavPic o) {
+    super.didUpdateWidget(o);
+    if (widget.on && !a.isAnimating) a.repeat();
+    if (!widget.on && a.isAnimating) a.stop();
+  }
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final z = widget.on ? 46.0 : 34.0;
+    final im = Image.asset('assets/ludo/${widget.pic}.webp', width: z, height: z, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium);
+    if (!widget.on) return im;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, c) {
+        final t = a.value * 2 * pi, s = sin(t);
+        return switch (widget.kind) {
+          0 => Transform.translate(offset: Offset(s * 4, 0), child: Transform.rotate(angle: s * .07, child: c)),
+          1 => ShaderMask(blendMode: BlendMode.srcATop, shaderCallback: (r) => LinearGradient(begin: Alignment(-3 + a.value * 5, -1), end: Alignment(-2 + a.value * 5, 1), colors: const [Color(0x00FFFFFF), Color(0xBBFFFFFF), Color(0x00FFFFFF)]).createShader(r), child: c),
+          2 => Transform.translate(offset: Offset(0, -s.abs() * 5), child: Transform.scale(scaleY: 1 - .05 * cos(t * 2), child: c)),
+          3 => Transform.rotate(angle: a.value < .5 ? sin(a.value * 12 * pi) * .16 : 0, child: c),
+          _ => Stack(alignment: Alignment.center, children: [
+              for (final k in const [0.0, .5]) Opacity(opacity: 1 - (a.value + k) % 1, child: Container(width: 24 + 34 * ((a.value + k) % 1), height: 24 + 34 * ((a.value + k) % 1), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFF8CE8FF), width: 2)))),
+              c!,
+            ]),
+        };
+      },
+      child: im,
+    );
+  }
 }
 
 /// picture, level, coins, diamonds, mail, settings
@@ -221,30 +289,22 @@ class Lobby extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void pick(Want w, {bool friends = false}) => showBet(context, w);
-    Widget art(String f, VoidCallback go, {String? pill, Color pillC = const Color(0xFF2E9E1E)}) => _Press(
+    Widget art(String f, VoidCallback go, {String name = ''}) => _Press(
           onTap: go,
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
             Image.asset('assets/ludo/$f.webp', fit: BoxFit.contain, gaplessPlayback: true),
-            if (pill != null)
-              Positioned(
-                bottom: -5,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: LinearGradient(colors: [Color.lerp(pillC, Colors.white, .25)!, pillC]), border: Border.all(color: Colors.white70)),
-                  child: Text(pill, style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 13)),
-                ),
-              ),
+            if (name.isNotEmpty) Positioned(bottom: 7, child: NamePlate(name)),
           ]),
         );
-    final games = <(String, String, Color, Color, VoidCallback, bool)>[
-      ('Play with Friends', 'handshake', const Color(0xFFFF8AC2), const Color(0xFFC2256F), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsPage())), true),
-      ('Quick Arrow', 'rocket', const Color(0xFFB388FF), const Color(0xFF5A1FC9), () => pick(const Want(game: 'ludo', n: 2, mode: 'arrow')), false),
-      ('8 Ball Pool', 'pool_8_ball', const Color(0xFF4DD0A1), const Color(0xFF0B6B4B), () => pick(const Want(game: 'pool', n: 2)), false),
-      ('Carrom', 'bullseye', const Color(0xFFFFC27A), const Color(0xFFA64B12), () => pick(const Want(game: 'carrom', n: 2)), false),
-      ('Snakes & Ladders', 'snake', const Color(0xFF9BE36A), const Color(0xFF2B7A1C), () => pick(const Want(game: 'snakes', n: 2)), false),
-      ('Teen Patti', 'joker', const Color(0xFFFF7A8A), const Color(0xFF9A0F2C), () => pick(const Want(game: 'patti', n: 3)), false),
-      ('Domino', 'domino', const Color(0xFF7FC4FF), const Color(0xFF1B57B8), () => pick(const Want(game: 'domino', n: 2)), false),
-      ('Offline', 'desert_island', const Color(0xFF80DEEA), const Color(0xFF0D6E86), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfflinePage())), false),
+    final games = <(String, String, VoidCallback)>[
+      ('h_friends', '', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendsPage()))),
+      ('h_arrow', '', () => pick(const Want(game: 'ludo', n: 2, mode: 'arrow'))),
+      ('h_pool', '', () => pick(const Want(game: 'pool', n: 2))),
+      ('h_carrom', '', () => pick(const Want(game: 'carrom', n: 2))),
+      ('h_snakes', '', () => pick(const Want(game: 'snakes', n: 2))),
+      ('h_patti', '', () => pick(const Want(game: 'patti', n: 3))),
+      ('h_domino', 'Domino', () => pick(const Want(game: 'domino', n: 2))),
+      ('h_offline', '', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfflinePage()))),
     ];
     return ThemeBg(
       'home',
@@ -273,33 +333,33 @@ class Lobby extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(children: [
-              Expanded(child: art('card_classic', () => pick(const Want(game: 'ludo', n: 4, mode: 'classic')), pill: 'Most Popular')),
+              Expanded(child: art('h_four', () => pick(const Want(game: 'ludo', n: 4, mode: 'classic')))),
               const SizedBox(width: 12),
-              Expanded(child: art('card_quick', () => pick(const Want(game: 'ludo', n: 2, mode: 'quick')))),
+              Expanded(child: art('h_quick', () => pick(const Want(game: 'ludo', n: 2, mode: 'quick')))),
             ]),
           ),
           const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(children: [
-              Expanded(child: art('card_team', () => pick(const Want(game: 'ludo', n: 4, mode: 'team')))),
+              Expanded(child: art('h_team', () => pick(const Want(game: 'ludo', n: 4, mode: 'team')))),
               const SizedBox(width: 12),
-              Expanded(child: art('card_cup', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaguePage())))),
+              Expanded(child: art('h_cup', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaguePage())))),
             ]),
           ),
           const SizedBox(height: 14),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: _SideRow()),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.36,
-              children: [for (final g in games) GameCard(g.$1, g.$2, g.$3, g.$4, g.$5, mic: g.$6)],
-            ),
+            child: Column(children: [
+              for (var i = 0; i < games.length; i += 2)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(children: [
+                    for (final g in [games[i], games[i + 1]]) ...[if (g == games[i + 1]) const SizedBox(width: 12), Expanded(child: art(g.$1, g.$3, name: g.$2))],
+                  ]),
+                ),
+            ]),
           ),
         ]),
       ),
@@ -352,167 +412,103 @@ class _PressState extends State<_Press> {
       );
 }
 
-class GameCard extends StatelessWidget {
-  const GameCard(this.name, this.icon, this.a, this.b, this.go, {super.key, this.mic = false});
-  final String name, icon;
-  final Color a, b;
-  final VoidCallback go;
-  final bool mic;
+/// dark plate with a gold edge and a name, as on his cards
+class NamePlate extends StatelessWidget {
+  const NamePlate(this.t, {super.key});
+  final String t;
   @override
-  Widget build(BuildContext context) => _Press(
-        onTap: go,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a, b]),
-            border: Border.all(color: Color.lerp(a, Colors.white, .5)!, width: 2.4),
-            boxShadow: [BoxShadow(color: Color.lerp(b, Colors.black, .45)!, offset: const Offset(0, 6)), const BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 10))],
-          ),
-          child: Stack(alignment: Alignment.center, children: [
-            Positioned.fill(child: CustomPaint(painter: _RaysP())),
-            Positioned(
-              top: 6,
-              child: icon == 'domino'
-                  ? const SizedBox(width: 84, height: 72, child: _DominoPic())
-                  : icon == 'bullseye'
-                      ? CustomPaint(size: const Size(74, 74), painter: _CarromPic())
-                      : pic3d(icon, 74),
-            ),
-            Positioned(left: 6, right: 6, bottom: 8, child: FittedBox(fit: BoxFit.scaleDown, child: GT.white(name, size: 21, edge: Color.lerp(b, Colors.black, .55)!))),
-            if (mic) Positioned(right: 6, top: 6, child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF29B6F6), border: Border.all(color: Colors.white, width: 2)), child: const Icon(Icons.mic_rounded, color: Colors.white, size: 16))),
-          ]),
-        ),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(10, 3, 14, 4),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A2A1A), Color(0xFF0E0A08)]), border: Border.all(color: const Color(0xFFFFC23C), width: 1.8)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.play_arrow_rounded, color: Color(0xFFFFD23C), size: 19), Text(t, style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 14.5))]),
       );
 }
 
-class _RaysP extends CustomPainter {
-  @override
-  void paint(Canvas c, Size z) {
-    final o = Offset(z.width / 2, z.height * .4), r = z.width;
-    for (var i = 0; i < 12; i++) {
-      final a = i * pi / 6;
-      c.drawPath(Path()..addPolygon([o, o + Offset(cos(a) * r, sin(a) * r), o + Offset(cos(a + .22) * r, sin(a + .22) * r)], true), Paint()..color = const Color(0x18FFFFFF));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-class _DominoPic extends StatelessWidget {
-  const _DominoPic();
-  @override
-  Widget build(BuildContext context) => CustomPaint(painter: _DomPic());
-}
-
-class _DomPic extends CustomPainter {
-  @override
-  void paint(Canvas c, Size z) {
-    void one(double x, double y, double a, List<List<double>> dots) {
-      c.save();
-      c.translate(x, y);
-      c.rotate(a);
-      final r = RRect.fromRectAndRadius(const Rect.fromLTWH(-15, -30, 30, 60), const Radius.circular(6));
-      c.drawRRect(r.shift(const Offset(2, 5)), Paint()..color = const Color(0x66000000));
-      c.drawRRect(r, Paint()..color = const Color(0xFFFFFDF5));
-      c.drawLine(const Offset(-10, 0), const Offset(10, 0), Paint()..strokeWidth = 2..color = const Color(0x661B1B2A));
-      for (final d in dots) {
-        c.drawCircle(Offset(d[0], d[1]), 3.2, Paint()..color = const Color(0xFF1B1B2A));
-      }
-      c.restore();
-    }
-
-    one(z.width * .32, z.height * .52, -.3, const [[-7, -22], [7, -8], [0, -15], [-7, 9], [7, 9], [-7, 22], [7, 22]]);
-    one(z.width * .68, z.height * .5, .28, const [[-7, -22], [7, -22], [-7, -8], [7, -8], [-7, 9], [7, 22]]);
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-class _CarromPic extends CustomPainter {
-  @override
-  void paint(Canvas c, Size z) {
-    final s = z.width, r = RRect.fromRectAndRadius(Offset.zero & z, Radius.circular(s * .12));
-    c.drawRRect(r.shift(const Offset(0, 4)), Paint()..color = const Color(0x66000000));
-    c.drawRRect(r, Paint()..color = const Color(0xFF5B2B0F));
-    c.drawRRect(r.deflate(s * .09), Paint()..color = const Color(0xFFF0CD94));
-    for (final o in const [Offset(.15, .15), Offset(.85, .15), Offset(.15, .85), Offset(.85, .85)]) {
-      c.drawCircle(o * s, s * .07, Paint()..color = Colors.black);
-    }
-    c.drawCircle(Offset(s / 2, s / 2), s * .2, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = const Color(0xFF8A2B12));
-    var i = 0;
-    for (final o in const [Offset(.5, .5), Offset(.38, .44), Offset(.6, .4), Offset(.42, .6), Offset(.62, .58), Offset(.5, .34)]) {
-      c.drawCircle(o * s + const Offset(1, 2), s * .07, Paint()..color = const Color(0x55000000));
-      c.drawCircle(o * s, s * .07, Paint()..color = i == 0 ? const Color(0xFFE53935) : i.isOdd ? const Color(0xFFFFF6E4) : const Color(0xFF2A2320));
-      i++;
-    }
-    c.drawCircle(Offset(s * .5, s * .78), s * .095, Paint()..color = const Color(0xFF29B6F6));
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-/// chest of kills, event, style: small doors between the big cards
-class _SideRow extends StatelessWidget {
+/// box of kills, my dice, league: three doors that move
+class _SideRow extends StatefulWidget {
   const _SideRow();
   @override
+  State<_SideRow> createState() => _SideRowState();
+}
+
+class _SideRowState extends State<_SideRow> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final k = LM.stat('kc');
-    Widget b(String icon, String t, VoidCallback f, {double? part}) => Expanded(
+    final k = LM.stat('kc'), need = LM.boxNeed, full = k >= need;
+    Widget door(Widget pic, String t, List<Color> c, VoidCallback f, {double? part}) => Expanded(
           child: _Press(
             onTap: f,
             child: Container(
+              height: 108,
               margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(color: const Color(0xAA150B42), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x99E0A93A), width: 1.6)),
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: RadialGradient(center: const Alignment(0, -.3), radius: 1, colors: c),
+                border: Border.all(color: const Color(0xFFFFC23C), width: 2.4),
+                boxShadow: const [BoxShadow(color: Color(0xFF5A2E04), offset: Offset(0, 4)), BoxShadow(color: Color(0x77000000), blurRadius: 8, offset: Offset(0, 7))],
+              ),
               child: Column(children: [
-                pic3d(icon, 38),
-                const SizedBox(height: 3),
-                Text(t, maxLines: 1, style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 12.5)),
-                if (part != null) Padding(padding: const EdgeInsets.fromLTRB(12, 3, 12, 0), child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: part, minHeight: 6, color: const Color(0xFF69F0AE), backgroundColor: Colors.white24))),
+                Expanded(child: Center(child: pic)),
+                if (part != null) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 3), child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: part, minHeight: 7, color: const Color(0xFFFFC23C), backgroundColor: const Color(0x99000000)))),
+                FittedBox(child: Text(t, maxLines: 1, style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 14, shadows: [Shadow(color: Colors.black, blurRadius: 3)]))),
               ]),
             ),
           ),
         );
     return Row(children: [
-      b('package', k >= LM.kChestKills ? 'Open chest!' : 'Kills $k/${LM.kChestKills}', () {
-        if (k < LM.kChestKills) return ludoSay(context, 'Kill ${LM.kChestKills - k} more tokens in Ludo to open the chest');
-        LM.add('kc', -LM.kChestKills);
-        final (c, got) = LM.openChest(Random.secure());
-        Sfx.play('open');
-        showDialog(context: context, builder: (_) => ChestBox(c, got));
-      }, part: min(1, k / LM.kChestKills)),
-      b('game_die', 'My style', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StylePage()))),
-      b('trophy', 'League', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaguePage()))),
+      door(
+        AnimatedBuilder(
+          animation: a,
+          builder: (_, c) => Transform.translate(offset: Offset(0, full ? -7 * sin(a.value * 4 * pi).abs() : 0), child: Transform.rotate(angle: full ? sin(a.value * 12 * pi) * .06 : sin(a.value * 2 * pi) * .02, child: c)),
+          child: Image.asset('assets/ludo/chest_big.webp', height: 62, gaplessPlayback: true),
+        ),
+        full ? 'Open!' : 'Kills $k/$need', const [Color(0xFF7A3AE8), Color(0xFF2A0E7A)], () => openKillBox(context), part: min(1, k / need)),
+      door(
+        SizedBox(
+          width: 90,
+          height: 72,
+          child: Stack(alignment: Alignment.center, children: [
+            AnimatedBuilder(animation: a, builder: (_, __) => CustomPaint(size: const Size(90, 72), painter: _OrbitP(a.value))),
+            Floating(by: 3, child: DieCube(LM.skin('dice'), size: 58)),
+          ]),
+        ),
+        'Dice', const [Color(0xFF2F8BF5), Color(0xFF0E2E8E)], () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DicePage()))),
+      door(
+        AnimatedBuilder(
+          animation: a,
+          builder: (_, c) => ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (r) => LinearGradient(begin: Alignment(-4 + a.value * 7, -1), end: Alignment(-3 + a.value * 7, 1), colors: const [Color(0x00FFFFFF), Color(0xCCFFFFFF), Color(0x00FFFFFF)]).createShader(r),
+            child: Transform.scale(scale: 1 + .04 * sin(a.value * 2 * pi), child: c),
+          ),
+          child: Image.asset('assets/ludo/cup.webp', height: 66, gaplessPlayback: true),
+        ),
+        'League  ${LM.weekPoints}', const [Color(0xFFE0489A), Color(0xFF6A0E4E)], () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaguePage()))),
     ]);
   }
 }
 
-class ChestBox extends StatelessWidget {
-  const ChestBox(this.coins, this.got, {super.key});
-  final int coins;
-  final List<Skin1> got;
+/// ring of light that turns round the dice
+class _OrbitP extends CustomPainter {
+  _OrbitP(this.t);
+  final double t;
   @override
-  Widget build(BuildContext context) => LudoDialog(
-        title: 'Chest',
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [coinIcon(30), const SizedBox(width: 8), GT('+$coins', size: 28)]),
-          const SizedBox(height: 14),
-          Wrap(spacing: 14, runSpacing: 10, alignment: WrapAlignment.center, children: [
-            for (final g in got)
-              Column(children: [
-                DieCube(g, size: 74),
-                Text(g.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                Text(LM.own.contains(g.id) ? 'Complete!' : '${LM.pieces(g.id)}/${LM.piecesNeed(g)} pieces', style: const TextStyle(color: lGold, fontSize: 12, fontWeight: FontWeight.w800)),
-              ]),
-          ]),
-          const SizedBox(height: 16),
-          Btn3(onTap: () => Navigator.pop(context), child: const GT.white('OK', edge: Color(0xFF14480A))),
-        ]),
-      );
+  void paint(Canvas c, Size z) {
+    final r = Rect.fromCenter(center: Offset(z.width / 2, z.height * .62), width: z.width * .96, height: z.height * .42);
+    c.drawArc(r, t * 2 * pi, 4.4, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..strokeCap = StrokeCap.round..color = const Color(0xFFFFD76A));
+    c.drawArc(r.inflate(3), t * 2 * pi, 4.4, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 7..color = const Color(0x44FFB52E)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+  }
+
+  @override
+  bool shouldRepaint(_OrbitP o) => o.t != t;
 }
 
 // ================================================================== choosing a table
@@ -871,31 +867,72 @@ class OfflinePage extends StatefulWidget {
 class _OfflinePageState extends State<OfflinePage> {
   String g = 'ludo', mode = 'classic', who = 'bot';
   int n = 2;
-  @override
-  Widget build(BuildContext context) => Page3(
-        'Offline',
-        ListView(padding: const EdgeInsets.all(16), children: [
-          Center(child: pic3d('desert_island', 120)),
-          Panel3(
-            child: Column(children: [
-              Pick3([for (final e in kGameNames.entries) (e.key, e.value)], g, (v) => setState(() => g = v)),
-              if (g == 'ludo') ...[const SizedBox(height: 12), Pick3(const [('classic', 'Classic'), ('quick', 'Quick'), ('arrow', 'Quick Arrow'), ('team', 'Team up')], mode, (v) => setState(() => mode = v))],
-              if (g != 'carrom' && g != 'pool' && !(g == 'ludo' && mode == 'team')) ...[const SizedBox(height: 12), Pick3(const [('2', '2 players'), ('3', '3'), ('4', '4')], '$n', (v) => setState(() => n = int.parse(v)))],
-              const SizedBox(height: 12),
-              Pick3(const [('bot', 'Against the computer'), ('all', 'Friends on this phone')], who, (v) => setState(() => who = v)),
-              const SizedBox(height: 18),
-              Btn3(
-                pad: const EdgeInsets.symmetric(horizontal: 50, vertical: 13),
-                onTap: () {
-                  final k = g == 'carrom' || g == 'pool' ? 2 : (g == 'ludo' && mode == 'team' ? 4 : n);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => PlayPage(LTable.local(Want(game: g, n: k, mode: g == 'ludo' ? mode : ''), people: who == 'all' ? k : 1))));
-                },
-                child: const GT.white('Play', size: 25, edge: Color(0xFF14480A)),
-              ),
-            ]),
+
+  Widget _chip(String t, bool on, VoidCallback f) => GestureDetector(
+        onTap: () {
+          Sfx.play('tap');
+          setState(f);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(17, 9, 17, 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: on ? const [Color(0xFFFFE27A), Color(0xFFFFB31E), Color(0xFFF08A00)] : const [Color(0xFF24307E), Color(0xFF0E1448)]),
+            border: Border.all(color: on ? const Color(0xFFFFF3B8) : const Color(0xFFB8955A), width: 2),
+            boxShadow: [BoxShadow(color: on ? const Color(0xFF9A4E00) : const Color(0xFF05082A), offset: const Offset(0, 4))],
           ),
-        ]),
+          child: Text(t, style: TextStyle(fontFamily: kFont, fontSize: 16.5, color: on ? const Color(0xFF2A1400) : Colors.white)),
+        ),
       );
+  Widget _row(List<Widget> l) => Padding(padding: const EdgeInsets.only(bottom: 14), child: Wrap(spacing: 9, runSpacing: 12, alignment: WrapAlignment.center, children: l));
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    final counts = switch (g) { 'carrom' || 'pool' => const [2], 'ludo' when mode == 'team' => const [4], 'ludo' => const [2, 3, 4], 'patti' => const [2, 3, 4, 5], _ => const [2, 3, 4] };
+    if (!counts.contains(n)) n = counts.first;
+    return Scaffold(
+      body: ThemeBg(
+        'offline',
+        child: SafeArea(
+          child: ListView(padding: EdgeInsets.zero, children: [
+            SizedBox(
+              height: w * .47,
+              child: Stack(children: [
+                Positioned.fill(child: Image.asset('assets/ludo/isle.webp', fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true)),
+                Positioned(left: 12, top: 10, child: Btn3(a: const Color(0xFF9C6BFF), b: const Color(0xFF4A1BB0), r: 16, deep: 4, pad: const EdgeInsets.all(9), onTap: () => Navigator.maybePop(context), child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 24))),
+                Positioned(right: 18, bottom: 26, child: Floating(child: DieCube(LM.skin('dice'), size: 52))),
+              ]),
+            ),
+            Container(
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+              padding: const EdgeInsets.fromLTRB(12, 20, 12, 22),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                gradient: const RadialGradient(center: Alignment(0, -.2), radius: 1.1, colors: [Color(0xFF5A35C8), Color(0xFF351A92), Color(0xFF220E68)]),
+                border: Border.all(color: const Color(0xFFFFC23C), width: 3),
+                boxShadow: const [BoxShadow(color: Color(0xFF6A3A06), offset: Offset(0, 6)), BoxShadow(color: Color(0x99000000), blurRadius: 16, offset: Offset(0, 12))],
+              ),
+              child: Column(children: [
+                _row([for (final e in kGameNames.entries) _chip(e.value, g == e.key, () => g = e.key)]),
+                if (g == 'ludo') _row([for (final m in const ['classic', 'quick', 'arrow', 'team']) _chip(kModeNames[m]!, mode == m, () => mode = m)]),
+                if (counts.length > 1) _row([for (final c in counts) _chip(c == counts.first ? '$c players' : '$c', n == c, () => n = c)]),
+                _row([_chip('Against the computer', who == 'bot', () => who = 'bot')]),
+                _row([_chip('Friends on this phone', who == 'all', () => who = 'all')]),
+                const SizedBox(height: 2),
+                Btn3(
+                  r: 26, deep: 7, edge: const Color(0xFFFFE08A), pad: const EdgeInsets.symmetric(horizontal: 74, vertical: 12),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayPage(LTable.local(Want(game: g, n: n, mode: g == 'ludo' ? mode : ''), people: who == 'all' ? n : 1)))),
+                  child: const GT.white('Play', size: 34, edge: Color(0xFF14480A)),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 // ================================================================== small parts used by many pages
@@ -969,15 +1006,17 @@ void openLudoGames(BuildContext context) => showModalBottomSheet(
       builder: (c) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.center, children: [
-            for (final (k, icon, col) in const [('ludo', 'game_die', Color(0xFF7C4DFF)), ('carrom', 'bullseye', Color(0xFFC96A1E)), ('pool', 'pool_8_ball', Color(0xFF159C68)), ('snakes', 'snake', Color(0xFF4CAF50)), ('domino', 'domino', Color(0xFF2F7DE0)), ('patti', 'joker', Color(0xFFC2185B))])
+          child: Wrap(spacing: 12, runSpacing: 14, alignment: WrapAlignment.center, children: [
+            for (final (k, pic) in const [('ludo', 'h_four'), ('carrom', 'h_carrom'), ('pool', 'h_pool'), ('snakes', 'h_snakes'), ('domino', 'h_domino'), ('patti', 'h_patti')])
               SizedBox(
-                width: 104,
-                height: 112,
-                child: GameCard(kGameNames[k]!, icon, Color.lerp(col, Colors.white, .3)!, Color.lerp(col, Colors.black, .35)!, () {
-                  Navigator.pop(c);
-                  showBet(context, Want(game: k, n: k == 'patti' ? 3 : 2, mode: k == 'ludo' ? 'classic' : ''));
-                }),
+                width: 156,
+                child: _Press(
+                  onTap: () {
+                    Navigator.pop(c);
+                    showBet(context, Want(game: k, n: k == 'patti' ? 3 : 2, mode: k == 'ludo' ? 'classic' : ''));
+                  },
+                  child: Stack(alignment: Alignment.bottomCenter, children: [Image.asset('assets/ludo/$pic.webp', fit: BoxFit.contain), if (k == 'domino') const Positioned(bottom: 5, child: NamePlate('Domino'))]),
+                ),
               ),
           ]),
         ),

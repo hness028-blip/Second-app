@@ -4,137 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'art.dart';
-import 'rules.dart';
+import 'frames.dart';
 import 'skins.dart';
-
-// ------------------------------------------------------------------ dice in 3D
-typedef V3 = (double, double, double);
-
-V3 _rot(V3 p, double ax, double ay, double az) {
-  var (x, y, z) = p;
-  var c = cos(ax), s = sin(ax);
-  (y, z) = (y * c - z * s, y * s + z * c);
-  c = cos(ay);
-  s = sin(ay);
-  (x, z) = (x * c + z * s, -x * s + z * c);
-  c = cos(az);
-  s = sin(az);
-  (x, y) = (x * c - y * s, x * s + y * c);
-  return (x, y, z);
-}
-
-/// turn that brings a number to the front
-const _front = <int, (double, double)>{1: (0, 0), 2: (0, -pi / 2), 3: (pi / 2, 0), 4: (-pi / 2, 0), 5: (0, pi / 2), 6: (0, pi)};
-
-class Dice3 extends StatefulWidget {
-  const Dice3({super.key, required this.value, required this.roll, required this.skin, this.size = 60, this.glow = false});
-  final int value; // 0 = its picture (nobody rolled yet)
-  final int roll; // a new number = a new roll
-  final Skin1 skin;
-  final double size;
-  final bool glow;
-  @override
-  State<Dice3> createState() => _Dice3State();
-}
-
-class _Dice3State extends State<Dice3> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 750), value: 1);
-  double tx = 0, ty = 0;
-  @override
-  void didUpdateWidget(Dice3 o) {
-    super.didUpdateWidget(o);
-    if (o.roll != widget.roll) {
-      final r = Random();
-      tx = (2 + r.nextInt(2)) * 2 * pi;
-      ty = (1 + r.nextInt(2)) * 2 * pi * (r.nextBool() ? 1 : -1);
-      a.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    a.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: a,
-        builder: (_, __) {
-          final t = Curves.easeOutCubic.transform(a.value), up = sin(a.value * pi);
-          final f = _front[widget.value == 0 ? 1 : widget.value] ?? (0, 0);
-          return Transform.translate(
-            offset: Offset(0, -up * widget.size * .45),
-            child: SizedBox(
-              width: widget.size,
-              height: widget.size,
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: DiceP(widget.skin, f.$1 + tx * (1 - t), f.$2 + ty * (1 - t), widget.glow, up, widget.value == 0),
-                  ),
-                ),
-                if (widget.value == 0 && a.isCompleted)
-                  Center(child: Transform.translate(offset: Offset(-widget.size * .03, widget.size * .03), child: widget.skin.emoji.isEmpty ? pic3d('crown', widget.size * .42) : pic3d(widget.skin.emoji, widget.size * .5))),
-              ]),
-            ),
-          );
-        },
-      );
-}
-
-class DiceP extends CustomPainter {
-  DiceP(this.k, this.ax, this.ay, this.glow, this.up, this.blank);
-  final Skin1 k;
-  final double ax, ay, up;
-  final bool glow, blank;
-  // number -> centre, right, down (cube -1..1, z to the eye)
-  static const _faces = <int, (V3, V3, V3)>{
-    1: ((0, 0, 1), (1, 0, 0), (0, 1, 0)), 6: ((0, 0, -1), (-1, 0, 0), (0, 1, 0)), 2: ((1, 0, 0), (0, 0, -1), (0, 1, 0)), //
-    5: ((-1, 0, 0), (0, 0, 1), (0, 1, 0)), 3: ((0, 1, 0), (1, 0, 0), (0, 0, -1)), 4: ((0, -1, 0), (1, 0, 0), (0, 0, 1)),
-  };
-  static const _dots = {
-    1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], //
-    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
-  };
-
-  @override
-  void paint(Canvas c, Size z) {
-    final s = z.width, h = s * .335, o = Offset(s / 2, s * .5);
-    c.drawOval(Rect.fromCenter(center: Offset(s / 2, s * .93 + up * s * .4), width: s * (.8 - up * .25), height: s * .16), Paint()..color = const Color(0x55000000)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .04));
-    if (glow) c.drawCircle(o, s * .52, Paint()..color = const Color(0x88FFE57F)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .12));
-    // first the turn to the number, then a small tilt so that two sides show
-    V3 t(V3 p) => _rot(_rot(p, 0, ay, 0), 0, 0, 0).let((q) => _rot(q, ax, 0, 0)).let((q) => _rot(q, 0, -.42, 0)).let((q) => _rot(q, .38, 0, 0));
-    final list = [for (final e in _faces.entries) (e.key, t(e.value.$1), t(e.value.$2), t(e.value.$3))].where((f) => f.$2.$3 > .01).toList()
-      ..sort((a, b) => a.$2.$3.compareTo(b.$2.$3));
-    for (final (n, m, u, v) in list) {
-      c.save();
-      // the face is a square -1..1 laid on its two edges
-      c.translate(o.dx + m.$1 * h, o.dy + m.$2 * h);
-      c.transform(Matrix4(u.$1, u.$2, 0, 0, v.$1, v.$2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).storage);
-      final light = (.5 + .5 * m.$3 - m.$2 * .35).clamp(0.0, 1.0);
-      final r = Rect.fromLTRB(-h, -h, h, h);
-      final col = Color.lerp(Color.lerp(k.b, Colors.black, .25)!, Color.lerp(k.a, Colors.white, .15)!, light)!;
-      c.drawRRect(RRect.fromRectAndRadius(r.inflate(h * .03), Radius.circular(h * .3)), Paint()..color = Color.lerp(col, k.b, .5)!);
-      c.drawRRect(RRect.fromRectAndRadius(r.deflate(h * .03), Radius.circular(h * .36)), Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(col, Colors.white, .3)!, col]).createShader(r));
-      if (!(blank && n == 1)) {
-        for (final q in _dots[n]!) {
-          final d = Offset(q[0] * h * .52, q[1] * h * .52);
-          c.drawCircle(d, h * .19, Paint()..color = k.ink);
-          c.drawCircle(d.translate(-h * .05, -h * .06), h * .06, Paint()..color = const Color(0x66FFFFFF));
-        }
-      }
-      c.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(DiceP o) => o.ax != ax || o.ay != ay || o.k.id != k.id || o.glow != glow || o.up != up || o.blank != blank;
-}
-
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
-}
 
 // ------------------------------------------------------------------ the tilted board
 /// lays a square of [side] on the table: far edge smaller, near edge as wide as the screen
@@ -168,13 +39,14 @@ class Piece3 {
 }
 
 class Board3D extends StatelessWidget {
-  const Board3D({super.key, required this.side, required this.board, required this.pieces, required this.frame, this.angle = .82, this.flat = false, this.cells = 15, this.pulse, this.hop = const {}});
+  const Board3D({super.key, required this.side, required this.board, required this.pieces, required this.frame, this.angle = .82, this.flat = false, this.cells = 15, this.step, this.pulse, this.hop = const {}});
   final double side; // width on the screen
   final CustomPainter board;
   final List<Piece3> pieces;
   final Color frame;
   final double angle, cells;
   final bool flat;
+  final int? step; // a table with its own frame
   final Animation<double>? pulse;
   final Map<String, double> hop; // how high a piece jumps right now (in cells)
 
@@ -183,7 +55,7 @@ class Board3D extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = flat ? Matrix4.identity() : tiltOf(side, angle);
-    final edge = side * .026, inner = side - edge * 2;
+    final edge = side * (step == null ? .026 : .042), inner = side - edge * 2;
     Offset at(double u, double v) => MatrixUtils.transformPoint(m, Offset(edge + u * inner, edge + v * inner));
     final list = [...pieces]..sort((a, b) => a.v.compareTo(b.v));
     final u = inner / cells;
@@ -200,7 +72,9 @@ class Board3D extends StatelessWidget {
           child: Transform(
             transform: m,
             child: RepaintBoundary(
-              child: BoardFrame(color: frame, w: edge, child: SizedBox(width: inner, height: inner, child: CustomPaint(painter: board))),
+              child: step == null
+                  ? BoardFrame(color: frame, w: edge, child: SizedBox(width: inner, height: inner, child: CustomPaint(painter: board)))
+                  : CustomPaint(painter: FrameP(step!, edge), child: Padding(padding: EdgeInsets.all(edge), child: CustomPaint(painter: board))),
             ),
           ),
         ),

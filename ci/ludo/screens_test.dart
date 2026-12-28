@@ -3,13 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:affiludo/ludo/dicepage.dart';
 import 'package:affiludo/ludo/events.dart';
+import 'package:affiludo/ludo/dice.dart';
 import 'package:affiludo/ludo/home.dart';
 import 'package:affiludo/ludo/login.dart';
 import 'package:affiludo/ludo/play.dart';
 import 'package:affiludo/ludo/profile.dart';
 import 'package:affiludo/ludo/roombar.dart';
 import 'package:affiludo/ludo/shop.dart';
+import 'package:affiludo/ludo/skins.dart';
 import 'package:affiludo/ludo/table.dart';
 import 'package:affiludo/ludo/wallet.dart';
 import 'package:affiludo/state.dart';
@@ -31,7 +34,7 @@ Future<void> _font(String family, String path) async {
 class Down extends StatelessWidget {
   const Down({super.key});
   @override
-  Widget build(BuildContext context) => const OverflowBox(alignment: Alignment.bottomCenter, minHeight: 1500, maxHeight: 1500, child: Lobby());
+  Widget build(BuildContext context) => const OverflowBox(alignment: Alignment.bottomCenter, minHeight: 1180, maxHeight: 1180, child: Lobby());
 }
 
 void main() {
@@ -84,7 +87,10 @@ void main() {
     await shot(t, 'home2', const Down());
     await shot(t, 'roombar', ColoredBox(color: const Color(0xFF2A1C8C), child: Align(alignment: Alignment.bottomCenter, child: SizedBox(height: 90, child: Material(color: Colors.transparent, child: Stack(children: [Positioned.fill(child: Image.asset('assets/room_bg_royal.jpg', fit: BoxFit.cover)), Align(child: LudoRoomBar(micOn: true, onSeat: true, mic: () {}, chat: () {}, emoji: () {}, games: () {}, menu: () {}, gift: () {}))]))))));
     await shot(t, 'shop', const ShopPage());
-    await shot(t, 'style', const StylePage());
+    Me.lg['fc'] = {'pencil': 4};
+    await shot(t, 'dice', const DicePage());
+    await shot(t, 'craft', const DicePage(part: 'craft'));
+    await shot(t, 'tables', const StylePage(shelf: 'carrom'));
     await shot(t, 'boards', const StylePage(shelf: 'board'));
     await shot(t, 'crowns', const StylePage(shelf: 'crown'));
     await shot(t, 'events', const EventsPage());
@@ -92,12 +98,16 @@ void main() {
     for (final (g, n, m) in const [('ludo', 4, 'classic'), ('ludo', 2, 'arrow'), ('snakes', 3, ''), ('domino', 3, ''), ('patti', 4, ''), ('carrom', 2, ''), ('pool', 2, '')]) {
       await shot(t, '$g$m', PlayPage(LTable.local(Want(game: g, n: n, mode: m))));
     }
-    Me.lg['own'] = ['b1', 'c5', 'b2'];
-    Me.lg['w_board'] = 'b1';
+    Me.lg['own'] = ['b1', 'b2', 's5', 'm3', 'm5', 'p4', 'a5', 'g3', 'dragon', 'royalruby', 'toxic', 'emperor'];
+    Me.lg.addAll({'w_board': 'b1', 'w_dice': 'dragon', 'w_snake': 's5', 'w_carrom': 'm5', 'w_cloth': 'p4', 'w_patti': 'a5', 'w_domino': 'g3'});
     await shot(t, 'shahi', PlayPage(LTable.local(const Want(game: 'ludo', n: 4, mode: 'quick'))), ms: 16000);
-    Me.lg['w_board'] = 'b2';
-    await shot(t, 'neon', PlayPage(LTable.local(const Want(game: 'ludo', n: 2, mode: 'quick'))), ms: 12000);
-    await shot(t, 'domino2', PlayPage(LTable.local(const Want(game: 'domino', n: 4))), ms: 9000);
+    for (final g in const ['snakes', 'carrom', 'pool', 'patti', 'domino']) {
+      await shot(t, '${g}5', PlayPage(LTable.local(Want(game: g, n: 2))));
+    }
+    await shot(t, 'faces', Wrap(children: [
+      for (final d in kDice) SizedBox(width: 58, height: 58, child: DieFace(1 + d.id.length % 6, d, size: 54)),
+      for (final d in const ['dragon', 'royalruby', 'pencil', 'emperor']) SizedBox(width: 100, height: 100, child: CustomPaint(painter: DiceP(diceOf(d), 3, .7, .6))),
+    ]));
     await shot(t, 'offline', const OfflinePage());
     a.dispose();
   }, timeout: const Timeout(Duration(minutes: 7)));

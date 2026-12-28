@@ -10,8 +10,12 @@ import '../updater.dart' show kPlayBuild;
 import '../state.dart';
 import '../svippage.dart' show SvipPage;
 import 'art.dart';
-import 'games.dart' show DominoTile;
+import 'dice.dart';
+import 'dicepage.dart' show DicePage;
+import 'frames.dart';
+import 'games.dart' show CarromPic, DominoTile;
 import 'home.dart';
+import 'owner3.dart' show packBonus;
 import 'play.dart' show LudoDialog;
 import 'sfx.dart';
 import 'skins.dart';
@@ -61,7 +65,7 @@ class _ShopPageState extends State<ShopPage> {
       return;
     }
     if (Me.isOwner) {
-      Me.gold += n;
+      Me.gold += n + (packBonus(n)?.$1 ?? 0);
       await Me.save();
       Sfx.play('coin');
       _r();
@@ -91,16 +95,13 @@ class _ShopPageState extends State<ShopPage> {
   Widget build(BuildContext context) {
     final list = ListView(padding: EdgeInsets.fromLTRB(14, 8, 14, 100 + MediaQuery.of(context).padding.bottom), children: [
       Row(children: [
-        Expanded(child: GameCard('VIP & SVIP', 'crown', const Color(0xFFFFD36A), const Color(0xFFB5650A), () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const SvipPage()));
-            })),
-        const SizedBox(width: 12),
-        Expanded(child: GameCard('My style', 'game_die', const Color(0xFF9C8BFF), const Color(0xFF4A22C4), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StylePage())))),
-        const SizedBox(width: 12),
-        Expanded(child: GameCard('Frames, entries', 'wrapped_gift', const Color(0xFFFF8AC2), const Color(0xFFB01E68), () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const StorePage()));
-            })),
-      ].map((w) => w is Expanded ? Expanded(child: SizedBox(height: 118, child: w.child)) : w).toList()),
+        for (final (i, f, w) in [
+          (0, 's_vip', () => const SvipPage() as Widget), (1, 's_style', () => const StylePage(shelf: 'token')), (2, 's_frames', () => const StorePage()), //
+        ]) ...[
+          if (i > 0) const SizedBox(width: 9),
+          Expanded(child: GestureDetector(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => w())), child: SizedBox(height: 92, child: Image.asset('assets/ludo/$f.webp', fit: BoxFit.contain, alignment: Alignment.bottomCenter)))),
+        ],
+      ]),
       const SizedBox(height: 18),
       const Center(child: Ribbon('DIAMONDS', size: 22)),
       const SizedBox(height: 14),
@@ -110,24 +111,60 @@ class _ShopPageState extends State<ShopPage> {
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 14,
         crossAxisSpacing: 12,
-        childAspectRatio: .72,
+        childAspectRatio: .82,
         children: [
           for (var i = 0; i < kPacks.length; i++)
             () {
-              final n = (kPacks[i][0] as num).toInt(), hot = i == 3;
-              return Btn3(
-                a: hot ? const Color(0xFFFFE57F) : const Color(0xFF5AC8FF), b: hot ? const Color(0xFFE09A12) : const Color(0xFF1558C9), r: 18, pad: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+              final n = (kPacks[i][0] as num).toInt(), more = packBonus(n), hot = more != null || i == 3;
+              final price = kPlayBuild ? (PlayBill.products.value[PlayBill.idOf(n)]?.price ?? '\$${kPacks[i][1]}') : '\$${kPacks[i][1]}';
+              return GestureDetector(
                 onTap: () => _buy(n),
-                child: Column(children: [
-                  FittedBox(child: GT(short(n), size: 23)),
-                  Expanded(child: Center(child: SizedBox(width: 78, height: 60, child: Stack(alignment: Alignment.center, children: [for (var k = 0; k < 1 + (i ~/ 2).clamp(0, 4); k++) Transform.translate(offset: Offset((k.isEven ? 1 : -1) * (k * 8.0), (k % 3) * 6.0 - 4), child: gemIcon(46 - k * 3.0))])))),
-                  FittedBox(child: GT.white(kPlayBuild ? (PlayBill.products.value[PlayBill.idOf(n)]?.price ?? '\$${kPacks[i][1]}') : '\$${kPacks[i][1]}', size: 18)),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Positioned.fill(
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(4, 7, 4, 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        gradient: RadialGradient(center: const Alignment(0, -.1), radius: .95, colors: hot ? const [Color(0xFFFFE27A), Color(0xFFF7A81E), Color(0xFFC46A06)] : const [Color(0xFF2F62F0), Color(0xFF1634A8), Color(0xFF0A1A66)]),
+                        border: Border.all(color: hot ? const Color(0xFFFFF3B8) : const Color(0xFF8CC4FF), width: 2.4),
+                        boxShadow: [BoxShadow(color: hot ? const Color(0xFF7A3E00) : const Color(0xFF060E3E), offset: const Offset(0, 5)), const BoxShadow(color: Color(0x88000000), blurRadius: 8, offset: Offset(0, 8))],
+                      ),
+                      child: Column(children: [
+                        FittedBox(child: GT(short(n + (more?.$1 ?? 0)), size: 24)),
+                        if (more != null) Text(short(n), style: const TextStyle(color: Color(0xFF5A2A00), fontWeight: FontWeight.w900, fontSize: 12, decoration: TextDecoration.lineThrough)),
+                        Expanded(child: Center(child: Floating(by: 1.6, turn: .012, ms: 2600 + i * 240, child: Image.asset('assets/ludo/p_$i.webp', fit: BoxFit.contain, gaplessPlayback: true)))),
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE27A), Color(0xFFF59A12)]), border: Border.all(color: const Color(0xFFFFF3B8), width: 1.6), boxShadow: const [BoxShadow(color: Color(0xFF7A3E00), offset: Offset(0, 3))]),
+                          child: Center(child: FittedBox(child: GT.white(price, size: 18, edge: const Color(0xFF4A2300)))),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  if (hot)
+                    Positioned(
+                      left: -6,
+                      top: -9,
+                      child: Transform.rotate(
+                        angle: -.12,
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 118),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: const LinearGradient(colors: [Color(0xFFFF4A4A), Color(0xFFB50E1E)]), border: Border.all(color: Colors.white70), boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 2))]),
+                          child: FittedBox(child: Text(more == null ? 'POPULAR' : '${more.$2} +${short(more.$1)}', style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 12.5))),
+                        ),
+                      ),
+                    ),
                 ]),
               );
             }(),
         ],
       ),
-      const SizedBox(height: 16),
+      for (final m in [for (final p in kPacks) packBonus((p[0] as num).toInt())].whereType<(int, String, DateTime)>().take(1))
+        Padding(padding: const EdgeInsets.only(top: 16), child: Center(child: Text('${m.$2}: ends in ${leftText(m.$3.difference(DateTime.now()))}', style: const TextStyle(fontFamily: kFont, color: lGold, fontSize: 16)))),
+      const SizedBox(height: 22),
       const Center(child: Ribbon('COINS', size: 22, a: Color(0xFFFFB300), b: Color(0xFFB5520A))),
       const SizedBox(height: 12),
       Panel3(
@@ -148,7 +185,7 @@ class _ShopPageState extends State<ShopPage> {
 
 /// one shelf after the other: dice, tokens, boards ... with a big preview
 class StylePage extends StatefulWidget {
-  const StylePage({super.key, this.shelf = 'dice'});
+  const StylePage({super.key, this.shelf = 'token'});
   final String shelf;
   @override
   State<StylePage> createState() => _StylePageState();
@@ -156,20 +193,21 @@ class StylePage extends StatefulWidget {
 
 class _StylePageState extends State<StylePage> {
   late String sh = widget.shelf;
-  String part = 'basic';
 
-  Widget _pic(Skin1 s, double z, {bool grey = false}) {
+  Widget _pic(Skin1 s, double z) {
     const c = Color(0xFFE5232B);
     final Widget w = switch (sh) {
-      'dice' => DieCube(s, size: z, grey: grey),
+      'dice' => DieCube(s, size: z),
       'token' => Row(mainAxisSize: MainAxisSize.min, children: [TokenView(c, s, size: z * .55), TokenView(const Color(0xFF1470E0), s, size: z * .55)]),
       'board' => ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Image.asset('assets/ludo/th_${s.id}.webp', width: z * 1.1, height: z, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => SizedBox(width: z, height: z, child: CustomPaint(painter: LudoBoardP(s)))),
         ),
-      'snake' => SizedBox(width: z, height: z, child: CustomPaint(painter: SnakeBoardP(s))),
-      'carrom' => _swatch(s, z, s.a, s.b, Icons.circle_outlined),
-      'cloth' => _swatch(s, z, s.a, s.ink, Icons.sports_baseball_rounded),
+      'snake' => SizedBox(width: z, height: z, child: CustomPaint(painter: FrameP(s.look, z * .06), child: Padding(padding: EdgeInsets.all(z * .06), child: CustomPaint(painter: SnakeBoardP(s))))),
+      'carrom' => SizedBox(width: z, height: z, child: CustomPaint(painter: CarromPic(s))),
+      'cloth' => SizedBox(width: z * .62, height: z, child: CustomPaint(painter: ClothP(s, z * .08, z * .1))),
+      'patti' => SizedBox(width: z * 1.1, height: z * .8, child: CustomPaint(painter: ClothP(s, z * .08, z * .4))),
+      'domino' => SizedBox(width: z * 1.05, height: z * .85, child: CustomPaint(painter: ClothP(s, z * .08, z * .16))),
       'cue' => Transform.rotate(angle: -.8, child: Container(width: z * 1.15, height: z * .12, decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: [s.b, s.a]), border: Border.all(color: Colors.white54)))),
       'striker' => Container(width: z * .8, height: z * .8, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(center: const Alignment(-.4, -.5), colors: [Color.lerp(s.a, Colors.white, .5)!, s.a, s.b]), border: Border.all(color: s.b, width: 3), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 4))]), child: Center(child: s.emoji.isEmpty ? null : pic3d(s.emoji, z * .45))),
       'tile' => DominoTile(3, 5, s, z * .5),
@@ -179,16 +217,8 @@ class _StylePageState extends State<StylePage> {
     return SizedBox(height: z, child: Center(child: w));
   }
 
-  Widget _swatch(Skin1 s, double z, Color a, Color b, IconData i) => Container(
-        width: z,
-        height: z,
-        padding: EdgeInsets.all(z * .1),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(z * .16), color: b, border: Border.all(color: Colors.white38)),
-        child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: RadialGradient(colors: [Color.lerp(a, Colors.white, .2)!, a])), child: Icon(i, color: s.ink, size: z * .4)),
-      );
-
   void _open(Skin1 s) {
-    final have = LM.has(sh, s.id), on = LM.worn(sh) == s.id, vip = kVipOnly.contains(s.id), piece = sh == 'dice' && s.kind != 'event' && s.price > 0 && !vip;
+    final have = LM.has(sh, s.id), on = LM.worn(sh) == s.id, vip = kVipOnly.contains(s.id), lv = openLevel(sh, s.id);
     showDialog(
       context: context,
       builder: (c) => LudoDialog(
@@ -196,8 +226,7 @@ class _StylePageState extends State<StylePage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
           _pic(s, 150),
-          if (sh == 'dice') Padding(padding: const EdgeInsets.only(top: 12), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final n in const [0, 1, 5, 6]) Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: DieFace(n, s, size: 46))])),
-          if (piece && !have) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Pieces ${LM.pieces(s.id)}/${LM.piecesNeed(s)} - every piece makes it cheaper', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+          if (!have && lv > 0) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Opens by itself at level $lv. You are level ${LM.level}.\nOr open it now:', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
           const SizedBox(height: 18),
           if (have)
             Btn3(
@@ -230,7 +259,7 @@ class _StylePageState extends State<StylePage> {
                 }
                 setState(() {});
               },
-              child: Row(mainAxisSize: MainAxisSize.min, children: [gemIcon(28), const SizedBox(width: 8), GT.white(short(LM.priceOf(s)), size: 23, edge: const Color(0xFF34086B))]),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [gemIcon(28), const SizedBox(width: 8), GT.white(short(s.price), size: 23, edge: const Color(0xFF34086B))]),
             ),
         ]),
       ),
@@ -239,8 +268,7 @@ class _StylePageState extends State<StylePage> {
 
   @override
   Widget build(BuildContext context) {
-    var l = kShelves[sh]!;
-    if (sh == 'dice') l = l.where((d) => part == 'basic' ? d.kind == 'basic' : d.kind == part).toList();
+    final l = kShelves[sh]!;
     final mine = l.where((s) => LM.has(sh, s.id)).length;
     return Page3(
       'My style',
@@ -250,7 +278,7 @@ class _StylePageState extends State<StylePage> {
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
             for (final e in kShelfNames.entries)
               GestureDetector(
-                onTap: () => setState(() => sh = e.key),
+                onTap: () => e.key == 'dice' ? Navigator.push(context, MaterialPageRoute(builder: (_) => const DicePage())) : setState(() => sh = e.key),
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 15),
@@ -261,7 +289,6 @@ class _StylePageState extends State<StylePage> {
               ),
           ]),
         ),
-        if (sh == 'dice') Padding(padding: const EdgeInsets.only(top: 8), child: Pick3(const [('basic', 'Basic'), ('craft', 'Special'), ('event', 'Event')], part, (v) => setState(() => part = v))),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('$mine of ${l.length}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)), const SizedBox(width: 18), gemIcon(20), const SizedBox(width: 4), Text(short(LM.diamonds), style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 17))]),
@@ -294,8 +321,8 @@ class _StylePageState extends State<StylePage> {
                     else if (s.kind == 'event')
                       const Text('Event', style: TextStyle(fontFamily: kFont, color: lGold, fontSize: 14))
                     else
-                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [gemIcon(15), const SizedBox(width: 3), Text(short(LM.priceOf(s)), style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 14))]),
-                    if (!have && sh == 'dice' && s.kind != 'event' && !vip && LM.pieces(s.id) > 0) Text('${LM.pieces(s.id)}/${LM.piecesNeed(s)}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [gemIcon(15), const SizedBox(width: 3), Text(short(s.price), style: const TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 14))]),
+                    if (!have && openLevel(sh, s.id) > 0) Text('Level ${openLevel(sh, s.id)}', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
                   ]),
                 ),
               );
