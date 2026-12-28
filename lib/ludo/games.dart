@@ -1148,14 +1148,14 @@ class _PoolView3State extends GState<PoolView3> {
     Widget info(int i) {
       final g = PoolRules.groupOf(s, i), left = PoolRules.left(s, i);
       if (g == 0) return const Plate3(child: Text('Open table', style: TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 13)));
-      return Plate3(child: Row(mainAxisSize: MainAxisSize.min, children: [
+      return Plate3(pad: const EdgeInsets.all(6), child: Wrap(alignment: WrapAlignment.center, runSpacing: 3, children: [
         for (final b in left.isEmpty ? const [8] : left) Padding(padding: const EdgeInsets.only(right: 2), child: CustomPaint(size: const Size(17, 17), painter: _OneBall(b))),
       ]));
     }
 
     return LayoutBuilder(builder: (_, box) {
       final look = t.skin('cloth').look, quad = tableQuad('pool', look);
-      final tw = min(box.maxWidth - 16, (box.maxHeight - 236) / quad.ratio), th = tw * quad.ratio; // the table stands upright: x runs up
+      final tw = min(box.maxWidth - 108, (box.maxHeight - 84) / quad.ratio), th = tw * quad.ratio; // the table stands upright: x runs up
       Offset scr(Offset p) => quad.at(p.dy, 1 - p.dx / 2) * tw;
       Offset tab(Offset l) {
         final q = quad.back(l / tw);
@@ -1197,15 +1197,26 @@ class _PoolView3State extends GState<PoolView3> {
         onPanCancel: () => power = 0,
         onTapUp: can ? (d) => point(d.globalPosition) : null,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(12, 16, 12, 6), child: Row(children: [widget.chip(other), const Spacer(), info(other)])),
-        SizedBox(
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          // the players beside the table, so the table can be big
+          SizedBox(
+            width: 98,
+            height: th,
+            child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Column(mainAxisSize: MainAxisSize.min, children: [widget.chip(other), const SizedBox(height: 6), info(other)]),
+              Column(mainAxisSize: MainAxisSize.min, children: [info(me), const SizedBox(height: 8), widget.chip(me)]),
+            ]),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(
             key: tableKey,
             width: tw,
             height: th,
             child: Stack(children: [tableImage('pool', look, w: tw, h: th), CustomPaint(size: Size(tw, th), painter: _PoolP(quad: quad, cue: skinOf('cue', '${t.seats[me]['cue'] ?? 'q0'}'), balls: film == null ? bs : null, white: w, film: film?.frames[min(frame, film!.frames.length - 1)], ids: ids, aim: can ? dir : null, power: power, hand: can && s['hand'] == true))]),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: Row(children: [widget.chip(me), Expanded(child: Center(child: turnRibbon())), info(me)])),
-        SizedBox(height: 18, child: can ? Text(power > 0 ? 'Power ${(power * 100).round()}%' : s['hand'] == true ? 'Move the white ball, then pull the stick back and let go' : 'Pull the stick back, aim, and let go', style: const TextStyle(color: Colors.white70, fontSize: 12.5)) : null),
+        ]),
+        SizedBox(height: 52, child: Center(child: turnRibbon())),
+        SizedBox(height: 18, child: can ? Text(power > 0 ? 'Power ${(power * 100).round()}%' : s['hand'] == true ? 'Move the white ball, then pull back and let go' : 'Pull the stick back, aim, and let go', style: const TextStyle(color: Colors.white70, fontSize: 12.5)) : null),
       ]),
       );
     });

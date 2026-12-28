@@ -116,7 +116,7 @@ void main() {
     final pt = LTable.local(const Want(game: 'pool', n: 2), people: 2);
     await shot(t, 'stick', PlayPage(pt), then: () async {
       expect((pt.s['shots'] as int?) ?? 0, 0);
-      final g = await t.startGesture(const Offset(206, 640));
+      final g = await t.startGesture(const Offset(250, 600));
       for (var i = 0; i < 8; i++) {
         await g.moveBy(Offset(i < 3 ? 6 : 0, 14));
         await t.pump(const Duration(milliseconds: 30));
