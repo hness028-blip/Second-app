@@ -76,6 +76,16 @@ def main():
                  json={'track': t, 'releases': [{'name': '1.0.' + code, 'versionCodes': [code], 'status': status}]})
         call('POST', f'{API}/edits/{edit_id}:commit')
 
+    if os.environ.get('MIC') == 'true':
+        # the version that uses the mic in the background: Play shows its form (App content > Foreground service) only after a
+        # bundle with that permission is there. It goes in as a DRAFT next to the running release: testers keep what they have.
+        t = tracks[0]
+        now = [r for r in call('GET', f'{API}/edits/{edit}/tracks/{t}').json().get('releases', []) if r.get('status') != 'draft']
+        call('PUT', f'{API}/edits/{edit}/tracks/{t}',
+             json={'track': t, 'releases': now + [{'name': f'1.0.{code} mic', 'versionCodes': [code], 'status': 'draft'}]})
+        call('POST', f'{API}/edits/{edit}:commit')
+        print(f'DONE: {code} is a DRAFT on {t}; still live: {[r.get("versionCodes") for r in now]}')
+        return
     try:
         release(edit, 'completed')
         print(f'DONE: {code} is live on {", ".join(tracks)}')

@@ -1,3 +1,7 @@
+import 'words.dart';
+import 'ledger.dart' show Ledger, ReceiptsPage;
+import 'salarysend.dart' show SalaryInPage, kSellerPosts;
+import 'posts.dart' show ApplyPage, PostRequestsPage;
 import 'flavor.dart';
 // Me tab + Wallet (Gold / Diamond), Store, Bag, Levels, SVIP and Settings.
 import 'launchhue.dart';
@@ -10,6 +14,7 @@ import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
 import 'cpfx.dart' show cpLook;
 
+import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
 import 'package:flutter/material.dart';
 
 import 'codeentry.dart' show megaEntries;
@@ -29,7 +34,7 @@ import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'broadcast.dart' show ownerAnnounce;
 import 'ownerpro.dart' show LiveDashboardPage, ReportsPage, ModLogPage, AllBlocksPage, RoomPowersPage, BlockFinderPage;
 import 'salary.dart' show MicTimePage, SendSalaryPage, SalaryRequestsPage;
-import 'salarypanel.dart' show SalaryPanelPage;
+import 'salarypanel.dart' show CenterPage, SalaryPanelPage, SalaryCut, TeamCenter, TeamsPage, centerName, centersOf;
 import 'entries.dart' show EntriesPage;
 import 'ownertools.dart' show Restrict, OwnerTagsPage;
 import 'search.dart' show SearchPage;
@@ -42,6 +47,8 @@ import 'main.dart' show LoginPage;
 import 'sheetfx.dart';
 import 'state.dart';
 import 'rewards.dart' show RewardsPage;
+import 'movdp.dart' show isMovingPic;
+import 'movingpic.dart';
 import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart' show FollowCounts;
@@ -55,6 +62,7 @@ import 'badgewall.dart';
 import 'staffpage.dart' show StaffPowersPage;
 import 'ownerplus.dart' show can, ResellerPage, AppCfg;
 import 'package:url_launcher/url_launcher.dart';
+import 'lightloop.dart';
 
 const kTeal = Color(0xFF19C7B3);
 const kInk = Color(0xFF231A14); // dark text on the light pages
@@ -75,6 +83,16 @@ final kCars = [
   for (final e in megaEntries()) Item(e[0] as String, e[1] as String, 'code_${(e[0] as String).substring(3)}', e[2] as int),
 ];
 const _kCars0 = [
+  if (!kVibe) Item('gxe_flame', 'Flame Supercar', 'gx_flame', 7999),
+  if (!kVibe) Item('gxe_pearl', 'White Pearl Limo', 'gx_pearl', 7999),
+  if (!kVibe) Item('gxe_storm', 'Gold Storm Jeep', 'gx_storm', 8999),
+  if (!kVibe) Item('gxe_king', 'Crown King Car', 'gx_king', 12999),
+  if (!kVibe) Item('gxe_volt', 'Thunder Hypercar', 'gx_volt', 9999),
+  if (!kVibe) Item('gxe_vintage', 'Silver Classic Car', 'gx_vintage', 8999),
+  if (!kVibe) Item('gxe_plane', 'Paper Plane', 'gx_plane', 2999),
+  if (!kVibe) Item('gxe_tiger', 'Golden Fire Tiger', 'gx_tiger', 12999),
+  if (!kVibe) Item('gxe_macaw', 'Rainbow Macaw', 'gx_macaw', 5999),
+  if (!kVibe) Item('gxe_heli', 'Red Helicopter', 'gx_heli', 9999),
   Item('xcar_gold', 'Gold Supercar', 'fx_car_gold_icon', 3999),
   Item('xcar_ruby', 'Ruby Supercar', 'fx_car_ruby_icon', 3999),
   Item('xcar_sapphire', 'Sapphire Supercar', 'fx_car_sapphire_icon', 3999),
@@ -279,7 +297,7 @@ class ShineBadge extends StatefulWidget {
 }
 
 class _ShineBadgeState extends State<ShineBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -433,9 +451,20 @@ List<String> myRoles() {
 
 Widget roleTag(String r) => shinyRoleBadge(r);
 
+/// owner 25 Dec: coins and every number short everywhere: 20K, 100K, 1.25M. Cut, never rounded up
+/// (nobody sees more than there is).
 String fmt(int n) {
-  if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(n % 1000000 == 0 ? 0 : 1)}M';
-  if (n >= 1000) return '${(n / 1000).toStringAsFixed(n % 1000 == 0 ? 0 : 1)}K';
+  if (n < 0) return '-${fmt(-n)}';
+  String cut(int unit) {
+    final v = n * 100 ~/ unit; // hundredths
+    final w = v ~/ 100, r = v % 100;
+    if (r == 0 || w >= 100) return '$w';
+    return r % 10 == 0 ? '$w.${r ~/ 10}' : '$w.${r.toString().padLeft(2, '0')}';
+  }
+
+  if (n >= 1000000000) return '${cut(1000000000)}B';
+  if (n >= 1000000) return '${cut(1000000)}M';
+  if (n >= 1000) return '${cut(1000)}K';
   return '$n';
 }
 
@@ -565,22 +594,27 @@ Future<void> pickMyGif(BuildContext context) async {
     return;
   }
   if (Restrict.blocked(context, 'dp', 'profile picture')) return;
-  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
+  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif', 'webp'], withData: true);
   final data = r?.files.single.bytes;
   if (data == null) return;
-  if (data.length > 6 * 1024 * 1024) {
-    if (context.mounted) toast(context, 'GIF too big (max 6 MB)');
+  // any GIF works now, also a big or long one: it is made small on the phone (owner 25 Dec)
+  if (data.length > 40 * 1024 * 1024) {
+    if (context.mounted) toast(context, 'GIF too big (max 40 MB)');
+    return;
+  }
+  if (!isMovingPic(data)) {
+    if (context.mounted) toast(context, 'This file does not move - pick a GIF');
     return;
   }
   if (context.mounted) toast(context, 'Making your moving picture...');
   // everyone else sees a small square moving copy (made smaller until it fits), never a still picture
-  Uint8List? small = data.length <= 180 * 1024 ? data : await compute(_shrinkGif, data);
+  Uint8List? small = data.length <= kGifDpMax ? data : await movingSquare(data, kGifDpMax);
   Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}.gif');
   Me.photo = path;
   await Me.save();
   if (context.mounted) {
-    toast(context, small != null ? 'Moving picture set - everyone sees it move' : 'Moving picture set (this GIF is too long to move for others - try a shorter one)');
+    toast(context, small != null ? 'Moving picture set - everyone sees it move' : 'Moving picture set (this phone could not make it move for others - try another GIF)');
   }
 }
 
@@ -589,12 +623,13 @@ Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource
   if (Restrict.blocked(context, 'dp', 'profile picture')) return;
   final x = await ImagePicker().pickImage(source: source, imageQuality: 92);
   if (x == null) return;
-  final gif = x.path.toLowerCase().endsWith('.gif') || x.name.toLowerCase().endsWith('.gif');
+  var data = await x.readAsBytes();
+  final gif = isMovingPic(data); // looked at inside: the gallery often gives a GIF another name, and it stood still
+  if (!context.mounted) return;
   if (gif && !Me.canGif) {
     if (context.mounted) toast(context, 'Moving (GIF) picture unlocks at VIP6, VIP7 and VIP8');
     return;
   }
-  var data = await x.readAsBytes();
   if (!gif) {
     // crop the picture round before using it
     if (!context.mounted) return;
@@ -604,7 +639,7 @@ Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource
   }
   // small copy everyone sees in chat, seats and cards: a GIF stays MOVING for everyone
   Uint8List? small;
-  if (gif) small = data.length <= 180 * 1024 ? data : await compute(_shrinkGif, data);
+  if (gif) small = data.length <= kGifDpMax ? data : await movingSquare(data, kGifDpMax);
   Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}${gif ? '.gif' : '.png'}');
   Me.photo = path.isNotEmpty ? path : x.path;
@@ -638,7 +673,7 @@ class LvBadge extends StatefulWidget {
 }
 
 class _LvBadgeState extends State<LvBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(
+  late final AnimationController a = LightLoop(
       vsync: this, duration: Duration(milliseconds: (3200 - widget.lv * 18).clamp(1300, 3200)))
     ..repeat();
   @override
@@ -705,7 +740,7 @@ class _LevelPill extends StatefulWidget {
 }
 
 class _LevelPillState extends State<_LevelPill> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
   static const cols = [
     [Color(0xFF2EC4A6), Color(0xFF0E8C74)], [Color(0xFF29B6F6), Color(0xFF0D6FB8)], [Color(0xFFFF8A3D), Color(0xFFC4501A)],
     [Color(0xFFC04BE0), Color(0xFF7A1F9C)], [Color(0xFFE53950), Color(0xFF9C1428)], [Color(0xFF7B4DFF), Color(0xFF4320B8)],
@@ -788,16 +823,24 @@ class _MeTabState extends State<MeTab> {
   Widget build(BuildContext context) {
     // Yumi style (dark teal, gold edges): header, SVIP banner, 4 shortcuts, clean list
     final items = <List<Object>>[
+      // owner 25 Dec 9:05 pm: the whole list stays as it was before - do not take anything out of it
       [Icons.diamond_outlined, 'Level', const LevelsPage()],
       if (Me.isOwner) [Icons.admin_panel_settings_rounded, 'Owner Panel (coins, powers, VIP)', const OwnerHubPage()],
       if (Me.isOwner) [Icons.campaign_rounded, 'Announce to whole app', const _AnnouncePage()],
       if (Me.isOwner) [Icons.sell_rounded, 'My tags (add tags, hide levels)', const OwnerTagsPage()],
+      if (Me.isOwner && !kVibe) [Icons.groups_rounded, 'All staff (posts, teams, salary)', const TeamsPage()],
+      if (!Me.isOwner) [Icons.receipt_long_rounded, 'My receipts (coins, gifts, everything)', const ReceiptsPage()], // owner: on top of Messages
       [Icons.forum_outlined, 'Messages', const InboxPage()],
       [Icons.edit_outlined, 'Edit profile (name, about me)', const EditProfilePage()],
       [Icons.shopping_bag_outlined, 'Bag', const BagPage()],
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
-      [Icons.support_agent_rounded, 'BD center', myRoles().any(kChain.containsKey) ? const MyTeamPage() : const _BdCenterPage()],
+      // centers open by themselves with the post (owner 25 Dec)
+      if (myRoles().contains('Host') || myRoles().contains('Super Host')) [Icons.mic_rounded, 'Host center (my target)', const SalaryPanelPage()],
+      if (!Me.isOwner || kVibe) for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
+      if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
+      if (!Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
       if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
+      if (!kVibe && !Me.isOwner && myRoles().any(kSellerPosts.contains)) [Icons.payments_rounded, 'Salaries sent to me (pay the hosts)', const SalaryInPage()],
       [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
       [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
@@ -808,13 +851,13 @@ class _MeTabState extends State<MeTab> {
       [Icons.directions_car_filled_rounded, 'My entries (use / turn off)', const EntriesPage()],
       if (!kVibe) [Icons.savings_rounded, 'Salary & target (what is done, what is left)', const SalaryPanelPage()],
       [Icons.timer_rounded, 'My mic time (today, days, target)', const MicTimePage()],
-      [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()],
+      if (kVibe) [Icons.payments_rounded, 'Send salary (to owner / coin seller)', const SendSalaryPage()], // Second: the app counts it (owner 25 Dec)
       [Icons.redeem_rounded, 'Rewards (buying, room, winners)', const RewardsPage()],
       [Icons.task_alt_rounded, 'Tasks & Daily rewards', const DailyPage()],
       [Icons.leaderboard_outlined, 'Leaderboard', const LeaderboardPage()],
-      [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()],
+      [Icons.verified_user_outlined, 'Official (complaints, direct chat)', const OfficialPage()], // Second: on top of Messages
       [Icons.chat_bubble_outline_rounded, 'Feedback & Help', const _HelpPage()],
-      [Icons.settings_outlined, 'Settings', const SettingsPage()],
+      [Icons.settings_outlined, 'Settings', const SettingsPage()], // stays here too, next to the wheel on top (owner 25 Dec)
     ];
     final wl = levelOf(Me.sent), cl = levelOf(Me.received);
     const teal = kVibe ? Color(0xFFFFB38A) : Color(0xFF8FC8FF); // Mehfil: rose-gold
@@ -978,11 +1021,11 @@ class _MeTabState extends State<MeTab> {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage()))
                         .then((_) => setState(() {})),
                     child: const Padding(
-                      padding: EdgeInsets.only(top: 4),
+                      padding: EdgeInsets.symmetric(vertical: 7), // easy to hit
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.edit_rounded, size: 14, color: kGold),
-                        SizedBox(width: 4),
-                        Text('Edit profile', style: TextStyle(fontSize: 12, color: kGold, fontWeight: FontWeight.w700)),
+                        Icon(Icons.edit_rounded, size: 17, color: kGold),
+                        SizedBox(width: 5),
+                        Text('Edit profile', style: TextStyle(fontSize: 15, color: kGold, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                   ),
@@ -1417,6 +1460,7 @@ class _WalletPageState extends State<WalletPage> {
       Me.recharged += gold;
     });
     Me.save();
+    Ledger.log('Coins', 'Bought $gold coins${extra > 0 ? ' + $extra bonus' : ''}', coins: gold + extra);
     toast(context, '+${fmt(gold + extra)} gold${extra > 0 ? ' (bonus +${fmt(extra)})' : ''}');
   }
 
@@ -1428,17 +1472,38 @@ class _WalletPageState extends State<WalletPage> {
   /// owner 24 Dec: the page shows only what can really be exchanged (30% of the diamonds), never the full number,
   /// so what people see is what they get. [g] = gold wanted; the diamonds behind it are taken away.
   int get exchLeft => exchGold(Me.diamonds);
-  void exchange(int g) {
+  bool _exBusy = false;
+  Future<void> exchange(int g) async {
+    if (_exBusy) return;
+    _exBusy = true;
+    try {
+      await _exchange(g);
+    } finally {
+      _exBusy = false;
+    }
+  }
+
+  Future<void> _exchange(int g) async {
     final need = (g * 100 + exchPct - 1) ~/ exchPct;
     if (g <= 0 || Me.diamonds < need) {
       toast(context, 'You can exchange up to ${fmt(exchLeft)}');
       return;
+    }
+    if (!kVibe && !Me.isOwner && (myRoles().contains('Host') || myRoles().contains('Super Host'))) {
+      // the diamonds a salary is counted from are paid with the salary: they cannot also become coins
+      final held = await SalaryCut.held();
+      if (!mounted) return;
+      if (held < 0) return toast(context, 'No answer from the server - try again');
+      if (Me.diamonds - held < need) {
+        return toast(context, '${fmt(held)} diamonds count for your salary - you can exchange ${fmt(exchGold(Me.diamonds > held ? Me.diamonds - held : 0))} now');
+      }
     }
     setState(() {
       Me.diaUsed += need;
       Me.gold += g;
     });
     Me.save();
+    Ledger.log('Diamonds', '$need diamonds changed into $g coins', coins: g);
     toast(context, '+${fmt(g)} gold');
   }
 
@@ -1652,6 +1717,7 @@ class _StorePageState extends State<StorePage> {
   int tab = 0;
   final idCtl = TextEditingController();
   String idMsg = '';
+  String idFor = ''; // the ID that was looked up
   int idPrice = 0;
 
   void rent(Item it, String slot) {
@@ -1686,7 +1752,7 @@ class _StorePageState extends State<StorePage> {
                     onPressed: () {
                       Navigator.pop(c);
                       final cost = it.perDay * d;
-                      if (!Me.spend(cost)) {
+                      if (!Me.spend(cost, what: '${it.name} for $d days (Store)')) {
                         toast(context, 'Not enough gold - open Wallet');
                         return;
                       }
@@ -1887,7 +1953,7 @@ class _StorePageState extends State<StorePage> {
           return;
         }
         if (!own && b.vip == 0 && b.svip == 0) {
-          if (!Me.spend(price)) {
+          if (!Me.spend(price, what: 'Chat bubble ${b.id} (Store)')) {
             toast(context, 'Not enough gold - open Wallet');
             return;
           }
@@ -1982,7 +2048,7 @@ class _StorePageState extends State<StorePage> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: kVibe ? kGold : kTeal, padding: EdgeInsets.zero),
                         onPressed: () {
-                          if (!Me.spend(c[3] as int)) {
+                          if (!Me.spend(c[3] as int, what: '${c[1]} card (Store)')) {
                             toast(context, 'Not enough gold - open Wallet');
                             return;
                           }
@@ -2093,19 +2159,24 @@ class _StorePageState extends State<StorePage> {
             const SizedBox(width: 8),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kTeal),
-              onPressed: () {
+              onPressed: () async {
                 final t = idCtl.text.trim();
-                setState(() {
-                  if (t.isEmpty || t.length > 9 || int.tryParse(t) == null) {
+                if (!RegExp(r'^[0-9]{1,9}$').hasMatch(t)) {
+                  return setState(() {
                     idMsg = 'Enter 1 to 9 numbers';
                     idPrice = 0;
-                  } else if (t == '143' || t == Me.uid) {
-                    idMsg = 'ID $t is not available';
-                    idPrice = 0;
-                  } else {
-                    idPrice = priceFor(t);
-                    idMsg = 'ID $t is available - ${fmt(idPrice)} gold';
-                  }
+                  });
+                }
+                setState(() {
+                  idMsg = 'Looking ...';
+                  idPrice = 0;
+                });
+                final no = await specialIdTaken(t);
+                if (!mounted) return;
+                setState(() {
+                  idFor = t;
+                  idPrice = no.isEmpty ? priceFor(t) : 0;
+                  idMsg = no.isEmpty ? 'ID $t is available - ${fmt(idPrice)} gold' : no;
                 });
               },
               child: const Text('Search', style: TextStyle(color: Colors.black)),
@@ -2116,18 +2187,30 @@ class _StorePageState extends State<StorePage> {
           if (idPrice > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: GoldButton('Buy ID ${idCtl.text.trim()}', height: 46, onTap: () {
+              child: GoldButton('Buy ID $idFor', height: 46, onTap: () async {
+                final t = idFor, cost = idPrice; // only the ID that was looked up, for its own price
                 if (Me.prettyId == '143') {
                   toast(context, 'You are the owner - your ID stays 143');
                   return;
                 }
-                if (!Me.spend(idPrice)) {
+                if (Me.gold < cost) {
                   toast(context, 'Not enough gold - open Wallet');
                   return;
                 }
-                Me.prettyId = idCtl.text.trim();
+                setState(() => idPrice = 0); // one tap = one purchase
+                final no = await specialIdTake(t);
+                if (!mounted) return;
+                if (no.isNotEmpty) {
+                  setState(() => idMsg = no);
+                  return;
+                }
+                if (!Me.spend(cost, what: 'Special ID $t')) {
+                  toast(context, 'Not enough gold - open Wallet');
+                  return;
+                }
+                Me.prettyId = t;
                 Me.save();
-                setState(() => idPrice = 0);
+                setState(() => idMsg = '');
                 toast(context, 'Your new ID is ${Me.prettyId}');
               }),
             ),
@@ -2591,6 +2674,8 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Edit profile and name font', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
                 sub: 'Name, picture, backgrounds, font'),
             head('  GIVE: VIP, COINS, BADGES, POWERS'),
+            row('Requests for posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PostRequestsPage())),
+                sub: 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse'),
             row('Owner Panel', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage())),
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
             row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
@@ -2600,7 +2685,9 @@ class _SettingsPageState extends State<SettingsPage> {
             head('  AGENCIES, BDs, SALARY'),
             if (!kVibe) row('Salary & target of everyone', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryPanelPage())),
                 sub: 'Hosts, agents, BDs: gifts, mic hours, what is left, salary to pay - open a person to mark paid'),
-            row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
+            row(kVibe ? 'Teams: who has whom' : 'All staff: teams, salary, posts', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamsPage())),
+                sub: 'Every manager, BD, agency ... and how many people are in the team'),
+            if (kVibe) row('Salary requests', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalaryRequestsPage())),
                 sub: 'Who sent how many diamonds to whom - mark paid'),
             head('  SECURITY: BLOCKS, ID CHECK'),
             row('Find blocks by ID', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockFinderPage())),
@@ -2609,8 +2696,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Everyone blocked / kicked / mic off in ANY room + everyone stopped in the whole app'),
             row('Room powers & blocks', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoomPowersPage())),
                 sub: 'Who is admin / supervisor in whose room, who is blacklisted / kicked where - with date and time'),
-            row('Complaints (Official)', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
-                sub: 'What people wrote to the officials - answer or mark solved'),
+            row('Complaints and reports', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
+                sub: 'Everything people complained about, in one list - answer, warn or mark solved'),
             row('Reports inbox', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsPage())),
                 sub: 'Complaints from users - warn or stop from here'),
             row('Admin actions log', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ModLogPage())),
@@ -2620,8 +2707,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'How many people are online and which rooms are full right now'),
             row('Announce to whole app', () => ownerAnnounce(context), sub: 'A message on every phone in the app'),
           ],
-          head('HOSTS'),
-          row('Apply to be host', () => _applyHost(context), sub: 'Hosts get diamonds from gifts'),
+          head('HOSTS, AGENTS, BDs, STAFF'),
+          if (!Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
           head('ACCOUNT'),
           // About only shows the app info. The owner door is a long press (no more "tap 7 times" for everyone)
           GestureDetector(
@@ -2774,6 +2861,7 @@ class _RoomRewardPageState extends State<RoomRewardPage> {
                       Me.gold += kRoomTiers[i][1];
                     });
                     Me.save();
+                    Ledger.log('Reward', 'Room reward', coins: kRoomTiers[i][1]);
                     toast(context, '+${fmt(kRoomTiers[i][1])} gold');
                   },
                   child: Text(Me.roomClaimed.contains(i) ? 'Claimed' : 'Claim',
@@ -2862,7 +2950,7 @@ class PulsePreview extends StatefulWidget {
 
 class _PulsePreviewState extends State<PulsePreview> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -2974,43 +3062,6 @@ Future<void> _cleanCache(BuildContext context) async {
   if (context.mounted) toast(context, 'Cache cleaned - ${(bytes / 1048576).toStringAsFixed(1)} MB freed');
 }
 
-void _applyHost(BuildContext context) {
-  if (myRoles().contains('Host')) {
-    toast(context, 'You are already a host');
-    return;
-  }
-  final note = TextEditingController();
-  showDialog(
-    context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: kCard,
-      title: const Text('Apply to be host'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Name: ${Me.name}\nID: ${Me.shownId}', style: const TextStyle(color: kSub)),
-        const SizedBox(height: 8),
-        TextField(
-            controller: note,
-            maxLines: 3,
-            decoration: const InputDecoration(hintText: 'About you: country, language, when you go live')),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () async {
-            Navigator.pop(c);
-            final r = await Guard.post('/ban/hostapply', {'id': Me.uid, 'name': Me.name, 'note': note.text.trim()});
-            if (context.mounted) {
-              toast(context, r['ok'] == true ? 'Request sent - the owner will make you a host' : 'No internet - try again');
-            }
-          },
-          child: const Text('Send'),
-        ),
-      ],
-    ),
-  );
-}
-
-
 // ------------------------------------------------------------------ small pages of the Me list
 class _BdCenterPage extends StatelessWidget {
   const _BdCenterPage();
@@ -3024,8 +3075,8 @@ class _BdCenterPage extends StatelessWidget {
             'Apply below - the owner checks every request.', style: TextStyle(color: kSub, fontSize: 15)),
         const SizedBox(height: 16),
         FilledButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())),
-            child: const Text('Apply to be host (Settings > Apply to be host)')),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())),
+            child: const Text('Apply to be Host, Agent, BD ...')),
       ]));
 }
 
@@ -3096,32 +3147,6 @@ class _HelpPage extends StatelessWidget {
   }
 }
 
-class _MorePage extends StatelessWidget {
-  const _MorePage();
-  @override
-  Widget build(BuildContext context) {
-    final more = <List<Object>>[
-      [Icons.workspace_premium_rounded, 'SVIP', const SvipPage()],
-      [Icons.diamond_rounded, 'VIP', const VipPage()],
-      [Icons.account_balance_wallet_rounded, 'Wallet', const WalletPage()],
-      [Icons.favorite_rounded, 'CP', const CpPage()],
-      [Icons.calendar_month_rounded, 'Daily Rewards', const DailyPage()],
-      [Icons.leaderboard_rounded, 'Leaderboard', const LeaderboardPage()],
-      [Icons.emoji_events_rounded, 'Room Reward', const RoomRewardPage()],
-    ];
-    return page(
-        'More',
-        ListView(children: [
-          for (final it in more)
-            ListTile(
-              leading: Icon(it[0] as IconData, color: kGold),
-              title: Text(it[1] as String, style: const TextStyle(fontSize: 17)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => it[2] as Widget)),
-            ),
-        ]));
-  }
-}
 
 
 /// A moving frame (zip of pictures) with a picture placed exactly in its hole.
@@ -3382,6 +3407,8 @@ class _RoomIdCardState extends State<RoomIdCard> {
     return p * kCoinX;
   }
 
+  String sidFor = ''; // the ID that was looked up
+
   Future<void> _check() async {
     final t = ctl.text.trim().toUpperCase();
     if (!RegExp(r'^[A-Z0-9]{1,10}$').hasMatch(t)) {
@@ -3390,9 +3417,9 @@ class _RoomIdCardState extends State<RoomIdCard> {
         price = 0;
       });
     }
-    if (t == '143') {
+    if (!Me.isOwner && _ownersOnly(t)) {
       return setState(() {
-        msg = 'Room ID $t is not available';
+        msg = 'Room ID $t belongs to the owner - choose another';
         price = 0;
       });
     }
@@ -3404,6 +3431,7 @@ class _RoomIdCardState extends State<RoomIdCard> {
         price = 0;
       } else {
         price = priceOf(t);
+        sidFor = t;
         msg = 'Room ID $t is available - ${fmt(price)} $kCoinName';
       }
     });
@@ -3447,17 +3475,23 @@ class _RoomIdCardState extends State<RoomIdCard> {
           if (price > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: GoldButton('Buy room ID ${ctl.text.trim().toUpperCase()}', height: 46, onTap: () async {
-                final t = ctl.text.trim().toUpperCase();
+              child: GoldButton('Buy room ID $sidFor', height: 46, onTap: () async {
+                final t = sidFor, cost = price; // only the ID that was looked up, for its own price
                 if (roomId == null) return toast(context, 'Make your room first (Home > My room), then buy its ID');
                 final q = await Cloud.db.collection('rooms').where('sid', isEqualTo: t).limit(1).get();
                 if (!mounted) return;
                 if (q.docs.isNotEmpty) return toast(context, 'Someone just took $t - try another');
-                if (!Me.spend(price)) return toast(context, 'Not enough $kCoinName - open Wallet');
-                Me.save();
+                if (Me.gold < cost) return toast(context, 'Not enough $kCoinName - open Wallet');
+                setState(() => price = 0); // one tap = one purchase
                 try {
-                  await Cloud.db.collection('rooms').doc(roomId).update({'sid': t, 'prettySid': true});
-                } catch (_) {}
+                  await Cloud.db.collection('rooms').doc(roomId).update({'sid': t, 'prettySid': true}).timeout(const Duration(seconds: 12));
+                } catch (_) {
+                  if (mounted) toast(context, 'No answer from the server - nothing was taken');
+                  return;
+                }
+                Me.spend(cost, what: 'Special room ID $t'); // paid only after the room really has it
+                Me.save();
+                if (Words.hasOfficial(t)) Words.tell(t, where: 'As the ID of a room', what: 'the word "official"');
                 if (!mounted) return;
                 setState(() {
                   roomSid = t;
@@ -3545,40 +3579,83 @@ class _PayoutPageState extends State<_PayoutPage> {
       );
 }
 
-/// a GIF made small (square, 96 down to 48 px, every frame kept) so it fits in a profile picture everyone sees move
-Uint8List? _shrinkGif(Uint8List data) {
-  // others get a small moving copy (kept under ~180 KB so it fits in seats / chat / cards).
-  // Try bigger sizes first (sharper); a long GIF keeps every 2nd/3rd/4th frame so it still MOVES.
+/// most bytes of a moving DP (every phone downloads it once, see movdp.dart)
+const kGifDpMax = 260 * 1024;
+
+/// moving DPs set before 25 Dec were grainy small GIFs: made again, clear, from the GIF still on this phone (once)
+Future<void> freshenGifDp() async {
   try {
-    final g = img.decodeGif(data);
-    if (g == null) return null;
-    const limit = 180 * 1024;
-    for (final step in const [1, 2, 3, 4, 6]) {
-      img.Image? src = g;
-      if (step > 1 && g.frames.length > 1) {
-        img.Image? a;
-        for (var i = 0; i < g.frames.length; i += step) {
-          final f = img.Image.from(g.frames[i], noAnimation: true);
-          f.frameDuration = g.frames[i].frameDuration * step;
-          if (a == null) {
-            a = f;
-          } else {
-            a.addFrame(f);
-          }
-        }
-        src = a;
-      }
-      if (src == null) continue;
-      for (final size in const [160, 128, 112, 96, 80]) {
-        final r = img.copyResizeCropSquare(src, size: size, interpolation: img.Interpolation.average);
-        final out = img.encodeGif(r, samplingFactor: 20);
-        if (out.length <= limit) return out;
-      }
-    }
+    if (!Me.canGif || !Me.photo.toLowerCase().endsWith('.gif') || !Me.thumb.startsWith('R0lG')) return;
+    final f = File(Me.photo);
+    if (!f.existsSync() || f.lengthSync() <= 180 * 1024) return;
+    final was = Me.photo;
+    final n = await movingSmall(await f.readAsBytes(), kGifDpMax);
+    if (n == null || Me.photo != was) return;
+    Me.thumb = base64Encode(n);
+    await Me.save();
   } catch (_) {}
-  return null;
 }
 
+
+
+/// colour names for sale (Store > Name Colour): bought with gold, worn like the other items
+final kNameColorItems = [
+  for (final e in nameColorItems()) Item(e[0] as String, e[1] as String, e[2] as String, e[3] as int),
+];
+
+
+/// menu lines of the centers these posts open: icon, name, page
+class Center2 {
+  static List<(IconData, String, Widget)> of(List<String> roles) => [
+        for (final c in centersOf(roles))
+          (
+            switch (c) { TeamCenter.agency => Icons.storefront_rounded, TeamCenter.bd => Icons.support_agent_rounded, TeamCenter.manager => Icons.manage_accounts_rounded, TeamCenter.reseller => Icons.point_of_sale_rounded },
+            centerName(c),
+            CenterPage(c)
+          )
+      ];
+}
+
+
+/// "SHUTUP" in any spelling and 143 (also 0143) are the owner's alone, also as a bought ID or room ID (owner 25 Dec)
+bool _ownersOnly(String t) => int.tryParse(t) == 143 || Words.hasMine(t) || Words.hasMine(t.replaceAll('5', 'S').replaceAll('7', 'T'));
+
+/// may this number be bought as an ID? '' = yes, else the reason. (It was never looked up before: an ID somebody already
+/// had could be bought too.)
+Future<String> specialIdTaken(String t) async {
+  if (_ownersOnly(t) || t.startsWith('0')) return 'ID $t is not available';
+  try {
+    const net = GetOptions(source: Source.server);
+    final me = Cloud.user?.uid ?? '';
+    final a = await Cloud.db.collection('ids').doc(t).get(net).timeout(const Duration(seconds: 10));
+    if (a.exists) return a.data()?['uid'] == me ? 'ID $t is yours already' : 'ID $t is already taken';
+    final b = await Cloud.db.collection('pub').doc(t).get(net).timeout(const Duration(seconds: 10));
+    if (b.exists && (b.data()?['uid'] ?? '').toString() != me) return 'ID $t is already taken';
+    return '';
+  } catch (_) {
+    return 'No answer from the server - try again';
+  }
+}
+
+/// writes the number on my account in one step, so two people never get the same one. '' = it is mine
+Future<String> specialIdTake(String t) async {
+  final no = await specialIdTaken(t);
+  if (no.isNotEmpty) return no;
+  final me = Cloud.user?.uid ?? '';
+  if (me.isEmpty) return 'Log in first';
+  try {
+    final ref = Cloud.db.collection('ids').doc(t);
+    final ok = await Cloud.db.runTransaction<bool>((x) async {
+      final d = await x.get(ref);
+      if (d.exists) return d.data()?['uid'] == me;
+      x.set(ref, {'uid': me, 'sp': true});
+      return true;
+    }).timeout(const Duration(seconds: 12));
+    return ok ? '' : 'Someone just took $t - try another';
+  } catch (_) {
+    return 'No answer from the server - nothing was taken';
+  }
+}
 
 /// owner: opens the announce box at once and comes back
 class _AnnouncePage extends StatefulWidget {
@@ -3600,9 +3677,3 @@ class _AnnouncePageState extends State<_AnnouncePage> {
   @override
   Widget build(BuildContext context) => const Scaffold(body: SizedBox());
 }
-
-
-/// colour names for sale (Store > Name Colour): bought with gold, worn like the other items
-final kNameColorItems = [
-  for (final e in nameColorItems()) Item(e[0] as String, e[1] as String, e[2] as String, e[3] as int),
-];

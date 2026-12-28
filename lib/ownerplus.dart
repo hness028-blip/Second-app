@@ -7,7 +7,7 @@ import 'guard.dart' show Guard;
 import 'fx.dart' show AppCfgLevels;
 import 'state.dart';
 import 'ui.dart';
-import 'me.dart' show kTeal;
+import 'me.dart' show kTeal, fmt;
 
 // ------------------------------------------------------------------ power ladder
 /// Higher number = more power. A role gets every feature whose level is at or below it.
@@ -209,7 +209,7 @@ class _AppControlTabState extends State<AppControlTab> {
           value: !giftsOff.contains(g.name),
           secondary: Image.asset(g.path, width: 32, height: 32, errorBuilder: (_, __, ___) => const SizedBox(width: 32)),
           title: Text(g.name),
-          subtitle: Text('${g.price} gold - ${g.tab}', style: const TextStyle(color: kSub, fontSize: 11)),
+          subtitle: Text('${fmt(g.price)} gold - ${g.tab}', style: const TextStyle(color: kSub, fontSize: 11)),
           onChanged: (v) => _toggle('giftsOff', g.name, v),
         ),
     ]);

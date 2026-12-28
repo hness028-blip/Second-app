@@ -1,4 +1,5 @@
 // Second - live video, audio rooms, gifts.  Stage 1: look + screens (demo data).
+import 'words.dart';
 import 'launchhue.dart';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
@@ -28,6 +29,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/services.dart';
 import 'cloud.dart';
+import 'salarypanel.dart' show SalaryCut;
 import 'editprofile.dart' as ep show kCountries;
 import 'fx.dart';
 import 'liveroom.dart';
@@ -55,7 +57,7 @@ void main() {
   // keep memory low on small phones: many moving pictures (frames, themes, gifts) filled the memory
   // and Android closed the app. Cap the picture memory; old pictures are dropped automatically.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 70 << 20; // 70 MB
-  PaintingBinding.instance.imageCache.maximumSize = 120;
+  PaintingBinding.instance.imageCache.maximumSize = 500;
   // a broken piece of a screen never turns the whole screen grey / closes the app
   ErrorWidget.builder = (d) => const SizedBox.shrink();
   FlutterError.onError = (d) {
@@ -141,6 +143,9 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         }
       } catch (_) {}
     }
+    if (!kVibe) Timer.periodic(const Duration(minutes: 10), (_) => SalaryCut.run()); // also when the app is open on Sunday at 12
+    if (!kVibe) Timer(const Duration(seconds: 25), SalaryCut.run); // diamonds of a paid salary go off by themselves
+    Timer(const Duration(seconds: 12), freshenGifDp); // old grainy moving DP -> clear one
     // the owner (logged in once with the owner password): ID 143 + OWNER / CEO / Official, always
     await Owner.load();
     if (Owner.pass.isNotEmpty && Me.prettyId != '143') {
@@ -598,7 +603,10 @@ class _HomePageState extends State<HomePage> {
       // Second: the page shows behind the curved top of the bar (no black strip above it)
       extendBody: !kVibe,
       backgroundColor: !kVibe && tab == 0 ? const Color(0xFFFFF4E8) : null,
-      body: IndexedStack(index: tab, children: pages),
+      body: IndexedStack(index: tab, children: [
+        // pages that are not on the screen stand still
+        for (var i = 0; i < pages.length; i++) TickerMode(enabled: i == tab, child: pages[i]),
+      ]),
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
       bottomNavigationBar: !kVibe
@@ -1045,7 +1053,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
         final made = await Cloud.db.collection('lives').add({
           'hostId': Cloud.user!.uid,
           'name': Me.name,
-          'pic': Me.thumb,
+          'pic': Me.pic,
           'shortId': Me.shownId,
           'channel': ch,
           ...myTags(),
@@ -1525,7 +1533,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough gold')));
       return;
     }
-    Me.spend(g.price);
+    Me.spend(g.price, what: 'Gift ${g.name} x1 (live)');
     if (liveId != null) {
       _comment('gift', 'sent ${g.name} x1', {'gift': g.name, 'price': g.price, 'count': 1});
       return;
@@ -1550,7 +1558,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
             const Text('Gifts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const Spacer(),
             const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-            Text(' ${Me.gold}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+            Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 10),
           GridView.count(
@@ -1571,7 +1579,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       pic(g.path, 40),
                       Text(g.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      Text('${g.price}', style: const TextStyle(fontSize: 10, color: kGold)),
+                      Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
                     ]),
                   ),
                 ),
@@ -1585,7 +1593,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
   void _sendLiveText(String v) {
     if (v.trim().isEmpty) return;
     if (liveId != null) {
-      _comment('text', v.trim());
+      _comment('text', Words.open(v.trim(), where: 'Live comments'));
     } else {
       setState(() => msgs.add('${Me.name}: ${v.trim()}'));
     }

@@ -11,7 +11,7 @@ import 'giftfly.dart' show giftPic;
 import 'ui.dart';
 
 /// his green-screen gift videos (keyed to see-through animated WebP, 10 s each)
-const kVideoGift = {'ga_rosebloom', 'ga_heartburst'};
+const kVideoGift = {'ga_rosebloom', 'ga_heartburst', 'ga_firetiger', 'ga_parrot', 'ga_airplane', 'ga_sedan', 'ga_blacksuv', 'ga_helicopter', 'ga_bluesports', 'ga_vintagecar', 'ga_redsports', 'ga_crownluxury', 'ga_goldrose', 'ga_lion'};
 
 class VideoGiftShow extends StatefulWidget {
   final Gift gift;

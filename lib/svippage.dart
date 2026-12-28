@@ -9,6 +9,7 @@ import 'roomplus.dart' show playBig;
 import 'state.dart';
 import 'svga.dart';
 import 'ui.dart';
+import 'lightloop.dart';
 
 /// One look per SVIP level, so the page, frame, name, cards, bubble, wave and entry all match
 /// (AYOME-style: every level its own colours).
@@ -130,7 +131,7 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                 shadows: const [Shadow(color: Colors.black54, blurRadius: 6)])),
       );
   Widget badge(double sz) => vip ? ZipAnim('assets/badge_vipanim$lv.zip', key: ValueKey('vb$lv'), size: sz, fps: 14) : _svipBadge(lv, sz);
-  late final AnimationController tw = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
+  late final AnimationController tw = LightLoop(vsync: this, duration: const Duration(seconds: 3))..repeat();
   final tabs = ScrollController();
 
   @override
@@ -468,7 +469,7 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                   width: 150,
                   child: GoldButton('JOIN $tag', onTap: () {
                     final cost = vip ? kVipPrice[lv] : kSvipPrice[lv - 1];
-                    if (!Me.spend(cost)) {
+                    if (!Me.spend(cost, what: '$tag for 30 days')) {
                       toast(context, 'Not enough gold - open Wallet');
                       return;
                     }
@@ -541,7 +542,7 @@ class _LoopEntry extends StatefulWidget {
 }
 
 class _LoopEntryState extends State<_LoopEntry> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2800))..repeat();
   @override
   void dispose() {
     a.dispose();

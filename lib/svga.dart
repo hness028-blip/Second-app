@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'flavor.dart';
 import 'fx.dart' show Shine;
+import 'lightloop.dart';
 
 const kSvgaServer = 'https://raw.githubusercontent.com/hness028-blip/Voice-chat-app/main/svga/';
 
@@ -315,6 +316,7 @@ class ZipAnim extends StatefulWidget {
 class _ZipAnimState extends State<ZipAnim> with SingleTickerProviderStateMixin {
   List<ui.Image>? fr;
   AnimationController? a;
+  int _nr = -1;
 
   @override
   void initState() {
@@ -322,8 +324,11 @@ class _ZipAnimState extends State<ZipAnim> with SingleTickerProviderStateMixin {
     final small = kFrameOver.any((f) => widget.asset == 'assets/$f.zip') && widget.size <= 130;
     loadZipFrames(widget.asset, px: small ? 288 : null).then((v) {
       if (!mounted || v.isEmpty) return;
-      a = AnimationController(vsync: this, duration: Duration(milliseconds: v.length * 1000 ~/ widget.fps))
-        ..addListener(() => setState(() {}))
+      a = LightLoop(vsync: this, duration: Duration(milliseconds: v.length * 1000 ~/ widget.fps))
+        ..addListener(() {
+          final n = (a!.value * (v.length - 1)).round();
+          if (n != _nr) setState(() => _nr = n); // only when the next picture is due
+        })
         ..repeat();
       setState(() => fr = v);
     }).catchError((_) {});

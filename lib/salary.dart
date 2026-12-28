@@ -7,13 +7,20 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'cloud.dart';
 import 'flavor.dart';
+import 'me.dart' show fmt;
 import 'ownerplus.dart' show AppCfg;
 import 'salarypanel.dart' show weekMicTarget;
 import 'state.dart';
 import 'ui.dart';
 
+/// the salary clock: Pakistan time for everybody, so a week closes at the same moment on every phone (owner 27 Dec)
+DateTime pkNow() {
+  final u = DateTime.now().toUtc().add(const Duration(hours: 5));
+  return DateTime(u.year, u.month, u.day, u.hour, u.minute, u.second);
+}
+
 String dayKey([DateTime? d]) {
-  final x = d ?? DateTime.now();
+  final x = d ?? pkNow();
   return '${x.year}${x.month.toString().padLeft(2, '0')}${x.day.toString().padLeft(2, '0')}';
 }
 
@@ -58,7 +65,7 @@ class MicTimePage extends StatelessWidget {
         builder: (_, s) {
           final d = ((s.data?.data() ?? {})['d'] as Map?) ?? const {};
           int sec(String k) => (d[k] as num?)?.toInt() ?? 0;
-          final now = DateTime.now();
+          final now = pkNow();
           final today = sec(dayKey(now));
           // another person's page (owner) shows both; my own only the one I am paid by
           final showMonth = uid.isNotEmpty || paidMonthly, showWeek = uid.isNotEmpty || !paidMonthly;
@@ -146,7 +153,7 @@ class _SendSalaryPageState extends State<SendSalaryPage> {
   Future<void> _send(Map x) async {
     final n = int.tryParse(amt.text.trim()) ?? 0;
     if (n <= 0 || n > Me.diamonds) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Put an amount up to ${Me.diamonds} diamonds')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Put an amount up to ${Me.diamonds} (${fmt(Me.diamonds)}) diamonds')));
       return;
     }
     try {
@@ -186,7 +193,7 @@ class _SendSalaryPageState extends State<SendSalaryPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Send salary')),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        Text('Your diamonds: ${Me.diamonds}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kGold)),
+        Text('Your diamonds: ${fmt(Me.diamonds)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: kGold)),
         const SizedBox(height: 8),
         TextField(controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'How many diamonds to send')),
         const SizedBox(height: 8),
@@ -223,7 +230,7 @@ class SalaryRequestsPage extends StatelessWidget {
               for (final r in docs)
                 ListTile(
                   title: Text('${r['from']} (ID ${r['fromSid']}) -> ${r['to']} (ID ${r['toSid']})'),
-                  subtitle: Text('${r['diamonds']} diamonds  ·  ${r['status']}', style: const TextStyle(color: kSub)),
+                  subtitle: Text('${fmt(int.tryParse('${r['diamonds']}') ?? 0)} diamonds  ·  ${r['status']}', style: const TextStyle(color: kSub)),
                   trailing: r['status'] == 'paid'
                       ? const Icon(Icons.check_circle_rounded, color: Colors.green)
                       : TextButton(onPressed: () => r.reference.update({'status': 'paid'}), child: const Text('Mark paid')),

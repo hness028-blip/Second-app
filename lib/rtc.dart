@@ -26,7 +26,7 @@ class _BgWatch with WidgetsBindingObserver {
       Rtc.fixAudio(); // another app (a call, voice note, recorder) may have taken the sound away - take it back
       if (Rtc.wasCut) {
         Rtc.wasCut = false;
-        Rtc.cameBack.value++;
+        Rtc.resumeMic().whenComplete(() => Rtc.cameBack.value++);
       }
     }
   }
@@ -68,6 +68,13 @@ class Rtc {
     // owner 20 Dec: a screenshot or a quick look at another app made the sound drop to "call" quality and
     // come back (as if the mic was let go and taken again). Now only my voice is silenced at once; the
     // phone's mic is let go (other apps can use it) only if the app stays away for 15 seconds.
+    // owner 25 Dec: the mic stays the way it is when the app is minimized - open stays open, muted stays muted.
+    // Where the phone does not let this version use the mic in the background, my voice pauses and comes back by itself.
+    if (micOpen && !micMuted && !inPhoneCall) {
+      if (await _bgMic()) return;
+      if (!micOpen || micMuted) return; // changed meanwhile
+      _resumeMic = true;
+    }
     try {
       micOpen = false;
       micMuted = true;
@@ -83,6 +90,23 @@ class Rtc {
       }
     } catch (_) {}
     wentAway.value++;
+  }
+
+  static bool _resumeMic = false; // my mic was open when the app was left
+  static bool? _bgOk;
+  static Future<bool> _bgMic() async {
+    try {
+      return _bgOk ??= (await _keep.invokeMethod('bgMic')) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> resumeMic() async {
+    if (!_resumeMic) return;
+    _resumeMic = false;
+    if (channel == null || video) return;
+    await mute(false);
   }
 
   /// a live while the app is not on the screen: camera + mic + sound off, the live itself stays
@@ -138,7 +162,7 @@ class Rtc {
   static void _ourSwitch() => _settle = DateTime.now().add(const Duration(seconds: 7));
 
   static void _watchCalls() {
-    _callTimer ??= Timer.periodic(const Duration(milliseconds: 1500), (_) async {
+    _callTimer ??= Timer.periodic(const Duration(milliseconds: 2000), (_) async {
       if (_e == null) {
         _callTimer?.cancel();
         _callTimer = null;
@@ -326,11 +350,12 @@ class Rtc {
     ));
     // no voice detection on MY mic while only listening (it can wake the phone's mic)
     await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: false);
+    // owner 25 Dec (too much data): talking goes out as speech (18 kbit/s instead of 64); songs switch to full music quality in musicOn.
     // clear, clean voice: good voice quality + a light noise filter (outside noise, fans, traffic) for
     // the phone mic, earbuds and hands-free alike - balanced, so the voice itself is not cut
     try {
       await e.setAudioProfile(
-          profile: AudioProfileType.audioProfileMusicStandard, scenario: AudioScenarioType.audioScenarioGameStreaming);
+          profile: AudioProfileType.audioProfileSpeechStandard, scenario: AudioScenarioType.audioScenarioGameStreaming);
     } catch (_) {}
     try {
       await e.setAINSMode(enabled: false, mode: AudioAinsMode.ainsModeBalanced); // never on: Agora counts it per minute and it costs money (owner 23 Dec)
@@ -440,6 +465,7 @@ class Rtc {
       _ourSwitch();
       await e.disableVideo();
       await e.enableAudio();
+      _bgMic(); // asked early, so the answer is there when the app is minimized
       // the phone's mic is held ONLY while I'm on a seat AND unmuted - a new seat starts muted, so
       // WhatsApp voice notes / calls / other apps keep their mic while I sit muted in a room
       await e.enableLocalAudio(onSeat && !micMuted);
@@ -471,7 +497,7 @@ class Rtc {
       }
       _ourSwitch();
       if (!_preCall) await e.muteAllRemoteAudioStreams(false); // the room is heard right away
-      keepAlive(true, mic: onSeat); // the room keeps playing in the background (mic gets muted when the app is left)
+      keepAlive(true, mic: onSeat && !micMuted); // the room keeps playing in the background
       return null;
     } catch (e) {
       channel = null;
@@ -521,7 +547,7 @@ class Rtc {
     micOpen = onSeat && !muted;
     unawaited(noiseSync());
     if (!onSeat) await e.enableLocalAudio(false); // left the mic: let go of the phone's mic
-    if (channel != null && !video) keepAlive(true, mic: onSeat); // background service: microphone type only on a mic
+    if (channel != null && !video) keepAlive(true, mic: onSeat && !muted); // background service: microphone type only while my mic is open
     try {
       if (!_gate) await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
     } catch (_) {}
@@ -644,6 +670,7 @@ class Rtc {
 
   /// muted = the phone's mic is really released (other apps can use it); unmuted = opened again
   static Future<void> mute(bool m) async {
+    _resumeMic = false; // the newest wish counts
     if (_waitCh != null) {
       micMuted = m;
       if (!m) {
@@ -712,7 +739,7 @@ class Rtc {
         try {
           await e.setAdvancedAudioOptions(options: const AdvancedAudioOptions(audioProcessingChannels: 1));
         } catch (_) {}
-        await e.setAudioProfile(profile: AudioProfileType.audioProfileMusicStandard);
+        await e.setAudioProfile(profile: AudioProfileType.audioProfileSpeechStandard);
         await e.muteRecordingSignal(false);
         if (micMuted) {
           await e.muteLocalAudioStream(true);
@@ -910,8 +937,9 @@ class Rtc {
       });
     }
     _keep.invokeMethod(on ? 'start' : 'stop', {'mic': mic}).catchError((_) => false);
-    // in a room = screen stays on (no auto mute after the light goes off); out of the room = normal again
-    _keep.invokeMethod('screenOn', {'on': on}).catchError((_) => false);
+    // battery (owner 25 Dec): the screen may go dark in a room now, because the mic no longer closes with it. It stays on
+    // only during a live, or while I talk on a version that can not use the mic with the screen off.
+    _keep.invokeMethod('screenOn', {'on': on && (video || (mic && _bgOk != true))}).catchError((_) => false);
   }
 
   /// Makes a safe Agora channel name.

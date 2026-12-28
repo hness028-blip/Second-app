@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'errlog.dart' show ErrLog;
 import 'flavor.dart';
+import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
 import 'me.dart' show kPacks;
 import 'rewards.dart' show Rw;
@@ -122,6 +123,7 @@ class PlayBill {
           Me.bought += n; // counts towards VIP
           Rw.addBought(n);
           await Me.save();
+          Ledger.log('Coins', 'Bought $n coins on Google Play${extra > 0 ? ' + $extra bonus' : ''}', coins: n + extra);
           // gold is saved first, then the note "counted": paid gold can never get lost
           done = [token, ...done].take(100).toList();
           await prefs.setStringList('iapDone', done);

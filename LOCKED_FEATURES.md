@@ -102,3 +102,35 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - VIP1-8 and SVIP1-8 frames (24 Dec): 16 new moving frames, each level its own design (assets/frame_pulse_vipx1-8, frame_pulse_svip1-8; 448 px, 32 pictures). They lie OVER the photo (lib/svga.dart kFrameOver). VIP 6-8 = lions, SVIP = his own 8 frames.
 - Every VIP / SVIP level has its own moving name colours (lib/social.dart _kVipName / _kSvipName); Mehfil keeps its own.
 - Wallet > Diamonds shows only what can really be exchanged (30%), 1 = 1 gold; never the full number.
+
+- Moving pictures (GIF DP, room picture, themes, custom gifts) are shared as animated WebP (movingpic.dart), never as a small GIF.
+- Coins, Beans and prices are short everywhere (1K, 1.25M) through fmt(); receipts also keep the exact number.
+- Locking / unlocking mics never writes over a seat with a person on it (_emptySeat). A silent ID leaves the mic only after the server confirms it (_dropDead). The app owner's ID 143 sits down again by itself (_comeBack).
+- Emojis have an "All mic" switch. The win card shows the winners' DPs (WinDp).
+- Coin games take coins from the owner's ID 143 too (Me.spend game: true); everything else stays free for him.
+- Games (not Mehfil), 25 Dec: a win with coins gives few Beans (beansFor: 1K=100, 10K=300, 50K=700, 100K=1,000, above 1%), a win with Beans the full win; always written in the game. Beans shop also sells VIP days. Beans never become coins, gifts or diamonds.
+- Mic keeps its state: open stays open, muted stays muted when the app is minimized or somebody changes the mic.
+- Light DPs (movdp.dart): only a small still picture travels; a moving one is stored once in mpic. Never send Me.thumb to the server, use Me.pic.
+- "Shut Up" and 143 belong to the owner (words.dart): stars for everybody else. Public places also tell the owner ("Alerts" chat), also the word "official". Private messages are never sent to anybody; the person who got one can report it.
+- Deleted room messages move to rooms/<id>/deleted: only the owner sees them. Chat search = tap a day.
+- Salary targets: gifts above a completed target (gifts + mic time) go on into the next week; a week without a completed target carries nothing.
+- Salary targets are only for IDs with the Host / Super Host power.
+- Posts (posts.dart, 25 Dec): nobody gives a power except the owner. People apply with the ID of the person above, staff only send requests, the owner approves. Every post also puts the ID on hosting (Host).
+- A post brings the smaller posts and their centers (Host / Agency / BD / Manager center) by itself; each center shows the whole team with counts; the owner sees all teams (Teams: who has whom).
+- Leave: a host asks to leave a team; the agency owner or the app owner lets him go at once (also without a request). The ID stays a host. Without an answer it happens by itself after 8 days; an agency can not refuse, only the app owner.
+- Store > special IDs: SHUTUP (any spelling) and 143 are never sold; a special ID is looked up on the server and written in one step, so nobody can buy an ID somebody already has; only the looked-up ID can be bought, for its own price.
+- Salary (Second): nobody sends diamonds for it. The app counts it (target + mic time), the owner sees one list 'Salary to pay' with accounts and marks paid.
+- Receipts (lib/ledger.dart): coins, gifts, buying, games, rewards, diamonds, salary, posts, complaints, reports. Nobody has a delete button. Everybody sees the own ones, the owner all (Messages top row, Me menu), search by ID.
+- Complaints and reports: one page with 2 tabs, a row on top of the owner's Messages with the open count, and a message to 143 for each one. They are marked solved / done, never deleted.
+- Every week by itself: week over + target complete = the diamonds of that target go off the host's ID (no Mark paid needed), the surplus stays; diamonds that still count for a salary cannot be exchanged. Amounts in USDT + Rs.
+- Me menu / Settings / Owner Panel: every entry stays where it is, take nothing out (owner 25 Dec, 9:05 pm: he wanted the full lists back).
+- Owner: 'All staff' in the Me menu is the ONE place for posts, teams, requests, salary; every post that can give posts is its own group (resellers too), a person opens the team. Resellers have a Reseller center.
+- Salary in USDT (lib/salarysend.dart): the week closes Sunday 12 at night, on Monday the host sees the salary and sends it to a reseller or the owner (never to a host); reseller marks 'I paid' (amount is counted again first), owner settles with the reseller in COINS (selling stock).
+- Every kind of block has an Unblock: room Blacklist (room blocks, kicks, mic off, blocked only for me), All blocks with 4 tabs (rooms, banned IDs + phones, stopped in the app, only for me). Settings stays in the Me list.
+- Coin games (Second): chips 500, 1K, 5K, 10K, 20K (Games control can switch to 500 - 100K).
+- His 10 own pictures (gx_*: 6 cars, helicopter, tiger, macaw, paper plane) are entries AND gifts, full-room shows (lib/gxshow.dart). Second only.
+- A gift / entry / worldwide banner shows only when it is played at that moment (Guard.justNow), never an old one again.
+- Weak internet (26 Dec): a room opens at once with what the list knows, then lib/netfix.dart asks the ordinary web way and renews the line; never "?". Chat lines carry a very small picture; 25 old lines; the room list rests while a room is open.
+- Kick goes only down: owner > supervisor > admin > normal people; the button is on every card (mic, chat, members).
+- Light app (26 Dec): endless movements (names, badges, frames, room backgrounds) use LightLoop (lib/lightloop.dart, one shared clock, 24 a second, still when not on the screen), never AnimationController..repeat(). Pictures are opened only as big as they show. An ID without name / picture shows a person sign, never "?". The room list also comes the ordinary web way when the Firebase line hangs.
+- Edit profile (26 Dec): button under my name on Me, in the Me list, in Settings, on my own profile and on my own card in a room. Saving never hangs on a weak net; a name that is not free does not stop the rest from being saved.

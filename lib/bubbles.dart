@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'fx.dart' show vipColors;
+import 'lightloop.dart';
 
 class _Look {
   final List<Color> colors;
@@ -155,7 +156,7 @@ class _VipBubbleState extends State<VipBubble> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    if (widget.tier > 0 || widget.skin.isNotEmpty) a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+    if (widget.tier > 0 || widget.skin.isNotEmpty) a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   }
 
   @override

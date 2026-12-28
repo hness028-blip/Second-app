@@ -9,9 +9,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
 
 import 'cloud.dart';
+import 'movdp.dart' show MoveDp;
+import 'netfix.dart' show NetFix;
 import 'state.dart';
 
-typedef RoomDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
+/// one room of the list (from the Firebase line or from the ordinary web way)
+class RoomDoc {
+  final String id;
+  final Map<String, dynamic> _d;
+  RoomDoc(this.id, this._d);
+  Map<String, dynamic> data() => _d;
+  DocumentReference<Map<String, dynamic>> get reference => Cloud.db.collection('rooms').doc(id);
+}
 
 class HomeRooms with WidgetsBindingObserver {
   HomeRooms._();
@@ -20,8 +29,9 @@ class HomeRooms with WidgetsBindingObserver {
   /// goes up whenever the list changed
   static final tick = ValueNotifier<int>(0);
   static bool loaded = false; // the server has answered at least once
+  static bool _line = false; // the Firebase line itself works
   static String err = ''; // why nothing shows (empty = fine)
-  static int _newest = 80;
+  static int _newest = 30; // was 80: every room brings its picture, too much for a weak net (owner 26 Dec); more on scrolling
   static bool get canMore => (_parts['new']?.length ?? 0) >= _newest;
 
   static final _parts = <String, List<RoomDoc>>{};
@@ -37,17 +47,49 @@ class HomeRooms with WidgetsBindingObserver {
     final c = Cloud.db.collection('rooms');
     return switch (k) {
       'top' => c.orderBy('giftsAll', descending: true).limit(12),
-      'top2' => c.orderBy('giftsAll', descending: true).limit(50),
+      'top2' => c.orderBy('giftsAll', descending: true).limit(30),
       'pin' => c.where('pinned', isEqualTo: true).limit(20),
       'mine' => c.where('ownerId', isEqualTo: _uid ?? '-').limit(1),
       _ => c.orderBy('createdAt', descending: true).limit(_newest),
     };
   }
 
+  /// what the list knows about a room
+  static Map<String, dynamic>? known(String id) {
+    for (final l in _parts.values) {
+      for (final d in l) {
+        if (d.id == id) return d.data();
+      }
+    }
+    return null;
+  }
+
+  /// while a room is open nothing is loaded for the list (each gift anywhere sent a whole room again to every phone)
+  static int _held = 0;
+  static void hold(bool on) {
+    _held += on ? 1 : -1;
+    if (_held < 0) _held = 0;
+    if (on && _held == 1) {
+      for (final s in _subs.values) {
+        s.pause();
+      }
+      Future.delayed(const Duration(seconds: 6), () {
+        if (_held == 0) return;
+        _run++;
+        for (final s in _subs.values) {
+          s.cancel();
+        }
+        _subs.clear();
+      });
+    } else if (!on && _held == 0) {
+      restart(); // the old list stays on the screen until the new one is here
+    }
+  }
+
   /// every room once, the newest first
   static List<RoomDoc> get all {
     final m = <String, RoomDoc>{};
-    for (final k in const ['top', 'top2', 'pin', 'mine', 'new']) {
+    for (final k in const ['web', 'top', 'top2', 'pin', 'mine', 'new']) {
       for (final d in _parts[k] ?? const <RoomDoc>[]) {
         m[d.id] = d;
       }
@@ -76,8 +118,9 @@ class HomeRooms with WidgetsBindingObserver {
 
   static void restart() {
     _uid = Cloud.user?.uid;
-    if (_uid == null) return;
+    if (_uid == null || _held > 0) return;
     _run++;
+    _line = false;
     for (final s in _subs.values) {
       s.cancel();
     }
@@ -97,7 +140,7 @@ class HomeRooms with WidgetsBindingObserver {
   }
 
   static void more() {
-    _newest += 80;
+    _newest += 40;
     _subs.remove('new')?.cancel();
     _listen('new');
   }
@@ -106,19 +149,39 @@ class HomeRooms with WidgetsBindingObserver {
     final fresh = !q.metadata.isFromCache;
     // an empty answer from the phone's own store is not an answer
     if (q.docs.isEmpty && !fresh) return;
-    _parts[k] = q.docs;
+    final docs = [for (final d in q.docs) RoomDoc(d.id, d.data())];
+    _parts[k] = docs;
     _last = DateTime.now();
     if (fresh) {
       loaded = true;
+      _line = true;
+      _parts.remove('web');
       err = '';
       _wait.remove(k);
-      if (Me.isOwner) _slim(q.docs);
+      if (Me.isOwner) _slim(docs);
     }
     if (k == 'top2') {
       _subs.remove('top')?.cancel(); // the longer list holds these too
       _parts.remove('top');
     }
-    tick.value++;
+    _show();
+  }
+
+  /// the list is drawn again at most once in 1.5 s (each gift in any room made the whole page build again)
+  static Timer? _showT;
+  static DateTime _shown = DateTime(2020);
+  static void _show() {
+    final ms = DateTime.now().difference(_shown).inMilliseconds;
+    if (ms >= 1500 || ms < 0) {
+      _shown = DateTime.now();
+      tick.value++;
+    } else {
+      _showT ??= Timer(Duration(milliseconds: 1500 - ms), () {
+        _showT = null;
+        _shown = DateTime.now();
+        tick.value++;
+      });
+    }
   }
 
   static void _listen(String k) {
@@ -147,28 +210,30 @@ class HomeRooms with WidgetsBindingObserver {
     }
   }
 
-  /// nothing from the server yet: ask it directly, then open the connection anew
+  /// nothing from the server yet: get the rooms the ordinary web way (works on nets where the Firebase line hangs,
+  /// also for a brand-new ID with nothing stored on the phone) and open the line anew
   static void _watchdog(int run, int n) {
-    Future.delayed(Duration(seconds: n == 0 ? 6 : 10), () async {
-      if (run != _run || loaded || n > 30) return;
-      try {
-        final q = await _q('top').get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15));
-        if (run != _run) return;
-        _take('top', q);
-        loaded = true;
-      } catch (e) {
-        if (run != _run) return;
-        _why(e);
-        if (n % 3 == 1) {
-          try {
-            await FirebaseFirestore.instance.disableNetwork();
-          } catch (_) {}
-          try {
-            await FirebaseFirestore.instance.enableNetwork();
-          } catch (_) {}
+    Future.delayed(Duration(seconds: n == 0 ? 2 : 6), () async {
+      if (run != _run || _line || n > 30) return;
+      if ((_parts['web'] ?? const []).isEmpty) {
+        final m = await NetFix.top('rooms', 'giftsAll', 15);
+        if (run != _run || _line) return;
+        if (m != null && m.isNotEmpty) {
+          _parts['web'] = [for (final e in m.entries) RoomDoc(e.key, e.value)];
+          loaded = true;
+          err = '';
+          _show();
         }
       }
-      if (run == _run && !loaded) _watchdog(run, n + 1);
+      if (n > 0) {
+        // no new room since last time = no second answer, the line is fine: do not cut it (owner 27 Dec)
+        if (Me.shownId.isNotEmpty && _parts.entries.any((e) => e.key != 'web' && e.value.isNotEmpty) && await NetFix.alive(Cloud.db.collection('pub').doc(Me.shownId))) {
+          if (run == _run) _line = loaded = true;
+          return;
+        }
+        await NetFix.renew();
+      }
+      if (run == _run && !_line) _watchdog(run, n + 1);
     });
   }
 
@@ -185,6 +250,13 @@ class HomeRooms with WidgetsBindingObserver {
     for (final d in docs) {
       if (!_cleaned.add(d.id)) continue;
       await slimRoom(d.reference, d.data());
+      // big room pictures made small for everybody
+      for (final f in const ['rpic', 'pic']) {
+        final p = (d.data()[f] ?? '').toString();
+        if (p.length < 14000) continue;
+        final v = await MoveDp.light(p, px: f == 'rpic' ? 200 : 140);
+        if (v.isNotEmpty && v.length < p.length * .8) await d.reference.update({f: v}).catchError((_) {});
+      }
     }
   }
 

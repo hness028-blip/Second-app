@@ -7,6 +7,7 @@ import 'fx.dart' show ShinyLevelBar;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'ledger.dart' show Ledger;
 import 'me.dart' show fmt, toast, page, kRoomTiers, kTeal;
 import 'state.dart';
 import 'svga.dart' show ZipAnim;
@@ -75,6 +76,7 @@ void _give(int gold, String item, int days) {
   final cur = Me.bag[item] ?? 0;
   Me.bag[item] = (cur > now ? cur : now) + days * _kD;
   Me.save();
+  Ledger.log('Reward', 'Buying reward: $gold coins + $item for $days days', coins: gold);
 }
 
 class RewardsPage extends StatefulWidget {
@@ -225,6 +227,7 @@ class _RewardsPageState extends State<RewardsPage> {
             onClaim: () {
               Me.gold += kRoomTiers[i][1];
               Me.save();
+              Ledger.log('Reward', 'Room reward', coins: kRoomTiers[i][1]);
               Rw.s['c_room-$wk-$i'] = true;
               Rw.save();
               toast(context, 'Room reward: +${fmt(kRoomTiers[i][1])} gold');
@@ -446,6 +449,7 @@ class _RoomRewardsPageState extends State<RoomRewardsPage> {
                     }
                     Me.gold += avail;
                     await Me.save();
+                    Ledger.log('Reward', 'Room support reward', coins: avail);
                     Rw.s['roomgot-${widget.roomId}-$wk'] = got + avail;
                     final rec = (Rw.s['roomrec'] is List) ? List<String>.from(Rw.s['roomrec'] as List) : <String>[];
                     final n = DateTime.now();

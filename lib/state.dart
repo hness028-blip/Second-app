@@ -1,6 +1,8 @@
 import 'flavor.dart';
+import 'ledger.dart' show Ledger;
 // Everything the app remembers about me (saved on the phone).
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,13 +27,13 @@ class Me {
   static String gender = ''; // Male / Female / Other
   static String country = '';
   static String birthday = ''; // yyyy-mm-dd
-  static int gold = 20000;
+  static int gold = 0; // a new ID gets its first coins once for each phone: Cloud.startCoins
   static int received = 0; // gifts I got (charm + diamonds)
   static int sent = 0; // gold I spent (wealth)
   static int recharged = 0; // gold I bought
   static int bought = 0; // all gold ever bought from the owner / a reseller (never goes down) -> VIP level
   static int diaUsed = 0;
-  static int beans = 0; // won in the wheel games; only for playing there (never gold, gifts, diamonds, salary)
+  static int beans = 0; // won in the wheel games; for playing there and the Beans shop (never gold, gifts, diamonds, salary)
   static int earnSeen = 0; // gift gold others sent me, already added to received
   static bool firstBonusUsed = false;
   static bool demoWiped = false; // free test gold taken back once
@@ -39,6 +41,8 @@ class Me {
   static int svipUntil = 0;
   static int vip = 0;
   static int vipUntil = 0;
+  static int beanVip = 0; // VIP bought with Beans, kept apart so the owner's own VIP grants are never touched
+  static int beanVipUntil = 0;
   static String prettyId = '';
   static String car = '';
   static String frame = '';
@@ -50,7 +54,18 @@ class Me {
   static String nameColor = ''; // colour name bought in the Store (mega.dart kNameColors id)
   /// my name font + my colour name, the way others receive it ('font|nc_xxx')
   static String get nameFontPub => nameColor.isNotEmpty && owned(nameColor) ? '$nameFont|$nameColor' : nameFont;
-  static String thumb = ''; // small copy of my picture others see
+  static String thumb = ''; // my picture as it is shown on this phone (a moving DP is up to 260 KB)
+  static String light = ''; // the same as a small still picture: only this one travels (movdp.dart)
+  static String lightOf = ''; // which thumb it was made from
+  static bool lightUp = false; // my moving picture is on the server
+  static const lightMax = 12000;
+  static String get thumbKey => thumb.length < 200 ? '' : '${thumb.length}|${thumb.substring(thumb.length ~/ 2, thumb.length ~/ 2 + 40)}|${thumb.substring(thumb.length - 40)}';
+  /// the picture that goes out to others: never a heavy one
+  static String get pic => thumb.length < lightMax
+      ? thumb
+      : lightOf == thumbKey
+          ? light
+          : (thumb.length < 90000 ? thumb : '');
   static String photo = ''; // my picture (a GIF moves only for VIP6+ / SVIP6+)
   static String cover = ''; // my profile background picture
   static Map<String, int> bag = {}; // item -> expiry time (sec) or count for cards
@@ -75,7 +90,8 @@ class Me {
     if (isOwner) return 8;
     final given = (vip > 0 && vipUntil > nowSec()) ? vip : 0;
     final paid = vipFromBought(bought);
-    return given > paid ? given : paid;
+    final won = beanVipUntil > nowSec() ? beanVip : 0;
+    return max(max(given, paid), won);
   }
 
   /// VIP by how much gold someone bought in total ($1 = 1,400 gold)
@@ -128,16 +144,20 @@ class Me {
     return v < 1000000000 ? v : 0;
   }
 
-  static bool spend(int n) {
-    if (isOwner) { // the owner never runs out: everything is free for him
+  /// [game]: coin games take the owner's coins too (owner 25 Dec: he wants to see what a game really takes and gives)
+  /// [what] is written on the receipt; '' = the caller writes a better one itself
+  static bool spend(int n, {bool game = false, String what = 'Spent'}) {
+    if (isOwner && !game) { // the owner never runs out: everything is free for him
       sent += n;
       save();
+      if (what.isNotEmpty) Ledger.log('Bought', '$what: $n (free, app owner)');
       return true;
     }
     if (gold < n) return false;
     gold -= n;
     sent += n;
     save();
+    if (what.isNotEmpty) Ledger.log('Bought', '$what: $n', coins: -n);
     return true;
   }
 
@@ -161,7 +181,7 @@ class Me {
       gender = (d['gender'] ?? '').toString();
       country = (d['country'] ?? '').toString();
       birthday = (d['birthday'] ?? '').toString();
-      gold = d['gold'] ?? 20000;
+      gold = d['gold'] ?? 0;
       received = d['received'] ?? 0;
       sent = d['sent'] ?? 0;
       recharged = d['recharged'] ?? 0;
@@ -175,6 +195,8 @@ class Me {
       svipUntil = d['svipUntil'] ?? 0;
       vip = d['vip'] ?? 0;
       vipUntil = d['vipUntil'] ?? 0;
+      beanVip = d['beanVip'] ?? 0;
+      beanVipUntil = d['beanVipUntil'] ?? 0;
       prettyId = d['prettyId'] ?? '';
       car = d['car'] ?? '';
       frame = d['frame'] ?? '';
@@ -185,6 +207,9 @@ class Me {
       bubble = d['bubble'] ?? '';
       photo = d['photo'] ?? '';
       thumb = d['thumb'] ?? '';
+      light = d['light'] ?? '';
+      lightOf = d['lightOf'] ?? '';
+      lightUp = d['lightUp'] ?? false;
       cover = d['cover'] ?? '';
       family = d['family'] ?? '';
       role = d['role'] ?? '';
@@ -279,6 +304,8 @@ class Me {
           'svipUntil': svipUntil,
           'vip': vip,
           'vipUntil': vipUntil,
+          'beanVip': beanVip,
+          'beanVipUntil': beanVipUntil,
           'prettyId': prettyId,
           'owner': isOwner, // so every phone shows the owner as SHUT UP / 143 (room owner card, lists)
           'car': car,
@@ -290,6 +317,9 @@ class Me {
           'bubble': bubble,
           'photo': photo,
           'thumb': thumb,
+          'light': light,
+          'lightOf': lightOf,
+          'lightUp': lightUp,
           'cover': cover,
           'family': family,
           'role': role,
@@ -335,8 +365,8 @@ class Me {
     ownerName = nameFont = '';
     ownerTags = [];
     ownerHide = {};
-    gold = 20000;
-    received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = 0;
+    gold = 0;
+    received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = beanVip = beanVipUntil = 0;
     firstBonusUsed = false;
     prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
     roomGifts = 0;

@@ -1,10 +1,12 @@
 // Winnings / gift strip above the mics: shows who played which gift (and lucky wins) one after another.
 // The banner glows brighter and softer like a light on a dimmer. When his own banner art arrives it goes
 // in assets/win_banner.webp and is used behind the text automatically.
+import 'me.dart' show fmt;
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'giftfly.dart' show giftPic;
 import 'ui.dart';
+import 'lightloop.dart';
 
 class WinItem {
   WinItem({required this.name, required this.pic, required this.gift, required this.count, this.won = 0, this.game = '', this.note = ''});
@@ -26,7 +28,7 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
   WinItem? cur;
   int mode = 0; // how this item comes in: 0 blink, 1 grow, 2 from right, 3 from left, 4 from top
   final _rnd = Random();
-  late final AnimationController dim = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
+  late final AnimationController dim = LightLoop(vsync: this, duration: const Duration(milliseconds: 2200))
     ..repeat(reverse: true);
   late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
 
@@ -179,12 +181,4 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
   }
 }
 
-String fmtWin(int n) {
-  final s = n.toString();
-  final b = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-    b.write(s[i]);
-  }
-  return b.toString();
-}
+String fmtWin(int n) => fmt(n); // 20K, 1.25M (owner 25 Dec)

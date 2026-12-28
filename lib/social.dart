@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'dart:math';
+import 'movdp.dart' show MoveDp;
 import 'dm.dart' show openDm;
 import 'liveroom.dart' show LiveRoomPage;
 // Who-is-who: my public data for rooms/lives, the small bottom user card, ID copy.
@@ -35,6 +36,8 @@ import 'userinfo.dart' show showUserInfo;
 import 'cpfx.dart' show cpTag, CpHeart, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
+import 'editprofile.dart' show EditProfilePage;
+import 'lightloop.dart';
 
 int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 
@@ -44,7 +47,7 @@ int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 Map<String, dynamic> myPublic() => {
       'uid': Cloud.user?.uid ?? '',
       'name': Me.name,
-      'pic': Me.thumb,
+      'pic': Me.pic,
       'sid': Me.shownId,
       'roles': myRoles(),
       'pretty': Me.prettyId.isNotEmpty, // special (bought) ID: rainbow waving name + ID
@@ -157,7 +160,7 @@ class ShinyName extends StatefulWidget {
 }
 
 class _ShinyNameState extends State<ShinyName> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2200));
   // the font field may carry a bought colour name too ('font|nc_xxx')
   String get _font => splitNameFont(widget.font).$1;
   List<Color>? get _paid => splitNameFont(widget.font).$2;
@@ -292,7 +295,7 @@ class SpecialIdPill extends StatefulWidget {
 }
 
 class _SpecialIdPillState extends State<SpecialIdPill> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -387,7 +390,7 @@ class ShinyId extends StatefulWidget {
 }
 
 class _ShinyIdState extends State<ShinyId> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(
+  late final AnimationController a = LightLoop(
       vsync: this, duration: Duration(milliseconds: (2600 - widget.level * 20).clamp(900, 2600)))
     ..repeat();
   static List<Color>? cols(int lv) {
@@ -535,6 +538,7 @@ void startPublishing() {
       if (changed) await Me.save();
     } catch (_) {}
   }
+  MoveDp.start();
   Future.delayed(const Duration(seconds: 4), () {
     push();
     cpEnds();
@@ -721,6 +725,18 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               ),
             ]),
             const SizedBox(height: 12),
+            if (id.isNotEmpty && id == Me.shownId) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: () => {
+                  Navigator.pop(c),
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
             if (!Me.isOwner)
               Row(children: [
                 if (id != Me.shownId)
@@ -902,7 +918,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 ),
               ),
             // salary straight from the ID: on the owner's card and every official coin seller's card
-            if (id.isNotEmpty && id != Me.shownId &&
+            if (kVibe && id.isNotEmpty && id != Me.shownId &&
                 (id == '143' || ((AppCfg.c['sellers'] as List?) ?? const []).whereType<Map>().any((x) => (x['id'] ?? '').toString() == id)))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -1516,6 +1532,17 @@ class _YumiProfileState extends State<YumiProfile> {
               ]),
             ),
             const SizedBox(height: 10),
+            if (mine) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())).then((_) {
+                  if (mounted) setState(() {});
+                }),
+              ),
+              const SizedBox(height: 10),
+            ],
             // badges: SVIP, VIP, levels, special, roles
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final r in sortRoles(roles)) shinyRoleBadge(r),
@@ -1685,7 +1712,7 @@ class VipIdPill extends StatefulWidget {
 }
 
 class _VipIdPillState extends State<VipIdPill> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -1767,7 +1794,7 @@ class FloatBob extends StatefulWidget {
 }
 
 class _FloatBobState extends State<FloatBob> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   @override
   void dispose() {
     a.dispose();

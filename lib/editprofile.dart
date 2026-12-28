@@ -4,8 +4,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'words.dart';
 import 'cloud.dart';
 import 'guard.dart' show Guard;
+import 'netfix.dart' show NetFix;
 import 'me.dart' show MyAvatar;
 import 'social.dart' show picOptions, myCovers, publishNow;
 import 'state.dart';
@@ -67,24 +69,28 @@ class _EditProfilePageState extends State<EditProfilePage> {
       saving = true;
       err = '';
     });
-    final cut = n.length > 20 ? n.substring(0, 20) : n;
+    var cut = n.length > 20 ? n.substring(0, 20) : n;
+    var nameLeft = ''; // why the new name could not be taken; everything else is saved all the same (owner 26 Dec)
     if (!Me.isOwner && cut != Me.name) {
-      final e = await Names.take(cut, old: Me.name);
+      var e = await Names.take(cut, old: Me.name);
+      if (e.startsWith('Could not check')) {
+        await NetFix.renew(); // the line hangs on a weak net: open it anew and ask once more
+        e = await Names.take(cut, old: Me.name);
+      }
       if (!mounted) return;
       if (e.isNotEmpty) {
-        return setState(() {
-          saving = false;
-          err = e;
-        });
+        nameLeft = e;
+        cut = Me.name;
       }
     }
     if (Me.isOwner) {
       Me.ownerName = n.length > 20 ? n.substring(0, 20) : n; // the owner can change his name too
     } else {
-      Me.name = n.length > 20 ? n.substring(0, 20) : n;
+      Me.name = cut;
     }
     final b = bio.text.trim();
-    Me.bio = b.length > 80 ? b.substring(0, 80) : b;
+    final bio0 = b.length > 80 ? b.substring(0, 80) : b;
+    Me.bio = bio0 == Me.bio ? bio0 : Words.open(bio0, where: 'About me (profile)');
     Me.gender = gender;
     Me.country = country;
     Me.birthday = birthday;
@@ -93,7 +99,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final no = phone.text.trim();
     if (no != _phoneWas) {
       try {
-        final r = await Guard.post('/ban/myphone', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId, 'phone': no});
+        final r = await Guard.post('/ban/myphone', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId, 'phone': no}).timeout(const Duration(seconds: 12));
         if (r['ok'] == true) {
           _phoneWas = no;
           await (await SharedPreferences.getInstance()).setString('myPhone_${Me.uid}', no);
@@ -102,12 +108,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
         }
       } catch (_) {}
     }
-    await Cloud.saveProfile();
+    // never "Saving..." without end: without an answer the phone sends it by itself as soon as the net is back
+    try {
+      await Cloud.saveProfile().timeout(const Duration(seconds: 6));
+    } catch (_) {}
     try {
       await publishNow().timeout(const Duration(seconds: 6)); // the new name is seen by everybody at once
     } catch (_) {}
     if (!mounted) return;
-    setState(() => saving = false);
+    setState(() {
+      saving = false;
+      if (nameLeft.isNotEmpty) err = 'Everything else is saved. Name: $nameLeft';
+    });
+    if (nameLeft.isNotEmpty) return; // stays open, so another name can be written
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));
     Navigator.pop(context);
   }
@@ -243,7 +256,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 18, decoration: _dec('Phone number')),
         if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: const TextStyle(color: kPink))),
         const SizedBox(height: 14),
-        FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving...' : 'Save')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: saving ? null : _save, child: Text(saving ? 'Saving...' : 'Save')),
         const SizedBox(height: 20),
       ]),
     );

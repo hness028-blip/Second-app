@@ -8,6 +8,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'guard.dart' show Guard;
+import 'ledger.dart' show Ledger;
 import 'state.dart';
 import 'ownername.dart' show Names;
 
@@ -33,7 +35,7 @@ class Cloud {
     if (each <= 0) return;
     for (final u in uids) {
       if (u.isEmpty) continue;
-      final n = DateTime.now().toUtc();
+      final n = DateTime.now().toUtc().add(const Duration(hours: 5)); // Pakistan time, like the salary week
       final day = '${n.year}${n.month.toString().padLeft(2, '0')}${n.day.toString().padLeft(2, '0')}';
       db.collection('earn').doc(u).set({
         't': FieldValue.increment(each),
@@ -161,6 +163,9 @@ class Cloud {
   /// Returns false when the profile is new and has no name yet.
   static Timer? _walletT;
   static Map<String, dynamic>? _walletPending;
+  static DateTime? _fullAt;
+  static String _fullFor = '';
+  static String? _thumbUp;
 
   /// every save also goes up to MY account (a few seconds later, once): users/<uid>.wallet
   static void hookWallet() {
@@ -180,10 +185,27 @@ class Cloud {
     if (st == null || u == null || Me.authUid != u.uid) return;
     _walletPending = null;
     try {
-      // never put an older / emptier copy over a richer one from another phone
-      final cur = (await db.collection('users').doc(u.uid).get()).data()?['wallet'];
-      if (cur is Map && ((cur['sent'] as num?) ?? 0) > ((st['sent'] as num?) ?? 0)) return;
-      await db.collection('users').doc(u.uid).set({'wallet': st, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      // never put an older / emptier copy over a richer one from another phone. The whole account (with the DP inside) is
+      // read for this at most once in 10 minutes; between, a tiny mark says how far the account is (owner 25 Dec: data)
+      final mark = db.collection('wmark').doc(u.uid);
+      final sent = (st['sent'] as num?) ?? 0;
+      if (_fullAt == null || _fullFor != u.uid || DateTime.now().difference(_fullAt!).inMinutes >= 10) {
+        final cur = (await db.collection('users').doc(u.uid).get()).data()?['wallet'];
+        if (cur is Map && ((cur['sent'] as num?) ?? 0) > sent) return;
+        _thumbUp = cur is Map ? (cur['thumb'] ?? '').toString() : null;
+        _fullAt = DateTime.now();
+        _fullFor = u.uid;
+      } else {
+        final m = (await mark.get()).data();
+        if (((m?['sent'] as num?) ?? 0) > sent) return;
+      }
+      // the DP goes up only when it is a new one (it was sent again with every coin)
+      final th = (st['thumb'] ?? '').toString();
+      final w = Map<String, dynamic>.of(st);
+      if (th == _thumbUp) w.remove('thumb');
+      await db.collection('users').doc(u.uid).set({'wallet': w, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      _thumbUp = th;
+      mark.set({'sent': sent}).catchError((_) {});
     } catch (_) {}
   }
 
@@ -261,8 +283,9 @@ class Cloud {
         // this Gmail had an ID before the reset: its record is still there but without a number, so it never got
         // an ID again (owner 23 Dec). Its own old number if it still has one, else a new one.
         try {
-          final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
-          if (had.docs.isNotEmpty) sid = had.docs.first.id;
+          final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+          final own = [for (final x in had.docs) if (x.data()['sp'] != true) x.id]; // not a bought special ID
+          if (own.isNotEmpty) sid = own.first;
         } catch (_) {}
         if (sid.isEmpty) sid = await _claimId(u.uid);
         try {
@@ -283,6 +306,7 @@ class Cloud {
       // owner 20 Dec: every old ID (not the owner) makes its profile again once; all its things stay
       needProfile = d['profileDone'] != true && d['owner'] != true && Me.prettyId != '143';
       await Me.save();
+      unawaited(startCoins(isNew: false));
       return true;
     }
     if (name.trim().length < 2) return false;
@@ -292,8 +316,9 @@ class Cloud {
     // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
     String? id;
     try {
-      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(1).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
-      if (had.docs.isNotEmpty) id = had.docs.first.id;
+      final had = await db.collection('ids').where('uid', isEqualTo: u.uid).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
+      final own = [for (final x in had.docs) if (x.data()['sp'] != true) x.id]; // not a bought special ID
+      if (own.isNotEmpty) id = own.first;
     } catch (_) {}
     id ??= await _claimId(u.uid);
     // the number is already ours; the profile write is kept by the phone and sent when the internet
@@ -311,8 +336,42 @@ class Cloud {
     }
     Me.name = name.trim();
     Me.uid = id;
+    await startCoins(isNew: true);
     await Me.save();
     return true;
+  }
+
+  /// first coins (owner 27 Dec): 10,000, only once for one phone - not again for a second ID, after deleting the ID or
+  /// logging in again. startgift/<phone>: the account that took them. An ID from before marks its phone as used.
+  static const kStartCoins = 10000;
+  static Future<void> startCoins({required bool isNew}) async {
+    final u = user;
+    if (u == null) return;
+    final wait = Me.opts['startWait'] == true;
+    if (!isNew && !wait && Me.opts['startSeen'] == true) return;
+    try {
+      final dev = await Guard.phoneId();
+      if (dev.isEmpty) throw 'no phone id';
+      final ref = db.collection('startgift').doc(dev.replaceAll('/', '_'));
+      final give = await db.runTransaction<bool>((t) async {
+        final d = await t.get(ref);
+        // our own first try reached the server but its answer did not reach us: these coins are still ours
+        if (d.exists) return wait && !isNew && d.data()?['uid'] == u.uid && d.data()?['old'] != true;
+        t.set(ref, {'uid': u.uid, 'id': Me.uid, 'old': !isNew && !wait, 'at': FieldValue.serverTimestamp()});
+        return isNew || wait;
+      }).timeout(const Duration(seconds: 10));
+      if (user?.uid != u.uid) return; // another ID logged in meanwhile
+      Me.opts['startSeen'] = true;
+      Me.opts['startWait'] = false;
+      if (give) {
+        Me.gold += kStartCoins;
+        Ledger.log('Reward', 'First coins of a new phone', coins: kStartCoins);
+      }
+    } catch (_) {
+      if (user?.uid != u.uid) return;
+      if (isNew) Me.opts['startWait'] = true; // no answer: asked again at the next login / start
+    }
+    if (!isNew) await Me.save();
   }
 
   /// Takes a free 6-digit number. The rules let each number be taken only once.

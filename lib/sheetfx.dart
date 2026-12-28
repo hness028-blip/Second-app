@@ -7,6 +7,7 @@ import 'codeentry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'gxshow.dart' show GxShow;
 import 'svga.dart';
 
 class _Sheet {
@@ -42,6 +43,17 @@ const kFxCars = {
   'xchariot_gold': 'fx_chariot_gold', 'xchariot_silver': 'fx_chariot_silver',
   'xchariot_rose': 'fx_chariot_rose', 'xchariot_sapphire': 'fx_chariot_sapphire',
   // our own live-drawn entries (lib/codeentry.dart)
+  // his own pictures (26 Dec), lib/gxshow.dart
+  'gxe_flame': 'gx:flame',
+  'gxe_pearl': 'gx:pearl',
+  'gxe_storm': 'gx:storm',
+  'gxe_king': 'gx:king',
+  'gxe_volt': 'gx:volt',
+  'gxe_vintage': 'gx:vintage',
+  'gxe_plane': 'gx:plane',
+  'gxe_tiger': 'gx:tiger',
+  'gxe_macaw': 'gx:macaw',
+  'gxe_heli': 'gx:heli',
   'xe_comet': 'code:comet', 'xe_wings': 'code:wings', 'xe_portal': 'code:portal',
   'xe_thunder': 'code:thunder', 'xe_carpet': 'code:carpet', 'xe_galaxy': 'code:galaxy',
 };
@@ -74,7 +86,7 @@ class _SheetFxState extends State<SheetFx> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (widget.name.startsWith('svga:') || widget.name.startsWith('code:')) return;
+    if (widget.name.startsWith('svga:') || widget.name.startsWith('code:') || widget.name.startsWith('gx:')) return;
     if (widget.name.startsWith('webp:')) {
       // moving picture (animated webp): plays a few seconds, then done
       Future.delayed(const Duration(milliseconds: 5200), () {
@@ -115,6 +127,7 @@ class _SheetFxState extends State<SheetFx> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => vibeTurn(_fx(context)); // Mehfil: same animation, its own colours
 
   Widget _fx(BuildContext context) {
+    if (widget.name.startsWith('gx:')) return GxShow(name: widget.name.substring(3), label: widget.label, onDone: widget.onDone);
     if (widget.name.startsWith('code:')) {
       return CodeEntry(type: widget.name.substring(5), label: widget.label, onDone: widget.onDone);
     }

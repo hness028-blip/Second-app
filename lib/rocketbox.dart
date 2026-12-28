@@ -10,6 +10,7 @@ import 'state.dart';
 import 'cloud.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
 import 'ui.dart';
+import 'lightloop.dart';
 
 // [item key, picture, name, days]
 const kBoxPrizes = [
@@ -69,7 +70,7 @@ class Rocket3D extends StatefulWidget {
 }
 
 class _Rocket3DState extends State<Rocket3D> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -122,7 +123,7 @@ class RewardShine extends StatefulWidget {
 }
 
 class _RewardShineState extends State<RewardShine> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: 2000 + Random().nextInt(900)))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: Duration(milliseconds: 2000 + Random().nextInt(900)))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -201,7 +202,7 @@ class RocketBoxes extends StatefulWidget {
 
 class _RocketBoxesState extends State<RocketBoxes> with SingleTickerProviderStateMixin {
   Set<int> opened = {};
-  late final AnimationController bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
+  late final AnimationController bob = LightLoop(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
   String get _k => 'rbox_${widget.roomId}_${_weekKey()}';
 
   @override
@@ -523,7 +524,7 @@ class RocketTriggers extends StatefulWidget {
 
 class _RocketTriggersState extends State<RocketTriggers> with SingleTickerProviderStateMixin {
   Set<int> opened = {};
-  late final AnimationController glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  late final AnimationController glow = LightLoop(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
   String get _k => 'rbox4_${widget.roomId}_${_weekKey()}';
 
   @override

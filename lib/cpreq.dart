@@ -21,7 +21,7 @@ class CpReq {
     final me = Cloud.user?.uid ?? '';
     if (me.isEmpty || toUid.isEmpty) return;
     await Cloud.db.collection('cpreq').add({
-      'from': me, 'fromName': Me.name, 'fromPic': Me.thumb, 'to': toUid, 'toName': toName,
+      'from': me, 'fromName': Me.name, 'fromPic': Me.pic, 'to': toUid, 'toName': toName,
       'type': type, 'card': card, 'st': 'wait', 'seen': false, 'at': FieldValue.serverTimestamp(),
     });
   }

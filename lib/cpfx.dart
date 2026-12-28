@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'svga.dart';
 import 'ui.dart';
+import 'lightloop.dart';
 
 /// type -> [main colour, second colour, svga played behind]
 const kCpLook = <String, List<Object>>{
@@ -58,7 +59,7 @@ class _CpShow extends StatefulWidget {
 }
 
 class _CpShowState extends State<_CpShow> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   final rnd = Random(7);
   late final hearts = List.generate(22, (i) => [rnd.nextDouble(), rnd.nextDouble(), 0.5 + rnd.nextDouble()]);
 
@@ -163,7 +164,7 @@ class CpHeart extends StatefulWidget {
 }
 
 class _CpHeartState extends State<CpHeart> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -210,7 +211,7 @@ class CpSeatLinks extends StatefulWidget {
 }
 
 class _CpSeatLinksState extends State<CpSeatLinks> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
   @override
   void dispose() {
     a.dispose();

@@ -24,9 +24,10 @@ const kPowersBelow = <String, List<String>>{
   'CEO': ['Co-Owner', 'Official', ..._top],
   'Co-Owner': _top,
   'Super Admin': ['Manager', 'Admin', 'Supervisor', 'Moderator', 'CS', 'Reseller', 'Super BD', 'BD', 'Agency', 'Agent', 'Host'],
-  'Super Manager': ['Manager', 'Reseller'],
+  'Super Manager': ['Manager', 'Reseller', 'Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Host'],
+  'Manager': ['Super BD', 'BD', 'Super Agency', 'Agency', 'Agent', 'Host'],
   'Super Reseller': ['Reseller', 'Sub Reseller'],
-  'Super BD': ['BD', 'Agency', 'Agent', 'Host'],
+  'Super BD': ['BD', 'Super Agency', 'Agency', 'Agent', 'Host'],
   'BD': ['Agency', 'Agent', 'Host'],
   'Super Agency': ['Agency', 'Host'],
   'Agency': ['Host'],
@@ -40,7 +41,8 @@ void tickPower(Set<String> sel, String r, bool on) {
   }
   sel
     ..add(r)
-    ..addAll(kPowersBelow[r] ?? const <String>[]);
+    ..addAll(kPowersBelow[r] ?? const <String>[])
+    ..add('Host'); // every post goes on hosting too (owner 25 Dec); can be unticked before Save
 }
 
 class PowerPicker extends StatefulWidget {

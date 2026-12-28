@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'flavor.dart';
+import 'movdp.dart' show MoveDp;
+import 'words.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -19,6 +21,8 @@ import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
 import 'cloud.dart';
+import 'netfix.dart' show NetFix;
+import 'ledger.dart' show Ledger;
 import 'homerooms.dart' show HomeRooms;
 import 'fx.dart';
 import 'flowfx.dart';
@@ -70,6 +74,7 @@ import 'ludo.dart' show openLudo;
 import 'carrom.dart' show openCarrom;
 import 'domino.dart' show openDomino;
 import 'cards.dart' show openCards;
+import 'lightloop.dart';
 
 const kMicChatBubble = false; // typed text over a mic: off (owner's choice)
 const kSeats = 30; // most seats a room can have (owner picks 10 / 15 / 20 / 25 / 30)
@@ -130,13 +135,13 @@ Future<void> createRoom(BuildContext context, String title) async {
       builder: (_) => const _CreateRoomSheet(),
     );
     if (f == null || !context.mounted) return;
-    final t = (f['title'] as String).isEmpty ? '${Me.name}\'s room' : f['title'] as String;
+    final t = (f['title'] as String).isEmpty ? '${Me.name}\'s room' : Words.open(f['title'] as String, where: 'Room name');
     final doc = await roomsCol.add({
       'ownerId': Cloud.user!.uid,
       'name': Me.name,
-      'pic': Me.thumb,
+      'pic': Me.pic,
       'title': t,
-      'notice': f['notice'],
+      'notice': Words.open((f['notice'] ?? '').toString(), where: 'Room notice'),
       'country': f['country'],
       'seats': f['seats'],
       'pin': f['pin'],
@@ -338,7 +343,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _mentioned.clear();
     final rq = _replyTo;
     _replyTo = null;
-    _say('text', v, {if (ments.isNotEmpty) 'mentions': ments, if (rq != null) 'rq': rq});
+    _say('text', Words.open(v, where: 'Room "${info['title'] ?? ''}" (Room ID ${info['sid'] ?? ''})'), {if (ments.isNotEmpty) 'mentions': ments, if (rq != null) 'rq': rq});
     ctl.clear();
   }
 
@@ -455,7 +460,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       await room.update({
         'ownerId': myUid,
         'name': Me.name,
-        'pic': Me.thumb,
+        'pic': Me.pic,
         if (info['prettySid'] != true) 'sid': Me.shownId,
         'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent),
       });
@@ -463,6 +468,34 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     } catch (e) {
       if (mounted) toast(context, 'Not done: $e');
     }
+  }
+
+  /// a deleted room message is gone for everybody at once; only the app owner still sees it, marked "Deleted"
+  /// (owner 25 Dec; room chat is public. It lies in rooms/<id>/deleted, so older apps do not show it either.)
+  Future<void> _delMsg(String id) async {
+    setState(() => msgs.removeWhere((x) => x['_id'] == id));
+    try {
+      final d = (await msgCol.doc(id).get()).data();
+      if (d == null) return;
+      final w = Cloud.db.batch();
+      w.set(room.collection('deleted').doc(id), {...d, 'delBy': Me.name, 'delSid': Me.shownId, 'delAt': FieldValue.serverTimestamp()});
+      w.delete(msgCol.doc(id));
+      await w.commit().timeout(const Duration(seconds: 12));
+    } catch (e) {
+      if (mounted) toast(context, 'Not deleted: $e');
+    }
+  }
+
+  List<Map<String, dynamic>> _gone = [];
+
+  /// the owner's chat list: the deleted lines stand where they were
+  void _putGone(List<Map<String, dynamic>> newestFirst) {
+    if (!Me.isOwner || _gone.isEmpty || newestFirst.isEmpty) return;
+    int ms(Map<String, dynamic> m) => m['at'] is Timestamp ? (m['at'] as Timestamp).millisecondsSinceEpoch : 1 << 60;
+    final oldest = ms(newestFirst.last);
+    newestFirst.removeWhere((m) => m['_del'] != null);
+    newestFirst.addAll(_gone.where((m) => ms(m) >= oldest));
+    newestFirst.sort((a, b) => ms(b).compareTo(ms(a)));
   }
 
   /// owner / room boss: mention or delete a chat line (deleted for everyone)
@@ -494,15 +527,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             Navigator.pop(c);
             _mention(m);
           }),
-          if (Me.isOwner || _boss)
+          if (m['_del'] == null && (Me.isOwner || _boss || (m['uid'] == myUid && m['type'] != 'join' && m['type'] != 'gift')))
           ListTile(
             leading: const Icon(Icons.delete_forever_rounded, color: Color(0xFFFF6B6B)),
             title: const Text('Delete message (for everyone)'),
             onTap: () {
               Navigator.pop(c);
               final id = (m['_id'] ?? '').toString();
-              if (id.isNotEmpty) msgCol.doc(id).delete().catchError((_) {});
-              setState(() => msgs.removeWhere((x) => x['_id'] == id));
+              if (id.isNotEmpty) _delMsg(id);
             },
           ),
         ]),
@@ -715,10 +747,44 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// the room is still empty after some seconds: ask the server directly until it answers
+  bool _served = false; // the server itself has answered for this room
   void _roomRetry([int n = 0]) {
-    Future.delayed(const Duration(seconds: 5), () async {
-      if (!mounted || _left || info.isNotEmpty) return;
-      if (n == 0) toast(context, 'Room is loading - slow internet...');
+    Future.delayed(Duration(seconds: n == 0 ? 3 : 6), () async {
+      if (!mounted || _left || _served) return;
+      if (n == 0 && info.isEmpty) toast(context, 'Room is loading - slow internet...');
+      // a room that did not change since last time gives no second answer: then the line is fine. Opening it anew again and
+      // again cut it for minutes, and "I left" never reached the server (owner 27 Dec: IDs stayed in the room)
+      if (info.isNotEmpty && await NetFix.alive(room)) {
+        _served = true;
+        return;
+      }
+      if (!mounted || _left) return;
+      // the ordinary web way, while the other line hangs
+      final got = await Future.wait([NetFix.doc('rooms/${widget.roomId}'), NetFix.list('rooms/${widget.roomId}/seats')]);
+      if (!mounted || _left || _served) return;
+      final r = got[0], st = got[1];
+      if (r != null && r.isNotEmpty) {
+        final black = ((r['black'] as List?) ?? const []).contains(myUid) || kickedUntil(r, myUid) != null || r['ownerLock'] == true;
+        if (black && !Me.isOwner) {
+          toast(context, 'You cannot enter this room now');
+          _exit();
+          return;
+        }
+        setState(() {
+          info = r;
+          if (st != null && seats.every((e) => e == null)) {
+            st.forEach((k, v) {
+              final i = int.tryParse(k);
+              if (i != null && i >= 0 && i < kSeats && v is Map<String, dynamic> && v['uid'] != null) seats[i] = v;
+            });
+          }
+        });
+      }
+      unawaited(NetFix.renew());
+      if (info.isNotEmpty) {
+        if (n < 20) _roomRetry(n + 1);
+        return;
+      }
       try {
         final s = await room.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
         if (mounted && info.isEmpty && s.data() != null) setState(() => info = s.data()!);
@@ -734,6 +800,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   @override
   void initState() {
     super.initState();
+    // the room list already holds name, picture, admins ... of this room: show it at once, never "?" (owner 26 Dec)
+    if (info.isEmpty) info = Map.of(HomeRooms.known(widget.roomId) ?? const {});
+    HomeRooms.hold(true); // the list of all rooms does not load anything while I sit in a room
     _cameIn; // fix the chat start now (before this room is marked as entered)
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
@@ -758,14 +827,22 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent), // room name shine
           // the room ID is the owner's own ID (143 for the owner) - unless a special room ID was bought
           if (d.data()?['prettySid'] != true && (d.data()?['sid'] ?? '').toString() != Me.shownId) 'sid': Me.shownId,
-          'name': Me.name, 'pic': Me.thumb, // owner's newest name + DP on the room
+          'name': Me.name, if (Me.pic.isNotEmpty) 'pic': Me.pic, // owner's newest name + DP on the room
           // owner's family under the room name - only if he switched it on (Family page)
           'ownerFam': Me.opts['famOnRoom'] == true ? Me.family : '', 'ownerFlv': myFamLevel(),
         }).catchError((_) {});
+        // a heavy (moving) room picture was downloaded again by everybody with every gift: made light once
+        final rp = (d.data()?['rpic'] ?? '').toString();
+        if (rp.length > 30000) {
+          MoveDp.light(rp, px: 220).then((v) {
+            if (v.isNotEmpty && v.length < rp.length) room.update({'rpic': v}).catchError((_) {});
+          });
+        }
       }
     }).catchError((_) {});
     _live(() => room.snapshots(), (s) {
       if (!mounted || _left) return;
+      if (!s.metadata.isFromCache) _served = true;
       if (!s.exists) {
         if (s.metadata.isFromCache) return; // no answer from the server yet - that is not a closed room
         toast(context, 'This room was closed');
@@ -850,6 +927,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         for (var i = 0; i < kSeats; i++) {
           seats[i] = null;
         }
+        ghosts.clear();
         for (final d in q.docs) {
           final i = int.tryParse(d.id);
           if (i != null && i >= 0 && i < kSeats) {
@@ -863,10 +941,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               final mark = hb is Timestamp ? hb.millisecondsSinceEpoch : -1;
               final prev = _hbSeen[key];
               final now = DateTime.now();
+              _sawTime(hb);
               if (prev == null || prev.$1 != mark) {
                 _hbSeen[key] = (mark, now);
+                stale = _longGone(mark);
               } else {
-                stale = now.difference(prev.$2).inSeconds > 300; // 5 missed beats (150 hid people whose phone was slow / in the background) // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
+                stale = now.difference(prev.$2).inSeconds > 300 || _longGone(mark); // 5 missed beats (150 hid people whose phone was slow / in the background) // phones on a mic (also minimized / in the background) beat every 60 s; 2.5 min of silence = that phone is gone (app closed / killed), so its ID is cleared from the mic and the members
               }
             }
             // a leftover copy of MY ID on a mic I am not sitting on now (an old session, or one made while
@@ -877,10 +957,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             // kicked / blacklisted IDs never stay on a mic (owner 21 Dec: kicked ID still showed on the mic)
             final gone = v['uid'] != null && v['uid'] != myUid && (v['sid'] ?? '').toString() != '143' &&
                 (kickedUntil(info, v['uid'].toString()) != null || ((info['black'] as List?) ?? const []).contains(v['uid']));
-            if (stale || leftover || gone) {
-              d.reference.delete().catchError((_) {}); // that phone left without leaving the mic
+            if (stale) _dropDead(i, v['uid'].toString()); // asks the server first; until then the ID stays on the mic
+            if (leftover || gone) {
+              d.reference.delete().catchError((_) {});
             } else if (v['ghost'] == true && v['uid'] != myUid) {
-              // the owner in hidden mode: his seat looks empty to everyone else
+              // the owner in hidden mode: his seat looks empty to everyone else (or locked, when somebody locks it)
+              ghosts.add(i);
+              if (v['locked'] == true) seats[i] = {'locked': true};
             } else if (v['uid'] == null && v['locked'] == true && ((v['lockUntil'] as num?) ?? 0) > 0 &&
                 ((v['lockUntil'] as num?) ?? 0) < DateTime.now().millisecondsSinceEpoch) {
               d.reference.delete().catchError((_) {}); // a timed mic lock ran out: the mic opens by itself
@@ -958,7 +1041,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _checkTakenOff();
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
-    _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 150 : 60).snapshots(), _onMsgs);
+    _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 100 : 25).snapshots(), _onMsgs);
+    if (Me.isOwner) {
+      _live(() => room.collection('deleted').orderBy('at', descending: true).limit(100).snapshots(), (q) {
+        if (!mounted) return;
+        _gone = [for (final d in q.docs) {...d.data(), '_id': d.id, '_del': (d.data()['delBy'] ?? '').toString()}];
+        setState(() {
+          final l = msgs.reversed.toList();
+          _putGone(l);
+          msgs
+            ..clear()
+            ..addAll(l.reversed);
+        });
+      });
+    }
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
     var gFirst = true;
@@ -976,7 +1072,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         gSeen[d.id] = key;
         if (gFirst || wasDone) continue;
         // my own game win counts for the Game TOP tile on Home
-        if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.thumb);
+        if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.pic);
         final ps = ((g['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map));
         final p = ps.firstWhere((e) => e['name'] == w, orElse: () => <String, dynamic>{});
         final name = {'ludo': 'Ludo', 'carrom': 'Carrom', 'domino': 'Domino', 'cards': 'Colour Cards', 'chess': 'Chess'}[d.id] ?? d.id;
@@ -1033,6 +1129,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _inRoomMark();
     subs.add(room.collection('here').snapshots().listen((q) {
       _hereDocs = {for (final d in q.docs) d.id: d.data()};
+      for (final v in _hereDocs.values) {
+        _sawTime(v['at']);
+      }
       _rebuildMembers();
     }, onError: (_) {}));
     _miniWatch?.cancel();
@@ -1046,12 +1145,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
       if (++hbN % 16 == 0) here(); // pub 'in room' mark: every 4 min
       if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
-      if (hbN % 8 == 0) _inRoomMark(); // members list: every 2 min (people drop off after 10 min)
+      if (hbN % 14 == 0) _inRoomMark(); // members list: every 3.5 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
-      if (m != null && hbN % 4 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']}).catchError((_) {}); // every 60 s
+      if (m != null && hbN % 7 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']}).catchError((_) {}); // every 105 s (gone after 300 s)
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);
@@ -1092,7 +1191,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     MiniRoom.roomId = id;
     // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
     _miniHb?.cancel();
-    _miniHb = Timer.periodic(const Duration(seconds: 60), (_) {
+    _miniHb = Timer.periodic(const Duration(seconds: 105), (_) {
       final s = _mySeatIdx ?? seat;
       (s == null ? seatRef : seatsCol.doc('$s'))?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
@@ -1156,6 +1255,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // moving to another mic is empty for a moment: look again before switching off
     Future.delayed(const Duration(milliseconds: 1500), () async {
       if (!mounted || _left || _moving || on() || _mySeatIdx == null || !_seatSeen) return;
+      if (Me.isOwner) {
+        await _comeBack(); // the app owner's ID never falls off
+        return;
+      }
       _seatSeen = false;
       setState(() {
         _mySeatIdx = null;
@@ -1241,19 +1344,102 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// The seat list only refreshed when some mic changed, so a dead ID could sit there for ever.
   void _sweepSeats() {
     final now = DateTime.now();
-    var changed = false;
     for (var i = 0; i < kSeats; i++) {
       final v = seats[i];
       final u = v?['uid'];
       if (v == null || u == null || u == myUid || v['ghost'] == true) continue;
       final prev = _hbSeen['$i|$u'];
-      if (prev != null && now.difference(prev.$2).inSeconds > 300) {
-        seatsCol.doc('$i').delete().catchError((_) {});
-        seats[i] = null;
-        changed = true;
+      if (prev != null && (now.difference(prev.$2).inSeconds > 300 || _longGone(prev.$1))) {
+        _dropDead(i, u.toString());
       }
     }
-    if (changed && mounted) setState(() {});
+  }
+
+  /// the newest server time seen in this room (seat beats and "I'm here" marks, my own too). It needs no clock of any phone:
+  /// a beat 5 minutes older than it is dead for sure, also for somebody who has just come in (he waited 5 minutes more, and
+  /// a room where nobody stayed that long kept the ID for ever - owner 27 Dec)
+  int _srvMs = 0;
+  void _sawTime(Object? t) {
+    if (t is Timestamp && t.millisecondsSinceEpoch > _srvMs) _srvMs = t.millisecondsSinceEpoch;
+  }
+
+  bool _longGone(int mark) => mark > 0 && _srvMs - mark > 300000;
+
+  final _dropping = <int>{};
+
+  /// Take a dead ID off mic [i] - only after the SERVER says it really stopped beating.
+  /// Owner 25 Dec: IDs sometimes vanished from the mic. A phone that slept (or had no internet) for 5 minutes had seen no
+  /// beats, and when it woke up it threw everybody off, although they were all still sitting there.
+  Future<void> _dropDead(int i, String u) async {
+    if (!_dropping.add(i)) return;
+    final key = '$i|$u';
+    final seen = _hbSeen[key];
+    try {
+      if (seen == null) return;
+      final ref = seatsCol.doc('$i');
+      final beats = await Cloud.db.runTransaction<int?>((t) async {
+        final v = (await t.get(ref)).data();
+        if (v == null || v['uid'] != u) return null;
+        final hb = v['hb'];
+        final mark = hb is Timestamp ? hb.millisecondsSinceEpoch : -1;
+        if (mark != seen.$1) return mark; // still alive: it was this phone that was asleep
+        // the app owner's ID gets half an hour of silence, not five minutes
+        if ((v['sid'] ?? '').toString() == '143' && DateTime.now().difference(seen.$2).inSeconds < 1800) return mark;
+        if (v['micOff'] == true) {
+          t.set(ref, {'micOff': true, 'micOffBy': v['micOffBy'] ?? 1});
+        } else {
+          t.delete(ref);
+        }
+        return null;
+      }).timeout(const Duration(seconds: 10));
+      if (beats != null && beats != seen.$1) _hbSeen[key] = (beats, DateTime.now());
+    } catch (_) {
+      // no internet: nobody is taken off
+    } finally {
+      // not asked again for a minute
+      Future.delayed(const Duration(seconds: 60), () => _dropping.remove(i));
+    }
+  }
+
+  bool _backing = false;
+
+  /// The app owner's ID never falls off a mic: if anybody's phone took it off and he did not leave himself, it sits down again.
+  Future<void> _comeBack() async {
+    final i = _mySeatIdx;
+    if (_backing || i == null || _left || !mounted) return;
+    _backing = true;
+    try {
+      var ok = false;
+      for (final k in [i, for (var n = 0; n < nSeats; n++) if (n != i) n]) {
+        if (_left || _mySeatIdx == null || _moving) return;
+        final ref = seatsCol.doc('$k');
+        ok = await Cloud.db.runTransaction<bool>((t) async {
+          final v = (await t.get(ref)).data();
+          if (v != null && v['uid'] != null && v['uid'] != myUid) return false;
+          t.set(ref, {
+            ...myPublic(),
+            'aid': Rtc.myUid,
+            'muted': muted,
+            'locked': false,
+            'hb': FieldValue.serverTimestamp(),
+            if (Me.hidden) 'ghost': true,
+          });
+          return true;
+        }).timeout(const Duration(seconds: 10));
+        if (ok) {
+          if (_left || _mySeatIdx == null) {
+            await _freeSeatDoc(k); // he left in that very moment
+          } else {
+            _mySeatIdx = k;
+          }
+          break;
+        }
+      }
+    } catch (_) {
+      // no internet: tried again with the next change in the room
+    } finally {
+      _backing = false;
+    }
   }
 
   Future<void> _clearMyOldSeats() async {
@@ -1594,7 +1780,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           leading: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: 36),
           title: Text((d['name'] ?? '').toString()),
           subtitle: Text('ID ${d['sid'] ?? ''}', style: const TextStyle(color: kSub)),
-          onTap: () => showUserCard(context, d, extra: _roleButtons(d)),
+          onTap: () => showUserCard(context, d, extra: _powerButtons(d)),
         ),
     ]);
   }
@@ -1624,7 +1810,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final n = await _ask('Room notice', 'Welcome everyone!', start: (info['notice'] ?? '').toString());
     if (n == null) return;
     try {
-      await room.update({if (t.isNotEmpty) 'title': t, 'notice': n});
+      await room.update({if (t.isNotEmpty) 'title': Words.open(t, where: 'Room name'), 'notice': Words.open(n, where: 'Room notice of "$t"')});
       if (mounted) toast(context, 'Saved');
     } catch (e) {
       if (mounted) toast(context, 'Not saved: $e');
@@ -1852,7 +2038,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   Future<void> _blacklist() async {
     final list = ((info['black'] as List?) ?? const []).map((e) => e.toString()).toList();
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final nAll = list.length +
+    await loadBlocked();
+    if (!mounted) return;
+    final nAll = list.length + blockedUsers.length +
         ((info['kicks'] as Map?) ?? const {}).values.where((v) => v is num && (v == 0 || v > nowMs)).length +
         ((info['mutes'] as Map?) ?? const {}).values.where((v) => v is Map && (((v['until'] as num?) ?? 0) == 0 || ((v['until'] as num?) ?? 0) > nowMs)).length;
     showListSheet(context, 'Blacklist ($nAll)', [
@@ -1945,6 +2133,34 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             child: const Text('Unblock'),
           ),
         ),
+      // "Block" on a person's card is another thing (only I do not see the messages): shown here too, else nobody finds it
+      if (blockedUsers.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 2), child: Text('Blocked only for me (${blockedUsers.length})', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+      for (final e in blockedUsers.entries.toList())
+        ListTile(
+          leading: const Icon(Icons.speaker_notes_off_rounded),
+          title: Text(e.value),
+          subtitle: Text('ID ${e.key}', style: const TextStyle(color: kSub, fontSize: 12)),
+          trailing: TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await unblockUser(e.key);
+              if (!mounted) return;
+              setState(() {});
+              toast(context, '${e.value} unblocked');
+            },
+            child: const Text('Unblock'),
+          ),
+        ),
+      if (Me.isOwner)
+        ListTile(
+          leading: const Icon(Icons.list_alt_rounded, color: kGold),
+          title: const Text('Banned IDs, phones and all rooms'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const AllBlocksPage()));
+          },
+        ),
     ]);
   }
 
@@ -1953,7 +2169,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final s = mySeat;
     if (s != null) seatsCol.doc('$s').delete().catchError((_) {});
     _outOfRoom(); // out of the people list too (app cleared from recents / Exit on the notification)
-    if (mounted) Navigator.of(context).maybePop();
+    // really leave (owner 27 Dec: IDs stayed in the room after leaving). maybePop only MINIMIZED the room here, and the
+    // minimized room went on saying "I'm still here". The page's own timer stops now too, not only when the page is gone.
+    _hb?.cancel();
+    if (mounted) _exit();
   }
 
   /// anyone sitting on a mic counts as a member too (older app versions don't say "here")
@@ -2010,6 +2229,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         ),
       );
 
+  /// the shared state of the room video ({} when it belongs to an older video)
+  Map<String, dynamic> get _videoSt {
+    final m = info['videoSt'];
+    return m is Map && m['u'] == info['video'] ? Map<String, dynamic>.from(m) : {};
+  }
+
+  /// one person pauses, moves or changes the volume: it happens on every phone
+  void _videoSet(double pos, bool stop, int vol) => room.update({
+        'videoAt': FieldValue.serverTimestamp(),
+        'videoSt': {'u': info['video'], 'pos': pos, 'stop': stop, 'vol': vol},
+      }).catchError((_) {});
+
   /// Video: room owner / admin puts a YouTube (or any video) link; everyone in the room gets a Watch button
   Future<void> _shareVideo() async {
     final cur = (info['video'] ?? '').toString();
@@ -2026,7 +2257,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (link == null) return;
     final l = link.trim();
     try {
-      await room.update({'video': l, 'videoBy': Me.name, 'videoAt': FieldValue.serverTimestamp()});
+      await room.update({
+        'video': l, 'videoBy': Me.name, 'videoAt': FieldValue.serverTimestamp(),
+        'videoSt': {'u': l, 'pos': 0, 'stop': false, 'vol': _videoSt['vol'] ?? 70},
+      });
       if (l.isNotEmpty) _say('text', 'is playing a video in the room');
     } catch (e) {
       if (mounted) toast(context, 'Not saved: $e');
@@ -2086,6 +2320,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         // very old marks only (15 min): hidden here, never deleted from this phone (a phone with a wrong
         // clock must not wipe people who are really in the room)
         if (at is Timestamp && now.difference(at.toDate()).inMinutes > 15) continue;
+        if (_srvMs - mark > 330000 && mark > 0) continue; // left long ago by the server's own time
         if (prev == null) {
           _hereSeen[e.key] = (mark, now);
         } else if (prev.$1 != mark) {
@@ -2180,6 +2415,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// App left: my seat is freed and the voice is already off (Rtc.goBackground). Mic stays muted.
   void _away() {
     // app left: keep my seat and the room sound; only my mic is muted (and shows muted to everyone)
+    if (muted || !Rtc.micMuted) return; // the mic stays open while the app is away (Rtc.goBackground)
     muted = true;
     final s = mySeat;
     if (s != null) seatsCol.doc('$s').update({'muted': true}).catchError((_) {});
@@ -2190,7 +2426,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   void _back() {
     if (Rtc.video) return; // a live is open over this room: leave its voice alone
     _inRoomMark();
-    // still in the room: nothing to rejoin; the mic stays muted until the person taps it
+    // the mic is as it was when I left the app (owner 25 Dec): open stays open, muted stays muted
+    if (muted != Rtc.micMuted && Rtc.channel == 'room_${widget.roomId}' && mySeat != null && !_lockMuted) {
+      muted = Rtc.micMuted;
+      seatsCol.doc('$mySeat').update({'muted': muted}).catchError((_) {});
+      if (mounted) setState(() {});
+    }
     if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice(onSeat: mySeat != null);
   }
 
@@ -2273,11 +2514,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
         list.add({...m, '_id': d.id});
       }
+      _putGone(list);
       msgs
         ..clear()
         ..addAll(list.reversed);
     });
     for (final m in fresh.reversed) {
+      if (!Guard.justNow(m['at'])) continue; // not played now: no show
       if (m['type'] == 'gift') _playGift(m);
       if (m['type'] == 'join' && !(m['uid'] == myUid && _myJoinShown)) _playJoin(m);
       // a CP card was played on me: I get the CP too (both sides), celebration for everyone
@@ -2542,6 +2785,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     final what = gold > 0 ? '${fmt(gold)} gold' : extra;
     Me.save();
+    Ledger.log('Reward', 'Rocket box: $what', coins: gold);
     if (!mounted) return;
     showDialog(
       context: context,
@@ -2565,11 +2809,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // moving DP inside, 60 lines = many MB before the room showed). The full DP comes from the seat / members list.
   static String _miniOf = '', _mini = '';
   static Future<String> _smallPic() async {
-    final t = Me.thumb;
-    if (t.length < 14000) return t;
+    // every chat line carries this picture to every phone: very small (owner 26 Dec: slow on weak internet)
+    if (Me.pic.length < 4000) return Me.pic;
+    final t = Me.pic;
     if (_miniOf == t) return _mini;
     try {
-      final m = await makeThumb(base64Decode(t), px: 72);
+      final m = await MoveDp.tiny(t, 64);
       if (m.isEmpty || m.length >= t.length) return t;
       _miniOf = t;
       return _mini = m;
@@ -2613,6 +2858,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final cur = seats[i];
     // a seat holding an old copy of me (not the seat I sit on now) can be taken again
     if (cur != null && cur['uid'] != null && !(cur['uid'] == myUid && _mySeatIdx != i)) return;
+    if (ghosts.contains(i) && !Me.isOwner) {
+      toast(context, 'This mic is busy - take another one');
+      return;
+    }
     if (cur != null && cur['ownerLock'] == true && !Me.isOwner) {
       toast(context, 'This mic is locked by the app owner');
       return;
@@ -2775,11 +3024,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               onTap: () {
                 Navigator.pop(c);
                 final mins = o[1] as int;
-                seatsCol.doc('$i').set({
+                _emptySeat(i, {
                   'locked': true,
                   'lockUntil': mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000,
                   if (o[2] as bool) 'ownerLock': true,
-                }).catchError((_) {});
+                });
                 toast(context, 'Mic NO.${i + 1} locked (${o[0]})');
               },
             ),
@@ -2915,7 +3164,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final mv = DateTime.now().millisecondsSinceEpoch;
     Map<String, dynamic> carry(Map<String, dynamic> p, Map<String, dynamic>? seatNow) {
       final m = Map<String, dynamic>.of(p)
-        ..remove('locked')
+        ..remove('locked');
+      // moved off a mic that is permanently off: the lock belongs to that mic, not to the person
+      if (p['micOff'] == true) {
+        m
+          ..remove('lockMute')
+          ..remove('lockBy');
+      }
+      m
         ..remove('micOff')
         ..remove('micOffBy');
       m['mv'] = mv;
@@ -2948,6 +3204,35 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           : 'moved ${a['name']} to mic ${to + 1}');
     } catch (e) {
       if (mounted) toast(context, 'Not moved: $e');
+    }
+  }
+
+  /// mics where the hidden app owner sits (they look empty here)
+  final ghosts = <int>{};
+
+  /// lock / unlock / open an EMPTY mic. Owner 25 Dec: somebody locked a mic he had just sat on (or sat on hidden) and his
+  /// ID fell off, because the lock was written over the seat. Now the server is looked at first, in one step:
+  /// a mic with a person on it is never written over. {} = open the mic again.
+  Future<void> _emptySeat(int i, Map<String, dynamic> put, {bool quiet = false}) async {
+    try {
+      final ref = seatsCol.doc('$i');
+      final done = await Cloud.db.runTransaction<bool>((t) async {
+        final v = (await t.get(ref)).data();
+        if (v != null && v['uid'] != null) {
+          if (v['ghost'] != true) return false;
+          t.set(ref, {'locked': put['locked'] == true}, SetOptions(merge: true)); // hidden owner stays, the mic looks locked
+          return true;
+        }
+        if (put.isEmpty) {
+          t.delete(ref);
+        } else {
+          t.set(ref, put);
+        }
+        return true;
+      }).timeout(const Duration(seconds: 10));
+      if (!done && !quiet && mounted) toast(context, 'Somebody is sitting on this mic now');
+    } catch (_) {
+      if (!quiet && mounted) toast(context, 'Not saved - check the internet and try again');
     }
   }
 
@@ -3083,14 +3368,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             } else if (Me.isOwner && d?['locked'] != true) {
               _ownerLockSeat(i);
             } else {
-              seatsCol.doc('$i').set({'locked': !(d?['locked'] == true)});
+              _emptySeat(i, {'locked': !(d?['locked'] == true)});
             }
           }
           if (v == 'lockall') {
             for (var k = 0; k < nSeats; k++) {
               // the app owner's "lock all" is his own lock: nobody but him can open these mics again
               if (seats[k] == null || seats[k]!['uid'] == null) {
-                seatsCol.doc('$k').set({'locked': true, if (Me.isOwner) 'ownerLock': true}).catchError((_) {});
+                _emptySeat(k, {'locked': true, if (Me.isOwner) 'ownerLock': true}, quiet: true);
               }
             }
             toast(context, Me.isOwner ? 'All empty mics locked - only you can open them' : 'All empty mics locked');
@@ -3098,7 +3383,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (v == 'unlockall') {
             for (var k = 0; k < nSeats; k++) {
               if (seats[k] != null && seats[k]!['uid'] == null && seats[k]!['locked'] == true && (seats[k]!['ownerLock'] != true || Me.isOwner)) {
-                seatsCol.doc('$k').delete().catchError((_) {});
+                _emptySeat(k, const {}, quiet: true);
               }
             }
             toast(context, 'All mics unlocked');
@@ -3110,7 +3395,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             if (isOff && _myRank < by) {
               toast(context, 'Only ${_rankName(by)} (or higher) can turn this mic back on');
             } else if (isOff) {
-              seatsCol.doc('$i').delete().catchError((_) {});
+              _emptySeat(i, const {});
               toast(context, 'Mic NO.${i + 1} is on again');
             } else {
               seatsCol.doc('$i').set({'micOff': true, 'micOffBy': _myRank}, SetOptions(merge: true)).catchError((_) {});
@@ -3357,8 +3642,26 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (theirStaff > 0 && theirStaff >= myStaff) return false;
     // room powers only go DOWN: room owner > supervisor > admin > normal user
     if (_boss) return _rankOfUid(u) < _myRank;
-    return rankOf(myPublic()) > rankOf(d);
+    // a higher VIP may kick normal people, never someone with a post in this room (owner 26 Dec)
+    return _rankOfUid(u) == 0 && rankOf(myPublic()) > rankOf(d);
   }
+
+  /// role buttons + Kick: the same on every card (chat, entries, members), not only on a mic (owner 26 Dec)
+  List<Widget> _powerButtons(Map<String, dynamic> d) => [
+        ..._roleButtons(d),
+        if ((d['uid'] ?? '').toString().isNotEmpty && d['uid'] != myUid && _canKick(d))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                _kickFor(-1, d);
+              },
+              icon: const Icon(Icons.gavel_rounded, color: Color(0xFFFF6B6B)),
+              label: const Text('Kick from room'),
+            ),
+          ),
+      ];
 
   /// Power of a staff role (0 = no kick power).
   static int staffRank(Map<String, dynamic> d) {
@@ -3378,8 +3681,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       toast(context, 'Take a seat first');
       return;
     }
-    openEmojiPanel(context, (e) {
-      seatsCol.doc('$s').update({'emo': e, 'emoAt': DateTime.now().millisecondsSinceEpoch});
+    openEmojiPanel(context, (e, all) {
+      // All mic: only MY seat is written, every phone then shows the emoji over all the mics with people on them
+      seatsCol.doc('${mySeat ?? s}').update({'emo': e, 'emoAt': DateTime.now().millisecondsSinceEpoch, 'emoAll': all}).catchError((_) {});
     });
   }
 
@@ -3393,8 +3697,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (Restrict.blocked(context, 'gifts', 'gifts')) return;
     final n = to.isEmpty ? 1 : to.length;
     final total = g.price * count * n;
-    if (!Me.spend(total)) {
-      toast(context, 'Not enough gold (needs $total)');
+    if (!Me.spend(total, what: '')) {
+      toast(context, 'Not enough gold (needs ${fmt(total)})');
       setState(() => comboGift = null);
       return;
     }
@@ -3424,9 +3728,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       'giftsAll': FieldValue.increment(spent),
       'sup.${Me.shownId}.v': FieldValue.increment(spent),
       'sup.${Me.shownId}.name': Me.name,
-      'sup.${Me.shownId}.pic': Me.thumb,
+      'sup.${Me.shownId}.pic': Me.pic,
     }).catchError((_) {});
-    addTop('wealth', myUid, Me.name, Me.shownId, spent, pic: Me.thumb);
+    addTop('wealth', myUid, Me.name, Me.shownId, spent, pic: Me.pic);
     {
       // CP points (and the CP level) grow with every gift sent to your CP partner, and with Couple / Relation gifts
       for (final e in to) {
@@ -3438,7 +3742,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           final mineFirst = myUid.compareTo(other) < 0;
           addTop('cp2', mineFirst ? '${myUid}_$other' : '${other}_$myUid',
               mineFirst ? '${Me.name} & ${e['name'] ?? ''}' : '${e['name'] ?? ''} & ${Me.name}', '', spent ~/ n,
-              pic: mineFirst ? Me.thumb : (e['pic'] ?? '').toString(), pic2: mineFirst ? (e['pic'] ?? '').toString() : Me.thumb);
+              pic: mineFirst ? Me.pic : (e['pic'] ?? '').toString(), pic2: mineFirst ? (e['pic'] ?? '').toString() : Me.pic);
         }
       }
     }
@@ -3461,6 +3765,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (luckyWon > 0) {
       Me.gold += luckyWon;
       Me.save();
+    }
+    {
+      // receipt: who sent what to whom, in which room (a combo is one receipt that counts up)
+      final ids = [for (final e in to) (e['sid'] ?? '').toString()];
+      final names = [for (final e in to.take(15)) '${e['name'] ?? ''} (ID ${e['sid'] ?? ''})'].join(', ');
+      final where = '${info['title'] ?? ''} (room ID ${info['sid'] ?? ''})';
+      Ledger.more('gift_${g.name}_${ids.join('_')}_${widget.roomId}_$count', 'Gift',
+          (k, c, w) => 'Gift ${g.name} x${count * k}, ${g.price} each\nTo: ${names.isEmpty ? '-' : names}\nRoom: $where${w > 0 ? '\nLucky win: $w' : ''}${Me.isOwner ? '\nValue ${g.price * count * n * k} (free, app owner)' : ''}',
+          coins: (Me.isOwner ? 0 : -total) + luckyWon, gems: luckyWon, who: ids);
     }
     // every receiver gets the gift's gold in their exchange (diamonds), right away, even if they left the room
     Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
@@ -3697,7 +4010,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                            Text('${g.price}', style: const TextStyle(fontSize: 10, color: kGold)),
+                            Text(fmt(g.price), style: const TextStyle(fontSize: 10, color: kGold)),
                           ]),
                         ),
                       ),
@@ -3707,7 +4020,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               const SizedBox(height: 6),
               Row(children: [
                 const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-                Text(' ${Me.gold}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
                 const Spacer(),
                 for (final n in const [1, 10, 99])
                   GestureDetector(
@@ -3736,7 +4049,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           Navigator.pop(c);
                           _sendGift(sel!, chosen, count);
                         },
-                  child: Text(sel == null ? 'Send' : 'Send $total',
+                  child: Text(sel == null ? 'Send' : 'Send ${fmt(total)}',
                       style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
               ]),
@@ -3760,6 +4073,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.wentAway.removeListener(_away);
     Rtc.cameBack.removeListener(_back);
     Rtc.joinedLater.removeListener(_voiceOn);
+    HomeRooms.hold(false);
     _hb?.cancel();
     Me.saved.removeListener(_tagsChanged);
     _tagT?.cancel();
@@ -3796,9 +4110,21 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final speaking = taken &&
         (playingMusic ||
             (d['muted'] != true && (mine ? talking.contains(0) : talking.contains(ii(d['aid'], -1)))));
-    final emoFresh = taken &&
-        d['emo'] != null &&
-        DateTime.now().millisecondsSinceEpoch - ii(d['emoAt']) < (d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:') ? 4500 : 3500);
+    // the newest emoji for this mic: its own, or one somebody sent to all mics
+    var emo = '';
+    if (taken) {
+      var best = 0;
+      for (final v in [d, for (final x in seats) if (x != null && x['emoAll'] == true && x['uid'] != null) x]) {
+        final e = (v['emo'] ?? '').toString();
+        final at = ii(v['emoAt']);
+        if (e.isEmpty || at <= best) continue;
+        if (DateTime.now().millisecondsSinceEpoch - at < (e.startsWith('n:') || e.startsWith('f:') ? 4500 : 3500)) {
+          best = at;
+          emo = e;
+        }
+      }
+    }
+    final emoFresh = emo.isNotEmpty;
     // every seat has the same fixed column (5 or 6 always fit in one row, never jumps)
     // full width: the side mics sit a little further out, so the gap between mics is a bit bigger
     final colW = (w / perRow).floorToDouble();
@@ -3904,10 +4230,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             ),
           if (emoFresh)
-            (d['emo'].toString().startsWith('img:') || d['emo'].toString().startsWith('zip:') || d['emo'].toString().startsWith('n:') || d['emo'].toString().startsWith('f:'))
-                ? EmoImgPop(d['emo'].toString().startsWith('img:') ? d['emo'].toString().substring(4) : d['emo'].toString(),
-                    size: sz * 0.85)
-                : EmoPop((d['emo']).toString(), size: 40),
+            (emo.startsWith('img:') || emo.startsWith('zip:') || emo.startsWith('n:') || emo.startsWith('f:'))
+                ? EmoImgPop(emo.startsWith('img:') ? emo.substring(4) : emo, size: sz * 0.85)
+                : EmoPop(emo, size: 40),
         ]))),
         const SizedBox(height: 2),
         SizedBox(
@@ -4001,7 +4326,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return '';
   }
 
-  Widget _msg(Map<String, dynamic> m) {
+  Widget _msg(Map<String, dynamic> m) => m['_del'] == null
+      ? _msg0(m)
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('Deleted by ${m['_del']} - only you see this', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 11, fontWeight: FontWeight.w800)),
+          Opacity(opacity: 0.65, child: _msg0(m)),
+        ]);
+
+  Widget _msg0(Map<String, dynamic> m) {
     if (isBlocked((m['sid'] ?? '').toString())) return const SizedBox.shrink(); // people I blocked
     final type = m['type'];
     if (type == 'image' && (m['img'] ?? '').toString().isNotEmpty) {
@@ -4020,7 +4352,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               tier: tierOf(m),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 GestureDetector(
-                    onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
+                    onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
                     child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 30, ring: false)),
                 const SizedBox(width: 6),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -4064,7 +4396,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (type == 'join') bg = Colors.white10;
     final mentionsMe = ((m['mentions'] as List?) ?? const []).map((e) => e.toString()).contains(Me.shownId);
     return GestureDetector(
-      onTap: () => showUserCard(context, m, extra: _roleButtons(m)),
+      onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
       onLongPress: () => _msgMenu(m), // Copy / Reply / Mention (+ Delete for the owner and room bosses)
       // swipe a message left or right = reply: that person is mentioned and their line is quoted
@@ -4311,11 +4643,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             // shared video plays right here as a screen above the mics (seats stay below)
             if ((info['video'] ?? '').toString().isNotEmpty)
               RoomVideoScreen(
-                key: ValueKey('${info['video']}|${info['videoAt']}'),
+                key: ValueKey('${info['video']}'),
                 url: (info['video'] ?? '').toString(),
-                startSec: info['videoAt'] is Timestamp
-                    ? DateTime.now().difference((info['videoAt'] as Timestamp).toDate()).inSeconds
-                    : 0,
+                at: info['videoAt'] is Timestamp ? (info['videoAt'] as Timestamp).toDate() : null,
+                pos: (_videoSt['pos'] as num?)?.toDouble() ?? 0,
+                stop: _videoSt['stop'] == true,
+                vol: (_videoSt['vol'] as num?)?.toInt() ?? 70,
+                onSet: _videoSet,
+                onNext: _shareVideo,
                 canClose: _boss,
                 onClose: () => room.update({'video': ''}).catchError((_) {}),
               ),
@@ -4699,117 +5034,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   // room bar buttons blend with the app's theme: dark glass in the theme colour, icon in the theme's gold
   // (Second: night blue + gold, Mehfil: royal wine + champagne); the gift button keeps a soft highlight
-  /// Owner: pick a day (and optionally an hour range + words/name) and see that room's chat from then
+  /// Owner: tap a day = the whole room chat of that day (no words to type, owner 25 Dec)
   Future<void> _searchChat() async {
     final day = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
       firstDate: DateTime(2024),
       lastDate: DateTime.now(),
-      helpText: 'Search room chat - pick a day',
+      helpText: 'Tap a day to see its chat',
     );
     if (day == null || !mounted) return;
-    var from = const TimeOfDay(hour: 0, minute: 0), to = const TimeOfDay(hour: 23, minute: 59);
-    final words = TextEditingController();
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text('Chat on ${_dayLabel(day)}'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final t = await showTimePicker(context: c, initialTime: from);
-                    if (t != null) set(() => from = t);
-                  },
-                  child: Text('From ${from.format(c)}'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final t = await showTimePicker(context: c, initialTime: to);
-                    if (t != null) set(() => to = t);
-                  },
-                  child: Text('To ${to.format(c)}'),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 10),
-            TextField(controller: words, decoration: const InputDecoration(hintText: 'Words or name (optional)')),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Search')),
-          ],
-        ),
-      ),
-    );
-    if (go != true || !mounted) return;
-    final a = DateTime(day.year, day.month, day.day, from.hour, from.minute);
-    final b = DateTime(day.year, day.month, day.day, to.hour, to.minute, 59);
-    List<Map<String, dynamic>> found = [];
-    try {
-      final q = await msgCol
-          .where('at', isGreaterThanOrEqualTo: Timestamp.fromDate(a))
-          .where('at', isLessThanOrEqualTo: Timestamp.fromDate(b))
-          .orderBy('at')
-          .limit(1000)
-          .get();
-      final w = words.text.trim().toLowerCase();
-      found = [
-        for (final d in q.docs)
-          if (w.isEmpty ||
-              (d.data()['text'] ?? '').toString().toLowerCase().contains(w) ||
-              (d.data()['name'] ?? '').toString().toLowerCase().contains(w) ||
-              (d.data()['sid'] ?? '').toString() == w)
-            d.data()
-      ];
-    } catch (e) {
-      if (mounted) toast(context, 'Search failed: $e');
-      return;
-    }
-    if (!mounted) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: kCard,
-      builder: (c) => SizedBox(
-        height: MediaQuery.of(c).size.height * 0.8,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text('${found.length} lines - ${_dayLabel(day)}  ${from.format(c)} to ${to.format(c)}',
-                style: const TextStyle(fontWeight: FontWeight.w900, color: kGold)),
-          ),
-          Expanded(
-            child: found.isEmpty
-                ? const Center(child: Text('Nothing found', style: TextStyle(color: kSub)))
-                : ListView.builder(
-                    itemCount: found.length,
-                    itemBuilder: (_, i) {
-                      final m = found[i];
-                      final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
-                      final what = m['type'] == 'join'
-                          ? 'joined the room'
-                          : m['type'] == 'gift'
-                              ? 'sent ${m['gift'] ?? 'a gift'} x${m['count'] ?? 1}${(m['to'] ?? '').toString().isNotEmpty ? ' to ${m['to']}' : ''}'
-                              : (m['text'] ?? '').toString();
-                      return ListTile(
-                        dense: true,
-                        title: Text('${m['name'] ?? ''}  (ID ${m['sid'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text(what),
-                        trailing: Text(at == null ? '' : _timeLabel(at), style: const TextStyle(fontSize: 11, color: kSub)),
-                      );
-                    },
-                  ),
-          ),
-        ]),
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => DayChatPage(room: room, title: (info['title'] ?? 'Room').toString(), day: day)));
   }
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -5004,7 +5239,7 @@ class RoleGem extends StatefulWidget {
 }
 
 class _RoleGemState extends State<RoleGem> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -5086,4 +5321,145 @@ class _RoleGemState extends State<RoleGem> with SingleTickerProviderStateMixin {
       child: plate,
     );
   }
+}
+
+/// the whole chat of one day in a room, for the app owner: loads more while scrolling, deleted lines are marked
+class DayChatPage extends StatefulWidget {
+  final DocumentReference<Map<String, dynamic>> room;
+  final String title;
+  final DateTime day;
+  const DayChatPage({super.key, required this.room, required this.title, required this.day});
+  @override
+  State<DayChatPage> createState() => _DayChatPageState();
+}
+
+class _DayChatPageState extends State<DayChatPage> {
+  late DateTime day = widget.day;
+  final list = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> gone = [];
+  DocumentSnapshot<Map<String, dynamic>>? last;
+  bool busy = false, all = false;
+  String err = '';
+  int run = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Query<Map<String, dynamic>> _q(String col) => widget.room
+      .collection(col)
+      .where('at', isGreaterThanOrEqualTo: Timestamp.fromDate(DateTime(day.year, day.month, day.day)))
+      .where('at', isLessThan: Timestamp.fromDate(DateTime(day.year, day.month, day.day + 1)))
+      .orderBy('at');
+
+  Future<void> _start() async {
+    final me = ++run;
+    setState(() {
+      list.clear();
+      gone = [];
+      last = null;
+      all = busy = false;
+      err = '';
+    });
+    try {
+      final g = await _q('deleted').get().timeout(const Duration(seconds: 20));
+      if (!mounted || me != run) return;
+      gone = [for (final d in g.docs) {...d.data(), '_del': (d.data()['delBy'] ?? '').toString()}];
+    } catch (_) {}
+    if (mounted && me == run) await _more();
+  }
+
+  int _ms(Map<String, dynamic> m) => m['at'] is Timestamp ? (m['at'] as Timestamp).millisecondsSinceEpoch : 0;
+
+  Future<void> _more() async {
+    if (busy || all) return;
+    final me = run;
+    setState(() {
+      busy = true;
+      err = '';
+    });
+    try {
+      var q = _q('messages').limit(200);
+      if (last != null) q = q.startAfterDocument(last!);
+      final r = await q.get().timeout(const Duration(seconds: 25));
+      if (!mounted || me != run) return;
+      setState(() {
+        list.addAll(r.docs.map((d) => d.data()));
+        if (r.docs.isNotEmpty) last = r.docs.last;
+        all = r.docs.length < 200;
+        final upTo = all || list.isEmpty ? 1 << 60 : _ms(list.last);
+        list.addAll(gone.where((m) => _ms(m) <= upTo));
+        gone.removeWhere((m) => _ms(m) <= upTo);
+        list.sort((a, b) => _ms(a).compareTo(_ms(b)));
+        busy = false;
+      });
+    } catch (e) {
+      if (mounted && me == run) {
+        setState(() {
+          busy = false;
+          err = 'Could not load - tap to try again';
+        });
+      }
+    }
+  }
+
+  Future<void> _pick() async {
+    final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2024), lastDate: DateTime.now(), helpText: 'Tap a day to see its chat');
+    if (d == null || !mounted) return;
+    day = d;
+    _start();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Text('${_LiveRoomPageState._dayLabel(day)} - ${widget.title}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          actions: [IconButton(onPressed: _pick, icon: const Icon(Icons.calendar_month_rounded, color: kGold))],
+        ),
+        body: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.metrics.extentAfter < 600 && err.isEmpty) _more();
+            return false;
+          },
+          child: list.isEmpty && all
+              ? const Center(child: Text('No chat on this day', style: TextStyle(color: kSub)))
+              : ListView.builder(
+                  itemCount: list.length + 1,
+                  itemBuilder: (_, i) {
+                    if (i == list.length) {
+                      return Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Center(
+                            child: err.isNotEmpty
+                                ? TextButton(onPressed: _more, child: Text(err))
+                                : busy
+                                    ? const CircularProgressIndicator()
+                                    : all
+                                        ? const Text('End of this day', style: TextStyle(color: kSub, fontSize: 12))
+                                        : TextButton(onPressed: _more, child: const Text('Show more'))),
+                      );
+                    }
+                    final m = list[i];
+                    final at = m['at'] is Timestamp ? (m['at'] as Timestamp).toDate() : null;
+                    final img = m['type'] == 'image' ? picBytes((m['img'] ?? '').toString()) : null;
+                    final what = m['type'] == 'join'
+                        ? 'joined the room'
+                        : m['type'] == 'gift'
+                            ? 'sent ${m['gift'] ?? 'a gift'} x${m['count'] ?? 1}${(m['to'] ?? '').toString().isNotEmpty ? ' to ${m['to']}' : ''}'
+                            : (m['text'] ?? '').toString();
+                    return ListTile(
+                      dense: true,
+                      title: Text('${m['name'] ?? ''}  (ID ${m['sid'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (img != null) Padding(padding: const EdgeInsets.only(top: 4), child: Image.memory(img, width: 160)) else Text(what),
+                        if (m['_del'] != null) Text('Deleted by ${m['_del']}', style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 11, fontWeight: FontWeight.w800)),
+                      ]),
+                      trailing: Text(at == null ? '' : _LiveRoomPageState._timeLabel(at), style: const TextStyle(fontSize: 11, color: kSub)),
+                    );
+                  },
+                ),
+        ),
+      );
 }

@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'codeentry.dart' show codeEntryIcon;
 import 'gifts100.dart' show kMoreGifts;
+import 'movdp.dart' show MoveDp;
 import 'package:flutter/material.dart';
 import 'flavor.dart';
 
@@ -83,23 +84,23 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final b = picBytes(pic);
+    // the moving picture is still on its way: starts to move by itself when it is there
+    if (b != null && MoveDp.idOf(b).isNotEmpty) return ValueListenableBuilder<int>(valueListenable: MoveDp.tick, builder: (_, __, ___) => _face());
+    return _face();
+  }
+
+  Widget _face() {
     final c = Colors.primaries[(name.hashCode + seed).abs() % Colors.primaries.length];
     final bytes = picBytes(pic);
+    final letter = _letter(c);
     final inner = bytes != null
         ? ClipOval(child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true,
-            // sharp picture (GIF DPs keep moving)
-            filterQuality: FilterQuality.high, isAntiAlias: true))
-        : Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(colors: [c.shade300, c.shade800]),
-      ),
-      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-          style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: Colors.white)),
-    );
+            // still pictures are opened only as big as they show (moving ones stay as they are)
+            cacheWidth: bytes[0] == 0xFF ? pxFor(size, 1.5) : null,
+            errorBuilder: (_, __, ___) => letter, // a broken picture shows the letter
+            filterQuality: FilterQuality.medium, isAntiAlias: true))
+        : letter;
     if (!ring) return inner;
     return Container(
       padding: const EdgeInsets.all(2.5),
@@ -107,6 +108,29 @@ class Avatar extends StatelessWidget {
       child: inner,
     );
   }
+
+  /// no picture: the first letter - and a person sign while the name is still loading (owner 26 Dec: never "?")
+  Widget _letter(MaterialColor c) => Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [c.shade300, c.shade800]),
+      ),
+      child: name.trim().isEmpty || name.trim() == '?'
+          ? Icon(Icons.person_rounded, size: size * 0.62, color: Colors.white)
+          : Text(name.trim().characters.first.toUpperCase(),
+              style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: Colors.white)),
+    );
+}
+
+/// how many real pixels a picture of [size] needs (null = leave it as it is)
+int? pxFor(double size, double more) {
+  if (!size.isFinite || size <= 0) return null;
+  final r = ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 3;
+  // steps of 32, so the same picture in nearly the same size is kept only once
+  return ((size * r * more / 32).ceil() * 32).clamp(64, 2048);
 }
 
 class Pill extends StatelessWidget {
@@ -160,6 +184,17 @@ const kGiftsBase = [
   Gift('Ruby Supercar', 'fx_car_ruby_icon', 19999, 'Old'),
   Gift('Royal Yacht', 'svga_yacht_real_icon', 49999, 'Relation'),
   Gift('Rose Yacht', 'svga_yacht_rose_icon', 49999, 'Relation'),
+  // his own pictures (26 Dec): cars, tiger, macaw, helicopter, paper plane - full-room shows
+  if (!kVibe) Gift('Flame Supercar', 'gx_flame', 150000, 'Luxury'),
+  if (!kVibe) Gift('White Pearl Limo', 'gx_pearl', 200000, 'Luxury'),
+  if (!kVibe) Gift('Gold Storm Jeep', 'gx_storm', 200000, 'Luxury'),
+  if (!kVibe) Gift('Crown King Car', 'gx_king', 400000, 'Luxury'),
+  if (!kVibe) Gift('Thunder Hypercar', 'gx_volt', 250000, 'Luxury'),
+  if (!kVibe) Gift('Silver Classic Car', 'gx_vintage', 250000, 'Luxury'),
+  if (!kVibe) Gift('Paper Plane', 'gx_plane', 2999, 'Popular'),
+  if (!kVibe) Gift('Golden Fire Tiger', 'gx_tiger', 350000, 'Luxury'),
+  if (!kVibe) Gift('Rainbow Macaw', 'gx_macaw', 14999, 'Popular'),
+  if (!kVibe) Gift('Red Helicopter', 'gx_heli', 300000, 'Luxury'),
   // Luxury
   Gift('Fire Lion King', 'ga_lionrun', 59999, 'Luxury'),
   Gift('Ice Lion King', 'fx_lion_ice_icon', 59999, 'Old'),
@@ -220,6 +255,7 @@ Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.co
     );
   }
   final im = Image.asset(path, width: size, height: size, fit: fit,
+      cacheWidth: path.endsWith('.png') && fit == BoxFit.contain ? pxFor(size, 1.3) : null, // not bigger in memory than it shows
       errorBuilder: (_, __, ___) => Icon(Icons.image_not_supported, size: size * 0.5, color: kSub));
   return round ? ClipOval(child: im) : im;
 }
@@ -227,15 +263,30 @@ Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.co
 
 // decoded small pictures, kept so the chat does not decode them again on every frame
 final Map<int, Uint8List?> _picCache = {};
+final Map<int, String> _picMove = {}; // light pictures that have a moving one (movdp.dart)
 Uint8List? picBytes(String b64) {
   if (b64.length < 40) return null;
   // cheap key (length + start + end): hashing a whole 100 KB picture string on every frame made the room stall
-  final k = Object.hash(b64.length, b64.substring(0, 48), b64.substring(b64.length - 48));
+  // (a light DP starts with its hidden id, so more of the start is looked at)
+  final k = Object.hash(b64.length, b64.substring(0, min(120, b64.length)), b64.substring(b64.length - 48));
+  final mv = _picMove[k];
+  if (mv != null) {
+    final m = MoveDp.get(mv);
+    if (m != null) return m; // its moving picture is on this phone
+  }
   if (_picCache.containsKey(k)) return _picCache[k];
   Uint8List? out;
   try {
     out = base64Decode(b64);
   } catch (_) {}
+  if (out != null) {
+    final id = MoveDp.idOf(out);
+    if (id.isNotEmpty) {
+      _picMove[k] = id;
+      final m = MoveDp.get(id);
+      if (m != null) return m;
+    }
+  }
   if (_picCache.length > 300) _picCache.clear();
   return _picCache[k] = out;
 }

@@ -13,11 +13,32 @@ class MainActivity : FlutterActivity() {
         /** Used by the notification's Exit button to tell the app to leave the room. */
         var channel: MethodChannel? = null
 
+        /** may this version use the mic while it is not on the screen? (service type "microphone" in the manifest) */
+        fun bgMic(c: android.content.Context): Boolean {
+            if (Build.VERSION.SDK_INT < 30) return true
+            return try {
+                val i = c.packageManager.getServiceInfo(android.content.ComponentName(c, KeepAliveService::class.java), 0)
+                (i.foregroundServiceType and android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) != 0
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         fun exitRoom() {
             Handler(Looper.getMainLooper()).post {
                 try { channel?.invokeMethod("exitRoom", null) } catch (e: Exception) { }
             }
         }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        // battery (owner 25 Dec): 60 pictures a second are enough; phones with a 90 / 120 Hz screen drew everything twice
+        try {
+            val p = window.attributes
+            p.preferredRefreshRate = 60f
+            window.attributes = p
+        } catch (e: Exception) { }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -46,12 +67,37 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
                 return@setMethodCallHandler
             }
+            if (call.method == "bgMic") {
+                result.success(bgMic(this))
+                return@setMethodCallHandler
+            }
             if (call.method == "callState") {
                 // a phone (SIM) call ringing / on, or another app (WhatsApp ...) recording a call?
                 val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 var rec = 0
                 try { if (Build.VERSION.SDK_INT >= 24) rec = am.activeRecordingConfigurations.size } catch (e: Exception) { }
                 result.success(mapOf("mode" to am.mode, "rec" to rec))
+                return@setMethodCallHandler
+            }
+            if (call.method == "webpFrame") {
+                // one picture (RGBA) -> WebP, in the background: frames of moving DPs (lib/movingpic.dart)
+                val rgba = call.argument<ByteArray>("rgba")
+                val w = call.argument<Int>("w") ?: 0
+                val h = call.argument<Int>("h") ?: 0
+                val q = call.argument<Int>("q") ?: 60
+                Thread {
+                    var out: ByteArray? = null
+                    try {
+                        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                        b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(rgba!!))
+                        val s = java.io.ByteArrayOutputStream()
+                        @Suppress("DEPRECATION")
+                        val f = if (Build.VERSION.SDK_INT >= 30) android.graphics.Bitmap.CompressFormat.WEBP_LOSSY else android.graphics.Bitmap.CompressFormat.WEBP
+                        if (b.compress(f, q, s)) out = s.toByteArray()
+                        b.recycle()
+                    } catch (e: Throwable) { }
+                    Handler(Looper.getMainLooper()).post { result.success(out) }
+                }.start()
                 return@setMethodCallHandler
             }
             if (call.method == "copyPic") {

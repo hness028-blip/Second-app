@@ -5,6 +5,7 @@ import 'svga.dart' show vibeTurn;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'lightloop.dart';
 
 /// Mic wave styles: key -> [style, main colour, second colour]
 final kWaveStyles = <String, List<Object>>{
@@ -38,7 +39,7 @@ class WaveRing extends StatefulWidget {
 }
 
 class _WaveRingState extends State<WaveRing> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 1400));
 
   @override
   void initState() {
@@ -239,7 +240,7 @@ class FlowFrame extends StatefulWidget {
 
 class _FlowFrameState extends State<FlowFrame> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -346,7 +347,7 @@ class ShineSeat extends StatefulWidget {
 
 class _ShineSeatState extends State<ShineSeat> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
   @override
   void dispose() {
     a.dispose();

@@ -18,6 +18,7 @@ import 'roomplus.dart' show playBig;
 import 'social.dart' show ShinyName;
 import 'me.dart' show kFrames, kSeats, badgeSvga, platePic;
 import 'vibe.dart' show myFamLevel;
+import 'lightloop.dart';
 
 // ------------------------------------------------------------------ themes
 class AppSkin {
@@ -75,7 +76,7 @@ class SkinBg extends StatefulWidget {
 }
 
 class _SkinBgState extends State<SkinBg> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 9))
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(seconds: 9))
     ..repeat(reverse: true);
 
   @override
@@ -203,7 +204,7 @@ class Shine extends StatefulWidget {
 }
 
 class _ShineState extends State<Shine> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: widget.every)..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: widget.every)..repeat();
 
   @override
   void dispose() {
@@ -419,7 +420,7 @@ class Spin3D extends StatefulWidget {
 }
 
 class _Spin3DState extends State<Spin3D> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 4))
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(seconds: 4))
     ..repeat();
   @override
   void dispose() {
@@ -625,7 +626,7 @@ class EmoPop extends StatefulWidget {
 
 class _EmoPopState extends State<EmoPop> with SingleTickerProviderStateMixin {
   late final AnimationController a =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+      LightLoop(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -1231,7 +1232,7 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
   // shine tier like the entry strip: 0 plain (under 18) .. 9
   late final int t = entryTierFor(lv);
   late final AnimationController a =
-      AnimationController(vsync: this, duration: Duration(milliseconds: (3200 - t * 250).clamp(900, 3200)))..repeat();
+      LightLoop(vsync: this, duration: Duration(milliseconds: (3200 - t * 250).clamp(900, 3200)))..repeat();
 
   @override
   void dispose() {
@@ -1331,7 +1332,7 @@ class ShinyLevelBar extends StatefulWidget {
 }
 
 class _ShinyLevelBarState extends State<ShinyLevelBar> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
 
   static const _bands = [
     [Color(0xFF9CA3AF), Color(0xFF6B7280)], // 1-9

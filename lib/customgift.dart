@@ -9,10 +9,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'words.dart';
 import 'cloud.dart';
 import 'cropper.dart' show cropPicture;
 import 'flavor.dart';
 import 'gifpic.dart';
+import 'movingpic.dart';
 import 'me.dart' show fmt, toast;
 import 'picguard.dart' show pictureIsClean;
 import 'state.dart';
@@ -227,12 +229,12 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
     final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif'], withData: true);
     final data = r?.files.single.bytes;
     if (data == null || !mounted) return;
-    if (data.length > 8 * 1024 * 1024) {
-      toast(context, 'GIF too big (max 8 MB)');
+    if (data.length > 40 * 1024 * 1024) {
+      toast(context, 'GIF too big (max 40 MB)');
       return;
     }
     setState(() => note = 'Making it small...');
-    final g = await compute(gifSquare, (data, 110 * 1024));
+    final g = await movingSquare(data, 110 * 1024);
     if (mounted) {
       setState(() {
         note = g == null ? 'This GIF is too long - try a shorter one' : '';
@@ -246,6 +248,8 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
     if (_lv < kCustomGiftLevel) return setState(() => note = 'Your ID level is $_lv - this opens at level $kCustomGiftLevel');
     if (art == null) return setState(() => note = 'Pick a picture first');
     if (n.characters.length < 2) return setState(() => note = 'Write a name (letters and numbers)');
+    if (!Me.isOwner && Words.hasMine(n)) return setState(() => note = 'This name belongs to the owner - choose another');
+    if (Words.hasOfficial(n)) Words.tell(n, where: 'Name of an own gift', what: 'the word "official"');
     if (kGifts.any((g) => g.name.toLowerCase() == n.toLowerCase())) return setState(() => note = 'A gift with this name is already in the app');
     if (!Me.isOwner && Me.gold < kCustomGiftCost) return setState(() => note = 'Not enough $kCoinName (needs ${fmt(kCustomGiftCost)})');
     setState(() {
@@ -253,9 +257,13 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
       note = '';
     });
     try {
-      if (!await pictureIsClean(context, art!, where: 'custom gift')) {
-        if (mounted) setState(() => busy = false);
-        return;
+      final stills = await gifStills(art!); // a moving picture is checked by two of its frames
+      for (final p in stills.isEmpty ? [art!] : stills) {
+        if (!mounted) return;
+        if (!await pictureIsClean(context, p, where: 'custom gift')) {
+          if (mounted) setState(() => busy = false);
+          return;
+        }
       }
       final ref = Cloud.db.collection('cgifts').doc(CustomGifts.keyOf(n));
       final ok = await Cloud.db.runTransaction<bool>((t) async {
@@ -270,7 +278,7 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
         if (mounted) setState(() { busy = false; note = 'This name is taken - try another one'; });
         return;
       }
-      Me.spend(kCustomGiftCost); // paid only after the gift is really saved
+      Me.spend(kCustomGiftCost, what: 'Own gift "$n" made'); // paid only after the gift is really saved
       if (!mounted) return;
       toast(context, 'Your gift "$n" is ready - gift panel > Custom');
       Navigator.pop(context, true);

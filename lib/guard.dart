@@ -28,6 +28,13 @@ const kBanServer = 'https://shutup.hness028.workers.dev';
 
 class Guard {
   static const _ch = MethodChannel('second/keepalive');
+  /// server time minus this phone's clock (a phone with a wrong clock must not take new gifts for old ones)
+  static Duration skew = Duration.zero;
+
+  /// was this written in the last seconds? Old gifts and entries must never play again (owner 25 Dec: gifts ran in a room
+  /// where nobody was playing any - old ones came again when the phone got the list a second time)
+  static bool justNow(Object? at, [int sec = 40]) => at is! Timestamp || DateTime.now().add(skew).difference(at.toDate()).inSeconds < sec;
+
   static String dev = '';
   static String model = '';
   static bool blocked = false;
@@ -101,10 +108,18 @@ class Guard {
       req.headers.set('User-Agent', 'Second-App');
       req.write(jsonEncode({'app': 'second', ...body}));
       final res = await req.close().timeout(const Duration(seconds: 20));
+      try {
+        skew = HttpDate.parse(res.headers.value('date') ?? '').difference(DateTime.now());
+      } catch (_) {}
       final txt = await res.transform(utf8.decoder).join();
       try {
         final j = jsonDecode(txt) as Map<String, dynamic>;
         if (j['ok'] == true) _signal(path, body);
+        // a list of every banned ID, so each one can be found and unblocked (All blocks > ID bans)
+        final bid = '${body['id'] ?? ''}'.trim();
+        if (j['ok'] == true && path == '/ban/set' && bid.isNotEmpty && !bid.contains('/') && Cloud.user != null) {
+          Cloud.db.collection('bans').doc(bid).set({'on': body['on'] == true, 'devices': body['devices'] == true, 'by': Me.shownId, 'at': FieldValue.serverTimestamp()}).catchError((_) {});
+        }
         // a server 'no' gets written to the problem log (Control > System check shows it)
         if (j['ok'] == false && j['error'] != null && path != '/ban/seen') ErrLog.add('server $path', j['error'].toString());
         return j;
@@ -126,6 +141,15 @@ class Guard {
   }
 
   static int _n = 0;
+  /// the phone's own id (the same for every ID that logs in on it)
+  static Future<String> phoneId() async {
+    if (dev.isEmpty) {
+      final m = await _ch.invokeMethod('device');
+      if (m is Map) dev = (m['id'] ?? '').toString();
+    }
+    return dev;
+  }
+
   static bool _checking = false; // never two checks at once (sent gold must be counted only once)
   static Future<void> check() async {
     _listenPing();

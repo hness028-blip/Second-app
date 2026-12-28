@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'ui.dart';
+import 'lightloop.dart';
 
 /// Which scene a gift plays.
 String giftStyle(Gift g) {
@@ -374,7 +375,7 @@ class AnimFrame extends StatefulWidget {
 }
 
 class _AnimFrameState extends State<AnimFrame> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(seconds: 4))..repeat();
 
   @override
   void dispose() {
