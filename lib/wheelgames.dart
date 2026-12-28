@@ -180,6 +180,9 @@ int beansFor(int n) {
   return n ~/ 100;
 }
 
+/// a win in the chips it was played with (owner 28 Dec): with Beans "500 Beans", with coins "500 Coins", with both "300 Coins + 200 Beans"
+String winText(int all, int beans) => [if (all - beans > 0 || beans <= 0) '${fmt(all - beans)} Coins', if (beans > 0) '${fmt(beans)} Beans'].join(' + ');
+
 const kBeansTable = 'Win 1,000 = 1,000 Coins\nWin 10,000 = 10,000 Coins\nWin 50,000 = 50,000 Coins\nWin 100,000 = 100,000 Coins\nPlus Beans on top: 1 Bean for every 100 won';
 
 /// today's winnings in the wheel games: four chests give extra Beans (500 / 50K / 1M / 10M won in a day)
@@ -340,7 +343,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Map<int, int> mine = {}, last = {}, _send = {};
   Map<int, int> total = {};
   List<Map<String, dynamic>> winners = [];
-  int chip = 0, won = 0, _n = 0;
+  int chip = 0, won = 0, wonB = 0, _n = 0; // wonB = the part of [won] that was played with Beans and is paid in Beans
   int face = 0; // what the signs paid this round, before it was changed into Beans
   double luck = 1, wins = 100; // wins = of 100 rounds, how many have a winning sign
   bool beans = false, paid = false;
@@ -445,6 +448,7 @@ class _WheelSheetState extends State<WheelSheet> {
       day += all;
       if (p['r'] == round) {
         won = all;
+        wonB = kVibe ? 0 : all - cw;
         face = all;
       }
     }
@@ -467,7 +471,7 @@ class _WheelSheetState extends State<WheelSheet> {
     }
     if (won > 0 && Cloud.user != null && !Me.hidden) {
       _doc(round).set({
-        'w': {Cloud.user!.uid: {'n': Me.name, 'x': won, 'sid': Me.shownId}} // the DP is looked up by ID (WinDp)
+        'w': {Cloud.user!.uid: {'n': Me.name, 'x': won, 'xb': wonB, 'sid': Me.shownId}} // xb = the Beans part; the DP is looked up by ID (WinDp)
       }, SetOptions(merge: true)).catchError((_) {});
     }
   }
@@ -490,7 +494,7 @@ class _WheelSheetState extends State<WheelSheet> {
       if (result != null && r == round + 1) hist = [result!, ...hist.take(11)];
       round = r;
       result = null;
-      won = face = 0;
+      won = wonB = face = 0;
       mine = {};
       // opened again (minimized before): the coins I already have in this round are still there
       if (first) {
@@ -2369,8 +2373,9 @@ class _WheelSheetState extends State<WheelSheet> {
             const SizedBox(height: 4),
             if (won > 0 && face != won)
               Text('Win ${fmt(face)}  ->  you get', style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w700)),
-            Text(won > 0 ? (face != won ? '${fmt(won)} Coins' : 'You won ${fmt(won)} Coins!') : (played ? 'Not this time' : 'You did not play this round'),
+            Text(won > 0 ? (face != won ? winText(won, wonB) : 'You won ${winText(won, wonB)}!') : (played ? 'Not this time' : 'You did not play this round'),
                 style: TextStyle(color: won > 0 ? const Color(0xFF7CFF9A) : Colors.white70, fontSize: won > 0 ? 20 : 14, fontWeight: FontWeight.w900)),
+            if (!kVibe && (won - wonB) ~/ 100 > 0) Text('+ ${fmt((won - wonB) ~/ 100)} Beans on top', style: const TextStyle(color: Color(0xFFFFE8A0), fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             const Text('Top winners of this round', style: TextStyle(color: Colors.white70, fontSize: 13)),
             const SizedBox(height: 4),
@@ -2380,7 +2385,11 @@ class _WheelSheetState extends State<WheelSheet> {
                 Column(children: [
                   WinDp('${w['n'] ?? '?'}'.isEmpty ? '?' : '${w['n']}', '${w['sid'] ?? ''}', size: 36),
                   SizedBox(width: 90, child: Text('${w['n'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12))),
-                  Text(fmt(((w['x'] ?? 0) as num).toInt()), style: const TextStyle(color: Color(0xFFFFE04A), fontWeight: FontWeight.w900, fontSize: 13)),
+                  SizedBox(
+                      width: 104,
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(winText(((w['x'] ?? 0) as num).toInt(), ((w['xb'] ?? 0) as num).toInt()), style: const TextStyle(color: Color(0xFFFFE04A), fontWeight: FontWeight.w900, fontSize: 13)))),
                 ]),
             ]),
           ]),
