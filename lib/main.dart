@@ -35,7 +35,7 @@ import 'fx.dart';
 import 'liveroom.dart';
 import 'livefx.dart';
 import 'me.dart';
-import 'owner.dart' show refreshMyRole, Owner;
+import 'owner.dart' show refreshMyRole, Owner, OwnerPage;
 import 'pk.dart';
 import 'social.dart';
 import 'rtc.dart';
