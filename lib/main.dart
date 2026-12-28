@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
 import 'roomhome.dart';
-import 'homelook.dart' show HomeNavIcon;
+import 'homelook.dart' show HomeBubble, HomeNavIcon;
 import 'dart:async';
 import 'dm.dart' show InboxPage, PmPopup;
 import 'search.dart';
@@ -613,15 +613,10 @@ class _HomePageState extends State<HomePage> {
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
       bottomNavigationBar: !kVibe
-          // Second: his orange palace bar art with his gold 3D icons
+          // Second: no bar at all, the page shows through; only 3D water bubbles with the golden icons (homelook.dart)
           ? SizedBox(
-              // a little smaller than before (he liked the curve, wanted it slimmer)
-              height: 64 + MediaQuery.of(context).padding.bottom,
-              child: Stack(children: [
-                Positioned.fill(child: goldTint(Image.asset('assets/home_bar_day.webp', fit: BoxFit.fill, gaplessPlayback: true))),
-                // a little lower than the line, so the icons sit inside the bar
-                Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom > 8 ? MediaQuery.of(context).padding.bottom - 6 : 0, height: 54, child: _navRow()),
-              ]),
+              height: 60 + MediaQuery.of(context).padding.bottom,
+              child: Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom), child: _navRow()),
             )
           : _lightBar
           ? Container(
@@ -671,16 +666,7 @@ class _HomePageState extends State<HomePage> {
                 // go-live button sits inside the bar (small), never floating over the page
                 GestureDetector(
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoLivePage())),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: goldGrad,
-                        border: Border.all(color: Colors.white70, width: 1),
-                        boxShadow: const [BoxShadow(color: Color(0x88F5C04A), blurRadius: 10)]),
-                    child: const Icon(Icons.videocam_rounded, size: 20, color: Color(0xFF2A1A00)),
-                  ),
+                  child: Semantics(label: 'Go live', button: true, child: const HomeBubble('cam')),
                 ),
               if (!kVibe) _nav(2, Icons.sports_esports_rounded, 'Games'),
               _nav(3, Icons.chat_bubble_rounded, 'Chat'),
@@ -697,14 +683,14 @@ class _HomePageState extends State<HomePage> {
         : (light ? const [Color(0xFFFF8A3D), Color(0xFFE0602A)] : const [Color(0xFFFFE08A), Color(0xFFE0A93A)]);
     final off = light ? const Color(0xFF9C7A5E) : kSub;
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(kVibe ? 20 : 27),
       onTap: () => setState(() => tab = i),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
-        width: kVibe ? 68 : 58, // Second has five places + the camera button
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        width: kVibe ? 68 : HomeBubble.size, // Second has five places + the camera button
+        padding: EdgeInsets.symmetric(vertical: kVibe ? 5 : 0),
         decoration: on && !kVibe
-            ? null // the icon has its own red disc (homelook.dart)
+            ? null // the icon has its own golden bubble (homelook.dart)
             : on
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(20),

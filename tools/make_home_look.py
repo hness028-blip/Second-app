@@ -11,6 +11,7 @@ SS = 2  # drawn twice as big, then made small = smooth edges
 
 GOLD = [(0, (74, 30, 2)), (.18, (134, 66, 6)), (.38, (206, 122, 18)), (.56, (246, 178, 44)), (.74, (255, 218, 104)), (.9, (255, 244, 190)), (1, (255, 255, 246))]
 ICE = [(0, (6, 30, 92)), (.18, (18, 72, 170)), (.38, (44, 128, 226)), (.56, (96, 182, 250)), (.74, (166, 220, 255)), (.9, (226, 246, 255)), (1, (255, 255, 255))]
+SHINE = [(0, (150, 70, 4)), (.18, (214, 122, 14)), (.38, (250, 178, 48)), (.56, (255, 212, 92)), (.74, (255, 236, 156)), (.9, (255, 250, 216)), (1, (255, 255, 250))]
 SILVER = [(0, (58, 50, 48)), (.18, (104, 94, 92)), (.38, (156, 148, 146)), (.56, (198, 192, 190)), (.74, (228, 224, 222)), (.9, (248, 247, 246)), (1, (255, 255, 255))]
 
 
@@ -260,6 +261,7 @@ def icons():
         a.save(f'home_nav_{name}.png', 256)
 
     def M(f, r=9, **k):
+        k = {'stops': SHINE, 'dark': (128, 44, 4), 'edge': 1.3, **k}
         def go(a):
             m, d = a.mask(); f(d); a.metal(m, r, **k)
         return go
@@ -324,6 +326,13 @@ def icons():
         a.flat(m, (150, 74, 8))
         a.gem(c, 66, 10, 10, (226, 36, 44))
     one('msg', [M(lambda d: R(d, 12, 28, N - 12, 106, 13), 9), flap])
+
+    def lens(a):
+        m, d = a.mask(); E(d, 28, 44, 72, 88)
+        a.metal(m, 5, shadow=1)
+        a.gem(50, 66, 14, 14, (60, 150, 240))
+        a.gem(c + 6, 41, 5, 5, (232, 40, 50))
+    one('cam', [M(lambda d: Pg(d, [(82, 62), (118, 38), (118, 96), (82, 74)]), 7), M(lambda d: R(d, 12, 32, 92, 102, 16), 12), lens])
     one('me', [M(lambda d: (E(d, 22, 66, N - 22, 146), d.rectangle([0, 112 * SS, N * SS, N * SS], fill=0)), 16), M(lambda d: E(d, c - 24, 14, c + 24, 64), 22)])
 
 
@@ -378,21 +387,48 @@ def party():
     a.save('home_crown.png', 128)
 
 
-def bar():
-    """his palace bar, the same curve, in bright orange"""
-    i = np.asarray(Image.open('tools/old_home/home_bar.png').convert('RGBA')).astype(np.float32)
-    v = i[..., :3] / 255
-    l = (v * (.45, .47, .08)).sum(-1)
-    g = ramp(np.clip(l * 1.35, 0, 1), [(0, (150, 44, 4)), (.25, (222, 84, 14)), (.5, (246, 132, 30)), (.75, (255, 190, 78)), (1, (255, 244, 200))])
-    # the hump in the middle flatter, a soft wave, so the icons sit inside the bar
-    o = np.dstack([np.clip(g * .85 + v * 255 * .15, 0, 255), i[..., 3]]).astype('uint8')
-    o = Image.fromarray(o)
-    flat = 96
-    n = Image.new('RGBA', (1080, 212))
-    n.paste(o.crop((0, 0, 1080, flat)).resize((1080, 48), Image.LANCZOS), (0, 0))
-    n.paste(o.crop((0, flat, 1080, 260)), (0, 48))
-    n.save(f'{OUT}/home_bar_day.webp', quality=86, method=6)
-    print('home_bar_day.webp', os.path.getsize(f'{OUT}/home_bar_day.webp') // 1024, 'KB')
+def bubbles():
+    """clear water bubbles for the buttons at the bottom: one behind the icon, the shine in front of it"""
+    N = 180
+    n = N * SS
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    c, R = n / 2, 80 * SS
+    x, y = (xx - c) / R, (yy - c) / R
+    r = np.sqrt(x * x + y * y)
+    inside = np.clip((1 - r) * R / 1.5, 0, 1)
+    ang = np.arctan2(y, x)
+
+    def out(name, rgb, al, under=None):
+        i = Image.fromarray(np.dstack([rgb, al * 255]).clip(0, 255).astype('uint8'))
+        if under is not None:
+            under.alpha_composite(i); i = under
+        i = i.resize((N, N), Image.LANCZOS)
+        i.save(f'{OUT}/{name}.webp', quality=90, alpha_quality=95, method=6)
+        print(name, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
+
+    for name, deep, pale, rim in (('home_bubble', (70, 164, 214), (222, 246, 255), .62), ('home_bubble_on', (240, 116, 12), (255, 226, 130), .8)):
+        # soft shadow on the page below, only outside the bubble, so it stays clear
+        sh = np.exp(-np.clip(np.sqrt(x * x + (y - .07) ** 2) - .93, 0, None) ** 2 / .006) * .34 * (1 - inside)
+        under = Image.fromarray(np.dstack([np.full((n, n), v) for v in (60, 40, 30)] + [sh * 255]).clip(0, 255).astype('uint8'))
+        e = np.clip(r, 0, 1) ** 3.2  # thin in the middle, thick at the edge, as a real bubble
+        light = np.clip(.5 + .5 * (y * .9 + x * .25), 0, 1)  # light gathers at the bottom
+        rgb = np.array(deep) * e[..., None] + np.array(pale) * (1 - e[..., None])
+        rgb = rgb + (255 - rgb) * (light * np.clip(r, 0, 1) ** 2 * .45)[..., None]
+        if name == 'home_bubble':  # rainbow film at the rim
+            film = np.stack([np.sin(ang * 2 + q) for q in (0, 2.1, 4.2)], -1) * 42 * (np.clip(r, 0, 1) ** 8)[..., None]
+            rgb = rgb + film
+        out(name, rgb, inside * (.5 + rim * .75 * e).clip(0, .96), under)
+    # the shine in front
+    a = np.zeros((n, n), np.float32)
+    top = np.clip(1 - np.sqrt((x / .66) ** 2 + ((y + .56) / .3) ** 2), 0, 1)
+    a = np.maximum(a, np.clip(top * 3, 0, 1) * np.clip(-y * 1.25 - .12, 0, 1) * .85)
+    low = np.exp(-((r - .86) / .045) ** 2) * np.clip(np.cos(ang - .95) - .45, 0, 1) * 1.5
+    a = np.maximum(a, np.clip(low, 0, .85))
+    edge = np.exp(-((r - .965) / .022) ** 2) * (.55 + .45 * np.sin(-ang))
+    a = np.maximum(a, np.clip(edge, 0, 1) * .9)
+    dot = np.exp(-(((x + .55) / .085) ** 2 + ((y + .42) / .11) ** 2))
+    a = np.maximum(a, dot)
+    out('home_bubble_shine', np.full((n, n, 3), 255.), a * inside)
 
 
 def header():
@@ -407,7 +443,7 @@ def header():
 
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['frames', 'banner', 'cards', 'icons', 'party', 'header', 'bar']
+    todo = sys.argv[1:] or ['frames', 'banner', 'cards', 'icons', 'party', 'header', 'bubbles']
     if 'frames' in todo:
         room_frame('gold', (236, 40, 60))
         room_frame('crystal', (40, 130, 255), ICE)
@@ -422,4 +458,4 @@ if __name__ == '__main__':
     if 'icons' in todo: icons()
     if 'party' in todo: party()
     if 'header' in todo: header()
-    if 'bar' in todo: bar()
+    if 'bubbles' in todo: bubbles()
