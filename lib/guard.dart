@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'lightloop.dart';
 
 import 'roomplus.dart' show navKey;
 import 'rtc.dart';
@@ -137,9 +138,16 @@ class Guard {
     loadBlocked();
     check();
     _t?.cancel();
-    _t = Timer.periodic(const Duration(minutes: 1), (_) => check());
+    // battery: every minute while the app is open, every 5 minutes behind other apps, at once when it is opened again
+    var skip = 0;
+    _t = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (appHidden && ++skip % 5 != 0) return;
+      check();
+    });
+    _life ??= AppLifecycleListener(onShow: check);
   }
 
+  static AppLifecycleListener? _life;
   static int _n = 0;
   /// the phone's own id (the same for every ID that logs in on it)
   static Future<String> phoneId() async {

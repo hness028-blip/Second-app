@@ -3,6 +3,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'lightloop.dart';
 
 // ------------------------------------------------------------------ colour sets used by everything
 const kMegaPal = <List<Color>>[
@@ -274,7 +275,7 @@ class MegaBadge extends StatefulWidget {
 }
 
 class _MegaBadgeState extends State<MegaBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -447,7 +448,7 @@ class MegaFrame extends StatefulWidget {
 }
 
 class _MegaFrameState extends State<MegaFrame> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 3000))..repeat();
   @override
   void dispose() {
     a.dispose();
@@ -638,7 +639,7 @@ class NameColorPreview extends StatefulWidget {
 }
 
 class _NameColorPreviewState extends State<NameColorPreview> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
   @override
   void dispose() {
     a.dispose();

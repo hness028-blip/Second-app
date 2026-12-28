@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'giftsound.dart';
 
 import 'flavor.dart';
 import 'giftfly.dart' show giftStill;
@@ -78,6 +79,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0, double under = 0}) {
     if (!mounted) return;
     if (under > 0) this.under = under;
+    GiftSound.play(gift, small: true);
     final t = now.value, img = _picture(gift);
     // one tap = one gift; quick taps = one behind the other, a whole line
     if (_next < t) _next = t;

@@ -544,6 +544,7 @@ void startPublishing() {
     cpEnds();
   });
   _pubTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+    if (appHidden) return;
     push();
     cpEnds();
   });

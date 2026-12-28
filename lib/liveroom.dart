@@ -32,6 +32,7 @@ import 'winstrip.dart';
 import 'invite.dart';
 import 'roomthemes.dart';
 import 'roomlock.dart';
+import 'giftsound.dart';
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
@@ -808,6 +809,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _cameIn; // fix the chat start now (before this room is marked as entered)
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
+    GiftSound.on = roomSound;
+    WorldGifts.showFx = () => showFx;
     WorldGifts.toStrip = (d) {
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
       if ((d['roomId'] ?? '').toString() == widget.roomId) return true; // this room's own gift is already in the strip
@@ -1621,6 +1624,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       MenuItem('On-mic list', Icons.mic_external_on_rounded, g4, _onMicList, dot: _onMic.isNotEmpty, pic: 'onmic'),
       MenuItem(roomSound ? 'Sound: ON' : 'Sound: OFF', roomSound ? Icons.volume_up_rounded : Icons.volume_off_rounded, g5, () {
         setState(() => roomSound = !roomSound);
+        GiftSound.on = roomSound;
         Rtc.engine?.muteAllRemoteAudioStreams(!roomSound);
         toast(context, roomSound ? 'Room sound ON' : 'Room sound OFF (only for you)');
       }, state: roomSound ? 'ON' : 'OFF'),
@@ -4050,7 +4054,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                                 height: 52,
                                 child: sel == g && giftAnimPath(g) == null && !g.pic.startsWith('f3d/')
                                     ? SvgaView(giftSvga(g), placeholder: pic(g.path, 46))
-                                    : giftPic(g, 46),
+                                    : giftPic(g, 46, moving: sel == g),
                               ),
                               // green "Lucky" tag on lucky gifts (like his reference panel)
                               if (g.tab == 'Lucky')
@@ -4126,6 +4130,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _musicMarkOff?.call();
     CpReq.onAccepted = null;
     if (WorldGifts.toStrip != null) WorldGifts.toStrip = null;
+    WorldGifts.showFx = null;
+    GiftSound.on = true;
     cardMentionHook = null;
     if (Updater.inRoom == widget.roomId && MiniRoom.roomId != widget.roomId) Updater.inRoom = '';
     RoomRoles.admins = {};

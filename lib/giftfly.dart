@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'giftsound.dart';
 import 'gxshow.dart' show GxShow;
 import 'sheetfx.dart' show sheetForPic;
 import 'svga.dart';
@@ -38,7 +39,9 @@ const kFullGift = {'ga_lionrun', 'ga_rkt_l'};
 String giftStill(Gift g) => g.pic.startsWith('lk_') ? 'assets/still_${g.pic}.webp' : giftAnimPath(g) ?? g.path;
 
 /// The gift's picture: moving version when there is one.
-Widget giftPic(Gift g, double size) {
+Widget giftPic(Gift g, double size, {bool moving = false}) {
+  // his long videos are big files: small they stand still, big (and when picked in the panel) they move
+  if (size < 100 && !moving && (kVideoGift.containsKey(g.pic) || g.pic == kWholeScreenGift)) return pic(g.path, size);
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
   if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? 22 : 0);
@@ -94,6 +97,8 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    // his videos start their sound themselves, together with the picture
+    if (!kVideoGift.containsKey(widget.gift.pic) && widget.gift.pic != kWholeScreenGift) GiftSound.play(widget.gift, small: widget.quick);
     if (widget.quick) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -130,7 +135,9 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
           // his gift videos (rose, heart): played over the room as they are
           if (!flying && widget.gift.pic.startsWith('gx_'))
             Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: GxShow(name: widget.gift.pic.substring(3), onDone: _showDone))
-          else if (!flying && kVideoGift.contains(widget.gift.pic))
+          else if (!flying && widget.gift.pic == kWholeScreenGift)
+            Positioned.fill(child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
+          else if (!flying && kVideoGift.containsKey(widget.gift.pic))
             Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
           // every other gift: the same show as his videos - golden swirl, grows, bursts over the room
           // (lucky gifts keep their lucky show; lion run / rocket keep their own full-room ride)

@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 
-const kPackNo = 1; // new or changed pictures stay in the app until this number goes up
+const kPackNo = 2; // new or changed pictures stay in the app until this number goes up
 const _url = 'https://github.com/hness028-blip/Second-app/releases/download/second-pack-$kPackNo/pack.bin';
 
 class Pack {

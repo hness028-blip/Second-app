@@ -8,10 +8,30 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'giftfly.dart' show giftPic;
+import 'giftsound.dart';
 import 'ui.dart';
 
-/// his green-screen gift videos (keyed to see-through animated WebP, 10 s each)
-const kVideoGift = {'ga_rosebloom', 'ga_heartburst', 'ga_firetiger', 'ga_parrot', 'ga_airplane', 'ga_sedan', 'ga_blacksuv', 'ga_helicopter', 'ga_bluesports', 'ga_vintagecar', 'ga_redsports', 'ga_crownluxury', 'ga_goldrose', 'ga_lion'};
+/// his green-screen gift videos (keyed to see-through animated WebP, 10 s each) and the place of the gift itself in the
+/// wide picture (left, right, top, bottom, as parts of it): the show is sized by the gift, not by the empty air round it
+const kVideoGift = <String, List<double>>{
+  'ga_heartburst': [0.137, 0.867, 0.085, 0.948],
+  'ga_rosebloom': [0.200, 0.817, 0.152, 1.0],
+  'ga_goldrose': [0.283, 0.717, 0.148, 0.752],
+  'ga_firetiger': [0.279, 0.725, 0.078, 0.922],
+  'ga_lion': [0.190, 0.796, 0.030, 0.978],
+  'ga_helicopter': [0.281, 0.713, 0.152, 0.759],
+  'ga_crownluxury': [0.067, 0.825, 0.167, 0.822],
+  'ga_bluesports': [0.092, 0.902, 0.304, 0.741],
+  'ga_sedan': [0.175, 0.825, 0.252, 0.789],
+  'ga_blacksuv': [0.075, 0.815, 0.204, 0.837],
+  'ga_redsports': [0.219, 0.740, 0.330, 0.696],
+  'ga_vintagecar': [0.085, 0.915, 0.278, 0.826],
+  'ga_parrot': [0.281, 0.727, 0.148, 0.952],
+  'ga_airplane': [0.271, 0.750, 0.207, 0.767],
+};
+
+/// his lion video (28 Dec): 9:16, over the whole screen, 8 s
+const kWholeScreenGift = 'ga_roarlion';
 
 class VideoGiftShow extends StatefulWidget {
   final Gift gift;
@@ -22,10 +42,33 @@ class VideoGiftShow extends StatefulWidget {
 }
 
 class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 9800))
-    ..forward().whenComplete(() {
+  late final bool whole = widget.gift.pic == kWholeScreenGift;
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: whole ? 7900 : 9800));
+  late final AssetImage img = AssetImage('assets/${widget.gift.pic}.webp');
+  bool _asked = false, _ready = false;
+
+  // the picture may still have to come from the internet: the show and its sound start together when it is there
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      await img.evict(); // from its first picture, not from where the last show stopped
+      if (!mounted) return;
+      await precacheImage(img, context, onError: (_, __) {}).timeout(const Duration(seconds: 15));
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _ready = true);
+    GiftSound.play(widget.gift);
+    a.forward().whenComplete(() {
       if (mounted) widget.onDone();
     });
+  }
 
   @override
   void dispose() {
@@ -35,8 +78,18 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        if (!_ready) return const SizedBox();
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.of(context).size.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
+        var at = Rect.fromLTWH(0, 0, w, h);
+        final c = kVideoGift[widget.gift.pic];
+        if (!whole && c != null) {
+          // the dearer, the bigger: from 88% of the free place up to all of it
+          final f = 0.88 + 0.12 * (log(max(1, widget.gift.price) / 2000) / log(450)).clamp(0.0, 1.0);
+          final cw = c[1] - c[0], ch = c[3] - c[2];
+          final fw = min(w * 1.04 * f / cw, h * 0.94 * f / (ch * 0.5625)), fh = fw * 0.5625;
+          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, h * 0.5 - (c[2] + ch / 2) * fh, fw, fh);
+        }
         return AnimatedBuilder(
           animation: a,
           builder: (_, child) {
@@ -44,19 +97,13 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
             final dim = ((v / 0.05).clamp(0.0, 1.0) * (v > 0.92 ? 1 - (v - 0.92) / 0.08 : 1.0)).clamp(0.0, 1.0);
             return IgnorePointer(
               child: Stack(children: [
-                Positioned.fill(child: Container(color: Colors.black.withValues(alpha: 0.35 * dim))),
-                // the video is wide: shown a bit wider than the screen so the falling petals / hearts fill it
-                Positioned(
-                  left: -w * 0.35,
-                  right: -w * 0.35,
-                  top: h * 0.12,
-                  height: h * 0.62,
-                  child: Opacity(opacity: dim, child: child),
-                ),
+                Positioned.fill(child: Container(color: Colors.black.withValues(alpha: (whole ? 0.6 : 0.35) * dim))),
+                Positioned.fromRect(rect: at, child: Opacity(opacity: dim, child: child)),
               ]),
             );
           },
-          child: Image.asset('assets/${widget.gift.pic}.webp', fit: BoxFit.contain, gaplessPlayback: true),
+          child: Image(image: img, fit: whole ? BoxFit.cover : BoxFit.contain, alignment: whole ? Alignment.bottomCenter : Alignment.center,
+              filterQuality: FilterQuality.medium, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
         );
       });
 }
@@ -100,7 +147,7 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.of(context).size.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
         final cx = w / 2, cy = h * 0.42;
-        final art = giftPic(widget.gift, w * 0.7); // made once, only moved / scaled below
+        final art = giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
         final small = giftPic(widget.gift, w * 0.16);
         return AnimatedBuilder(
           animation: a,
@@ -108,7 +155,7 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
             final v = a.value;
             final dim = ((v / 0.06).clamp(0.0, 1.0) * (v > 0.9 ? 1 - (v - 0.9) / 0.1 : 1.0)).clamp(0.0, 1.0);
             final grow = Curves.easeOutBack.transform(((v - 0.04) / 0.36).clamp(0.0, 1.0));
-            final size = w * (0.2 + 0.45 * grow) * (1 + 0.04 * sin(v * 40));
+            final size = min(w, h * 1.1) * (0.24 + 0.58 * grow) * (1 + 0.04 * sin(v * 40));
             const burstAt = 0.6;
             final mainOp = v < burstAt ? 1.0 : (1 - (v - burstAt) / 0.14).clamp(0.0, 1.0);
             final kids = <Widget>[

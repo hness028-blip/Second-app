@@ -6,8 +6,15 @@
 import 'dart:async';
 
 import 'package:flutter/animation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
+/// the app is not in front (home button, other app, screen off): work that only feeds the screen can wait
+bool get appHidden {
+  final st = WidgetsBinding.instance.lifecycleState;
+  return st != null && st != AppLifecycleState.resumed && st != AppLifecycleState.inactive;
+}
 
 class _Catch implements TickerProvider {
   final TickerProvider real;
@@ -23,6 +30,22 @@ class LightLoop extends AnimationController {
   static final _clock = Stopwatch()..start();
   static Timer? _timer;
 
+  // battery (owner 28 Dec): nobody touched the phone for 25 s (listening in a room) = 14 pictures a second instead of 24
+  static const _calm = Duration(milliseconds: 71);
+  static int _touched = 0;
+  static bool _slow = false, _watch = false;
+  static void _touch(PointerEvent _) {
+    _touched = _clock.elapsedMilliseconds;
+    if (_slow) _pace(false);
+  }
+
+  static void _pace(bool slow) {
+    _slow = slow;
+    if (_timer == null) return;
+    _timer!.cancel();
+    _timer = Timer.periodic(slow ? _calm : _step, _beat);
+  }
+
   final _Catch _k;
   bool _on = false, _setting = false, _mirror = false;
   int _from = 0;
@@ -31,9 +54,9 @@ class LightLoop extends AnimationController {
   factory LightLoop({required TickerProvider vsync, Duration? duration}) => LightLoop._(_Catch(vsync), duration);
 
   static void _beat(Timer _) {
-    final st = WidgetsBinding.instance.lifecycleState;
-    if (st != null && st != AppLifecycleState.resumed && st != AppLifecycleState.inactive) return;
+    if (appHidden) return;
     final now = _clock.elapsedMilliseconds;
+    if (!_slow && now - _touched > 25000) _pace(true);
     for (final l in _all.toList()) {
       if (l._on && !(l._k.ticker?.muted ?? false)) l._move(now);
     }
@@ -63,7 +86,12 @@ class LightLoop extends AnimationController {
     _from = _clock.elapsedMilliseconds;
     _on = true;
     _all.add(this);
-    _timer ??= Timer.periodic(_step, _beat);
+    if (!_watch) {
+      _watch = true;
+      _touched = _clock.elapsedMilliseconds;
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_touch);
+    }
+    _timer ??= Timer.periodic(_slow ? _calm : _step, _beat);
     return TickerFuture.complete();
   }
 

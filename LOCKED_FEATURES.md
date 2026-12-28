@@ -143,3 +143,9 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Light app: big moving pictures are not in the APK, each comes the first time it is looked at and stays on the phone (pack.dart, ci/pack.py, release second-pack-N). Never delete that release.
 - IDs in a room are hidden only after two missed marks, never because my own line hangs.
 - Bounty Football, Speed Racing and Luxury Car look like the owner's three screenshots (stadium; dark hall with a red board; purple hall with the record on the left), small badges, our own signs only: no real club or car logos.
+- Gifts (second build of 28 Dec): Lucky tab = only the owner's 13 golden videos (lk_feather ... lk_sack). The older lucky gifts are ordinary gifts in Popular / Couple under their old names. No green behind any gift.
+- Exclusive goes up in steps of 1 lakh (100,000 Silver Vintage Car ... 900,000 Crown Black Luxury, 1,000,000 Roaring Lion); the dearer, the bigger the show (gifts100.dart, swirlshow.dart).
+- Roaring Lion: over the whole screen of everybody who has the app open, with its own roar (worldgift.dart _wholeScreen).
+- Every gift has a sound (giftsound.dart, assets/snd, all CC0): only on the own phone, softer than the voices, off with Menu > Sound or Menu > Animation, silent during a phone call.
+- Battery: mics are drawn again only when somebody starts or stops talking; endless movements go to 14 a second after 25 s without a touch; app checks rest while the app is behind other apps. Keep the seat marks as they are.
+- Mic seats (Store > Seat Frame, Menu > Seat style): clean edges, all the same size.

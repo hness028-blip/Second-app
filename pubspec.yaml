@@ -38,6 +38,7 @@ flutter:
   assets:
     - assets/
     - assets/svga/
+    - assets/snd/
     - assets/noto/
     - assets/f3d/
   fonts:

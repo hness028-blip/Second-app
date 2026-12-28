@@ -329,7 +329,9 @@ class Rtc {
         } else {
           _othersTalking = s..remove(0);
         }
-        talking.value = {..._othersTalking, if (_meTalking) 0};
+        // only when somebody starts or stops: every report (several a second) drew all mics again, also in silence
+        final t = {..._othersTalking, if (_meTalking) 0};
+        if (!setEquals(t, talking.value)) talking.value = t;
       },
       // the voice / video pass runs out after a while: get a new one, so a long live or room is not cut
       onTokenPrivilegeWillExpire: (RtcConnection c, String old) async {

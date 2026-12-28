@@ -4,6 +4,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'lightloop.dart';
 
 /// key, store name, price per day
 const kCodeEntries = [
@@ -26,7 +27,9 @@ class CodeEntry extends StatefulWidget {
 }
 
 class _CodeEntryState extends State<CodeEntry> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 4600));
+  late final AnimationController a = widget.loop
+      ? LightLoop(vsync: this, duration: const Duration(milliseconds: 4600))
+      : AnimationController(vsync: this, duration: const Duration(milliseconds: 4600));
 
   @override
   void initState() {
