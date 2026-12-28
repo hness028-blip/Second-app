@@ -54,7 +54,7 @@ class Cloud {
       await Firebase.initializeApp(
         options: const FirebaseOptions(
           apiKey: 'AIzaSyCeH-8ieLWai0EPxoS_K6TAjg3WWSUZ3Tc',
-          appId: '1:101628795280:android:a969a31af8dca0141dbb15',
+          appId: kLudo ? '1:101628795280:android:52710adaa1ad9f671dbb15' : '1:101628795280:android:a969a31af8dca0141dbb15',
           messagingSenderId: '101628795280',
           projectId: 'second-641ea',
           storageBucket: 'second-641ea.firebasestorage.app',
