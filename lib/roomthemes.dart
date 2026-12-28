@@ -700,10 +700,14 @@ class RoomThemesPage extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only the room owner and supervisors can change the theme')));
       return;
     }
+    // the room changes at once; when the server does not take it, he is told (before: the page just stood there)
+    final msg = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
     try {
-      await Cloud.db.collection('rooms').doc(roomId).update({'theme': id});
-    } catch (_) {}
-    if (context.mounted) Navigator.pop(context);
+      await Cloud.db.collection('rooms').doc(roomId).update({'theme': id}).timeout(const Duration(seconds: 12));
+    } catch (_) {
+      msg.showSnackBar(const SnackBar(content: Text('Theme not saved - the server is not answering right now. Please try again later.')));
+    }
   }
 
   /// own picture (everybody) or own GIF (VIP6+ / SVIP) as the room background
