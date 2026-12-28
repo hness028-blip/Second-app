@@ -11,6 +11,7 @@ SS = 2  # drawn twice as big, then made small = smooth edges
 
 GOLD = [(0, (74, 30, 2)), (.18, (134, 66, 6)), (.38, (206, 122, 18)), (.56, (246, 178, 44)), (.74, (255, 218, 104)), (.9, (255, 244, 190)), (1, (255, 255, 246))]
 ICE = [(0, (6, 30, 92)), (.18, (18, 72, 170)), (.38, (44, 128, 226)), (.56, (96, 182, 250)), (.74, (166, 220, 255)), (.9, (226, 246, 255)), (1, (255, 255, 255))]
+SHINE = [(0, (150, 70, 4)), (.18, (214, 122, 14)), (.38, (250, 178, 48)), (.56, (255, 212, 92)), (.74, (255, 236, 156)), (.9, (255, 250, 216)), (1, (255, 255, 250))]
 SILVER = [(0, (58, 50, 48)), (.18, (104, 94, 92)), (.38, (156, 148, 146)), (.56, (198, 192, 190)), (.74, (228, 224, 222)), (.9, (248, 247, 246)), (1, (255, 255, 255))]
 
 
@@ -260,6 +261,7 @@ def icons():
         a.save(f'home_nav_{name}.png', 256)
 
     def M(f, r=9, **k):
+        k = {'stops': SHINE, 'dark': (128, 44, 4), 'edge': 1.3, **k}
         def go(a):
             m, d = a.mask(); f(d); a.metal(m, r, **k)
         return go
@@ -379,20 +381,64 @@ def party():
 
 
 def bar():
-    """his palace bar, the same curve, in bright orange"""
-    i = np.asarray(Image.open('tools/old_home/home_bar.png').convert('RGBA')).astype(np.float32)
-    v = i[..., :3] / 255
-    l = (v * (.45, .47, .08)).sum(-1)
-    g = ramp(np.clip(l * 1.35, 0, 1), [(0, (150, 44, 4)), (.25, (222, 84, 14)), (.5, (246, 132, 30)), (.75, (255, 190, 78)), (1, (255, 244, 200))])
-    # the hump in the middle flatter, a soft wave, so the icons sit inside the bar
-    o = np.dstack([np.clip(g * .85 + v * 255 * .15, 0, 255), i[..., 3]]).astype('uint8')
-    o = Image.fromarray(o)
-    flat = 96
-    n = Image.new('RGBA', (1080, 212))
-    n.paste(o.crop((0, 0, 1080, flat)).resize((1080, 48), Image.LANCZOS), (0, 0))
-    n.paste(o.crop((0, flat, 1080, 260)), (0, 48))
-    n.save(f'{OUT}/home_bar_day.webp', quality=86, method=6)
-    print('home_bar_day.webp', os.path.getsize(f'{OUT}/home_bar_day.webp') // 1024, 'KB')
+    """the bottom bar: a golden wave with a polished rim like the frames, our palace line, small stars"""
+    W, H = 1080, 236
+    a = Art(W, H)
+    x = np.arange(a.w) / a.w
+    top = (40 + 15 * np.sin(x * 2 * math.pi * 1.0 + .5) + 5 * np.sin(x * 4 * math.pi + 1.2)) * SS
+    low = top + (34 + 13 * np.sin(x * 2 * math.pi * 1.0 + 2.6)) * SS
+    yy = np.arange(a.h)[:, None]
+    body = np.clip(yy - top[None], 0, 1)
+    k = np.clip(x[None] * .75 + yy / a.h * .35 - .1, 0, 1)
+    rgb = ramp(k, [(0, (255, 206, 74)), (.35, (255, 164, 40)), (.7, (246, 118, 22)), (1, (222, 78, 12))])
+    band = np.clip(yy - top[None], 0, 1) * np.clip(low[None] - yy, 0, 1)
+    rib = ramp(np.clip(x[None] + 0 * yy, 0, 1), [(0, (255, 178, 44)), (.4, (244, 116, 22)), (1, (206, 52, 10))])
+    rgb = rgb * (1 - band[..., None] * .8) + rib * band[..., None] * .8
+    a.img = Image.fromarray(np.dstack([rgb, body * 255]).clip(0, 255).astype('uint8'))
+    # palace line, dark on the right and light on the left
+    m, d = a.mask()
+    base = H - 6
+
+    def dome(cx, r, y):
+        p = [tuple(q * SS for q in v) for v in bez([(cx - r, y), (cx - r * 1.45, y - r * 1.1), (cx - r * .1, y - r * 1.1), (cx, y - r * 1.8)])]
+        d.polygon(p + [(2 * cx * SS - q[0], q[1]) for q in reversed(p)], fill=255)
+        d.rectangle([(cx - 1.2) * SS, (y - r * 2.2) * SS, (cx + 1.2) * SS, (y - r * 1.5) * SS], fill=255)
+        d.rectangle([(cx - r) * SS, y * SS, (cx + r) * SS, H * SS], fill=255)
+
+    for c, f in ((150, .8), (540, 1.05), (930, .8)):
+        dome(c, 34 * f, base - 34 * f)
+        for q in (-1, 1):
+            dome(c + q * 62 * f, 17 * f, base - 26 * f)
+            dome(c + q * 104 * f, 8 * f, base - 62 * f)
+            d.rectangle([(c + q * 104 * f - 12 * f) * SS, (base - 40 * f) * SS, (c + q * 104 * f + 12 * f) * SS, (base - 36 * f) * SS], fill=255)
+            dome(c + q * 140 * f, 12 * f, base - 14 * f)
+        d.rectangle([(c - 165 * f) * SS, (base - 14 * f) * SS, (c + 165 * f) * SS, H * SS], fill=255)
+    sky = np.asarray(m, np.float32) / 255
+    lay = ramp(np.clip(x[None] + 0 * yy, 0, 1), [(0, (255, 226, 120)), (.3, (255, 190, 80)), (.5, (206, 74, 10)), (1, (170, 44, 6))])
+    a.img.alpha_composite(Image.fromarray(np.dstack([lay, sky * 120]).clip(0, 255).astype('uint8')))
+    # stars
+    st = Image.new('RGBA', (a.w, a.h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(st)
+    rnd = np.random.RandomState(11)
+    for i in range(34):
+        X = rnd.uniform(10, W - 10); Y = rnd.uniform(low[int(X * SS)] / SS + 4, H - 12); r = rnd.choice([1.6, 2.2, 3, 8], p=[.4, .3, .15, .15])
+        if r < 5: d.ellipse([(X - r) * SS, (Y - r) * SS, (X + r) * SS, (Y + r) * SS], fill=(255, 240, 170, 170))
+        else: d.polygon([((X + (r if q % 2 == 0 else r * .2) * math.cos(q * math.pi / 4)) * SS, (Y + (r if q % 2 == 0 else r * .2) * math.sin(q * math.pi / 4)) * SS) for q in range(8)], fill=(255, 250, 210, 235))
+    a.img.alpha_composite(st.filter(ImageFilter.GaussianBlur(3)))
+    a.img.alpha_composite(st)
+    line = lambda y, w0: [d.ellipse([X - w0 * SS, y[X] - w0 * SS, X + w0 * SS, y[X] + w0 * SS], fill=255) for X in range(0, a.w, 2)]
+    m, d = a.mask(); line(low, 1.7)
+    a.flat(m, (255, 226, 130))
+    m, d = a.mask(); line(top, 6.5)
+    a.metal(m, 6, shadow=3)
+    m, d = a.mask(); line(top - 1.5 * SS, 1.1)
+    a.flat(m, (255, 247, 205))
+    # the frames' ornament in the middle of the rim
+    mid = float(top[a.w // 2]) / SS
+    m, d = a.mask(); crest(d, W / 2, mid, .8)
+    a.metal(mir(m), 5)
+    a.gem(W / 2, mid - 1, 11, 11, (232, 30, 44))
+    a.save('home_bar_day.webp')
 
 
 def header():
