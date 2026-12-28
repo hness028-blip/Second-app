@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import '../ui.dart' show Avatar;
 import 'rules.dart';
 import 'skins.dart';
+import 'crown.dart';
+
+export 'crown.dart' show CrownAura, CrownBadge, CrownPic, crownOn;
 
 const kFont = 'Lilita';
 const lNavy = Color(0xFF14205A), lDeep = Color(0xFF0B0F33), lBlue = Color(0xFF2E6BE6), lSky = Color(0xFF2FA8F5), lGold = Color(0xFFFFD54F), lGem = Color(0xFFD94BFF);
@@ -24,7 +27,8 @@ Widget pic3d(String name, double size, {Color? tint}) {
 }
 
 /// his own diamond (27 Dec)
-Widget gemIcon(double s) => Image.asset('assets/ludo/gem.webp', width: s, height: s, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: s, height: s));
+/// his diamond; from 18 up the shining one (his video)
+Widget gemIcon(double s) => Image.asset(s < 18 ? 'assets/ludo/gem.webp' : 'assets/ludo/gem_live.webp', width: s, height: s, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: s, height: s));
 Widget coinIcon(double s) => CustomPaint(size: Size(s, s), painter: _CoinP());
 
 class _CoinP extends CustomPainter {
@@ -288,76 +292,6 @@ class _TokP extends CustomPainter {
   bool shouldRepaint(_TokP o) => o.c0 != c0 || o.k.id != k.id || o.glow != glow || o.t != t;
 }
 
-// ------------------------------------------------------------------ crowns
-class CrownPic extends StatefulWidget {
-  const CrownPic(this.skin, {super.key, this.size = 40});
-  final Skin1 skin;
-  final double size;
-  @override
-  State<CrownPic> createState() => _CrownPicState();
-}
-
-class _CrownPicState extends State<CrownPic> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
-  @override
-  void dispose() {
-    a.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size(widget.size, widget.size * .8), painter: _CrownP(widget.skin, a)));
-}
-
-class _CrownP extends CustomPainter {
-  _CrownP(this.k, this.a) : super(repaint: a);
-  final Skin1 k;
-  final Animation<double> a;
-  @override
-  void paint(Canvas c, Size z) {
-    final w = z.width, h = z.height, t = a.value;
-    if (k.look == 1) {
-      c.drawCircle(Offset(w / 2, h * .55), w * (.38 + .05 * sin(t * 2 * pi)), Paint()..color = k.b.withValues(alpha: .55)..maskFilter = MaskFilter.blur(BlurStyle.normal, w * .13));
-    }
-    final p = Path()
-      ..moveTo(w * .14, h * .86)
-      ..lineTo(w * .04, h * .3)
-      ..quadraticBezierTo(w * .2, h * .52, w * .3, h * .5)
-      ..quadraticBezierTo(w * .42, h * .36, w * .5, h * .08)
-      ..quadraticBezierTo(w * .58, h * .36, w * .7, h * .5)
-      ..quadraticBezierTo(w * .8, h * .52, w * .96, h * .3)
-      ..lineTo(w * .86, h * .86)
-      ..quadraticBezierTo(w * .5, h * 1.02, w * .14, h * .86)
-      ..close();
-    final r = Offset.zero & z;
-    c.drawPath(p.shift(Offset(0, h * .05)), Paint()..color = Color.lerp(k.b, Colors.black, .5)!);
-    c.drawPath(p, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [k.a, Color.lerp(k.a, k.b, .5)!, k.b, k.a], stops: const [0, .45, .8, 1]).createShader(r));
-    // light running over it
-    c.save();
-    c.clipPath(p);
-    final x = -w * .4 + t * w * 1.8;
-    c.drawPath(Path()..addPolygon([Offset(x, 0), Offset(x + w * .16, 0), Offset(x - w * .1, h), Offset(x - w * .26, h)], true), Paint()..color = const Color(0x99FFFFFF));
-    c.restore();
-    c.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = w * .03..strokeJoin = StrokeJoin.round..color = Color.lerp(k.b, Colors.black, .35)!);
-    for (final q in const [[.04, .27], [.5, .07], [.96, .27]]) {
-      final o = Offset(w * q[0], h * q[1]);
-      c.drawCircle(o, w * .055, Paint()..color = k.a);
-      c.drawCircle(o.translate(-w * .012, -w * .012), w * .02, Paint()..color = Colors.white);
-    }
-    for (final q in const [[.3, .7, .035], [.5, .68, .055], [.7, .7, .035]]) {
-      final o = Offset(w * q[0], h * q[1]);
-      c.drawCircle(o, w * q[2] * 1.35, Paint()..color = Colors.white70);
-      c.drawCircle(o, w * q[2], Paint()..color = const [Color(0xFFFF1744), Color(0xFF2979FF), Color(0xFF00E676)][(q[0] * 5).round() % 3]);
-    }
-    final sp = (t * 3) % 1.0, si = (t * 3).floor() % 3;
-    final so = Offset(w * const [.2, .62, .86][si], h * const [.45, .3, .5][si]);
-    c.drawPath(starPath(so, w * .1 * sin(sp * pi), 4, .2), Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_CrownP o) => o.k.id != k.id;
-}
-
 /// a picture with its crown sitting on top
 class Face extends StatelessWidget {
   const Face(this.name, this.pic, {super.key, this.size = 48, this.crown = '', this.level = 0, this.ring = const Color(0xFF9CC4FF), this.bot = false});
@@ -371,6 +305,7 @@ class Face extends StatelessWidget {
         width: size,
         height: size,
         child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          if (crown.isNotEmpty) Positioned.fill(child: CrownAura(skinOf('crown', crown))),
           Container(
             width: size,
             height: size,
@@ -378,7 +313,7 @@ class Face extends StatelessWidget {
             decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
             child: ClipOval(child: bot ? ColoredBox(color: const Color(0xFF26356F), child: Center(child: pic3d('robot', size * .62))) : Avatar(name, pic: pic, size: size * .9, ring: false)),
           ),
-          if (crown.isNotEmpty) Positioned(top: -size * .42, child: IgnorePointer(child: CrownPic(skinOf('crown', crown), size: size * .74))),
+          if (crown.isNotEmpty) crownOn(crown, size),
           if (level > 0) Positioned(left: -size * .16, bottom: -size * .08, child: LevelStar(level, size: size * .46)),
         ]),
       );

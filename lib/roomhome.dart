@@ -22,6 +22,7 @@ import 'follow.dart' show Follow;
 import 'social.dart' show showUserCard;
 import 'state.dart';
 import 'roomhub.dart';
+import 'ludo/msgbutton.dart' show MsgButton;
 import 'ui.dart';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -157,6 +158,11 @@ class _RoomsHomeState extends State<RoomsHome> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 8, 0),
             child: Row(children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < (kVibe ? 3 : 4); i++) // Mehfil: voice only, no Video tab
                 GestureDetector(
                   onTap: () => setState(() => tab = i),
@@ -177,12 +183,17 @@ class _RoomsHomeState extends State<RoomsHome> {
                     ]),
                   ),
                 ),
-              const Spacer(),
+                  ]),
+                ),
+              ),
+              if (kLudo) const MsgButton(),
               IconButton(
                   tooltip: 'My room',
+                  constraints: kLudo ? const BoxConstraints(minWidth: 40) : null,
+                  padding: kLudo ? EdgeInsets.zero : null,
                   onPressed: () => createRoom(context, ''),
                   icon: const Icon(Icons.home_outlined, color: _ink, size: 28)),
-              IconButton(onPressed: _search, icon: const Icon(Icons.search_rounded, color: _ink, size: 28)),
+              IconButton(constraints: kLudo ? const BoxConstraints(minWidth: 40) : null, padding: kLudo ? EdgeInsets.zero : null, onPressed: _search, icon: const Icon(Icons.search_rounded, color: _ink, size: 28)),
             ]),
           ),
           Expanded(

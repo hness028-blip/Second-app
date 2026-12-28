@@ -1,3 +1,4 @@
+import 'ludo/crown.dart' show CrownBadge;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'dart:math';
@@ -484,6 +485,7 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
         // sending level always BIGGER than the receiving one (owner 20 Dec: in chat they looked the other way round)
         (27.0, levelPill(wl)),
         (19.0, levelPill(cl, charm: true)),
+        if (kLudo && '${d['crn'] ?? ''}'.isNotEmpty) (28.0, CrownBadge('${d['crn']}')),
         if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
         if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
         if (fam.isNotEmpty) (26.0, familyBadge(fam, height: 26, lv: ii(d['flv'], 1))), // bigger: it was too small to see
@@ -711,6 +713,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     // his order: roles, sending level, receiving level, SVIP, VIP, then family + medal
                     levelPill(wl),
                     levelPill(cl, charm: true),
+                    if (kLudo && '${d['crn'] ?? ''}'.isNotEmpty) CrownBadge('${d['crn']}'),
                     if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
                     if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
                     if ((d['fam'] ?? '').toString().isNotEmpty)
@@ -1127,6 +1130,7 @@ class FullProfilePage extends StatelessWidget {
               for (final r in sortRoles(roles)) shinyRoleBadge(r),
               levelPill(wl),
               levelPill(cl, charm: true),
+              if (kLudo && '${d['crn'] ?? ''}'.isNotEmpty) CrownBadge('${d['crn']}', h: 30),
               if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
               tapBig(context, medal, idLevelMedal(wl, size: 30 + (wl / 10).clamp(0, 10).toDouble()), title: 'Level $wl'),
@@ -1548,6 +1552,7 @@ class _YumiProfileState extends State<YumiProfile> {
               for (final r in sortRoles(roles)) shinyRoleBadge(r),
               levelPill(wl),
               levelPill(cl, charm: true),
+              if (kLudo && '${d['crn'] ?? ''}'.isNotEmpty) CrownBadge('${d['crn']}', h: 30),
               if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
               if (cp.contains('|')) cpTag(cp.split('|').first, cp.split('|').last),

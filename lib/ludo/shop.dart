@@ -10,6 +10,7 @@ import '../updater.dart' show kPlayBuild;
 import '../state.dart';
 import '../svippage.dart' show SvipPage;
 import 'art.dart';
+import 'crown.dart' show showCrownOpened;
 import 'dice.dart';
 import 'dicepage.dart' show DicePage;
 import 'frames.dart';
@@ -232,7 +233,7 @@ class _StylePageState extends State<StylePage> {
                 LM.wear(sh, on && sh == 'crown' ? '' : s.id);
                 Navigator.pop(c);
                 setState(() {});
-                Sfx.play('tap');
+                sh == 'crown' && !on ? showCrownOpened(context, s, Me.name, Me.thumb) : Sfx.play('tap');
               },
               pad: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
               child: GT.white(on ? (sh == 'crown' ? 'Take off' : 'In use') : 'Use', size: 21, edge: const Color(0xFF14480A)),
@@ -250,7 +251,7 @@ class _StylePageState extends State<StylePage> {
                 Navigator.pop(c);
                 if (why.isEmpty) {
                   Sfx.play('open');
-                  ludoSay(context, '${s.name} is yours');
+                  sh == 'crown' ? showCrownOpened(context, s, Me.name, Me.thumb) : ludoSay(context, '${s.name} is yours');
                 } else {
                   ludoSay(context, why);
                   if (why.startsWith('Not enough')) Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopPage(alone: true)));

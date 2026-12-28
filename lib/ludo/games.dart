@@ -67,6 +67,7 @@ void showPlayer(BuildContext context, Map<String, dynamic> p, LTable t) {
         if ('${p['sid'] ?? ''}'.isNotEmpty) Text('ID ${p['sid']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          if ('${p['crn'] ?? ''}'.isNotEmpty) ...[CrownBadge('${p['crn']}', h: 28), const SizedBox(width: 6)],
           if (n('vip') > 0) vipBadge(n('vip')),
           if (n('sv') > 0) ...[const SizedBox(width: 6), svipBadge(n('sv'))],
         ]),

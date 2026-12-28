@@ -93,6 +93,7 @@ for p in ['coin.png', 'coin_big.png']:
     f = 'assets/' + p
     if os.path.exists(f):
         gem(Image.open(f).size[0]).save(f)
+shutil.copy('assets/ludo/gem_live.webp', 'assets/coin_big.png')  # the shining one, the phone looks at the content
 f = 'assets/coin_anim.zip'
 if os.path.exists(f):
     z = zipfile.ZipFile(f)

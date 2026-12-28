@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:affiludo/ludo/dicepage.dart';
 import 'package:affiludo/ludo/events.dart';
 import 'package:affiludo/ludo/club.dart';
+import 'package:affiludo/ludo/art.dart';
+import 'package:affiludo/ludo/crown.dart';
 import 'package:affiludo/ludo/dice.dart';
 import 'package:affiludo/ludo/home.dart';
 import 'package:affiludo/ludo/login.dart';
@@ -106,6 +108,18 @@ void main() {
     await shot(t, 'crowns', const StylePage(shelf: 'crown'));
     await shot(t, 'events', const EventsPage());
     await shot(t, 'profile', const LudoProfile());
+    Me.lg['own'] = ['n8', 'n10'];
+    Me.lg['w_crown'] = 'n10';
+    await shot(t, 'crownme', const LudoProfile());
+    await shot(t, 'crownopen', Builder(builder: (c) => Center(child: TextButton(onPressed: () => showCrownOpened(c, skinOf('crown', 'n8'), 'Affi', ''), child: const Text('open')))), then: () async {
+      await t.tap(find.text('open'));
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => Future.delayed(const Duration(milliseconds: 150)));
+        await t.pump(const Duration(milliseconds: 150));
+      }
+    });
+    await shot(t, 'faces2', Wrap(spacing: 50, runSpacing: 70, children: [const SizedBox(width: 400, height: 40), for (final k in kCrowns) Column(mainAxisSize: MainAxisSize.min, children: [Face('A', '', size: 56, crown: k.id), const SizedBox(height: 14), CrownBadge(k.id)])]));
+    Me.lg['w_crown'] = '';
     await shot(t, 'flags', const ColoredBox(color: Color(0xFFD9C8FF), child: Align(child: TopFlags())));
     await shot(t, 'clubs', const ClubsPage());
     for (final sh in const ['snake', 'cloth', 'patti', 'domino']) {

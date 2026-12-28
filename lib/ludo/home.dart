@@ -6,7 +6,6 @@ import 'package:cloud_firestore/cloud_firestore.dart' show DocumentReference;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../dm.dart' show InboxPage;
 import '../guard.dart' show goldIn;
 import '../roomhome.dart' show RoomsHome;
 import '../state.dart';
@@ -15,6 +14,7 @@ import 'club.dart';
 import 'dice.dart';
 import 'dicepage.dart';
 import 'events.dart';
+import 'msgbutton.dart';
 import 'play.dart';
 import 'profile.dart';
 import 'sfx.dart';
@@ -231,7 +231,7 @@ class TopBar3 extends StatelessWidget {
           const SizedBox(width: 8),
           _box(coinIcon(28), short(LM.coins), () => freeCoins(context)),
           _box(gemIcon(28), short(LM.diamonds), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopPage(alone: true)))),
-          IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 38), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InboxPage())), icon: pic3d('envelope', 28)),
+          const MsgButton(),
           IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 36), onPressed: () => showDialog(context: context, builder: (_) => const SettingsBox()), icon: const Icon(Icons.settings_rounded, color: Colors.white, size: 28)),
         ]),
       );
