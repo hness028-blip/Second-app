@@ -62,9 +62,18 @@ void paintFrame(Canvas c, Rect out, double e, int step, {double? r}) {
   c.drawRRect(inn.inflate(e * .1), metal(e * (step == 0 ? .1 : .2)));
   c.drawRRect(inn, Paint()..style = PaintingStyle.stroke..strokeWidth = e * .09..color = const Color(0x99000000));
   if (step == 0) return;
-  // metal corners
+  // metal corners (a round table has none: stones on its bends instead)
+  final round = rad > e * 3;
+  if (round && step >= 2) {
+    final q = rad - (rad - e * .5) * .7071;
+    for (final x in [out.left + q, out.right - q]) {
+      for (final y in [out.top + q, out.bottom - q]) {
+        _gem(c, Offset(x, y), e * .3, f.gem);
+      }
+    }
+  }
   final k = e * (step >= 3 ? 2.1 : 1.75);
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < (round ? 0 : 4); i++) {
     c.save();
     c.translate(i % 2 == 0 ? out.left : out.right, i < 2 ? out.top : out.bottom);
     c.scale(i % 2 == 0 ? 1 : -1, i < 2 ? 1 : -1);

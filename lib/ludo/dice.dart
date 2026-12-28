@@ -71,7 +71,7 @@ const _pipAt = {
 
 /// the cube. ax, ay = how far it is still turned; 0, 0 = stands straight, the number looks at the player
 class DiceP extends CustomPainter {
-  DiceP(this.k, this.n, this.ax, this.ay, {this.glow = false, this.up = 0, this.pitch = .27}) : super(repaint: DiceSheets.i);
+  DiceP(this.k, this.n, this.ax, this.ay, {this.glow = false, this.up = 0, this.pitch = -.3}) : super(repaint: DiceSheets.i);
   final Skin1 k;
   final int n;
   final double ax, ay, up, pitch;
@@ -214,7 +214,7 @@ class DieCube extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: glow ? const [BoxShadow(color: Color(0xAAFFE57F), blurRadius: 16)] : null),
           child: skin.id == 'd0'
-              ? CustomPaint(painter: DiceP(skin, 6, .12, -.62, pitch: .5))
+              ? Transform.scale(scale: .74, child: CustomPaint(size: Size.square(size), painter: DiceP(skin, 6, 0, -.72, pitch: -.52)))
               : Image.asset('assets/ludo/dice/${skin.id}.webp', width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox()),
         ),
       );

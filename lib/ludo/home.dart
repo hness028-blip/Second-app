@@ -19,7 +19,6 @@ import 'play.dart';
 import 'profile.dart';
 import 'sfx.dart';
 import 'shop.dart';
-import 'skins.dart';
 import 'table.dart';
 import 'wallet.dart';
 
@@ -486,7 +485,7 @@ class _SideRowState extends State<_SideRow> with SingleTickerProviderStateMixin 
           animation: a,
           builder: (_, c) => ShaderMask(
             blendMode: BlendMode.srcATop,
-            shaderCallback: (r) => LinearGradient(begin: Alignment(-4 + a.value * 7, -1), end: Alignment(-3 + a.value * 7, 1), colors: const [Color(0x00FFFFFF), Color(0xCCFFFFFF), Color(0x00FFFFFF)]).createShader(r),
+            shaderCallback: (r) => LinearGradient(begin: Alignment(-4 + a.value * 7, -1), end: Alignment(-3 + a.value * 7, 1), colors: const [Color(0x00FFFFFF), Color(0x77FFFFFF), Color(0x00FFFFFF)]).createShader(r),
             child: Transform.scale(scale: 1 + .04 * sin(a.value * 2 * pi), child: c),
           ),
           child: Image.asset('assets/ludo/cup.webp', height: 66, gaplessPlayback: true),
@@ -902,7 +901,6 @@ class _OfflinePageState extends State<OfflinePage> {
               child: Stack(children: [
                 Positioned.fill(child: Image.asset('assets/ludo/isle.webp', fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true)),
                 Positioned(left: 12, top: 10, child: Btn3(a: const Color(0xFF9C6BFF), b: const Color(0xFF4A1BB0), r: 16, deep: 4, pad: const EdgeInsets.all(9), onTap: () => Navigator.maybePop(context), child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 24))),
-                Positioned(right: 18, bottom: 26, child: Floating(child: DieCube(LM.skin('dice'), size: 52))),
               ]),
             ),
             Container(

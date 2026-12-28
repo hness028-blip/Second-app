@@ -17,7 +17,6 @@ import 'rules.dart';
 import 'sfx.dart';
 import 'skins.dart';
 import 'table.dart';
-import 'wallet.dart';
 
 typedef Chip3 = Widget Function(int seat, {bool right, double size, Widget? extra});
 
