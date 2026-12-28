@@ -45,6 +45,7 @@ import 'salarypanel.dart' show SalaryData;
 import 'room.dart';
 import 'state.dart';
 import 'gamecenter.dart' show GameCenterTab;
+import 'pack.dart' show PackScope;
 import 'vibe.dart';
 import 'ui.dart';
 import 'broadcast.dart' show BroadcastBanner;
@@ -61,6 +62,7 @@ void main() {
   // a broken piece of a screen never turns the whole screen grey / closes the app
   ErrorWidget.builder = (d) => const SizedBox.shrink();
   FlutterError.onError = (d) {
+    if ('${d.library}'.contains('image')) return; // a gift picture that is still on its way (pack.dart)
     FlutterError.presentError(d);
     ErrLog.add('crash ${d.library ?? ''}', d.exceptionAsString()); // shows in Control > System check
   };
@@ -69,7 +71,7 @@ void main() {
     return true; // background errors are caught, the app keeps running
   };
   Rtc.watchApp();
-  runApp(const SecondApp());
+  runApp(const PackScope(child: SecondApp()));
 }
 
 class SecondApp extends StatelessWidget {

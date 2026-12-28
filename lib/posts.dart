@@ -14,7 +14,7 @@ import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
 import 'me.dart' show myRoles, toast;
 import 'owner.dart' show Owner, kStaffRoles;
-import 'powers.dart' show kPowersBelow;
+import 'powers.dart' show kPowersBelow, postsBelow;
 import 'state.dart';
 import 'teamshare.dart' show kTeamShare, shareTitle;
 import 'ui.dart';
@@ -156,6 +156,8 @@ class Posts {
     if (Cloud.user == null) return 'Log in first';
     if (!RegExp(r'^\d+$').hasMatch(id) || !RegExp(r'^\d+$').hasMatch(up)) return 'Write the ID number';
     if (id == up) return 'Write the ID of the person above, not the same ID';
+    final may = Me.isOwner ? null : postsBelow(myRoles());
+    if (may != null && !may.contains(role)) return '$role is not below your post - only the owner gives it';
     try {
       final who = await card(id);
       if (who == null) return 'ID $id was not found';
@@ -295,7 +297,7 @@ class _ApplyPageState extends State<ApplyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final have = myRoles();
+    final have = myRoles(), may = postsBelow(have);
     return Scaffold(
       appBar: AppBar(title: const Text('Apply for a post')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -305,7 +307,7 @@ class _ApplyPageState extends State<ApplyPage> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 2, children: [
           for (final r in kApplyRoles)
-            if (r == 'Host' || !have.contains(r)) ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r)),
+            if (may == null || may.contains(r)) ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r)),
         ]),
         const SizedBox(height: 18),
         const Text('2. ID of the person above you', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),

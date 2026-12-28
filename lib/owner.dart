@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
-import 'powers.dart' show PowerPicker;
+import 'powers.dart' show PowerPicker, postsBelow;
 import 'state.dart';
 import 'ui.dart';
 import 'ownerhub.dart' show OwnerHubPage;
@@ -408,7 +408,8 @@ class _MyTeamPageState extends State<MyTeamPage> {
   @override
   Widget build(BuildContext context) {
     final mine = Me.roles.isNotEmpty ? Me.roles : [Me.role];
-    final can = <String>{for (final r in mine) ...(kChain[r] ?? const <String>[])}.toList();
+    final below = postsBelow(mine) ?? const <String>{};
+    final can = [for (final r in kStaffRoles) if (below.contains(r)) r]; // only the posts below mine (owner 28 Dec)
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${mine.join(', ')})')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -435,8 +436,8 @@ class _MyTeamPageState extends State<MyTeamPage> {
         Text(note, style: const TextStyle(color: kGold)),
         const SizedBox(height: 10),
         OutlinedButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage(role: 'BD'))),
-            child: const Text('Apply for a higher post for myself')),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())),
+            child: const Text('Apply for a post for myself')),
         const SizedBox(height: 14),
         const LeaveList(),
         Text('Waiting for approval (${pending.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),

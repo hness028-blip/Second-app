@@ -34,6 +34,14 @@ const kPowersBelow = <String, List<String>>{
   'Super Host': ['Host'],
 };
 
+/// Owner 28 Dec: everybody with a post sees and gives only the posts BELOW his own, never the same or a higher one.
+/// Without a post: the whole list (null) - the owner decides about every request.
+Set<String>? postsBelow(Iterable<String> mine) {
+  final m = mine.where(kStaffRoles.contains).toSet();
+  if (m.isEmpty) return null;
+  return {'Host', for (final r in m) ...?kPowersBelow[r]}..removeAll(const {'CEO', 'Co-Owner', 'Official'});
+}
+
 void tickPower(Set<String> sel, String r, bool on) {
   if (!on) {
     sel.remove(r); // only this one: the others stay as they are

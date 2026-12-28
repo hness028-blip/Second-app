@@ -99,6 +99,35 @@ class _GamesControlPageState extends State<GamesControlPage> {
         ]),
       );
 
+  /// of 1 coin played this much comes back when every round has a winner
+  double _full(WheelGame g) => [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, luck[g.key] ?? 1.0) * g.items[i].x].reduce((a, b) => a + b) / g.items.length;
+  double get _backNow => [for (final g in kWheelGames) _full(g) * (wins[g.key] ?? 100)].reduce((a, b) => a + b) / kWheelGames.length;
+
+  /// owner 28 Dec: a win pays the full number on the box, in coins; how much comes back over all rounds is set here for every
+  /// game at once (his 800 of every 1,000), by the rounds without a winner. The "?" page of each game shows the new chances.
+  Future<void> _backAll(int pct) async {
+    if (busy) return;
+    setState(() => busy = true);
+    final bad = <String>[];
+    Map<String, dynamic> r = const {};
+    for (final g in kWheelGames) {
+      final full = _full(g);
+      try {
+        final x = await Guard.post('/ban/luck', {'pass': widget.pass, 'g': g.key, 'w': (pct / full).round().clamp(10, 100)});
+        x['ok'] == true ? r = x : bad.add(wheelName(g));
+      } catch (_) {
+        bad.add(wheelName(g));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      drag = {};
+      if (r['wins'] is Map) wins = {for (final e in (r['wins'] as Map).entries) '${e.key}': (e.value as num).toDouble()};
+    });
+    toast(context, bad.isEmpty ? 'Saved for all games - starts in about 3 minutes' : 'Not saved: ${bad.join(', ')}');
+  }
+
   Widget _game(WheelGame g) {
     final name = wheelName(g);
     final on = AppCfg.gameOn(name);
@@ -138,7 +167,7 @@ class _GamesControlPageState extends State<GamesControlPage> {
               final p = ((d['p'] ?? 0) as num).toInt(), w = ((d['w'] ?? 0) as num).toInt(), n = ((d['u'] as Map?) ?? const {}).length;
               return Row(children: [
                 _num('Played', p, const Color(0xFFFFC65C)),
-                _num('Won (Beans)', w, const Color(0xFF7CFF9A)),
+                _num('Won', w, const Color(0xFF7CFF9A)),
                 _num('Winners', n, kText),
               ]);
             },
@@ -159,7 +188,7 @@ class _GamesControlPageState extends State<GamesControlPage> {
           const SizedBox(height: 6),
           Text(
               'X${g.items.map((e) => e.x).reduce(min)} comes ${(wheelChance(g, 0, l) * w).toStringAsFixed(1)}% of the time. '
-              'Of every 100 played, ${back.reduce(min).toStringAsFixed(0)}-${back.reduce(max).toStringAsFixed(0)} come back as Beans.',
+              'Of every 100 played, ${back.reduce(min).toStringAsFixed(0)}-${back.reduce(max).toStringAsFixed(0)} come back ${kVibe ? 'as Beans' : 'in Coins'}.',
               style: const TextStyle(color: kSub, fontSize: 12.5)),
         ]),
       ),
@@ -192,6 +221,9 @@ class _GamesControlPageState extends State<GamesControlPage> {
                 [for (final g in kWheelGames) wins[g.key] ?? 100].reduce((a, b) => a + b) / kWheelGames.length,
                 (x) => _luck({'g': 'all', 'w': x})),
             const [Color(0xFF2A1A6E), Color(0xFF1A1230)]),
+        _box(
+            _slide('back', 'Coins that come back (all games)', 'Of every 100 coins played, about this many come back over a long time. A win still pays the full number on the box.', _backNow, _backAll),
+            const [Color(0xFF0E4A3A), Color(0xFF10201E)]),
         const Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text('The same for every player. The "?" page of each game and the Lucky tab always show the real numbers.', style: TextStyle(color: kSub, fontSize: 12.5))),

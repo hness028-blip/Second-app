@@ -131,6 +131,15 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - His 10 own pictures (gx_*: 6 cars, helicopter, tiger, macaw, paper plane) are entries AND gifts, full-room shows (lib/gxshow.dart). Second only.
 - A gift / entry / worldwide banner shows only when it is played at that moment (Guard.justNow), never an old one again.
 - Weak internet (26 Dec): a room opens at once with what the list knows, then lib/netfix.dart asks the ordinary web way and renews the line; never "?". Chat lines carry a very small picture; 25 old lines; the room list rests while a room is open.
-- Kick goes only down: owner > supervisor > admin > normal people; the button is on every card (mic, chat, members).
+- Kick goes only down (see 28 Dec); the button is on every card (mic, chat, members), but only for people below me.
 - Light app (26 Dec): endless movements (names, badges, frames, room backgrounds) use LightLoop (lib/lightloop.dart, one shared clock, 24 a second, still when not on the screen), never AnimationController..repeat(). Pictures are opened only as big as they show. An ID without name / picture shows a person sign, never "?". The room list also comes the ordinary web way when the Firebase line hangs.
 - Edit profile (26 Dec): button under my name on Me, in the Me list, in Settings, on my own profile and on my own card in a room. Saving never hangs on a weak net; a name that is not free does not stop the rest from being saved.
+
+## 28 Dec 2026
+- Posts: everybody with a post sees and gives only the posts BELOW his own (powers.dart postsBelow), in Apply for a post and My Team.
+- One rule in every room (liveroom.dart _above): nobody kicks, takes off the mic or turns off the mic of the same or a higher post; the buttons do not show. Supervisors never kick each other, but may change each other's mic. Supervisors open kicks in every room (Menu > Kicked out). Nobody kicks or moves 143.
+- Gifts play under the mics; lucky gifts and quick taps are a stream to every chosen mic, with sender lines and the win plate, the same as AFFI Ludo (luckystream.dart).
+- Coin games: a win pays the full number on the box, in coins. How much comes back is set for all games at once in Games control ("Coins that come back").
+- Light app: big moving pictures are not in the APK, each comes the first time it is looked at and stays on the phone (pack.dart, ci/pack.py, release second-pack-N). Never delete that release.
+- IDs in a room are hidden only after two missed marks, never because my own line hangs.
+- Bounty Football, Speed Racing and Luxury Car look like the owner's three screenshots (stadium; dark hall with a red board; purple hall with the record on the left), small badges, our own signs only: no real club or car logos.

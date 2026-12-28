@@ -1,6 +1,7 @@
 // Real SVGA player (SVGA 1.x: zip with movie.spec JSON + PNG images).
 // Every sprite is drawn with its own matrix each frame, smooth and sharp at any size.
 // Files come from our own server (GitHub "svga/" folder) and are cached on the phone.
+import 'pack.dart' show packBundle;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -35,7 +36,7 @@ final Map<String, Future<SvgaMovie?>> _movies = {};
 Future<Uint8List?> _bytes(String name) async {
   // 1) bundled in the app
   try {
-    final d = await rootBundle.load('assets/svga/$name.svga');
+    final d = await packBundle.load('assets/svga/$name.svga');
     return d.buffer.asUint8List();
   } catch (_) {}
   // 2) phone cache
@@ -262,11 +263,13 @@ Future<List<ui.Image>> loadZipFrames(String asset, {int? px}) {
   if (had != null) return _zips[key] = had; // newest at the end
   final fr = _zips.keys.where((k) => k.contains('frame_pulse_')).toList();
   if (asset.contains('frame_pulse_') && fr.length >= 10) _zips.remove(fr.first);
-  return _zips[key] = _readZip(asset, px);
+  final z = _zips[key] = _readZip(asset, px);
+  z.then((_) {}, onError: (_) => _zips.remove(key)); // did not arrive: asked for again next time
+  return z;
 }
 
 Future<List<ui.Image>> _readZip(String asset, int? px) async {
-      final d = await rootBundle.load(asset);
+      final d = await packBundle.load(asset);
       final z = ZipDecoder().decodeBytes(d.buffer.asUint8List());
       final files = z.files.where((f) => f.isFile && (f.name.endsWith('.png') || f.name.endsWith('.webp'))).toList()
         ..sort((a, b) => a.name.compareTo(b.name));

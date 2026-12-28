@@ -42,6 +42,7 @@ import 'dm.dart' show PmBell;
 import 'picclip.dart';
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
+import 'luckystream.dart' show LuckyStreamLayer, LuckyStreamLayerState, LuckyTo;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
@@ -60,6 +61,7 @@ import 'svga.dart' show ZipAnim, kFrameOver;
 import 'rtc.dart';
 import 'social.dart';
 import 'broadcast.dart' show ownerAnnounce;
+import 'owner.dart' show kStaffRoles;
 import 'ownerpro.dart' show logMod, goldRain, BlockFinderPage, AllBlocksPage, RoomPowersPage, ReportsPage, ModLogPage, LiveDashboardPage;
 import 'ownerhub.dart' show OwnerHubPage;
 import 'search.dart' show SearchPage;
@@ -923,6 +925,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _musicMarkOff = () => RoomMusic.tick.removeListener(musicMark);
     _live(() => seatsCol.snapshots(), (q) {
       if (!mounted) return;
+      // the phone's empty memory is not an answer: it wiped the people already shown on the mics for a moment
+      if (q.metadata.isFromCache && q.docs.isEmpty && seats.any((e) => e?['uid'] != null)) return;
       setState(() {
         for (var i = 0; i < kSeats; i++) {
           seats[i] = null;
@@ -1127,13 +1131,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     here();
     _inRoomMark();
-    subs.add(room.collection('here').snapshots().listen((q) {
+    // _live: when the line breaks it starts again by itself. Before, this list stood still for good and everybody hid
+    _live(() => room.collection('here').snapshots(), (q) {
+      if (!mounted || (q.metadata.isFromCache && q.docs.isEmpty && _hereDocs.isNotEmpty)) return;
       _hereDocs = {for (final d in q.docs) d.id: d.data()};
       for (final v in _hereDocs.values) {
         _sawTime(v['at']);
       }
       _rebuildMembers();
-    }, onError: (_) {}));
+    });
     _miniWatch?.cancel();
     _miniWatch = null;
     _miniHb?.cancel(); // back in the room: the page's own heartbeat takes over
@@ -1667,7 +1673,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         MenuItem('Mute all mics', Icons.mic_off_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
           for (var k = 0; k < kSeats; k++) {
             final v = seats[k];
-            if (v != null && v['uid'] != null && v['uid'] != myUid && (Me.isOwner || !_protectedSeat(v))) {
+            if (v != null && v['uid'] != null && v['uid'] != myUid && _canRemoveFromMic(v)) {
               seatsCol.doc('$k').set({'muted': true, 'lockMute': true, 'muteUntil': 0}, SetOptions(merge: true)).catchError((_) {});
             }
           }
@@ -1741,7 +1747,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (_boss) MenuItem((info['pin'] ?? '').toString().isNotEmpty ? 'Room: Locked' : 'Room: Unlocked', (info['pin'] ?? '').toString().isNotEmpty ? Icons.lock_rounded : Icons.lock_open_rounded, g2, _roomLock,
           state: (info['pin'] ?? '').toString().isNotEmpty ? 'ON' : 'OFF'),
       if (_sup) MenuItem('Administrator', Icons.admin_panel_settings_rounded, g4, _admins),
-      if (Me.isOwner) MenuItem('Blacklist', Icons.block_rounded, g1, _blacklist),
+      // supervisors open the kicks in every room (owner 28 Dec); blocks stay with the app owner
+      if (_sup || _myStaff >= kSupRank) MenuItem(Me.isOwner ? 'Blacklist' : 'Kicked out', Icons.block_rounded, g1, _blacklist),
     ];
     // the app owner: his owner-only room actions + his owner pages as ONE list at the bottom of the Menu
     // (no need to minimize the room for them). Everyone else sees the Menu as before.
@@ -2036,15 +2043,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   Future<void> _blacklist() async {
-    final list = ((info['black'] as List?) ?? const []).map((e) => e.toString()).toList();
+    final list = Me.isOwner ? ((info['black'] as List?) ?? const []).map((e) => e.toString()).toList() : const <String>[];
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     await loadBlocked();
     if (!mounted) return;
     final nAll = list.length + blockedUsers.length +
         ((info['kicks'] as Map?) ?? const {}).values.where((v) => v is num && (v == 0 || v > nowMs)).length +
         ((info['mutes'] as Map?) ?? const {}).values.where((v) => v is Map && (((v['until'] as num?) ?? 0) == 0 || ((v['until'] as num?) ?? 0) > nowMs)).length;
-    showListSheet(context, 'Blacklist ($nAll)', [
-      ListTile(
+    showListSheet(context, Me.isOwner ? 'Blacklist ($nAll)' : 'Kicked out', [
+      if (Me.isOwner) ListTile(
         leading: const Icon(Icons.block_rounded, color: Color(0xFFFF6B6B)),
         title: const Text('Kick someone from the mic'),
         onTap: () {
@@ -2075,6 +2082,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final mutes = ((info['mutes'] as Map?) ?? const {}).entries.where((e) {
           final m = e.value;
           final un = m is Map ? (m['until'] as num?) ?? 0 : 0;
+          if (m is Map && ((m['by'] as num?) ?? 1) > _micRank) return false; // turned off by somebody higher
           return un == 0 || un > now;
         }).toList();
         return <Widget>[
@@ -2302,11 +2310,21 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   Map<String, Map<String, dynamic>> _hereDocs = {};
   final _hereSeen = <String, (int, DateTime)>{};
+  static const _hereGone = 460; // seconds without a mark = gone
+  int _myMark = 0;
+  DateTime _myMarkAt = DateTime(2020);
 
   /// who is really inside: gone once their "here" mark has not changed for 75 s on THIS phone's clock
   void _rebuildMembers() {
     final now = DateTime.now();
     final list = <Map<String, dynamic>>[];
+    // my own mark does not come back from the server: MY line hangs (weak internet, phone slept) - nobody is hidden for that
+    final my = _hereDocs[myUid]?['at'];
+    if (my is Timestamp && my.millisecondsSinceEpoch != _myMark) {
+      _myMark = my.millisecondsSinceEpoch;
+      _myMarkAt = now;
+    }
+    final lineOk = now.difference(_myMarkAt).inSeconds < 240;
     for (final e in _hereDocs.entries) {
       final v = e.value;
       if (e.key != myUid && kickedUntil(info, e.key) != null && (v['sid'] ?? '').toString() != '143') continue; // kicked: gone from the list at once
@@ -2317,15 +2335,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final prev = _hereSeen[e.key];
         // last "I'm here" older than 10 min (marks come every 2 min) = left long ago: never listed, and the
         // leftover is cleaned up (owner 21 Dec: IDs from 2 days ago were still in the members list)
-        // very old marks only (15 min): hidden here, never deleted from this phone (a phone with a wrong
-        // clock must not wipe people who are really in the room)
-        if (at is Timestamp && now.difference(at.toDate()).inMinutes > 15) continue;
-        if (_srvMs - mark > 330000 && mark > 0) continue; // left long ago by the server's own time
+        // Owner 28 Dec: IDs hid and came back again and again. A mark comes every 210 s and one late mark was already enough
+        // (330 s); now two may be missing. The phone's own clock is not asked any more: a wrong one hid everybody.
+        if (_srvMs - mark > _hereGone * 1000 && mark > 0) continue; // left long ago by the server's own time
         if (prev == null) {
           _hereSeen[e.key] = (mark, now);
         } else if (prev.$1 != mark) {
           _hereSeen[e.key] = (mark, now);
-        } else if (now.difference(prev.$2).inSeconds > 330) {
+        } else if (lineOk && now.difference(prev.$2).inSeconds > _hereGone) {
           continue;
         }
       }
@@ -2561,6 +2578,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   final _winKey = GlobalKey<WinStripState>();
+  final _streamKey = GlobalKey<LuckyStreamLayerState>();
+
+  /// owner 28 Dec: every gift plays under the mics, also under 15 of them. The line below the last row.
+  double _underMics(double h) {
+    var y = 0.0;
+    for (var i = 0; i < nSeats; i++) {
+      final c = _centerOf(seatKeys[i]), rb = seatKeys[i].currentContext?.findRenderObject() as RenderBox?;
+      if (c != null && rb != null) y = max(y, c.dy + rb.size.height / 2);
+    }
+    return min(y + 16, h * .64); // the name under the picture
+  }
   /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
   /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
   /// Only ONE love (Couple) CP each; Brother / Sister / Best Friend ... are unlimited.
@@ -2609,10 +2637,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final size = ob?.size ?? MediaQuery.of(context).size;
     final uids = ((m['toUids'] ?? const []) as List).map((e) => e.toString()).toSet();
     final targets = <Offset>[];
+    final people = <LuckyTo>[]; // who gets it, with the place of the seat
     for (var i = 0; i < nSeats; i++) {
       final d = seats[i];
       if (d != null && uids.contains((d['uid'] ?? '').toString())) {
         final c = _centerOf(seatKeys[i]);
+        people.add((name: (d['name'] ?? '').toString(), pic: (d['pic'] ?? '').toString(), at: c));
         if (c != null) targets.add(c);
       }
     }
@@ -2638,9 +2668,26 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // all other gifts: play in the lower part of the screen
     final lucky = gg.tab == 'Lucky';
     final animated = !lucky && (giftIsLuxury(gg) || giftAnimPath(gg) != null);
-    final quick = lucky || (flyFx.isNotEmpty && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000);
+    // custom gifts have their own picture (not one of the app): they keep the old line
+    final line = gg.tab != 'Custom' && gg.price < kWorldGiftPrice && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000;
+    final quick = lucky || line || (flyFx.isNotEmpty && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000);
     _lastGift = gname;
     _lastGiftAt = now;
+    // one tap = one gift, quick taps = a line of big gifts, in the middle it parts to every chosen mic (as in AFFI Ludo)
+    if (lucky || line) {
+      _streamKey.currentState?.play(
+        gift: gg,
+        from: (m['name'] ?? '').toString(),
+        fromPic: (m['pic'] ?? '').toString(),
+        to: people.isEmpty && to.isNotEmpty ? [(name: to, pic: '', at: null)] : people,
+        count: ii(m['count'], 1),
+        combo: combo,
+        won: ii(m['won'], 0),
+        times: ii(m['wx'], 0),
+        under: _underMics(size.height),
+      );
+      return;
+    }
     late Widget w;
     // lucky / quick plays: like petals - the first ones small, every next one in the line a bit smaller
     final lineScale = lucky ? max(0.25, 0.38 - 0.03 * _lineN) : (quick ? max(0.45, 1 - 0.1 * _lineN) : 1.0);
@@ -2648,6 +2695,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       key: ValueKey('g$k'),
       quick: quick,
       scale: lineScale,
+      top: _underMics(size.height),
       gift: giftByName(gname),
       label: '${m['name'] ?? ''} → ${to.isEmpty ? 'room' : to}  x${ii(m['count'], 1)}${combo > 1 ? '  combo x$combo' : ''}',
       show: lucky
@@ -3094,9 +3142,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// newest 'someone moved me to another mic' mark already taken
   int _lastMv = DateTime.now().millisecondsSinceEpoch;
 
-  /// who can move a person to another mic: the app owner anyone; room owner / supervisor / admin only
-  /// the people they could also take off the mic (never someone above them)
-  bool _canMoveSeat(Map<String, dynamic> d) => Me.isOwner || (_canRemoveFromMic(d) && !_protectedSeat(d));
+  /// who can move a person to another mic: the app owner anyone; the others only people they could also take off the mic.
+  /// Supervisors may also change each other's mic (owner 28 Dec), but not kick each other. Nobody moves 143 or the room owner.
+  bool _canMoveSeat(Map<String, dynamic> d) =>
+      Me.isOwner || (!_protectedSeat(d) && (_canRemoveFromMic(d) || (_isSup(myPublic()) && _isSup(d))));
 
   /// move the person on seat [from] to another mic: an empty mic, or swap with the person sitting there
   void _moveSeatPicker(int from, Map<String, dynamic> d) {
@@ -3119,7 +3168,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     final t = seats[k];
                     final taken = t != null && t['uid'] != null;
                     // the app owner can swap with anyone; others not with someone above them
-                    final ok = !taken || Me.isOwner || (_canRemoveFromMic(t!) && !_protectedSeat(t));
+                    final ok = !taken || _canMoveSeat(t!);
                     return InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: ok
@@ -3449,7 +3498,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               // permanently off: only someone of the same or higher rank can open it again
               // (supervisor's lock = supervisor / owner; admin's lock = admin, supervisor or owner)
               final by = ((d['lockBy'] as num?) ?? 1).toInt();
-              if (!on && _myRank < by) {
+              if (!on && _micRank < by) {
                 toast(context, 'Only ${_rankName(by)} (or higher) can open this mic');
                 return;
               }
@@ -3475,8 +3524,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           Navigator.pop(c);
                           final mins = o[1] as int;
                           final until = mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000;
-                          seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _myRank, 'muteUntil': until}).catchError((_) {});
-                          room.update({'mutes.$u': {'until': until, 'by': _myRank, 'name': (d['name'] ?? '').toString()}}).catchError((_) {});
+                          seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _micRank, 'muteUntil': until}).catchError((_) {});
+                          room.update({'mutes.$u': {'until': until, 'by': _micRank, 'name': (d['name'] ?? '').toString()}}).catchError((_) {});
                           _say('text', 'turned ${d['name']}\'s mic off ${mins == 0 ? 'permanently' : 'for ${o[0]}'}');
                           logMod('mic off (${o[0]})', d, room: widget.roomId);
                         },
@@ -3615,35 +3664,44 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return u == (info['ownerId'] ?? '').toString() || (d['sid'] ?? '').toString() == '143';
   }
 
-  /// who can take someone off the mic: room owner / app owner anyone; a supervisor anyone except the
-  /// room owner and other supervisors (admins included); an admin only normal people (not admins or supervisors)
-  bool _canRemoveFromMic(Map<String, dynamic> d) {
-    final u = (d['uid'] ?? '').toString();
-    if ((d['sid'] ?? '').toString() == '143' && !Me.isOwner) return false;
-    if (iOwn || Me.isOwner) return true;
-    if (u == info['ownerId']) return false;
-    final sups = ((info['sups'] as List?) ?? const []).map((e) => e.toString()).toSet();
-    final admins = ((info['admins'] as List?) ?? const []).map((e) => e.toString()).toSet();
-    if (sups.contains(myUid)) return !sups.contains(u);
-    if (admins.contains(myUid)) return !sups.contains(u) && !admins.contains(u);
-    return false;
+  int get _myStaff => staffRank(myPublic());
+
+  /// supervisor of this room, or the app post Supervisor (works in every room)
+  bool _isSup(Map<String, dynamic> d) {
+    final st = staffRank(d);
+    return st == kSupRank || (st < kSupRank && _rankOfUid((d['uid'] ?? '').toString()) == 2);
   }
 
-  bool _canKick(Map<String, dynamic> d) {
+  /// Owner 28 Dec, one rule for every room: a power works only on people BELOW me. Never on the same post (supervisor on
+  /// supervisor), never on a higher one - not to kick, not to take off the mic, not to turn a mic off; the buttons do not show.
+  /// The ladder: 143 > CEO > Co-Owner > Super Admin > room owner > supervisor > the other posts > room admin > people.
+  bool _above(Map<String, dynamic> d) {
     final u = (d['uid'] ?? '').toString();
-    if ((d['sid'] ?? '').toString() == '143') return false; // nobody kicks the app owner
-    if (Me.isOwner) return true; // the app owner can kick / block anyone, even a room owner
-    if (u == info['ownerId']) return false;
-    if (iOwn) return true;
-    // staff the owner gave powers to (Super Admin, Manager, Admin, CS, Official) can kick
-    // anyone below them; a lower staff role can never kick a higher one
-    final myStaff = staffRank(myPublic()), theirStaff = staffRank(d);
-    if (myStaff > 0 && myStaff > theirStaff) return true;
-    if (theirStaff > 0 && theirStaff >= myStaff) return false;
-    // room powers only go DOWN: room owner > supervisor > admin > normal user
-    if (_boss) return _rankOfUid(u) < _myRank;
-    // a higher VIP may kick normal people, never someone with a post in this room (owner 26 Dec)
-    return _rankOfUid(u) == 0 && rankOf(myPublic()) > rankOf(d);
+    if (u.isEmpty || u == myUid || (d['sid'] ?? '').toString() == '143') return false;
+    if (Me.isOwner) return true;
+    if (u == (info['ownerId'] ?? '').toString()) return false; // the room owner in his own room: only 143
+    final room = _rankOfUid(u);
+    // an old chat line may not know the newest post of this person: the mark in the room does
+    final their = max(max(staffRank(d), staffRank(_hereDocs[u] ?? const {})), room == 2 ? kSupRank : 0);
+    final mine = max(_myStaff, iOwn ? kSupRank + 1 : 0);
+    if (their >= kSupRank) return mine > their;
+    if (their > 0) return mine > their;
+    return mine > 0 || _myRank > room;
+  }
+
+  /// who can take someone off the mic / turn the mic off: people with a power in this room and the app's supervisors and higher
+  bool _canRemoveFromMic(Map<String, dynamic> d) => (_boss || _myStaff >= kSupRank) && _above(d);
+
+  /// how strong my "mic off" is: only the same rank or higher opens it again
+  int get _micRank => max(_myRank, _myStaff > kSupRank ? 3 : (_myStaff == kSupRank ? 2 : 0));
+
+  bool _canKick(Map<String, dynamic> d) {
+    if (_above(d)) return true;
+    final u = (d['uid'] ?? '').toString();
+    if (u.isEmpty || u == myUid || (d['sid'] ?? '').toString() == '143' || u == info['ownerId']) return false;
+    // a higher VIP may kick normal people, never someone with a post in this room (owner 26 Dec) or a higher app post
+    int post(Map<String, dynamic> x) => rolesOf(x).map(kStaffRoles.indexOf).where((i) => i >= 0).fold(99, min);
+    return staffRank(d) == 0 && _rankOfUid(u) == 0 && post(myPublic()) <= post(d) && rankOf(myPublic()) > rankOf(d);
   }
 
   /// role buttons + Kick: the same on every card (chat, entries, members), not only on a mic (owner 26 Dec)
@@ -3663,9 +3721,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           ),
       ];
 
+  static const kSupRank = 88;
+
   /// Power of a staff role (0 = no kick power).
   static int staffRank(Map<String, dynamic> d) {
-    const power = {'OWNER': 100, 'CEO': 100, 'Super Admin': 90, 'Manager': 80, 'Admin': 70, 'Official': 60, 'CS': 50};
+    const power = {'OWNER': 100, 'CEO': 100, 'Co-Owner': 98, 'Super Admin': 90, 'Supervisor': kSupRank, 'Super Manager': 85, 'Manager': 80,
+      'Admin': 70, 'Official': 60, 'Moderator': 55, 'CS': 50};
     var best = 0;
     for (final r in ((d['roles'] ?? const []) as List)) {
       final p = power[r.toString()] ?? 0;
@@ -5010,6 +5071,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           // gifts: big SVGA show, then flight to every chosen mic
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: flyFx))),
+          Positioned.fill(child: LuckyStreamLayer(key: _streamKey)), // lucky gifts: a stream of big gifts to the seat
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: luckyFx))),
           if (comboGift != null)
             Positioned(

@@ -155,6 +155,33 @@ jobs:
       - name: Check code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Big moving pictures out of the app, into one file that comes later (owner 28 Dec, like AFFI Ludo)
+        id: pack
+        run: |
+          pip install --quiet pillow || pip install --quiet --break-system-packages pillow
+          no=$(sed -n 's/^const kPackNo = \([0-9]*\);.*/\1/p' lib/pack.dart)
+          echo "no=$no" >> $GITHUB_OUTPUT
+          if curl -fsSL -o pack.txt https://github.com/${{ github.repository }}/releases/download/second-pack-$no/pack.txt; then
+            python3 ci/pack.py
+          else
+            python3 ci/pack.py make
+            echo "made=1" >> $GITHUB_OUTPUT
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        if: steps.pack.outputs.made == '1'
+        with:
+          tag_name: second-pack-${{ steps.pack.outputs.no }}
+          name: AFFI Voice Chat pictures ${{ steps.pack.outputs.no }}
+          files: |
+            pack.bin
+            pack.txt
+          prerelease: true
+          make_latest: false
+
+      - name: Do the pictures arrive?
+        run: flutter test ci/pack_test.dart
+
       - name: Same signing key every build
         env:
           KS_PASS: ${{ secrets.KS_PASS }}

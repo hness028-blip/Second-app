@@ -1,6 +1,7 @@
 // His own cars, tiger, macaw, helicopter and paper plane (26 Dec): entries and gifts that play over the whole room.
 // assets/gx_<name>_c.webp = the colours, gx_<name>_a.webp = what is see-through (two small films, 86 pictures at 20 a second),
 // gx_<name>.png = the still picture for the shop. The soft light behind it is drawn here.
+import 'pack.dart' show packBundle;
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -38,7 +39,7 @@ class _GxShowState extends State<GxShow> with SingleTickerProviderStateMixin {
 
   Future<void> _load() async {
     try {
-      Future<ui.Codec> one(String x) async => ui.instantiateImageCodec((await rootBundle.load('assets/gx_${widget.name}_$x.webp')).buffer.asUint8List());
+      Future<ui.Codec> one(String x) async => ui.instantiateImageCodec((await packBundle.load('assets/gx_${widget.name}_$x.webp')).buffer.asUint8List());
       final c = await one('c'), a = await one('a');
       if (!mounted) {
         c.dispose();
