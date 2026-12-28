@@ -573,37 +573,32 @@ class LudoBoardP extends CustomPainter {
     c.clipRRect(RRect.fromRectAndRadius(all, Radius.circular(u * .5)));
     c.drawRect(all, Paint()..color = Color.lerp(k.ink, Colors.black, dark ? .3 : .12)!);
     for (var i = 0; i < 4; i++) {
-      final r = Rect.fromLTWH(kYard[i][0] * u, kYard[i][1] * u, 6 * u, 6 * u).deflate(u * .05);
-      final rr = RRect.fromRectAndRadius(r, Radius.circular(u * .55));
-      c.drawRRect(rr, Paint()..color = Color.lerp(h[i], Colors.black, .4)!);
-      final up = RRect.fromRectAndRadius(Rect.fromLTRB(r.left, r.top, r.right, r.bottom - u * .14), Radius.circular(u * .55));
-      c.drawRRect(up, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(h[i], Colors.white, .32)!, h[i], Color.lerp(h[i], Colors.black, .16)!]).createShader(r));
-      c.drawRRect(up.deflate(u * .07), Paint()..style = PaintingStyle.stroke..strokeWidth = u * .06..color = const Color(0x66FFFFFF));
-      final y = RRect.fromRectAndRadius(r.deflate(u * .92), Radius.circular(u * .95));
-      c.drawRRect(y.shift(Offset(0, u * .1)), Paint()..color = Color.lerp(h[i], Colors.black, .5)!);
-      c.drawRRect(y, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: dark ? const [Color(0xFF2E3566), Color(0xFF1C2147)] : const [Colors.white, Color(0xFFE6EAF2)]).createShader(r));
+      final r = Rect.fromLTWH(kYard[i][0] * u, kYard[i][1] * u, 6 * u, 6 * u);
+      c.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(h[i], Colors.white, .16)!, h[i], Color.lerp(h[i], Colors.black, .1)!]).createShader(r));
+      c.drawRect(r.deflate(u * .04), Paint()..style = PaintingStyle.stroke..strokeWidth = u * .07..color = const Color(0x55FFFFFF));
+      final y = RRect.fromRectAndRadius(r.deflate(u * .85), Radius.circular(u * .75));
+      c.drawRRect(y.shift(Offset(0, u * .09)), Paint()..color = Color.lerp(h[i], Colors.black, .42)!);
+      c.drawRRect(y, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: dark ? const [Color(0xFF39407A), Color(0xFF242A58)] : const [Colors.white, Color(0xFFECEFF6)]).createShader(r));
       for (var t = 0; t < 4; t++) {
         final o = ludoAt(i, t, -1) * u;
-        // a hole: dark on top, light at the bottom edge
-        c.drawCircle(o.translate(0, u * .07), u * .72, Paint()..color = const Color(0xCCFFFFFF));
-        c.drawCircle(o, u * .7, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(h[i], Colors.black, .5)!, h[i]]).createShader(Rect.fromCircle(center: o, radius: u * .7)));
+        c.drawCircle(o.translate(0, u * .05), u * .72, Paint()..color = const Color(0xDDFFFFFF));
+        c.drawCircle(o, u * .69, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: dark ? const [Color(0xFF14183A), Color(0xFF2C3264)] : const [Color(0xFFA9AFBB), Color(0xFFDDE1E9)]).createShader(Rect.fromCircle(center: o, radius: u * .69)));
       }
     }
     // tiles with a soft edge, a little apart like real ones
     void tile(List<int> q, Color col) {
-      final r = Rect.fromLTWH(q[0] * u, q[1] * u, u, u).deflate(u * .035);
-      final e = Radius.circular(u * .16);
-      c.drawRRect(RRect.fromRectAndRadius(r, e), Paint()..color = Color.lerp(col, Colors.black, .3)!);
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(r.left, r.top, r.right, r.bottom - u * .075), e), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(col, Colors.white, .35)!, col]).createShader(r));
+      final r = Rect.fromLTWH(q[0] * u, q[1] * u, u, u);
+      c.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(col, Colors.white, .12)!, col]).createShader(r));
+      c.drawRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = max(.8, u * .035)..color = dark ? const Color(0x55FFFFFF) : const Color(0xFFC3C9D6));
     }
 
-    Offset mid(List<int> q) => Offset((q[0] + .5) * u, (q[1] + .47) * u);
+    Offset mid(List<int> q) => Offset((q[0] + .5) * u, (q[1] + .5) * u);
     for (var i = 0; i < 52; i++) {
       final st = i % 13 == 0 ? i ~/ 13 : -1;
       tile(kTrack[i], st >= 0 ? h[st] : k.b);
       final o = mid(kTrack[i]);
       if (kSafe.contains(i)) {
-        c.drawPath(starPath(o, u * .33), Paint()..color = st >= 0 ? Colors.white : dark ? const Color(0xAAFFFFFF) : Color.lerp(h[(i ~/ 13 + 1) % 4], Colors.white, .15)!);
+        c.drawPath(starPath(o, u * .36), Paint()..color = st >= 0 ? Colors.white : dark ? const Color(0xAAFFFFFF) : Color.lerp(h[(i ~/ 13 + 1) % 4], Colors.white, .15)!);
       }
       if (arrows && kArrows.contains(i)) {
         final b = mid(kTrack[(i + 1) % 52]);
@@ -620,13 +615,19 @@ class LudoBoardP extends CustomPainter {
         tile(q, h[i]);
       }
     }
-    // the middle: a cut star like on his pictures
+    // the middle: four plain colours; a white arrow shows the way in
     final m = Offset(7.5 * u, 7.5 * u);
+    for (var i = 0; i < 4; i++) {
+      final o = mid(kLane[i][4]);
+      c.save();
+      c.translate(o.dx, o.dy);
+      c.rotate(atan2(m.dy - o.dy, m.dx - o.dx));
+      c.drawPath(Path()..addPolygon([Offset(-u * .3, -u * .1), Offset(u * .02, -u * .1), Offset(u * .02, -u * .28), Offset(u * .32, 0), Offset(u * .02, u * .28), Offset(u * .02, u * .1), Offset(-u * .3, u * .1)], true), Paint()..color = Colors.white);
+      c.restore();
+    }
     final q = [Offset(6 * u, 6 * u), Offset(9 * u, 6 * u), Offset(9 * u, 9 * u), Offset(6 * u, 9 * u)];
     void tri(Offset a, Offset b, Color col) {
-      final half = Offset.lerp(a, b, .5)!;
-      c.drawPath(Path()..addPolygon([a, half, m], true), Paint()..color = Color.lerp(col, Colors.white, .28)!);
-      c.drawPath(Path()..addPolygon([half, b, m], true), Paint()..color = Color.lerp(col, Colors.black, .14)!);
+      c.drawPath(Path()..addPolygon([a, b, m], true), Paint()..color = col);
       c.drawPath(Path()..addPolygon([a, b, m], true), Paint()..style = PaintingStyle.stroke..strokeWidth = u * .05..color = const Color(0xCCFFFFFF));
     }
 
@@ -648,8 +649,14 @@ class ThemeBg extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        const ColoredBox(color: Color(0xFF241A66)),
-        Image.asset('assets/ludo/bg_$name.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
+        const ColoredBox(color: Color(0xFF2A3BC4)),
+        // his blue sky with bubbles for the lobby and the first board, the other boards bring their own colours
+        if (name == 'home' || name == 'b0')
+          Image.asset('assets/ludo/sky.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox())
+        else ...[
+          Image.asset('assets/ludo/bg_$name.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox()),
+          Opacity(opacity: .3, child: Image.asset('assets/ludo/sky.webp', fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox())),
+        ],
         child,
       ]);
 }

@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../flavor.dart';
 
-const kPackNo = 1; // new pictures = new number
+const kPackNo = 2; // new pictures = new number
 const _url = 'https://github.com/hness028-blip/Second-app/releases/download/ludo-pack-$kPackNo/pack.bin';
 
 class Pack {
@@ -55,7 +55,10 @@ class Pack {
     try {
       if (await f.exists() && await f.length() == at.$2) return await f.readAsBytes();
     } catch (_) {}
-    final b = await (_coming[key] ??= _fetch(f, at.$1, at.$2).whenComplete(() => _coming.remove(key)));
+    final b = await (_coming[key] ??= _fetch(f, at.$1, at.$2).whenComplete(() {
+      // no '=>' here: it would give back the very same Future, and that one would wait for itself for ever
+      _coming.remove(key);
+    }));
     if (b == null) throw FlutterError('$key has not arrived yet');
     return b;
   }
@@ -81,7 +84,7 @@ class Pack {
           await for (final x in r.timeout(const Duration(seconds: 25))) {
             out.add(x);
           }
-          final b = out.takeBytes();
+          final b = Uint8List.fromList(out.takeBytes());
           if (b.length != n) throw 'cut off';
           try {
             await f.parent.create(recursive: true);

@@ -1,9 +1,12 @@
 // AFFI Ludo: my profile with the games I won, and the settings.
 import 'package:flutter/material.dart';
 
+import '../cloud.dart';
 import '../editprofile.dart' show EditProfilePage;
 import '../fx.dart' show svipBadge, vipBadge;
+import '../main.dart' show LoginPage;
 import '../me.dart' show MeTab, SettingsPage;
+import '../owner.dart' show Owner;
 import '../state.dart';
 import 'art.dart';
 import 'home.dart';
@@ -85,6 +88,34 @@ class SettingsBox extends StatefulWidget {
 }
 
 class _SettingsBoxState extends State<SettingsBox> {
+  Future<void> _out() async {
+    final guest = Cloud.user?.isAnonymous ?? true;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => LudoDialog(
+        title: 'Log out?',
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(guest ? 'This is a guest ID. After logging out it is gone for ever: coins, diamonds and everything on it.' : 'Log in again any time with your Gmail.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: Btn3(a: const Color(0xFFFF6B6B), b: const Color(0xFFC62828), onTap: () => Navigator.pop(c, true), child: const Center(child: GT.white('Log out', size: 17, edge: Color(0xFF5C0A0A))))),
+            const SizedBox(width: 12),
+            Expanded(child: Btn3(onTap: () => Navigator.pop(c), child: const Center(child: GT.white('Stay', size: 17, edge: Color(0xFF14480A))))),
+          ]),
+        ]),
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final nav = Navigator.of(context, rootNavigator: true);
+    try {
+      await Owner.setPass('');
+      await Cloud.logoutFully().timeout(const Duration(seconds: 12));
+    } catch (_) {
+      await Me.reset();
+    }
+    nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (r) => false);
+  }
+
   Widget _sw(String t, String k, IconData i) => SwitchListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
@@ -106,6 +137,8 @@ class _SettingsBoxState extends State<SettingsBox> {
             const SizedBox(width: 10),
             Expanded(child: Btn3(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())), child: const Center(child: GT.white('Account', edge: Color(0xFF14480A))))),
           ]),
+          const SizedBox(height: 14),
+          Btn3(a: const Color(0xFFFF7A7A), b: const Color(0xFFC62828), pad: const EdgeInsets.symmetric(horizontal: 34, vertical: 10), onTap: _out, child: const GT.white('Log out', size: 18, edge: Color(0xFF5C0A0A))),
           const SizedBox(height: 12),
           const Text('For players 18+. Coins and diamonds have no money value and cannot be cashed out. Winning here does not mean winning at real-money games.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11.5)),
         ]),

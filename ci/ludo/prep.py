@@ -10,16 +10,14 @@ SKIP = {'control_main.dart', 'f3d_list.dart', 'noto_list.dart', 'flavor.dart'}
 BADGE = {'roomthemes.dart', 'chess.dart', 'carrom.dart', 'domino.dart', 'cards.dart', 'ludo.dart', 'pool.dart', 'countries.dart'}
 
 
-def turn(h):  # hue in degrees -> new hue
-    if 12 <= h < 75:
-        return 176 + (h - 12) * .25      # orange, gold -> aqua
+def turn(h):  # hue in degrees -> new hue: the same blue, violet and gold as the Ludo side
+    if 12 <= h < 37:
+        return 262                        # Second's orange -> violet
     if 160 <= h < 200:
-        return 318                        # teal -> pink
+        return 199                        # teal -> sky blue
     if 200 <= h < 262:
-        return 288 + (h - 200) * .2       # night blue -> plum
-    if 262 <= h < 300:
-        return 300
-    return h
+        return 244 + (h - 200) * .2       # night blue -> clear indigo
+    return h                              # gold stays gold
 
 
 def fix(m):
@@ -28,6 +26,8 @@ def fix(m):
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     if s < .06:
         return m.group(0)
+    if 200 <= h * 360 < 262 and v < .4 and s > .3:
+        v = v * .75 + .22  # Second's near-black blue is a clear, friendly blue here
     r, g, b = colorsys.hsv_to_rgb((turn(h * 360) % 360) / 360, s, v)
     return '0x%s%02X%02X%02X' % (a, round(r * 255), round(g * 255), round(b * 255))
 
@@ -68,28 +68,18 @@ for f in glob.glob('lib/*.dart'):
 print('ludo words and colours:', n, 'files')
 
 
-def recolour(im):
-    im = im.convert('RGBA')
-    a = np.asarray(im)[..., 3]
-    hsv = np.asarray(im.convert('RGB').convert('HSV')).astype(np.uint8).copy()
-    lut = np.array([int(turn(i * 360 / 256) % 360 * 256 / 360) for i in range(256)], np.uint8)
-    hsv[..., 0] = lut[hsv[..., 0]]
-    o = Image.fromarray(hsv, 'HSV').convert('RGB')
-    o.putalpha(Image.fromarray(a))
-    return o
+# his blue sky instead of Second's palace, black-gold room and armchairs
+def put(src, dst, size=None):
+    im = Image.open('assets/ludo/' + src)
+    if size:
+        im = im.resize(size, Image.LANCZOS)
+    im.convert('RGB').save('assets/' + dst, quality=88) if dst.endswith('.jpg') else im.save('assets/' + dst)
 
 
-for p in ['home_bar.png', 'home_gift_banner.webp', 'home_header_bg.jpg', 'room_bar.png', 'room_gift_btn.png', 'room_bg_royal.jpg', 'seat_empty.png', 'seat_locked.png',
-          *[os.path.basename(x) for x in glob.glob('assets/rbtn_*.png')]]:
-    f = 'assets/' + p
-    if not os.path.exists(f):
-        print('no', f)
-        continue
-    o = recolour(Image.open(f))
-    if f.endswith('.jpg'):
-        o.convert('RGB').save(f, quality=88)
-    else:
-        o.save(f)
+put('room.webp', 'room_bg_royal.jpg')
+put('head.webp', 'home_header_bg.jpg')
+put('seat_empty.webp', 'seat_empty.png')
+put('seat_locked.webp', 'seat_locked.png')
 
 # the purple gem in place of the gold coin (drawn here, 3 times bigger, then made small)
 from PIL import ImageDraw

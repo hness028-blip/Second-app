@@ -287,6 +287,53 @@ class _PlayPageState extends State<PlayPage> with TickerProviderStateMixin {
         ]),
       ),
     );
+    if (size == 58) {
+      // his design: a coloured card, the picture stands out on top
+      final dark = Color.lerp(col, const Color(0xFF0A1036), .55)!;
+      return Stack(clipBehavior: Clip.none, children: [
+        Container(
+          width: 104,
+          margin: const EdgeInsets.only(top: 34),
+          padding: const EdgeInsets.fromLTRB(5, 36, 5, 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(col, Colors.white, .1)!, dark]),
+            border: Border.all(color: Color.lerp(col, Colors.white, on ? .75 : .4)!, width: 2.4),
+            boxShadow: [BoxShadow(color: on ? col.withValues(alpha: .95) : const Color(0x66000000), blurRadius: on ? 18 : 8, spreadRadius: on ? 1 : 0)],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xAA0A1036), borderRadius: BorderRadius.circular(8)),
+              child: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 4),
+            if (p['c'] != null)
+              Row(mainAxisSize: MainAxisSize.min, children: [coinIcon(16), const SizedBox(width: 4), Text(short((p['c'] as num).toInt()), style: const TextStyle(fontFamily: kFont, color: lGold, fontSize: 15))])
+            else
+              const SizedBox(height: 16),
+          ]),
+        ),
+        Positioned(left: 17, top: 0, child: face),
+        if (extra != null) Positioned(left: right ? -46 : null, right: right ? null : -46, top: 44, child: extra),
+        if (fresh && !pop.$1.contains(':'))
+          Positioned(
+            left: right ? null : 60,
+            right: right ? 60 : null,
+            top: -6,
+            child: _PopIn(
+              key: ValueKey('${pop.$2}'),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 170),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)]),
+                child: Text(pop.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF1B1B2A), fontWeight: FontWeight.w800, fontSize: 13)),
+              ),
+            ),
+          ),
+      ]);
+    }
     final name = SizedBox(
       width: 84,
       child: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: right ? TextAlign.right : TextAlign.left, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800, shadows: [Shadow(color: Colors.black87, blurRadius: 3)])),

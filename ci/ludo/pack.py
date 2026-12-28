@@ -7,15 +7,16 @@ from PIL import Image, ImageSequence
 KEEP = ('home_', 'room_', 'rbtn_', 'nav_', 'seat_empty', 'seat_locked', 'coin')
 
 
-def anim(b, scale, q, box=None):
+def anim(b, scale, q, box=None, every=False):
     im = Image.open(io.BytesIO(b))
     n = getattr(im, 'n_frames', 1)
     if n == 1:
         return b
-    skip = 2 if n > 50 else 1
+    skip = 2 if n > 50 and not every else 1
     fr, du = [], []
     for i, f in enumerate(ImageSequence.Iterator(im)):
-        d = f.info.get('duration', 40)
+        f.load()  # the time of a picture is only known after it is read
+        d = f.info.get('duration') or 40
         if i % skip == 0:
             k = min(1, box / f.width) if box else scale
             fr.append(f.convert('RGBA').resize((max(1, round(f.width * k)), max(1, round(f.height * k))), Image.LANCZOS))
@@ -31,7 +32,8 @@ def one(f):
     b = open(f, 'rb').read()
     try:
         if f.endswith('.webp'):
-            return f, anim(b, .75, 52)
+            # gx_ films are played by the app at 20 pictures a second: none may be missing
+            return f, anim(b, .75, 45 if '/gx_' in f else 52, every='/gx_' in f)
         if f.endswith('.zip'):
             z = zipfile.ZipFile(io.BytesIO(b))
             o = io.BytesIO()

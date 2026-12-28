@@ -593,7 +593,6 @@ class FindPage extends StatefulWidget {
 class _FindPageState extends State<FindPage> with SingleTickerProviderStateMixin {
   late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
   LTable? t;
-  String why = '';
   int secs = 0;
   Timer? _s;
   bool gone = false;
@@ -605,6 +604,8 @@ class _FindPageState extends State<FindPage> with SingleTickerProviderStateMixin
     _s = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() => secs++);
+      // the server did not start the table in time
+      if (secs >= 26 && (t == null || t!.st == 'wait')) return _computers();
       final x = t;
       if (x != null && x.st == 'wait' && secs >= 12 && (x.host == x.myUid || secs >= 20) && secs % 4 == 0) x.startNow(fill: true);
     });
@@ -619,8 +620,18 @@ class _FindPageState extends State<FindPage> with SingleTickerProviderStateMixin
       setState(() => t = x);
       _c();
     } catch (_) {
-      if (mounted) setState(() => why = Me.uid.isEmpty ? 'The server is full right now. Close the app and open it again later for online play; offline games work.' : 'No answer from the server. Check your internet or try again later.');
+      _computers();
     }
+  }
+
+  /// nobody can be reached (server full, no internet): the same table with computers, at once
+  void _computers() {
+    if (!mounted || gone) return;
+    gone = true;
+    t?.removeListener(_c);
+    t?.leave();
+    ludoSay(context, 'No players online right now - you play with computers');
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PlayPage(LTable.local(widget.want))));
   }
 
   void _c() {
@@ -682,7 +693,7 @@ class _FindPageState extends State<FindPage> with SingleTickerProviderStateMixin
                 ),
             ]),
             const SizedBox(height: 40),
-            Text(why.isNotEmpty ? why : secs < 12 ? 'Looking for players... $secs' : 'Starting with computer players...', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+            Text(secs < 12 ? 'Looking for players... $secs' : 'Starting with computer players...', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 26),
             Btn3(a: const Color(0xFFFF7A7A), b: const Color(0xFFC62828), pad: const EdgeInsets.symmetric(horizontal: 34, vertical: 11), onTap: () => Navigator.pop(context), child: const GT.white('Cancel', size: 20, edge: Color(0xFF5C0A0A))),
           ]),

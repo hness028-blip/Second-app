@@ -166,14 +166,13 @@ class LudoView3 extends GView {
 class _LudoView3State extends GState<LudoView3> {
   final shown = <String, List<int>>{};
   final hop = <String, double>{};
-  bool walking = false, _again = false, flat = false;
+  bool walking = false, _again = false;
   int rolls = 0;
   Timer? _auto;
 
   @override
   void initState() {
     super.initState();
-    flat = LM.m['flat'] == true;
     rolls = (s['rolls'] as int?) ?? 0;
     for (var i = 0; i < t.seats.length; i++) {
       shown['$i'] = LudoRules.pos(s, i);
@@ -287,9 +286,9 @@ class _LudoView3State extends GState<LudoView3> {
     final mineDice = t.passPhone ? (h >= 0 ? h : meAt) : meAt;
     final myVal = by == mineDice && (t.turn == mineDice ? s['rolled'] == true : true) ? (s['dice'] as int) : 0;
     return LayoutBuilder(builder: (_, box) {
-      final angle = flat ? 0.0 : .62;
+      const angle = .2; // almost straight, like his design (27 Dec: "seedha nazar aaye")
       var side = min(box.maxWidth - 14, 520.0);
-      while (side > 200 && Board3D.heightOf(side, angle: angle, flat: flat) > box.maxHeight - 292) {
+      while (side > 200 && Board3D.heightOf(side, angle: angle) > box.maxHeight - 326) {
         side -= 6;
       }
       final cellCount = <String, List<String>>{};
@@ -317,55 +316,105 @@ class _LudoView3State extends GState<LudoView3> {
           pieces.add(Piece3(id: '$i$k', u: v.dx / 15, v: v.dy / 15, colour: kHouses[skin.look][cols[i]], skin: tok, glow: go, small: same.length > 1, onTap: go ? () => _move(k) : null));
         }
       }
-      final bh = Board3D.heightOf(side, angle: angle, flat: flat);
+      final bh = Board3D.heightOf(side, angle: angle);
       final cup = turnLudo(const Offset(7.5, 7.5), turns);
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 2),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (corner[1] != null) widget.chip(corner[1]!, extra: small(corner[1]!)),
-            const Spacer(),
-            if (corner[2] != null) widget.chip(corner[2]!, right: true, extra: small(corner[2]!)),
-          ]),
+        SizedBox(
+          height: 124,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (corner[1] != null) widget.chip(corner[1]!, size: 58, extra: small(corner[1]!)),
+              const Spacer(),
+              if (corner[2] != null) widget.chip(corner[2]!, size: 58, right: true, extra: small(corner[2]!)),
+            ]),
+          ),
         ),
+        const SizedBox(height: 2),
         SizedBox(
           width: side,
           height: bh,
           child: Stack(clipBehavior: Clip.none, children: [
-            Board3D(side: side, angle: angle, flat: flat, frame: skin.a, board: TurnedP(LudoBoardP(skin, arrows: s['arrow'] == true), turns), pieces: pieces, pulse: widget.pulse, hop: hop),
+            Board3D(side: side, angle: angle, frame: skin.a, board: TurnedP(LudoBoardP(skin, arrows: s['arrow'] == true), turns), pieces: pieces, pulse: widget.pulse, hop: hop),
             // the cup in the middle, while nobody stands there
             if (!shown.values.any((l) => l.any((p) => p >= kHome)))
               () {
-                final m = flat ? Matrix4.identity() : tiltOf(side, angle);
+                final m = tiltOf(side, angle);
                 final e = side * .026, q = MatrixUtils.transformPoint(m, Offset(e + cup.dx / 15 * (side - 2 * e), e + cup.dy / 15 * (side - 2 * e)));
-                return Positioned(left: q.dx - side * .075, top: q.dy - side * .11, child: IgnorePointer(child: pic3d('trophy', side * .15)));
+                return Positioned(left: q.dx - side * .06, top: q.dy - side * .07, child: IgnorePointer(child: pic3d('trophy', side * .12)));
               }(),
-            Positioned(
-              right: 0,
-              top: -4,
-              child: GestureDetector(
-                onTap: () => setState(() {
-                  flat = !flat;
-                  LM.m['flat'] = flat;
-                }),
-                child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: const Color(0xBB0A0F2E), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white54)), child: Text(flat ? '3D' : '2D', style: const TextStyle(color: Colors.white, fontFamily: kFont, fontSize: 13))),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 124,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              widget.chip(meAt, size: 58),
+              Expanded(
+                child: Column(children: [
+                  const SizedBox(height: 4),
+                  turnRibbon(),
+                  const SizedBox(height: 2),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: rollNow ? () => t.act({'t': 'roll'}) : null,
+                    child: CustomPaint(
+                      painter: _PadP(rollNow),
+                      child: AnimatedBuilder(
+                        animation: widget.pulse,
+                        builder: (_, c) => Transform.scale(scale: rollNow ? 1 + .08 * widget.pulse.value : 1, child: c),
+                        child: Padding(padding: const EdgeInsets.fromLTRB(26, 0, 26, 10), child: Dice3(value: myVal, roll: by == mineDice ? rolls : 0, skin: diceOf('${t.seats[mineDice]['dice']}'), size: 72, glow: rollNow)),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
+              if (corner[3] != null) widget.chip(corner[3]!, size: 58, right: true, extra: small(corner[3]!)) else const SizedBox(width: 104),
+            ]),
+          ),
+        ),
+        SizedBox(
+          height: 62,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2F8BF5), Color(0xFF1A46C8)]), border: Border.all(color: const Color(0xFF8CCBFF), width: 2)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final e in const ['face_with_tears_of_joy', 'thumbs_up', 'clapping_hands', 'enraged_face', 'loudly_crying_face'])
+                  GestureDetector(onTap: () => t.say('f:$e'), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: pic3d(e, 31))),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Btn3(
+              a: const Color(0xFFFFC53D), b: const Color(0xFFF0591E), edge: const Color(0xFFFFF0B0), r: 26, deep: 6, pad: const EdgeInsets.symmetric(horizontal: 26, vertical: 9),
+              onTap: rollNow ? () => t.act({'t': 'roll'}) : null,
+              child: const GT.white('ROLL', size: 24, edge: Color(0xFF7A1E00)),
             ),
           ]),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            widget.chip(meAt),
-            Expanded(child: Padding(padding: const EdgeInsets.only(top: 6), child: Center(child: turnRibbon()))),
-            if (corner[3] != null) widget.chip(corner[3]!, right: true, extra: small(corner[3]!)) else const SizedBox(width: 62),
-          ]),
-        ),
-        const SizedBox(height: 2),
-        RollBar(value: myVal, roll: by == mineDice ? rolls : 0, skin: diceOf('${t.seats[mineDice]['dice']}'), can: rollNow, onRoll: () => t.act({'t': 'roll'}), pulse: widget.pulse),
       ]);
     });
   }
+}
+
+/// the lit stand under my dice
+class _PadP extends CustomPainter {
+  _PadP(this.on);
+  final bool on;
+  @override
+  void paint(Canvas c, Size z) {
+    final o = Offset(z.width / 2, z.height * .8);
+    for (var i = 0; i < 3; i++) {
+      final r = Rect.fromCenter(center: o, width: z.width * (1 - i * .2), height: z.height * (.36 - i * .08));
+      c.drawOval(r, Paint()..color = (on ? const Color(0xFF6FE8FF) : const Color(0xFF8C9BFF)).withValues(alpha: .16 + i * .1));
+      c.drawOval(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = on ? const Color(0xFFB8F6FF) : const Color(0x88B9C4FF));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PadP o) => o.on != on;
 }
 
 // ================================================================== Snakes & Ladders
@@ -443,7 +492,7 @@ class _SnakeView3State extends GState<SnakeView3> {
         : const SizedBox(width: 34);
     return LayoutBuilder(builder: (_, box) {
       var side = min(box.maxWidth - 20, 520.0);
-      while (side > 200 && Board3D.heightOf(side, angle: .4) > box.maxHeight - 290) {
+      while (side > 200 && Board3D.heightOf(side, angle: .2) > box.maxHeight - 290) {
         side -= 6;
       }
       final pieces = [
@@ -461,7 +510,7 @@ class _SnakeView3State extends GState<SnakeView3> {
           padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final i in other) Flexible(child: FittedBox(child: widget.chip(i, extra: small(i), size: 46)))]),
         ),
-        Board3D(side: side, angle: .4, frame: skin.ink, board: SnakeBoardP(skin), pieces: pieces, hop: hop, cells: 10),
+        Board3D(side: side, angle: .2, frame: skin.ink, board: SnakeBoardP(skin), pieces: pieces, hop: hop, cells: 10),
         const SizedBox(height: 10),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [widget.chip(meAt), Expanded(child: Center(child: turnRibbon())), const SizedBox(width: 62)])),
         RollBar(value: by == mine ? (s['dice'] as int) : 0, roll: by == mine ? rolls : 0, skin: diceOf('${t.seats[mine]['dice']}'), can: h >= 0 && !walking, onRoll: () => t.act({'t': 'roll'}), pulse: widget.pulse),

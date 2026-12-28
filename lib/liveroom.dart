@@ -46,6 +46,7 @@ import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
 import 'ludo/art.dart' show CrownPic;
+import 'ludo/roombar.dart' show LudoRoomBar;
 import 'ludo/skins.dart' show skinOf;
 import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
@@ -4790,6 +4791,25 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ]),
             ),
             // bottom bar (Second): his black-gold bar art, his gold buttons, big gift box in the middle hump
+            if (kLudo)
+              LudoRoomBar(
+                micOn: on && !muted,
+                onSeat: on,
+                mic: () {
+                  if (on) return _toggleMute();
+                  final free = List.generate(nSeats, (i) => i).where((i) => seats[i] == null || (seats[i]!['uid'] == null && seats[i]!['locked'] != true));
+                  free.isEmpty ? toast(context, 'All seats are taken') : _takeSeat(free.first);
+                },
+                chat: () {
+                  setState(() => typing = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
+                },
+                emoji: _openEmojis,
+                games: () => openAllGames(context, room, roomOwner: iOwn),
+                menu: _openMenu,
+                gift: () => _openGifts(),
+              )
+            else
             if (!kVibe)
               SizedBox(
                 height: 62, // a little smaller (owner 23 Dec)
@@ -4910,7 +4930,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           Positioned(
             right: kVibe ? null : 8,
             left: kVibe ? 8 : null,
-            bottom: 162,
+            bottom: kLudo ? 250 : 162,
             child: GestureDetector(
               onTap: () => showRocket(context, room),
               child: Column(mainAxisSize: MainAxisSize.min, children: [

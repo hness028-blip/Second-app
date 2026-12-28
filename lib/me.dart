@@ -2730,7 +2730,7 @@ class _SettingsPageState extends State<SettingsPage> {
           }),
           row('Log out', () {
             // the owner's old guest login has no Gmail: logging out would lose ID 143 for ever
-            if (Me.isOwner && (Cloud.user?.isAnonymous ?? false)) {
+            if (!kLudo && Me.isOwner && (Cloud.user?.isAnonymous ?? false)) {
               _linkGmail();
               return;
             }

@@ -106,7 +106,7 @@ const kTokens = <Skin1>[
 /// ludo boards = a whole theme from his own pictures (28 Dec designs): background bg_<id>, small picture th_<id>.
 /// a = frame, b = path, ink = lines; look = colour set of the four houses
 const kBoards = <Skin1>[
-  Skin1('b0', 'Affi Classic', Color(0xFF7B5CFF), Color(0xFFFFFFFF), Color(0xFFC6CCDA)),
+  Skin1('b0', 'Affi Classic', Color(0xFFFFC02E), Color(0xFFFFFFFF), Color(0xFFC6CCDA)),
   Skin1('b1', 'Shahi', Color(0xFFE0A93A), Color(0xFFFFF7E8), Color(0xFFCDB58A), look: 1, price: 3000),
   Skin1('b2', 'Neon', Color(0xFF00E5FF), Color(0xFFF3F6FF), Color(0xFFB9C6EE), look: 2, price: 5000),
   Skin1('b3', 'Space', Color(0xFF8E4DFF), Color(0xFFFFF9EF), Color(0xFFD5C9B8), look: 0, price: 2500),

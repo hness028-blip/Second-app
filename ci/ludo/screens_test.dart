@@ -8,6 +8,7 @@ import 'package:affiludo/ludo/home.dart';
 import 'package:affiludo/ludo/login.dart';
 import 'package:affiludo/ludo/play.dart';
 import 'package:affiludo/ludo/profile.dart';
+import 'package:affiludo/ludo/roombar.dart';
 import 'package:affiludo/ludo/shop.dart';
 import 'package:affiludo/ludo/table.dart';
 import 'package:affiludo/ludo/wallet.dart';
@@ -81,6 +82,7 @@ void main() {
     LM.takeDaily();
     await shot(t, 'home', const LudoHome());
     await shot(t, 'home2', const Down());
+    await shot(t, 'roombar', ColoredBox(color: const Color(0xFF2A1C8C), child: Align(alignment: Alignment.bottomCenter, child: SizedBox(height: 90, child: Material(color: Colors.transparent, child: Stack(children: [Positioned.fill(child: Image.asset('assets/room_bg_royal.jpg', fit: BoxFit.cover)), Align(child: LudoRoomBar(micOn: true, onSeat: true, mic: () {}, chat: () {}, emoji: () {}, games: () {}, menu: () {}, gift: () {}))]))))));
     await shot(t, 'shop', const ShopPage());
     await shot(t, 'style', const StylePage());
     await shot(t, 'boards', const StylePage(shelf: 'board'));
