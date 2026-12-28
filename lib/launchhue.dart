@@ -13,8 +13,12 @@ final double kLaunchHue = () {
   return r.nextBool() ? a : -a;
 }();
 
-ColorFilter launchHueFilter() {
-  final a = kLaunchHue;
+/// the golden Home look turns a little only towards orange and red (towards green the gold looks dirty)
+final double kGoldHue = -kLaunchHue.abs() * .35;
+Widget goldTint(Widget child) => ColorFiltered(colorFilter: launchHueFilter(kGoldHue), child: child);
+
+ColorFilter launchHueFilter([double? turn]) {
+  final a = turn ?? kLaunchHue;
   final c = math.cos(a), sn = math.sin(a);
   const lr = 0.213, lg = 0.715, lb = 0.072;
   return ColorFilter.matrix(<double>[

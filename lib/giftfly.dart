@@ -165,7 +165,10 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
             Positioned(
               left: 0,
               right: 0,
-              top: widget.show.dy + showH / 2 - 6,
+              // his videos fill the place: the names go below the gift, not over it
+              top: (kVideoGift.containsKey(widget.gift.pic) || widget.gift.pic == kWholeScreenGift) && box.maxHeight.isFinite
+                  ? box.maxHeight * 0.88
+                  : widget.show.dy + showH / 2 - 6,
               child: Center(
                 child: ScaleTransition(
                   scale: CurvedAnimation(parent: label, curve: Curves.easeOutBack),

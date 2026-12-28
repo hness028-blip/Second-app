@@ -1,0 +1,417 @@
+// The golden Home look (owner 28 Dec: "the face of the app same like this picture"). Second only; Mehfil keeps its own.
+// All art is our own (tools/make_home_look.py). Everything stands still; only the TOP cards turn, one at a time,
+// half a second every two seconds, 24 pictures a second (LightLoop) = light on the battery.
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import 'cloud.dart';
+import 'dm.dart' show dmUnread;
+import 'lightloop.dart';
+import 'state.dart';
+import 'ui.dart';
+
+const kHomeInk = Color(0xFF2A1A10);
+
+/// golden round button in the Home header (my room, search)
+class HomeGoldButton extends StatelessWidget {
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  const HomeGoldButton(this.icon, this.tip, this.onTap, {super.key});
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE39A), Color(0xFFF7A92C), Color(0xFFE07A10)]),
+                border: Border.all(color: const Color(0xFFFFF0BE), width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x66A04A00), blurRadius: 5, offset: Offset(0, 2))],
+              ),
+              child: Icon(icon, color: Colors.white, size: 23, shadows: const [Shadow(color: Color(0x99904000), blurRadius: 3, offset: Offset(0, 1))]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// the golden frame lying over the banner
+class HomeBannerFrame extends StatelessWidget {
+  final Widget child;
+  const HomeBannerFrame({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+        aspectRatio: 1080 / 270,
+        child: LayoutBuilder(
+          builder: (_, b) => Stack(fit: StackFit.expand, children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(b.maxWidth * .02, b.maxHeight * .085, b.maxWidth * .02, b.maxHeight * .08),
+              child: ClipRRect(borderRadius: BorderRadius.circular(b.maxWidth * .03), child: child),
+            ),
+            IgnorePointer(child: Image.asset('assets/home_banner_frame.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+          ]),
+        ),
+      );
+}
+
+/// the small silver button with the flame (room heat)
+class HomeFirePill extends StatelessWidget {
+  final int n;
+  const HomeFirePill(this.n, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(7, 2, 10, 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFD9D4D2), Color(0xFFA39C99), Color(0xFFBDB6B3)]),
+          border: Border.all(color: Colors.white, width: 1.4),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1.5))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          ShaderMask(
+            shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFE04A), Color(0xFFFF4A12)], begin: Alignment.topCenter, end: Alignment.bottomCenter)
+                .createShader(r),
+            child: const Icon(Icons.local_fire_department_rounded, size: 17, color: Colors.white),
+          ),
+          const SizedBox(width: 3),
+          Text('$n',
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800, shadows: [Shadow(color: Color(0x88000000), blurRadius: 2)])),
+        ]),
+      );
+}
+
+/// cream card of one room on Home, a pale crown behind, now and then a popper or balloons on its edge
+class HomeRoomCard extends StatelessWidget {
+  final Widget child;
+  final String id, frame;
+  const HomeRoomCard({super.key, required this.child, required this.id, required this.frame});
+  @override
+  Widget build(BuildContext context) {
+    final blue = frame == 'crystal';
+    final deco = id.hashCode % 5; // the same room always looks the same
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(
+          left: 22, // the picture frame stands out on the left
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(
+                  colors: blue ? const [Color(0xFFE4F2FF), Color(0xFFC3DFFF)] : const [Color(0xFFFFFBF4), Color(0xFFFFF1DC)]),
+              border: Border.all(color: blue ? const Color(0xFFD8ECFF) : const Color(0xFFFFE9C6)),
+              boxShadow: const [BoxShadow(color: Color(0x26C07020), blurRadius: 7, offset: Offset(0, 3))],
+            ),
+          ),
+        ),
+        Positioned(
+          right: 22,
+          top: 14,
+          height: 62,
+          child: IgnorePointer(
+            child: Image.asset('assets/home_crown.png',
+                opacity: AlwaysStoppedAnimation(blue ? .16 : .12), color: blue ? const Color(0xFF3E8CF0) : null, colorBlendMode: blue ? BlendMode.srcIn : null),
+          ),
+        ),
+        child,
+        if (deco == 1 || deco == 3)
+          Positioned(right: deco == 1 ? 92 : 44, top: -15, child: IgnorePointer(child: Image.asset('assets/home_popper.png', width: 30))),
+        if (deco == 2) Positioned(right: 30, top: -14, child: IgnorePointer(child: Image.asset('assets/home_balloons.png', width: 32))),
+      ]),
+    );
+  }
+}
+
+/// one icon of the bottom bar: a golden thing, the chosen one on a red disc
+class HomeNavIcon extends StatefulWidget {
+  final int i;
+  final bool on;
+  const HomeNavIcon(this.i, this.on, {super.key});
+  @override
+  State<HomeNavIcon> createState() => _HomeNavIconState();
+}
+
+class _HomeNavIconState extends State<HomeNavIcon> {
+  int get i => widget.i;
+  bool get on => widget.on;
+  // kept, so a redraw does not ask the server again; a new one only for another ID
+  Stream<int>? _mail;
+  String _for = '';
+  Stream<int>? _unread() {
+    if (Cloud.user == null || Me.shownId.isEmpty) return null;
+    if (_mail == null || _for != Me.shownId) {
+      _for = Me.shownId;
+      _mail = dmUnread();
+    }
+    return _mail;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pic = Image.asset('assets/home_nav_${const ['home', 'live', 'games', 'msg', 'me'][i]}.png',
+        width: on ? 27 : 31, height: on ? 27 : 31, gaplessPlayback: true);
+    final icon = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: on
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const RadialGradient(colors: [Color(0xFFFF5A2A), Color(0xFFB3170A)]),
+              border: Border.all(color: const Color(0xFFFFDA7A), width: 2),
+              boxShadow: const [BoxShadow(color: Color(0x88FFD060), blurRadius: 7)],
+            )
+          : null,
+      child: pic,
+    );
+    if (i != 3) return icon;
+    return StreamBuilder<int>(
+      stream: _unread(),
+      builder: (_, s) => Stack(clipBehavior: Clip.none, children: [
+        icon,
+        if ((s.data ?? 0) > 0)
+          Positioned(
+            right: -5,
+            top: -3,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 18),
+              height: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: const Color(0xFFFF2F62), borderRadius: BorderRadius.circular(9)),
+              child: Text(s.data! > 99 ? '99+' : '${s.data}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, height: 1.1)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Charm / CP / Family
+
+class _Look {
+  final String board, art, title;
+  final List<List<double>> holes; // x, y (parts of width, height), diameter (part of width)
+  final double ribbon; // y of the ribbon
+  final Color shade; // behind the letters
+  const _Look(this.board, this.art, this.title, this.holes, this.ribbon, this.shade);
+}
+
+const _looks = [
+  _Look('charm', 'charm', 'Charm', [[.501, .597, .375]], .845, Color(0xFF6A2A00)),
+  _Look('cp2', 'cp', 'CP', [[.292, .552, .285], [.709, .552, .285]], .832, Color(0xFF9C0F55)),
+  _Look('family', 'family', 'Family', [[.501, .577, .325]], .826, Color(0xFF6A2A00)),
+];
+
+/// the first three of a board, biggest first
+List<Map<String, dynamic>> topThree(Map<String, dynamic>? doc) {
+  final u = doc?['u'];
+  if (u is! Map) return const [];
+  final l = [for (final e in u.values) if (e is Map) Map<String, dynamic>.from(e)];
+  num v(Map m) => m['v'] is num ? m['v'] as num : 0;
+  l.sort((a, b) => v(b).compareTo(v(a)));
+  return l.take(3).toList();
+}
+
+/// Charm, CP and Family side by side; each turns by itself: TOP 1, TOP 2, TOP 3 with the real people of the app.
+class HomeTops extends StatefulWidget {
+  const HomeTops({super.key});
+  @override
+  State<HomeTops> createState() => _HomeTopsState();
+}
+
+class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin {
+  // stays when Home is built again, so the pictures are there at once
+  static final _top = <String, List<Map<String, dynamic>>>{};
+  final _subs = <String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>{};
+  final _at = [0, 0, 0], _was = [0, 0, 0];
+  int _beat = 0, _turning = -1; // the card that turns now
+  Timer? _t, _end;
+  late final AnimationController _a = LightLoop(vsync: this, duration: const Duration(milliseconds: 480));
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+    // one card at a time: each of the three turns every 6 s
+    _t = Timer.periodic(const Duration(seconds: 2), (_) => _next());
+  }
+
+  void _listen() {
+    if (Cloud.user == null) return;
+    for (final l in _looks) {
+      _subs[l.board] ??= Cloud.db.collection('tops').doc(l.board).snapshots().listen((s) {
+        if (!mounted) return;
+        setState(() => _top[l.board] = topThree(s.data()));
+      }, onError: (_) {
+        _subs.remove(l.board)?.cancel(); // tried again on a later beat
+      });
+    }
+  }
+
+  void _next() {
+    if (!mounted || !_awake) return; // another tab or a room is in front: stand still
+    _beat++;
+    if (_subs.length < _looks.length && _beat % 6 == 0) _listen();
+    final k = _beat % 3;
+    final n = (_top[_looks[k].board] ?? const []).length;
+    if (n < 2) return;
+    setState(() {
+      _was[k] = _at[k];
+      _at[k] = (_at[k] + 1) % n;
+      _turning = k;
+    });
+    _a.repeat();
+    _end = Timer(const Duration(milliseconds: 440), () {
+      _a.stop();
+      if (mounted) setState(() => _turning = -1);
+    });
+  }
+
+  bool _awake = true;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _awake = TickerMode.of(context);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _end?.cancel();
+    _a.dispose();
+    for (final s in _subs.values) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var k = 0; k < _looks.length; k++) ...[
+          if (k > 0) const SizedBox(width: 5),
+          Expanded(child: HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null)),
+        ],
+      ]);
+}
+
+class HomeTopCard extends StatelessWidget {
+  final int kind; // 0 Charm, 1 CP, 2 Family
+  final List<Map<String, dynamic>> top;
+  final int at, was; // the place in the middle now, and before this turn
+  final Animation<double>? turn; // only while it turns
+  const HomeTopCard(this.kind, this.top, this.at, {super.key, this.was = 0, this.turn});
+
+  Widget _face(int rank, int side, double d) {
+    var name = '', pic = '';
+    if (rank < top.length) {
+      final m = top[rank];
+      name = (m['name'] ?? '').toString();
+      pic = ((side == 0 ? m['pic'] : m['pic2']) ?? '').toString();
+      if (kind == 1) {
+        final two = name.split(' & ');
+        name = two.length > side ? two[side] : '';
+      }
+    }
+    return Avatar(name, pic: pic, size: d, ring: false);
+  }
+
+  /// while turning, the new picture grows over the old one
+  Widget _turn(Widget now, Widget old) => turn == null
+      ? now
+      : AnimatedBuilder(
+          animation: turn!,
+          child: now,
+          builder: (_, c) => Stack(alignment: Alignment.center, children: [
+            old,
+            Transform.scale(scale: Curves.easeOutCubic.transform((turn!.value * 1.1).clamp(0.0, 1.0)), child: c),
+          ]),
+        );
+
+  Widget _title(String s, double w, Color? c, List<Shadow>? shadows) => SizedBox(
+        width: double.infinity,
+        child: Text(s,
+            textAlign: TextAlign.center,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(color: c ?? const Color(0xFFFFDC70), fontSize: w * .125, height: 1.15, fontWeight: FontWeight.w900, shadows: shadows)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _looks[kind];
+    return RepaintBoundary(
+      child: AspectRatio(
+        aspectRatio: 372 / 334,
+        child: LayoutBuilder(builder: (_, b) {
+          final w = b.maxWidth, h = b.maxHeight;
+          final n = top.length;
+          final at = n == 0 ? 0 : this.at % n; // the board can get shorter
+          final was = n == 0 ? 0 : this.was % n;
+          final small = w * .2;
+          return Stack(children: [
+            for (var i = 0; i < l.holes.length; i++)
+              Positioned(
+                left: w * l.holes[i][0] - w * l.holes[i][2] / 2,
+                top: h * l.holes[i][1] - w * l.holes[i][2] / 2,
+                child: _turn(_face(at, i, w * l.holes[i][2]), _face(was, i, w * l.holes[i][2])),
+              ),
+            Positioned.fill(child: Image.asset('assets/home_card_${l.art}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+            // the two others wait at the sides (a couple has no room for them)
+            if (kind != 1)
+              for (var i = 1; i < n; i++)
+                Positioned(
+                  left: (i == 1 ? w * .195 : w * .805) - small / 2,
+                  top: h * .7 - small / 2,
+                  child: Container(
+                    padding: const EdgeInsets.all(1.6),
+                    decoration: const BoxDecoration(
+                        shape: BoxShape.circle, gradient: goldGrad, boxShadow: [BoxShadow(color: Color(0x88000000), blurRadius: 3)]),
+                    child: _turn(_face((at + i) % n, 0, small - 3.2), _face((was + i) % n, 0, small - 3.2)),
+                  ),
+                ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: h * .1,
+              child: Stack(children: [
+                _title(l.title, w, null, [Shadow(color: l.shade, offset: const Offset(0, 1.2), blurRadius: 2), Shadow(color: l.shade, blurRadius: 4)]),
+                ShaderMask(
+                  shaderCallback: (r) => const LinearGradient(
+                          begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFBE0), Color(0xFFFFDC70), Color(0xFFFFB02E)])
+                      .createShader(r),
+                  child: _title(l.title, w, Colors.white, null),
+                ),
+              ]),
+            ),
+            Positioned(
+              left: w * .3,
+              right: w * .3,
+              top: h * l.ribbon - w * .055,
+              child: Text('TOP ${at + 1}',
+                  textAlign: TextAlign.center,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                      color: const Color(0xFFFFF8DC),
+                      fontSize: w * .09,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                      shadows: [for (final o in const [Offset(1, 0), Offset(-1, 0), Offset(0, 1), Offset(0, -1)]) Shadow(color: l.shade, offset: o, blurRadius: 1.5)])),
+            ),
+          ]);
+        }),
+      ),
+    );
+  }
+}

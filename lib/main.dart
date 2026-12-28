@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
 import 'roomhome.dart';
+import 'homelook.dart' show HomeNavIcon;
 import 'dart:async';
 import 'dm.dart' show InboxPage, PmPopup;
 import 'search.dart';
@@ -617,8 +618,9 @@ class _HomePageState extends State<HomePage> {
               // a little smaller than before (he liked the curve, wanted it slimmer)
               height: 64 + MediaQuery.of(context).padding.bottom,
               child: Stack(children: [
-                Positioned.fill(child: launchTint(Image.asset('assets/home_bar.png', fit: BoxFit.fill, gaplessPlayback: true))),
-                Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom, height: 56, child: _navRow()),
+                Positioned.fill(child: goldTint(Image.asset('assets/home_bar_day.webp', fit: BoxFit.fill, gaplessPlayback: true))),
+                // a little lower than the line, so the icons sit inside the bar
+                Positioned(left: 0, right: 0, bottom: MediaQuery.of(context).padding.bottom > 8 ? MediaQuery.of(context).padding.bottom - 6 : 0, height: 54, child: _navRow()),
               ]),
             )
           : _lightBar
@@ -702,11 +704,7 @@ class _HomePageState extends State<HomePage> {
         width: kVibe ? 68 : 58, // Second has five places + the camera button
         padding: const EdgeInsets.symmetric(vertical: 5),
         decoration: on && !kVibe
-            // Second: soft golden glow behind the chosen icon (no dark box)
-            ? const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [Color(0x99FFE08A), Color(0x33FFB347), Color(0x00FF8A3D)]),
-              )
+            ? null // the icon has its own red disc (homelook.dart)
             : on
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
@@ -716,12 +714,7 @@ class _HomePageState extends State<HomePage> {
             : null,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!kVibe)
-            // his gold icons: the chosen one bigger and bright, the others a bit smaller and softer
-            Opacity(
-              opacity: on ? 1 : 0.75,
-              child: Image.asset('assets/${const {0: 'nav_home', 1: 'nav_live', 2: 'nav_games', 3: 'nav_msg', 4: 'nav_me'}[i] ?? 'nav_games'}.png',
-                  width: on ? 30 : 25, height: on ? 30 : 25, gaplessPlayback: true),
-            )
+            Semantics(label: label, button: true, selected: on, child: HomeNavIcon(i, on))
           else
           on
               ? ShaderMask(
@@ -729,8 +722,8 @@ class _HomePageState extends State<HomePage> {
                   child: Icon(ic, color: Colors.white, size: 25),
                 )
               : Icon(ic, color: off.withValues(alpha: 0.85), size: 23),
-          const SizedBox(height: 1),
-          Text(label, style: TextStyle(fontSize: 11, color: !kVibe ? (on ? Colors.white : Colors.white70) : (on ? pill[light ? 1 : 0] : off), fontWeight: on ? FontWeight.w900 : FontWeight.w600, shadows: kVibe ? null : const [Shadow(color: Colors.black54, blurRadius: 3)])),
+          if (kVibe) const SizedBox(height: 1),
+          if (kVibe) Text(label, style: TextStyle(fontSize: 11, color: on ? pill[light ? 1 : 0] : off, fontWeight: on ? FontWeight.w900 : FontWeight.w600)),
         ]),
       ),
     );
