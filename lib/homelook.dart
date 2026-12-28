@@ -134,7 +134,25 @@ class HomeRoomCard extends StatelessWidget {
   }
 }
 
-/// one icon of the bottom bar: a golden thing, the chosen one on a red disc
+/// a clear 3D water bubble with a golden thing inside (owner 28 Dec: no bar, only the buttons, like water bubbles)
+class HomeBubble extends StatelessWidget {
+  static const size = 52.0; // six of them fit on a phone 320 wide
+  final String art;
+  final bool on; // the chosen one is a golden bubble
+  const HomeBubble(this.art, {super.key, this.on = false});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          Image.asset(on ? 'assets/home_bubble_on.webp' : 'assets/home_bubble.webp', width: size, height: size, gaplessPlayback: true),
+          Image.asset('assets/home_nav_$art.png', width: on ? 32 : 29, height: on ? 32 : 29, gaplessPlayback: true),
+          Image.asset('assets/home_bubble_shine.webp', width: size, height: size, gaplessPlayback: true),
+        ]),
+      );
+}
+
+/// one place of the bottom row; Chat carries the number of unread messages
 class HomeNavIcon extends StatefulWidget {
   final int i;
   final bool on;
@@ -160,22 +178,7 @@ class _HomeNavIconState extends State<HomeNavIcon> {
 
   @override
   Widget build(BuildContext context) {
-    final pic = Image.asset('assets/home_nav_${const ['home', 'live', 'games', 'msg', 'me'][i]}.png',
-        width: on ? 27 : 31, height: on ? 27 : 31, gaplessPlayback: true);
-    final icon = Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: on
-          ? BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const RadialGradient(colors: [Color(0xFFFF5A2A), Color(0xFFB3170A)]),
-              border: Border.all(color: const Color(0xFFFFDA7A), width: 2),
-              boxShadow: const [BoxShadow(color: Color(0x88FFD060), blurRadius: 7)],
-            )
-          : null,
-      child: pic,
-    );
+    final icon = HomeBubble(const ['home', 'live', 'games', 'msg', 'me'][i], on: on);
     if (i != 3) return icon;
     return StreamBuilder<int>(
       stream: _unread(),
@@ -183,8 +186,8 @@ class _HomeNavIconState extends State<HomeNavIcon> {
         icon,
         if ((s.data ?? 0) > 0)
           Positioned(
-            right: -5,
-            top: -3,
+            right: -1,
+            top: -1,
             child: Container(
               constraints: const BoxConstraints(minWidth: 18),
               height: 18,

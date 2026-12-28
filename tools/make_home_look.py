@@ -326,6 +326,13 @@ def icons():
         a.flat(m, (150, 74, 8))
         a.gem(c, 66, 10, 10, (226, 36, 44))
     one('msg', [M(lambda d: R(d, 12, 28, N - 12, 106, 13), 9), flap])
+
+    def lens(a):
+        m, d = a.mask(); E(d, 28, 44, 72, 88)
+        a.metal(m, 5, shadow=1)
+        a.gem(50, 66, 14, 14, (60, 150, 240))
+        a.gem(c + 6, 41, 5, 5, (232, 40, 50))
+    one('cam', [M(lambda d: Pg(d, [(82, 62), (118, 38), (118, 96), (82, 74)]), 7), M(lambda d: R(d, 12, 32, 92, 102, 16), 12), lens])
     one('me', [M(lambda d: (E(d, 22, 66, N - 22, 146), d.rectangle([0, 112 * SS, N * SS, N * SS], fill=0)), 16), M(lambda d: E(d, c - 24, 14, c + 24, 64), 22)])
 
 
@@ -380,65 +387,48 @@ def party():
     a.save('home_crown.png', 128)
 
 
-def bar():
-    """the bottom bar: a golden wave with a polished rim like the frames, our palace line, small stars"""
-    W, H = 1080, 236
-    a = Art(W, H)
-    x = np.arange(a.w) / a.w
-    top = (40 + 15 * np.sin(x * 2 * math.pi * 1.0 + .5) + 5 * np.sin(x * 4 * math.pi + 1.2)) * SS
-    low = top + (34 + 13 * np.sin(x * 2 * math.pi * 1.0 + 2.6)) * SS
-    yy = np.arange(a.h)[:, None]
-    body = np.clip(yy - top[None], 0, 1)
-    k = np.clip(x[None] * .75 + yy / a.h * .35 - .1, 0, 1)
-    rgb = ramp(k, [(0, (255, 206, 74)), (.35, (255, 164, 40)), (.7, (246, 118, 22)), (1, (222, 78, 12))])
-    band = np.clip(yy - top[None], 0, 1) * np.clip(low[None] - yy, 0, 1)
-    rib = ramp(np.clip(x[None] + 0 * yy, 0, 1), [(0, (255, 178, 44)), (.4, (244, 116, 22)), (1, (206, 52, 10))])
-    rgb = rgb * (1 - band[..., None] * .8) + rib * band[..., None] * .8
-    a.img = Image.fromarray(np.dstack([rgb, body * 255]).clip(0, 255).astype('uint8'))
-    # palace line, dark on the right and light on the left
-    m, d = a.mask()
-    base = H - 6
+def bubbles():
+    """clear water bubbles for the buttons at the bottom: one behind the icon, the shine in front of it"""
+    N = 180
+    n = N * SS
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    c, R = n / 2, 80 * SS
+    x, y = (xx - c) / R, (yy - c) / R
+    r = np.sqrt(x * x + y * y)
+    inside = np.clip((1 - r) * R / 1.5, 0, 1)
+    ang = np.arctan2(y, x)
 
-    def dome(cx, r, y):
-        p = [tuple(q * SS for q in v) for v in bez([(cx - r, y), (cx - r * 1.45, y - r * 1.1), (cx - r * .1, y - r * 1.1), (cx, y - r * 1.8)])]
-        d.polygon(p + [(2 * cx * SS - q[0], q[1]) for q in reversed(p)], fill=255)
-        d.rectangle([(cx - 1.2) * SS, (y - r * 2.2) * SS, (cx + 1.2) * SS, (y - r * 1.5) * SS], fill=255)
-        d.rectangle([(cx - r) * SS, y * SS, (cx + r) * SS, H * SS], fill=255)
+    def out(name, rgb, al, under=None):
+        i = Image.fromarray(np.dstack([rgb, al * 255]).clip(0, 255).astype('uint8'))
+        if under is not None:
+            under.alpha_composite(i); i = under
+        i = i.resize((N, N), Image.LANCZOS)
+        i.save(f'{OUT}/{name}.webp', quality=90, alpha_quality=95, method=6)
+        print(name, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
 
-    for c, f in ((150, .8), (540, 1.05), (930, .8)):
-        dome(c, 34 * f, base - 34 * f)
-        for q in (-1, 1):
-            dome(c + q * 62 * f, 17 * f, base - 26 * f)
-            dome(c + q * 104 * f, 8 * f, base - 62 * f)
-            d.rectangle([(c + q * 104 * f - 12 * f) * SS, (base - 40 * f) * SS, (c + q * 104 * f + 12 * f) * SS, (base - 36 * f) * SS], fill=255)
-            dome(c + q * 140 * f, 12 * f, base - 14 * f)
-        d.rectangle([(c - 165 * f) * SS, (base - 14 * f) * SS, (c + 165 * f) * SS, H * SS], fill=255)
-    sky = np.asarray(m, np.float32) / 255
-    lay = ramp(np.clip(x[None] + 0 * yy, 0, 1), [(0, (255, 226, 120)), (.3, (255, 190, 80)), (.5, (206, 74, 10)), (1, (170, 44, 6))])
-    a.img.alpha_composite(Image.fromarray(np.dstack([lay, sky * 120]).clip(0, 255).astype('uint8')))
-    # stars
-    st = Image.new('RGBA', (a.w, a.h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(st)
-    rnd = np.random.RandomState(11)
-    for i in range(34):
-        X = rnd.uniform(10, W - 10); Y = rnd.uniform(low[int(X * SS)] / SS + 4, H - 12); r = rnd.choice([1.6, 2.2, 3, 8], p=[.4, .3, .15, .15])
-        if r < 5: d.ellipse([(X - r) * SS, (Y - r) * SS, (X + r) * SS, (Y + r) * SS], fill=(255, 240, 170, 170))
-        else: d.polygon([((X + (r if q % 2 == 0 else r * .2) * math.cos(q * math.pi / 4)) * SS, (Y + (r if q % 2 == 0 else r * .2) * math.sin(q * math.pi / 4)) * SS) for q in range(8)], fill=(255, 250, 210, 235))
-    a.img.alpha_composite(st.filter(ImageFilter.GaussianBlur(3)))
-    a.img.alpha_composite(st)
-    line = lambda y, w0: [d.ellipse([X - w0 * SS, y[X] - w0 * SS, X + w0 * SS, y[X] + w0 * SS], fill=255) for X in range(0, a.w, 2)]
-    m, d = a.mask(); line(low, 1.7)
-    a.flat(m, (255, 226, 130))
-    m, d = a.mask(); line(top, 6.5)
-    a.metal(m, 6, shadow=3)
-    m, d = a.mask(); line(top - 1.5 * SS, 1.1)
-    a.flat(m, (255, 247, 205))
-    # the frames' ornament in the middle of the rim
-    mid = float(top[a.w // 2]) / SS
-    m, d = a.mask(); crest(d, W / 2, mid, .8)
-    a.metal(mir(m), 5)
-    a.gem(W / 2, mid - 1, 11, 11, (232, 30, 44))
-    a.save('home_bar_day.webp')
+    for name, deep, pale, rim in (('home_bubble', (70, 164, 214), (222, 246, 255), .62), ('home_bubble_on', (240, 116, 12), (255, 226, 130), .8)):
+        # soft shadow on the page below, only outside the bubble, so it stays clear
+        sh = np.exp(-np.clip(np.sqrt(x * x + (y - .07) ** 2) - .93, 0, None) ** 2 / .006) * .34 * (1 - inside)
+        under = Image.fromarray(np.dstack([np.full((n, n), v) for v in (60, 40, 30)] + [sh * 255]).clip(0, 255).astype('uint8'))
+        e = np.clip(r, 0, 1) ** 3.2  # thin in the middle, thick at the edge, as a real bubble
+        light = np.clip(.5 + .5 * (y * .9 + x * .25), 0, 1)  # light gathers at the bottom
+        rgb = np.array(deep) * e[..., None] + np.array(pale) * (1 - e[..., None])
+        rgb = rgb + (255 - rgb) * (light * np.clip(r, 0, 1) ** 2 * .45)[..., None]
+        if name == 'home_bubble':  # rainbow film at the rim
+            film = np.stack([np.sin(ang * 2 + q) for q in (0, 2.1, 4.2)], -1) * 42 * (np.clip(r, 0, 1) ** 8)[..., None]
+            rgb = rgb + film
+        out(name, rgb, inside * (.5 + rim * .75 * e).clip(0, .96), under)
+    # the shine in front
+    a = np.zeros((n, n), np.float32)
+    top = np.clip(1 - np.sqrt((x / .66) ** 2 + ((y + .56) / .3) ** 2), 0, 1)
+    a = np.maximum(a, np.clip(top * 3, 0, 1) * np.clip(-y * 1.25 - .12, 0, 1) * .85)
+    low = np.exp(-((r - .86) / .045) ** 2) * np.clip(np.cos(ang - .95) - .45, 0, 1) * 1.5
+    a = np.maximum(a, np.clip(low, 0, .85))
+    edge = np.exp(-((r - .965) / .022) ** 2) * (.55 + .45 * np.sin(-ang))
+    a = np.maximum(a, np.clip(edge, 0, 1) * .9)
+    dot = np.exp(-(((x + .55) / .085) ** 2 + ((y + .42) / .11) ** 2))
+    a = np.maximum(a, dot)
+    out('home_bubble_shine', np.full((n, n, 3), 255.), a * inside)
 
 
 def header():
@@ -453,7 +443,7 @@ def header():
 
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['frames', 'banner', 'cards', 'icons', 'party', 'header', 'bar']
+    todo = sys.argv[1:] or ['frames', 'banner', 'cards', 'icons', 'party', 'header', 'bubbles']
     if 'frames' in todo:
         room_frame('gold', (236, 40, 60))
         room_frame('crystal', (40, 130, 255), ICE)
@@ -468,4 +458,4 @@ if __name__ == '__main__':
     if 'icons' in todo: icons()
     if 'party' in todo: party()
     if 'header' in todo: header()
-    if 'bar' in todo: bar()
+    if 'bubbles' in todo: bubbles()
