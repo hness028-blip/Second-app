@@ -34,7 +34,13 @@ const kVideoGift = <String, List<double>>{
 const kWholeScreenGift = 'ga_roarlion';
 
 /// owner 28 Dec: the big gifts stand a little higher, their feet above the button bar of the room. So much place stays free below them.
-double giftFloor(BuildContext c) => max(70, 46 + MediaQuery.viewPaddingOf(c).bottom);
+double giftFloor(BuildContext c) => max(86, 62 + MediaQuery.viewPaddingOf(c).bottom);
+
+/// the lights go down softly from the top, so no hard line lies across the last mics (the big gifts may touch them)
+Widget _dark(double a) => Positioned.fill(
+    child: DecoratedBox(
+        decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withValues(alpha: a), Colors.black.withValues(alpha: a)], stops: const [0, .16, 1]))));
 
 class VideoGiftShow extends StatefulWidget {
   final Gift gift;
@@ -100,7 +106,7 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
             final dim = ((v / 0.05).clamp(0.0, 1.0) * (v > 0.92 ? 1 - (v - 0.92) / 0.08 : 1.0)).clamp(0.0, 1.0);
             return IgnorePointer(
               child: Stack(children: [
-                Positioned.fill(child: Container(color: Colors.black.withValues(alpha: (whole ? 0.6 : 0.35) * dim))),
+                if (whole) Positioned.fill(child: Container(color: Colors.black.withValues(alpha: 0.6 * dim))) else _dark(0.35 * dim),
                 Positioned.fromRect(rect: at, child: Opacity(opacity: dim, child: child)),
               ]),
             );
@@ -162,7 +168,7 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
             const burstAt = 0.6;
             final mainOp = v < burstAt ? 1.0 : (1 - (v - burstAt) / 0.14).clamp(0.0, 1.0);
             final kids = <Widget>[
-              Positioned.fill(child: Container(color: Colors.black.withValues(alpha: 0.38 * dim))),
+              _dark(0.38 * dim),
               Positioned.fill(child: CustomPaint(painter: _Sparkles(sparks, v, dim))),
               Positioned.fill(child: CustomPaint(painter: _Swirl(v, Offset(cx, cy), size, dim, false))),
             ];

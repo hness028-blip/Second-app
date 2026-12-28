@@ -176,7 +176,7 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
               right: 0,
               // the names go below the gift, over the button bar, never across the gift (owner 28 Dec)
               top: box.maxHeight.isFinite
-                  ? box.maxHeight - giftFloor(context) + 5
+                  ? box.maxHeight - giftFloor(context) + 14
                   : widget.show.dy + showH / 2 - 6,
               child: Center(
                 child: ScaleTransition(

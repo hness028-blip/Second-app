@@ -2681,7 +2681,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       key: ValueKey('g$k'),
       quick: quick,
       scale: lineScale,
-      top: _underMics(size.height, 14),
+      top: _underMics(size.height, -26), // the big gifts may touch the last mics a little (owner 28 Dec)
       gift: giftByName(gname),
       label: '${m['name'] ?? ''} → ${to.isEmpty ? 'room' : to}  x${ii(m['count'], 1)}${combo > 1 ? '  combo x$combo' : ''}',
       show: lucky
