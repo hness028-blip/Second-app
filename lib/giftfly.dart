@@ -47,8 +47,8 @@ bool _hasStill(Gift g) => g.tab != 'Old' && g.tab != 'Custom' && !g.pic.startsWi
 /// The gift's picture: moving version when there is one.
 Widget giftPic(Gift g, double size, {bool moving = false}) {
   // small (lists, chat, strips): one bright picture with a golden light round it, large in its place, so everybody sees which
-  // gift it is (owner 28 Dec); it moves when it is big or picked in the panel
-  if (size < 100 && !moving && !kVibe && _hasStill(g)) {
+  // gift it is (owner 28 Dec); it moves when it is big or picked in the panel (the long videos only when big: they start with an empty picture)
+  if (size < 100 && !kVibe && _hasStill(g) && (!moving || kVideoGift.containsKey(g.pic) || g.pic == kWholeScreenGift)) {
     return Image.asset('assets/still_g_${g.pic}.webp', width: size, height: size, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => pic(g.path, size));
   }
   final a = giftAnimPath(g);

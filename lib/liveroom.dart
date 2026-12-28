@@ -3886,7 +3886,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     var count = 1;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xB31A1424), // a little see-through (owner asked)
+      backgroundColor: const Color(0xE80E0F26), // dark, only a little see-through: the gifts must stand out
       barrierColor: Colors.black12,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
