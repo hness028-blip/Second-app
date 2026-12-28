@@ -214,12 +214,12 @@ class LudoRules extends Rules {
       _pass(s);
       return true;
     }
-    final again = a['t'] == 'again';
-    if (again && (s['rolled'] != true || (s['ag'] as int? ?? 0) >= kAgain.length)) return false;
-    if (a['t'] == 'roll' || again) {
-      if (!again && s['rolled'] == true) return false;
-      if (again && s['dice'] == 6) s['six'] = max(0, (s['six'] as int? ?? 0) - 1); // the taken back 6 does not count
-      s['ag'] = again ? (s['ag'] as int? ?? 0) + 1 : 0;
+    final gem = a['t'] == 'again';
+    if (gem && (s['rolled'] != true || (s['ag'] as int? ?? 0) >= kAgain.length)) return false;
+    if (a['t'] == 'roll' || gem) {
+      if (!gem && s['rolled'] == true) return false;
+      if (gem && s['dice'] == 6) s['six'] = max(0, (s['six'] as int? ?? 0) - 1); // the taken back 6 does not count
+      s['ag'] = gem ? (s['ag'] as int? ?? 0) + 1 : 0;
       s['stuck'] = false;
       final d = 1 + r.nextInt(6);
       s['dice'] = d;
@@ -238,7 +238,7 @@ class LudoRules extends Rules {
       }
       if (movable(s, seat).isEmpty) {
         // a person online may still roll again, he passes by himself after a moment
-        if (again || a['wait'] == true) {
+        if (gem || a['wait'] == true) {
           s['stuck'] = true;
         } else {
           _pass(s);
