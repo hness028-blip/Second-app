@@ -70,7 +70,7 @@ class _LudoProfileState extends State<LudoProfile> {
           child: Btn3(
             a: a, b: b, edge: room ? Color.lerp(a, Colors.white, .5)! : Colors.white, r: 18, deep: 5, pad: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             onTap: () => _go(to()),
-            child: FittedBox(child: Row(mainAxisSize: MainAxisSize.min, children: [pic.startsWith('b_') ? Image.asset('assets/ludo/$pic.webp', width: 28, height: 28) : pic3d(pic, 28), const SizedBox(width: 6), GT.white(t, size: 18, edge: Color.lerp(b, Colors.black, .55)!)])),
+            child: SizedBox(height: 30, child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [pic.startsWith('b_') ? Image.asset('assets/ludo/$pic.webp', width: 28, height: 28) : pic3d(pic, 28), const SizedBox(width: 6), GT.white(t, size: 18, edge: Color.lerp(b, Colors.black, .55)!)]))),
           ),
         );
     Widget money(Widget i, String n) => Expanded(
