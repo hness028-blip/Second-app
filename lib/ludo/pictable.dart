@@ -44,14 +44,14 @@ class Quad {
   Matrix4 lay(double s, double w) => Matrix4(a * w / s, d * w / s, 0, g / s, b * w / s, e * w / s, 0, h / s, 0, 0, 1, 0, c * w, f * w, 0, 1);
 }
 
-const _ks = 1.14; // snakes a little taller: the squares are easier to read
+// 28 Dec: every table faces the player straight, like the dice
 final _q = <String, Quad>{
-  'carrom': Quad(.786, const [.1567, .0346, .8429, .0346, .9673, .705, .0445, .705]),
-  'carrom1': Quad(.768, const [.1885, .0252, .8132, .0252, .955, .667, .0518, .667]),
-  'pool': Quad(1.238, const [.1951, .0956, .8089, .0956, .8963, 1.079, .1016, 1.079]),
-  'snakes0': Quad(.802 * _ks, const [.1392, .0216 * _ks, .832, .0216 * _ks, .9526, .732 * _ks, .0474, .732 * _ks]),
-  'snakes1': Quad(.81 * _ks, const [.148, .034 * _ks, .839, .034 * _ks, .947, .756 * _ks, .055, .756 * _ks]),
-  'snakes': Quad(.832 * _ks, const [.1439, .0493 * _ks, .8441, .0493 * _ks, .9698, .7525 * _ks, .0342, .7525 * _ks]),
+  'carrom': Quad(1.0055, const [0.0633, 0.0579, 0.9367, 0.0579, 0.9367, 0.9312, 0.0633, 0.9312]),
+  'carrom1': Quad(1.0257, const [0.0536, 0.0446, 0.9464, 0.0446, 0.9464, 0.9375, 0.0536, 0.9375]),
+  'pool': Quad(1.975, const [0.1, 0.19, 0.9, 0.19, 0.9, 1.79, 0.1, 1.79]),
+  'snakes0': Quad(0.9921, const [0.0485, 0.0282, 0.9515, 0.0282, 0.9515, 0.9312, 0.0485, 0.9312]),
+  'snakes1': Quad(0.9855, const [0.0536, 0.0469, 0.9464, 0.0469, 0.9464, 0.9397, 0.0536, 0.9397]),
+  'snakes': Quad(1.0, const [0.0624, 0.0624, 0.9376, 0.0624, 0.9376, 0.9376, 0.0624, 0.9376]),
 };
 Quad tableQuad(String game, int step) => _q['$game$step'] ?? _q[game]!;
 

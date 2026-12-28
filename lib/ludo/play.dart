@@ -593,7 +593,7 @@ class HowTo extends StatelessWidget {
     'domino': 'Lay a tile that fits one of the two ends. No tile fits? Take one from the pile. The first with no tiles wins. If nobody can play, the fewest dots win.',
     'patti': 'Everybody gets three cards. Play blind, or see your cards (then you pay double). Chaal = go on, Raise = double, Pack = give up, Show = open the cards when two are left. Trail > Pure sequence > Sequence > Colour > Pair > High card.\n\nCoins have no value and can never be changed into money.',
     'carrom': 'Slide the striker on your line, pull back on the board and let go. Pot all your coins (white starts at the bottom). The red queen must be covered with one of your coins. The striker in a hole is a foul.',
-    'pool': 'Drag on the table to aim, pull the power bar down and let go. The first ball you pot decides: full or striped. Pot all of yours, then the black 8. The white ball in a hole, or touching a wrong ball first, is a foul: the other one may place the white ball.',
+    'pool': 'Hold the stick behind the white ball, aim, pull it back and let go: the further back, the harder. A tap on a ball points the stick at it. The first ball you pot decides: full or striped. Pot all of yours, then the black 8. The white ball in a hole, or touching a wrong ball first, is a foul: the other one may place the white ball.',
   };
   static const _m = {
     'quick': '\n\nQuick: one token starts outside, and the first token at home wins the game.',

@@ -92,7 +92,7 @@ class Board3D extends StatelessWidget {
               key: ValueKey(p.id),
               duration: const Duration(milliseconds: 150),
               left: o.dx - w / 2,
-              top: o.dy - w * (flat ? .56 : .86) - h,
+              top: o.dy - w * (flat || angle < .05 ? .62 : .86) - h,
               width: w,
               height: w,
               child: GestureDetector(
@@ -126,7 +126,7 @@ extension on Board3D {
               key: ValueKey(p.id),
               duration: const Duration(milliseconds: 150),
               left: o.dx - w / 2,
-              top: o.dy - w * .86 - h,
+              top: o.dy - w * .66 - h,
               width: w,
               height: w,
               child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: p.onTap, child: TokenView(p.colour, p.skin, size: w, glow: p.glow)),

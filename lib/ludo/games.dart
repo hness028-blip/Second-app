@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -330,7 +331,7 @@ class _LudoView3State extends GState<LudoView3> {
     final mineDice = t.passPhone ? (h >= 0 ? h : meAt) : meAt;
     final myVal = by == mineDice && (t.turn == mineDice ? s['rolled'] == true : true) ? (s['dice'] as int) : 0;
     return LayoutBuilder(builder: (_, box) {
-      const angle = .13; // almost straight, like his design (27 Dec: "seedha nazar aaye")
+      const angle = 0.0; // straight in front of the player, like the dice (28 Dec)
       var side = min(box.maxWidth - 14, 520.0);
       while (side > 200 && Board3D.heightOf(side, angle: angle) > box.maxHeight - 346) {
         side -= 6;
@@ -1007,7 +1008,7 @@ class _CarP extends CustomPainter {
     // a coin lies on the board: seen from the front, thick at the lower edge
     void piece(Offset at, int k) {
       final x = turned ? Offset(1 - at.dx, 1 - at.dy) : at, o = p(at), sz = quad.size(x.dx, x.dy) * (w * (k == 3 ? kCarStriker : kCarCoin));
-      final rx = sz.dx, ry = sz.dy * 1.04, th = rx * .42;
+      final rx = sz.dx, ry = sz.dy * 1.04, th = rx * .2;
       Rect el(Offset c0, double f) => Rect.fromCenter(center: c0, width: rx * 2 * f, height: ry * 2 * f);
       final a = switch (k) { 0 => const Color(0xFFFFFBF0), 1 => const Color(0xFF4A464E), 2 => const Color(0xFFFF4B5C), _ => sk.a };
       final b = switch (k) { 0 => const Color(0xFFD6C8AE), 1 => const Color(0xFF131216), 2 => const Color(0xFFA30A1E), _ => sk.b };
@@ -1078,7 +1079,8 @@ class _PoolView3State extends GState<PoolView3> {
   Offset dir = const Offset(1, 0);
   Offset? white; // where I put the white ball
   bool dragBall = false;
-  double power = 0;
+  double power = 0, near = 0; // how far the stick is pulled back; the nearest the finger was to the ball
+  final tableKey = GlobalKey();
   PoolShot? film;
   List<int> ids = [];
   int frame = 0, shots = 0;
@@ -1153,58 +1155,59 @@ class _PoolView3State extends GState<PoolView3> {
 
     return LayoutBuilder(builder: (_, box) {
       final look = t.skin('cloth').look, quad = tableQuad('pool', look);
-      final tw = min(box.maxWidth - 50, (box.maxHeight - 236) / quad.ratio), th = tw * quad.ratio; // the table stands upright: x runs up
+      final tw = min(box.maxWidth - 16, (box.maxHeight - 236) / quad.ratio), th = tw * quad.ratio; // the table stands upright: x runs up
       Offset scr(Offset p) => quad.at(p.dy, 1 - p.dx / 2) * tw;
       Offset tab(Offset l) {
         final q = quad.back(l / tw);
         return Offset((1 - q.dy) * 2, q.dx);
       }
 
-      void touch(Offset l, bool first) {
-        final p = tab(l);
-        if (first) dragBall = s['hand'] == true && (scr(w) - l).distance < 30;
+      // the finger holds the stick: it lies behind the ball, the line runs the other way.
+      // Pull back = power, let go = shot.
+      Offset local(Offset g) => (tableKey.currentContext!.findRenderObject()! as RenderBox).globalToLocal(g);
+      void hold(Offset g, bool first) {
+        final l = local(g);
+        if (first) dragBall = s['hand'] == true && (scr(w) - l).distance < 32;
         if (dragBall) {
+          final p = tab(l);
           if (PoolRules.freeAt(bs, p.dx, p.dy)) white = p;
         } else {
-          final d = p - w;
-          // the table is drawn a little squeezed, aim in real measures
-          if (d.distance > .02) dir = d / d.distance;
+          final far = (scr(w) - l).distance, d = w - tab(l);
+          near = first ? far : min(near, far);
+          if (far > 14 && d.distance > .01) dir = d / d.distance;
+          power = ((far - near - 10) / (tw * .5)).clamp(0, 1).toDouble();
         }
         setState(() {});
       }
 
-      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      // a tap shows the stick where to aim
+      void point(Offset g) {
+        final l = local(g);
+        if (l.dx < 0 || l.dy < 0 || l.dx > tw || l.dy > th) return;
+        final d = tab(l) - w;
+        if (d.distance > .05) setState(() => dir = d / d.distance);
+      }
+
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onPanStart: can ? (d) => hold(d.globalPosition, true) : null,
+        onPanUpdate: can ? (d) => hold(d.globalPosition, false) : null,
+        onPanEnd: can ? (_) => dragBall ? null : _shoot() : null,
+        onPanCancel: () => power = 0,
+        onTapUp: can ? (d) => point(d.globalPosition) : null,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Padding(padding: const EdgeInsets.fromLTRB(12, 16, 12, 6), child: Row(children: [widget.chip(other), const Spacer(), info(other)])),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          GestureDetector(
-            onPanStart: can ? (d) => touch(d.localPosition, true) : null,
-            onPanUpdate: can ? (d) => touch(d.localPosition, false) : null,
-            onTapDown: can ? (d) => touch(d.localPosition, true) : null,
+        SizedBox(
+            key: tableKey,
+            width: tw,
+            height: th,
             child: Stack(children: [tableImage('pool', look, w: tw, h: th), CustomPaint(size: Size(tw, th), painter: _PoolP(quad: quad, cue: skinOf('cue', '${t.seats[me]['cue'] ?? 'q0'}'), balls: film == null ? bs : null, white: w, film: film?.frames[min(frame, film!.frames.length - 1)], ids: ids, aim: can ? dir : null, power: power, hand: can && s['hand'] == true))]),
-          ),
-          const SizedBox(width: 4),
-          // the power bar
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragUpdate: can ? (d) => setState(() => power = (power + d.delta.dy / (th * .62)).clamp(0, 1)) : null,
-            onVerticalDragEnd: can ? (_) => _shoot() : null,
-            child: Opacity(
-              opacity: can ? 1 : .35,
-              child: Container(
-                width: 40,
-                height: th * .8,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: const Color(0xCC0A0F2E), border: Border.all(color: Colors.white54, width: 2)),
-                child: Stack(alignment: Alignment.topCenter, children: [
-                  Positioned(top: 4, left: 4, right: 4, height: (th * .8 - 12) * power, child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF69F0AE), Color(0xFFFFD740), Color(0xFFFF1744)])))),
-                  Positioned(top: 8 + (th * .8 - 56) * power, child: const Icon(Icons.keyboard_double_arrow_down_rounded, color: Colors.white, size: 30)),
-                ]),
-              ),
-            ),
-          ),
-        ]),
+        ),
         Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), child: Row(children: [widget.chip(me), Expanded(child: Center(child: turnRibbon())), info(me)])),
-        SizedBox(height: 18, child: can ? Text(s['hand'] == true ? 'Drag the white ball, aim, then pull the bar down' : 'Drag to aim, then pull the bar down and let go', style: const TextStyle(color: Colors.white70, fontSize: 12.5)) : null),
-      ]);
+        SizedBox(height: 18, child: can ? Text(power > 0 ? 'Power ${(power * 100).round()}%' : s['hand'] == true ? 'Move the white ball, then pull the stick back and let go' : 'Pull the stick back, aim, and let go', style: const TextStyle(color: Colors.white70, fontSize: 12.5)) : null),
+      ]),
+      );
     });
   }
 }
@@ -1253,7 +1256,7 @@ class _PoolP extends CustomPainter {
     double big(double x, double y) => quad.size(y.clamp(0.0, 1.0), (1 - x / 2).clamp(0.0, 1.0)).dx * z.width * kBall * 1.16;
     void ball(double x, double y, int i) {
       final r = big(x, y);
-      _ball(c, p(x, y).translate(0, -r * .3), r, i);
+      _ball(c, p(x, y), r, i);
     }
 
     final rad = big(white.dx, white.dy);
@@ -1306,10 +1309,13 @@ class _PoolP extends CustomPainter {
     ball(white.dx, white.dy, 0);
     if (aim != null) {
       final a = p(white.dx + aim!.dx * .1, white.dy + aim!.dy * .1) - o, u = a / a.distance;
-      final s = o - u * (rad * 1.5 + power * 60), t = s - u * (uy * 1.05);
+      final s = o - u * (rad * 1.5 + power * uy * .42), t = s - u * (uy * 1.05);
       c.drawLine(s.translate(3, 5), t.translate(3, 5), Paint()..strokeWidth = 7..strokeCap = StrokeCap.round..color = const Color(0x55000000));
       c.drawLine(s, t, Paint()..strokeWidth = 6.5..strokeCap = StrokeCap.round..shader = LinearGradient(colors: [cue.a, cue.b]).createShader(Rect.fromPoints(s, t)));
       c.drawLine(s, s - u * 9, Paint()..strokeWidth = 5..color = const Color(0xFF2F6FD0));
+      if (power > 0) {
+        c.drawArc(Rect.fromCircle(center: o, radius: rad * 2.1), -pi / 2, 2 * pi * power, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round..color = Color.lerp(const Color(0xFF6BFF5A), const Color(0xFFFF3B2F), power)!);
+      }
     }
   }
 

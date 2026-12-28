@@ -40,7 +40,9 @@ class Down extends StatelessWidget {
 
 void main() {
   final key = GlobalKey();
-  Future<void> shot(WidgetTester t, String name, Widget w, {int ms = 900}) async {
+  TestGesture? held;
+  var ups = 0;
+  Future<void> shot(WidgetTester t, String name, Widget w, {int ms = 900, Future<void> Function()? then}) async {
     t.view.physicalSize = const Size(412, 892);
     t.view.devicePixelRatio = 1;
     await t.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(debugShowCheckedModeBanner: false, theme: ThemeData.dark(useMaterial3: true), home: Material(child: w))));
@@ -48,6 +50,7 @@ void main() {
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 350)));
       await t.pump(Duration(milliseconds: ms ~/ 4));
     }
+    if (then != null) await then();
     Object? e;
     while ((e = t.takeException()) != null) {
       // ignore: avoid_print
@@ -64,6 +67,12 @@ void main() {
         print('SHOT:$name:${s.substring(k, k + 900 > s.length ? s.length : k + 900)}');
       }
     });
+    if (held != null) {
+      await held!.up();
+      held = null;
+      await t.pump(const Duration(milliseconds: 400));
+      ups++;
+    }
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 3));
     while (t.takeException() != null) {}
@@ -103,6 +112,22 @@ void main() {
     for (final (g, n, m) in const [('ludo', 4, 'classic'), ('ludo', 2, 'arrow'), ('snakes', 3, ''), ('domino', 3, ''), ('patti', 4, ''), ('carrom', 2, ''), ('pool', 2, '')]) {
       await shot(t, '$g$m', PlayPage(LTable.local(Want(game: g, n: n, mode: m))));
     }
+    // the stick: hold it below the white ball, pull back, let go = the ball runs
+    final pt = LTable.local(const Want(game: 'pool', n: 2), people: 2);
+    await shot(t, 'stick', PlayPage(pt), then: () async {
+      expect((pt.s['shots'] as int?) ?? 0, 0);
+      final g = await t.startGesture(const Offset(206, 640));
+      for (var i = 0; i < 8; i++) {
+        await g.moveBy(Offset(i < 3 ? 6 : 0, 14));
+        await t.pump(const Duration(milliseconds: 30));
+      }
+      final b = key.currentContext!;
+      expect(b.mounted, true);
+      expect(find.textContaining('Power'), findsOneWidget);
+      held = g;
+    });
+    expect(ups, 1);
+    expect(pt.s['shots'], 1);
     LTable.allTables = true;
     Me.lg['own'] = ['b1', 'b2', 's5', 'm3', 'm5', 'p4', 'a5', 'g3', 'dragon', 'royalruby', 'toxic', 'emperor'];
     Me.lg.addAll({'w_board': 'b1', 'w_dice': 'dragon', 'w_snake': 's5', 'w_carrom': 'm5', 'w_cloth': 'p4', 'w_patti': 'a5', 'w_domino': 'g3'});
