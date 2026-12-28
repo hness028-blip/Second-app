@@ -382,7 +382,7 @@ class _LudoView3State extends GState<LudoView3> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2F8BF5), Color(0xFF1A46C8)]), border: Border.all(color: const Color(0xFF8CCBFF), width: 2)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (final e in const ['face_with_tears_of_joy', 'thumbs_up', 'clapping_hands', 'enraged_face', 'loudly_crying_face'])
+                for (final e in const ['face_with_tears_of_joy', 'thumbs_up', 'clapping_hands', 'pouting_face', 'loudly_crying_face'])
                   GestureDetector(onTap: () => t.say('f:$e'), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: pic3d(e, 31))),
               ]),
             ),
