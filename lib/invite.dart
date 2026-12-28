@@ -19,9 +19,22 @@ void openInviteSheet(BuildContext context, {required String roomId, required Str
   );
 }
 
+/// a post goes to friends as a private message with an "Open post" button (feed.dart)
+void openPostShare(BuildContext context, {required String postId, required String line, required VoidCallback onSent}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xF7151425),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (_) => _Invite(roomId: '', roomSid: '', title: line, postId: postId, onSent: onSent),
+  );
+}
+
 class _Invite extends StatefulWidget {
   final String roomId, roomSid, title;
-  const _Invite({required this.roomId, required this.roomSid, required this.title});
+  final String postId; // not empty = a post is shared, not a room
+  final VoidCallback? onSent;
+  const _Invite({required this.roomId, required this.roomSid, required this.title, this.postId = '', this.onSent});
   @override
   State<_Invite> createState() => _InviteState();
 }
@@ -67,13 +80,17 @@ class _InviteState extends State<_Invite> {
     setState(() => sending = true);
     var ok = 0;
     for (final p in picked.values) {
-      final sent = await sendPmTo((p['sid'] ?? '').toString(), (p['name'] ?? '').toString(), (p['pic'] ?? '').toString(), 'invite',
+      final sent = widget.postId.isNotEmpty
+          ? await sendPmTo((p['sid'] ?? '').toString(), (p['name'] ?? '').toString(), (p['pic'] ?? '').toString(), 'post', widget.title, {'post': widget.postId})
+          : await sendPmTo((p['sid'] ?? '').toString(), (p['name'] ?? '').toString(), (p['pic'] ?? '').toString(), 'invite',
           'Join my room: ${widget.title} (Room ID ${widget.roomSid})', {'room': widget.roomId, 'roomSid': widget.roomSid});
       if (sent) ok++;
     }
+    if (ok > 0) widget.onSent?.call();
     if (!mounted) return;
+    final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invite sent to $ok people')));
+    m.showSnackBar(SnackBar(content: Text('${widget.postId.isEmpty ? 'Invite' : 'Post'} sent to $ok people')));
   }
 
   Widget _row(Map<String, dynamic> d) {
@@ -100,7 +117,7 @@ class _InviteState extends State<_Invite> {
           height: MediaQuery.of(context).size.height * 0.72,
           child: Column(children: [
             const SizedBox(height: 12),
-            const Text('Invite', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+            Text(widget.postId.isEmpty ? 'Invite' : 'Share post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
             const SizedBox(height: 8),
             SizedBox(
               height: 38,
@@ -150,16 +167,16 @@ class _InviteState extends State<_Invite> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
               child: Row(children: [
-                OutlinedButton.icon(
+                if (widget.postId.isEmpty) OutlinedButton.icon(
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   label: const Text('Room ID'),
                   onPressed: () => copyId(context, widget.roomSid, what: 'Room ID'),
                 ),
-                const SizedBox(width: 10),
+                if (widget.postId.isEmpty) const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.send_rounded),
-                    label: Text(sending ? 'Sending...' : 'Send invite (${picked.length})'),
+                    label: Text(sending ? 'Sending...' : '${widget.postId.isEmpty ? 'Send invite' : 'Send'} (${picked.length})'),
                     onPressed: picked.isEmpty || sending ? null : _send,
                   ),
                 ),
