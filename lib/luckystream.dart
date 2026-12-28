@@ -45,7 +45,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _streams = <(ImageStream, ImageStreamListener)>[];
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
-  static double bigOf(double w, double room) => min(min(w * .35, 170.0), room * .5); // a gift where all gather; the win plate stands beside it
+  static double bigOf(double w, double room) => min(min(w * .44, 220.0), room * .55); // a gift where all gather; the win plate stands beside it
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
   ({String name, String pic, int won, int times, double born, double till})? win;
 
@@ -113,7 +113,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     if (_next < t) _next = t;
     if (bits.length < 60) {
       bits.add(_Bit(_next, img, [for (final p in to) if (p.at != null) p.at!]));
-      _next += _next - t > 1 ? .12 : .16; // as quick as the finger taps; a long line closes up a little
+      _next += .13; // as quick as the finger taps
     }
     for (final p in to.isEmpty ? const <LuckyTo>[(name: 'room', pic: '', at: null)] : to.take(4)) {
       final key = '$from|${p.name}|${gift.name}';
@@ -268,7 +268,7 @@ class _StreamP extends CustomPainter {
       if (img == null || a <= 0) return;
       final r = img.width / img.height, sw = r >= 1 ? size : size * r, sh = r >= 1 ? size / r : size;
       final src = Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), at = Rect.fromCenter(center: Offset.zero, width: sw, height: sh);
-      final turn = sin(t * 2.1 + b.born * 2) * (s._moving.containsKey(b.img) ? .1 : .4); // a still one swings more
+      final turn = sin(t * 2.1 + b.born * 2) * (s._moving.containsKey(b.img) ? .05 : .3); // a still one swings more
       c.save();
       c.translate(o.dx, o.dy);
       c.transform((Matrix4.identity()
@@ -283,21 +283,21 @@ class _StreamP extends CustomPainter {
       c.restore();
     }
 
+    // the first animation of the lucky gifts, as the owner wants it (28 Dec): it comes out of the bottom, gets big, and from there
+    // goes to everybody it was played for, smaller and smaller. It is biggest right under the names of the last mics.
     void draw(_Bit b, double u, double fade) {
       if (u <= 0 || u >= 1) return;
-      final hub = Offset(w * .5, top + half(b, big)); // all of them gather here, right under the names of the last mics
-      if (u < .62) {
-        // out of the bottom, bigger and bigger, and a moment together
-        final k = min(1.0, u / .55);
-        put(b, Offset.lerp(low, hub, k)!, big * (.14 + .86 * pow(k, 1.25)), (k * 8).clamp(0.0, 1.0) * fade);
+      final hub = Offset(w * .5, top + half(b, big));
+      if (u < .6) {
+        final k = u / .6;
+        put(b, Offset.lerp(low, hub, k)!, big * (.14 + .86 * pow(k, 1.25)), (k * 5).clamp(0.0, 1.0) * fade);
         return;
       }
-      // from there a line of its own to every chosen mic, getting small from the very start: never big over the mics
-      final f = (u - .62) / .38, k = Curves.easeIn.transform(f), size = big + (min(big, w * .12) - big) * Curves.easeOutCubic.transform(f);
+      final f = (u - .6) / .4, k = Curves.easeIn.transform(f), size = big * (1 - .7 * f);
       if (b.to.isEmpty) return put(b, hub, size, (1 - f) * fade);
       for (final to in b.to) {
         final up = Offset(w * .5 + (to.dx - w * .5) * .45, top - big * .1);
-        put(b, Offset.lerp(Offset.lerp(hub, up, k), Offset.lerp(up, to, k), k)!, size, (1 - .15 * k) * fade);
+        put(b, Offset.lerp(Offset.lerp(hub, up, k), Offset.lerp(up, to, k), k)!, size, (1 - .2 * k) * fade);
       }
     }
 
@@ -310,14 +310,14 @@ class _StreamP extends CustomPainter {
     // the older ones first, so every head stays in sight
     for (final b in s.bits) {
       final u = (t - b.born) / LuckyStreamLayerState.life;
-      if (u > .7) {
-        draw(b, u - .035, .22); // a soft trail while it rushes to the seat
-        draw(b, u - .018, .35);
+      if (u > .62) {
+        draw(b, u - .035, .28); // a soft trail while it rushes to the seat
+        draw(b, u - .018, .4);
       }
       draw(b, u, 1);
       // it lands: a ring of light
-      for (final to in u > .94 && u < 1 ? b.to : const <Offset>[]) {
-        c.drawCircle(to, w * .05 + w * .07 * (u - .94) / .06, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .94) / .06).clamp(0.0, 1.0)));
+      for (final to in u > .9 && u < 1 ? b.to : const <Offset>[]) {
+        c.drawCircle(to, w * .05 + w * .07 * (u - .9) * 10, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .9) * 10).clamp(0.0, 1.0)));
       }
     }
     // stars round the stream

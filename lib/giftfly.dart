@@ -171,26 +171,31 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
                       placeholder: Center(child: pic(widget.gift.path, showW * 0.55))),
             ),
           if (!flying)
+            // who sent it to whom: small, at the left side of the mics (where the lucky gifts write it too), never below
+            // over the gift box and the buttons, never across the gift (owner 28 Dec)
             Positioned(
-              left: 0,
-              right: 0,
-              // the names go below the gift, over the button bar, never across the gift (owner 28 Dec)
-              top: box.maxHeight.isFinite
-                  ? box.maxHeight - giftFloor(context) + 14
-                  : widget.show.dy + showH / 2 - 6,
-              child: Center(
-                child: ScaleTransition(
-                  scale: CurvedAnimation(parent: label, curve: Curves.easeOutBack),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      gradient: const LinearGradient(colors: [Color(0xFFE9B949), Color(0xFF5B2A86)]),
-                      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8)],
-                    ),
-                    child: Text(widget.label,
-                        style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 15)),
+              left: 6,
+              top: (box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height) * .15,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(-1.1, 0), end: Offset.zero).animate(CurvedAnimation(parent: label, curve: Curves.easeOutCubic)),
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: w * .62),
+                  padding: const EdgeInsets.fromLTRB(5, 3, 14, 3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: const LinearGradient(colors: [Color(0xF2B9770E), Color(0xE65B2A86)]),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
                   ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    giftPic(widget.gift, 26),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 13)),
+                    ),
+                  ]),
                 ),
               ),
             ),
