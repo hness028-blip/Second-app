@@ -1,6 +1,6 @@
 // Lucky gifts (owner 28 Dec, from his video): the gifts come out small at the bottom, one behind the other, grow big in the
-// middle of the room, part to everybody who gets them and turn into sparks that fly to the seats. The gifts themselves
-// always stay UNDER the last row of mics (owner 28 Dec: lower, slower, each one to be seen whole, 3D). Above them, line under line: who sent what to whom, how many, and the win.
+// middle of the room, gather in one place right under the last mics, and from there they fly on to everybody who gets them, getting small on
+// the way (never dots of light). Until that flight the gifts stay UNDER the last row of mics (owner 28 Dec: lower, each one to be seen whole, 3D, as quick as the finger). Above them, line under line: who sent what to whom, how many. The win is a slim plate on the row of All / Chat / Gifts.
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -18,7 +18,7 @@ class _Bit {
   _Bit(this.born, this.img, this.to);
   final double born; // seconds
   final int img;
-  final List<Offset> to; // in the middle it parts: one for every chosen mic
+  final List<Offset> to; // from the gathering place one flies to every chosen mic
 }
 
 class _Line {
@@ -36,7 +36,7 @@ class LuckyStreamLayer extends StatefulWidget {
 }
 
 class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerProviderStateMixin {
-  static const life = 3.9; // a gift needs so long from the bottom to the seat
+  static const life = 2.3; // a gift needs so long from the bottom to the seat (owner 28 Dec, after trying 3.9: quick, like the finger)
   late final Ticker tick = createTicker(_go);
   final now = ValueNotifier<double>(0);
   final bits = <_Bit>[];
@@ -45,6 +45,8 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _streams = <(ImageStream, ImageStreamListener)>[];
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
+  static const bar = 32.0; // height of the win plate, on the row of All / Chat / Gifts (owner 28 Dec)
+  double drop = 0; // 0..1: the gathering place makes room under the win plate while one is shown
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
   ({String name, String pic, int won, int times, double born, double till})? win;
 
@@ -112,7 +114,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     if (_next < t) _next = t;
     if (bits.length < 60) {
       bits.add(_Bit(_next, img, [for (final p in to) if (p.at != null) p.at!]));
-      _next += _next - t > 3 ? .3 : .48; // far enough apart to see each one; a long line closes up a little
+      _next += _next - t > 1 ? .12 : .16; // as quick as the finger taps; a long line closes up a little
     }
     for (final p in to.isEmpty ? const <LuckyTo>[(name: 'room', pic: '', at: null)] : to.take(4)) {
       final key = '$from|${p.name}|${gift.name}';
@@ -141,6 +143,8 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   double _t0 = 0;
   void _go(Duration e) {
     final t = _t0 + e.inMicroseconds / 1e6;
+    final way = (t - now.value) * 6;
+    drop = win != null ? min(1, drop + way) : max(0, drop - way);
     now.value = t;
     bits.removeWhere((b) => t > b.born + life);
     final old = lines.length, hadWin = win != null;
@@ -206,7 +210,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
               Positioned(
                 left: 0,
                 right: 0,
-                top: h * .055,
+                top: (under > 0 ? under : h * .4) + 3,
                 child: Center(
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey(g.born),
@@ -215,23 +219,21 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
                     curve: Curves.elasticOut,
                     builder: (_, s, c) => Transform.scale(scale: s, child: c),
                     child: Container(
-                      constraints: BoxConstraints(maxWidth: w * .84),
-                      padding: const EdgeInsets.fromLTRB(5, 5, 20, 5),
+                      height: bar,
+                      constraints: BoxConstraints(maxWidth: w * .86),
+                      padding: const EdgeInsets.fromLTRB(3, 2, 14, 2),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(34),
+                        borderRadius: BorderRadius.circular(bar / 2),
                         gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2E8B4A), Color(0xFF0C3F20)]),
-                        border: Border.all(color: const Color(0xFFFFD54F), width: 2.5),
-                        boxShadow: const [BoxShadow(color: Color(0xCCFFB300), blurRadius: 18)],
+                        border: Border.all(color: const Color(0xFFFFD54F), width: 1.8),
+                        boxShadow: const [BoxShadow(color: Color(0xCCFFB300), blurRadius: 12)],
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Avatar(g.name, pic: g.pic, size: 42, ring: false),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w800, fontSize: 13)),
-                            FittedBox(child: Text('GOT ${fmt(g.won)} $kCoinName${g.times > 1 ? '   x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 19, shadows: [Shadow(color: Colors.black87, blurRadius: 4)]))),
-                          ]),
-                        ),
+                        Avatar(g.name, pic: g.pic, size: 24, ring: false),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w800, fontSize: 13))),
+                        const SizedBox(width: 8),
+                        Text('GOT ${fmt(g.won)} $kCoinName${g.times > 1 ? '  x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 17, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
                       ]),
                     ),
                   ),
@@ -251,12 +253,18 @@ class _StreamP extends CustomPainter {
     final w = z.width, h = z.height, t = s.now.value, top = s.under > 0 ? s.under : h * .4;
     final low = Offset(w * .5, h * .93), room = low.dy - top;
     final big = min(min(w * .42, 190.0), room * .5), mid = Offset(w * .5, top + big * .56);
+    // half the height a picture of this size really has: the row hangs right under the names of the last mics
+    double half(_Bit b, double size) {
+      final i = s.frames[b.img]?.image;
+      return size / 2 * (i == null ? 1 : min(1, i.height / i.width));
+    }
+
     void put(_Bit b, Offset o, double size, double a) {
       final img = s.frames[b.img]?.image;
       if (img == null || a <= 0) return;
       final r = img.width / img.height, sw = r >= 1 ? size : size * r, sh = r >= 1 ? size / r : size;
       final src = Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), at = Rect.fromCenter(center: Offset.zero, width: sw, height: sh);
-      final turn = sin(t * 2.1 + b.born * 2) * (s._moving.containsKey(b.img) ? .16 : .55); // a still one swings more
+      final turn = sin(t * 2.1 + b.born * 2) * (s._moving.containsKey(b.img) ? .1 : .4); // a still one swings more
       c.save();
       c.translate(o.dx, o.dy);
       c.transform((Matrix4.identity()
@@ -271,39 +279,26 @@ class _StreamP extends CustomPainter {
       c.restore();
     }
 
-    void spark(Offset o, double r, double a) {
-      if (a <= 0) return;
-      c.drawCircle(o, r * 2.2, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD54F).withValues(alpha: .8 * a), const Color(0x00FFD54F)]).createShader(Rect.fromCircle(center: o, radius: r * 2.2)));
-      c.drawCircle(o, r * .55, Paint()..color = Colors.white.withValues(alpha: a));
-    }
-
-    void draw(_Bit b, double u) {
+    void draw(_Bit b, double u, double fade) {
       if (u <= 0 || u >= 1) return;
-      if (u < .56) {
-        // out of the bottom, bigger and bigger
-        final k = u / .56;
-        put(b, Offset.lerp(low, mid, pow(k, 1.2).toDouble())!, big * (.14 + .86 * pow(k, 1.3)), (k * 5).clamp(0.0, 1.0));
+      final hub = Offset(w * .5, top + (LuckyStreamLayerState.bar + 8) * s.drop + half(b, big)); // all of them gather here, right under the names of the last mics
+      if (u < .62) {
+        // out of the bottom, bigger and bigger, and a moment together
+        final k = min(1.0, u / .55);
+        put(b, Offset.lerp(low, hub, k)!, big * (.14 + .86 * pow(k, 1.25)), (k * 8).clamp(0.0, 1.0) * fade);
         return;
       }
-      // it parts: one for everybody who gets it, side by side under the mics
-      final to = b.to.isEmpty ? [mid] : (b.to.toList()..sort((x, y) => x.dx.compareTo(y.dx)));
-      final n = to.length, cell = min(w * .94 / n, big), small = min(big * .8, cell * 1.05);
-      final k = Curves.easeInOutCubic.transform(((u - .56) / .16).clamp(0.0, 1.0));
-      final gone = ((u - .8) / .1).clamp(0.0, 1.0), fly = ((u - .82) / .18).clamp(0.0, 1.0);
-      for (var i = 0; i < n; i++) {
-        final row = Offset(w * .5 + (i - (n - 1) / 2) * cell, top + small * .56);
-        put(b, Offset.lerp(mid, row, k)!, big + (small - big) * k, 1 - gone);
-        if (fly > 0 && b.to.isNotEmpty) {
-          for (var q = 0; q < 3; q++) {
-            final f = (fly - q * .08).clamp(0.0, 1.0);
-            if (f > 0 && f < 1) spark(Offset.lerp(row, to[i], Curves.easeIn.transform(f))!, w * (.028 - q * .006), (1 - q * .3) * sin(f * pi).clamp(.0, 1.0));
-          }
-        }
+      // from there a line of its own to every chosen mic, getting small from the very start: never big over the mics
+      final f = (u - .62) / .38, k = Curves.easeIn.transform(f), size = big + (min(big, w * .12) - big) * Curves.easeOutCubic.transform(f);
+      if (b.to.isEmpty) return put(b, hub, size, (1 - f) * fade);
+      for (final to in b.to) {
+        final up = Offset(w * .5 + (to.dx - w * .5) * .45, top - big * .1);
+        put(b, Offset.lerp(Offset.lerp(hub, up, k), Offset.lerp(up, to, k), k)!, size, (1 - .15 * k) * fade);
       }
     }
 
     // golden light behind the middle
-    final on = s.bits.where((b) => t > b.born + .4).length;
+    final on = s.bits.where((b) => t > b.born + .2).length;
     if (on > 0) {
       final o = Offset(w * .5, mid.dy + big * .3), r = big * .95;
       c.drawCircle(o, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD54F).withValues(alpha: .5 * min(1, on / 4)), const Color(0x00FFD54F)]).createShader(Rect.fromCircle(center: o, radius: r)));
@@ -311,10 +306,14 @@ class _StreamP extends CustomPainter {
     // the older ones first, so every head stays in sight
     for (final b in s.bits) {
       final u = (t - b.born) / LuckyStreamLayerState.life;
-      draw(b, u);
+      if (u > .7) {
+        draw(b, u - .035, .22); // a soft trail while it rushes to the seat
+        draw(b, u - .018, .35);
+      }
+      draw(b, u, 1);
       // it lands: a ring of light
-      for (final to in u > .92 && u < 1 ? b.to : const <Offset>[]) {
-        c.drawCircle(to, w * .05 + w * .07 * (u - .92) * 12.5, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .92) * 12.5).clamp(0.0, 1.0)));
+      for (final to in u > .94 && u < 1 ? b.to : const <Offset>[]) {
+        c.drawCircle(to, w * .05 + w * .07 * (u - .94) / .06, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .94) / .06).clamp(0.0, 1.0)));
       }
     }
     // stars round the stream
