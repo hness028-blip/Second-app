@@ -78,7 +78,7 @@ jobs:
           curl -fsSL -o fonts/CinzelDecorative-Black.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/cinzeldecorative/CinzelDecorative-Black.ttf \
             || cp fonts/Anton-Regular.ttf fonts/CinzelDecorative-Black.ttf
           sh ci/fonts.sh
-          curl -fsSL -o fonts/LilitaOne-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o fonts/LilitaOne-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf
           ls -la fonts
 
       - name: Animated emojis (Google Noto, CC BY 4.0)
