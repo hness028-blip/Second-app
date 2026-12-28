@@ -129,7 +129,7 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
           ),
         ),
         if (kLudo)
-          section(Icons.card_giftcard_rounded, const Color(0xFF9C4DFF), 'Give items, diamond bonus', 'Any dice, table, token or crown to an ID; bonus on packs for Eid and other days',
+          section(Icons.card_giftcard_rounded, const Color(0xFF9C4DFF), 'Give items, bonus on packs', 'Any dice, table, token or crown to an ID; bonus on packs for Eid and other days',
               () => Navigator.push(context, MaterialPageRoute(builder: (_) => OwnerLudoPage(pass: p)))),
         section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'Enter an ID, send or take back coins',
             () => _open('Send coins', _CoinsBox(pass: p))),
