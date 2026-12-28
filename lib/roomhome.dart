@@ -28,6 +28,7 @@ import 'package:image_picker/image_picker.dart';
 import 'ownerplus.dart' show AppCfg;
 import 'lightloop.dart';
 import 'homelook.dart';
+import 'feed.dart' show FeedSection;
 
 // VIBE WORLD: dark smooth teal (Yumi look); Second: warm light orange
 const _ink = kVibe ? Color(0xFFF2FFFC) : Color(0xFF2A1A10);
@@ -225,7 +226,7 @@ class _RoomsHomeState extends State<RoomsHome> {
           ),
           Expanded(
             child: tab == 3
-                ? const _VideoNote()
+                ? const FeedSection() // people's posts, owner 28 Dec
                 : ValueListenableBuilder<int>(
                     valueListenable: HomeRooms.tick, // shared list that repairs itself (homerooms.dart)
                     builder: (_, __, ___) {
@@ -617,14 +618,6 @@ class _GiftBanner extends StatelessWidget {
             ),
           ),
         ]);
-}
-
-class _VideoNote extends StatelessWidget {
-  const _VideoNote();
-  @override
-  Widget build(BuildContext context) => const Center(
-        child: Text('Video rooms: tap the camera button below to go live', style: TextStyle(color: _soft)),
-      );
 }
 
 /// Square (rounded corners) room picture with its decorative frame - used everywhere a room shows.

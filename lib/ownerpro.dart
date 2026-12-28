@@ -8,6 +8,7 @@ import 'dm.dart' show sendPmAs;
 import 'cloud.dart';
 import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
+import 'feed.dart' show PostPage;
 import 'social.dart' show blockedUsers, loadBlocked, unblockUser;
 import 'owner.dart' show Owner;
 import 'liveroom.dart' show LiveRoomPage;
@@ -40,7 +41,9 @@ void logMod(String action, Map<String, dynamic> target, {String room = ''}) {
 }
 
 /// anyone: report a person to the app owner
-Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String room = '', Map<String, dynamic>? msg}) async {
+/// [post] = the id of a post or of the post a comment is under (feed.dart). true = the report is sent
+Future<bool> reportUser(BuildContext context, Map<String, dynamic> d,
+    {String room = '', Map<String, dynamic>? msg, String post = '', String postText = '', String postImg = ''}) async {
   const reasons = ['Child safety (someone under 18)', 'Bad / dirty picture', 'Abuse / bad words', 'Fake ID / cheating', 'Spam', 'Other'];
   final pick = await showModalBottomSheet<String>(
     context: context,
@@ -52,7 +55,7 @@ Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String ro
       ]),
     ),
   );
-  if (pick == null) return;
+  if (pick == null) return false;
   try {
     var uid = (d['uid'] ?? '').toString();
     if (uid.isEmpty && msg != null) {
@@ -71,19 +74,22 @@ Future<void> reportUser(BuildContext context, Map<String, dynamic> d, {String ro
       'uid': uid,
       'pic': (d['pic'] ?? '').toString().length > 2000 ? '' : (d['pic'] ?? '').toString(),
       'reason': pick,
+      if (post.isNotEmpty) ...{'post': post, 'msg': postText, 'img': postImg},
       'room': room,
       'at': FieldValue.serverTimestamp(),
     });
     Ledger.log('Report', 'Against ${d['name'] ?? ''} (ID ${d['sid'] ?? ''}): $pick${room.isEmpty ? '' : '\nWhere: $room'}${msg == null ? '' : '\nMessage: "${(msg['text'] ?? '').toString().isEmpty ? '[picture]' : msg['text']}"'}');
     if (msg == null) {
-      sendPmAs('ALERTS', 'Alerts', '143', '', '🚩 REPORT from ${Me.name} (ID ${Me.shownId})\nAgainst: ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick${room.isEmpty ? '' : '\nRoom: $room'}').catchError((_) {});
+      sendPmAs('ALERTS', 'Alerts', '143', '', '🚩 REPORT from ${Me.name} (ID ${Me.shownId})\nAgainst: ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick${room.isEmpty ? '' : '\nRoom: $room'}${post.isEmpty ? '' : '\nPost: "$postText"\nOpen it in Complaints and reports > Reports'}').catchError((_) {});
     }
     if (msg != null) {
       sendPmAs('ALERTS', 'Alerts', '143', '', '${Me.name} (ID ${Me.shownId}) reported a private message of ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick\n\n"${(msg['text'] ?? '').toString().isEmpty ? '[picture - see Reports inbox]' : msg['text']}"').catchError((_) {});
     }
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report sent to the app owner')));
+    return true;
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e')));
+    return false;
   }
 }
 
@@ -120,6 +126,8 @@ class ReportsBody extends StatelessWidget {
                       if (picBytes((r.data()['img'] ?? '').toString()) != null)
                         Padding(padding: const EdgeInsets.only(top: 4), child: Image.memory(picBytes(r.data()['img'].toString())!, width: 180)),
                       Wrap(spacing: 6, children: [
+                        if ((r.data()['post'] ?? '').toString().isNotEmpty) // there the owner can delete it
+                          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostPage(r.data()['post'].toString()))), child: const Text('Open post')),
                         TextButton(onPressed: () => ownerWarn(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Warn')),
                         TextButton(onPressed: () => ownerStopSheet(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Owner tools')),
                         TextButton(

@@ -91,6 +91,7 @@ const kStopItems = [
   ['voice', 'Stop voice (mic) in every room', Icons.mic_off_rounded],
   ['pics', 'Stop pictures (room + PM)', Icons.image_not_supported_rounded],
   ['pm', 'Stop private messages', Icons.speaker_notes_off_rounded],
+  ['posts', 'Stop posts and comments (Home > Video)', Icons.article_rounded],
   ['chat', 'Stop room chat (can\'t type in any room)', Icons.comments_disabled_rounded],
   ['dp', 'Ban DP (picture removed, can\'t put a new one)', Icons.no_photography_rounded],
 ];

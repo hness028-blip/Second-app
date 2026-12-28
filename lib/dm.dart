@@ -20,6 +20,7 @@ import 'bubbles.dart' show VipBubble;
 import 'roomplus.dart' show navKey;
 import 'official.dart' show OfficialRow, iAmOfficial, isOfficial;
 import 'ownerpro.dart' show reportUser;
+import 'feed.dart' show PostPage;
 import 'picclip.dart';
 import 'words.dart';
 import 'ledger.dart' show ReceiptsRow;
@@ -540,6 +541,18 @@ class _DmPageState extends State<DmPage> {
             label: const Text('Join room'),
             onPressed: () => WorldGifts.openRoom?.call(m['room'].toString()),
           ),
+      ]);
+    } else if (m['type'] == 'post' && (m['post'] ?? '').toString().isNotEmpty) {
+      // a shared post: its first words + a button that opens it
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text((m['text'] ?? '').toString(), style: TextStyle(color: mine ? Colors.black : kText, fontSize: 15)),
+        const SizedBox(height: 6),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD9780E), foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.article_rounded, size: 18),
+          label: const Text('Open post'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostPage(m['post'].toString()))),
+        ),
       ]);
     } else {
       body = m['rq'] is Map
