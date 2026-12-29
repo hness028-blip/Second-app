@@ -54,6 +54,7 @@ import 'snake.dart' show openSnake;
 import 'rocketbox.dart' show rocketLaunch;
 import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
+import 'chatrule.dart';
 import 'roomplus.dart' show MiniRoom, MiniInfo, navKey;
 import 'svga.dart' show SvgaView, familyBadge;
 import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames, kCars, kWaves;
@@ -324,7 +325,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   bool firstMsgs = true;
   // chat starts fresh each time I enter; coming back from Minimize keeps the same chat (same start)
   late final bool _restored = _inRooms.contains(widget.roomId) && _keptChat.containsKey(widget.roomId);
-  late final DateTime _cameIn = _restored ? _keptChat[widget.roomId]!.$1 : DateTime.now();
+  late final DateTime _cameIn = _restored ? _keptChat[widget.roomId]!.$1 : DateTime.now().add(Guard.skew); // server time: a phone with a wrong clock saw old chat
   late final Set<String> _oldIds = _restored ? _keptChat[widget.roomId]!.$2 : <String>{};
   static StreamSubscription? _miniWatch; // minimized: kicks and blocks still reach me
   static Timer? _miniHb; // heartbeat while the room is minimized
@@ -756,6 +757,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
         setState(() {
           info = r;
+          _dropCleared();
           if (st != null && seats.every((e) => e == null)) {
             st.forEach((k, v) {
               final i = int.tryParse(k);
@@ -771,7 +773,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       }
       try {
         final s = await room.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
-        if (mounted && info.isEmpty && s.data() != null) setState(() => info = s.data()!);
+        if (mounted && info.isEmpty && s.data() != null) {
+          setState(() {
+            info = s.data()!;
+            _dropCleared();
+          });
+        }
       } catch (e) {
         // say WHY the room stays empty (login refused / no answer), so it can be told apart from a kick
         final why = e is FirebaseException ? e.code : (e is TimeoutException ? 'no answer from server' : 'connection');
@@ -787,7 +794,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // the room list already holds name, picture, admins ... of this room: show it at once, never "?" (owner 26 Dec)
     if (info.isEmpty) info = Map.of(HomeRooms.known(widget.roomId) ?? const {});
     HomeRooms.hold(true); // the list of all rooms does not load anything while I sit in a room
-    _cameIn; // fix the chat start now (before this room is marked as entered)
+    ChatRule.enter(widget.roomId, _cameIn); // fix the chat start now (before this room is marked as entered)
+    ChatRule.note(widget.roomId, info['chatClear']);
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
     GiftSound.on = roomSound;
@@ -861,13 +869,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         _lastRain = '${rr['at']}';
         _rocketShare(ii(rr['box'], 0), (rr['by'] ?? '').toString());
       }
-      final oldClear = info['chatClear'];
-      setState(() => info = s.data() ?? {});
-      // chat cleared by the owner / an admin: empty it right away on this phone too
-      final nc = info['chatClear'];
-      if (nc is Timestamp && (oldClear is! Timestamp || nc != oldClear)) {
-        if (!Me.isOwner && (oldClear != null || nc.toDate().isAfter(_cameIn))) setState(() => msgs.clear());
-      }
+      setState(() {
+        info = s.data() ?? {};
+        _dropCleared(); // chat cleared by the owner / an admin: away at once on this phone too, newer lines stay
+      });
       RoomRoles.admins = ((info['admins'] as List?) ?? const []).map((e) => e.toString()).toSet();
       RoomRoles.sups = ((info['sups'] as List?) ?? const []).map((e) => e.toString()).toSet();
       if (!Me.isOwner && ((info['black'] as List?) ?? const []).contains(myUid)) {
@@ -1202,11 +1207,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // kicked / blocked / room closed while the room is only a bubble: out at once, voice off
     final since = _cameIn, me = myUid;
     _miniWatch?.cancel();
-    _miniWatch = Me.isOwner
+    _miniWatch = Me.isOwner && ChatRule.ownerKeepsCleared
         ? null
         : room.snapshots().listen((s) {
             final d = s.data();
             if (d == null || MiniRoom.roomId != id) return;
+            ChatRule.note(id, d['chatClear']); // cleared while I am in the bubble: gone when I come back
+            if (Me.isOwner) return;
             final ka = d['kickAll'];
             final out = kickedUntil(d, me) != null || ((d['black'] as List?) ?? const []).contains(me) || d['ownerLock'] == true ||
                 (ka is Timestamp && ka.toDate().isAfter(since));
@@ -2276,17 +2283,23 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       ),
     );
     if (ok != true) return;
-    _clearedAt = DateTime.now();
-    if (mounted) setState(() => msgs.clear());
+    final ids = [for (final m in msgs) (m['_id'] ?? '').toString()];
+    ChatRule.wipe(widget.roomId, ids);
+    if (mounted) setState(_dropCleared);
     try {
       await room.update({'chatClear': FieldValue.serverTimestamp()});
       if (mounted) toast(context, 'Room chat cleared');
     } catch (e) {
+      ChatRule.unwipe(widget.roomId, ids);
       if (mounted) toast(context, 'Not cleared: $e');
     }
   }
 
-  DateTime _clearedAt = DateTime(2000);
+  /// take the newest clear from the room's data and drop what is older (call inside setState)
+  void _dropCleared() {
+    ChatRule.note(widget.roomId, info['chatClear']);
+    msgs.removeWhere((m) => !ChatRule.shows(widget.roomId, (m['_id'] ?? '').toString(), m['at'], owner: Me.isOwner));
+  }
 
   /// people inside the room now (members list under the close button)
   List<Map<String, dynamic>> members = [];
@@ -2492,19 +2505,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       final joined = <String>{};
       for (final d in q.docs) {
         final m = d.data();
-        final at = m['at'];
-        // cleared by the room owner / an admin: nothing older shows, for anyone
-        final cl = info['chatClear'];
-        final clAt = cl is Timestamp ? cl.toDate() : _clearedAt;
-        // the app owner sees EVERYTHING (old chat from day one, even after Clear chat) - the rules are for others
-        if (!Me.isOwner && at is Timestamp && !at.toDate().isAfter(clAt.isAfter(_clearedAt) ? clAt : _clearedAt)) continue;
-        // everyone else: chat starts fresh on every entry - nothing from before they came in (no old lines,
-        // no old joins); while they stay in the room they see new messages AND who comes in / goes out.
-        // Only the app owner sees the earlier chat too.
-        if (!Me.isOwner) {
-          if (_oldIds.contains(d.id)) continue;
-          if (at is Timestamp && at.toDate().isBefore(_cameIn)) continue;
-        }
+        // cleared lines never come back, everybody's chat starts fresh on every entry (no old lines, no old joins),
+        // Minimize keeps the stay; only the app owner sees everything (chatrule.dart)
+        if (!ChatRule.shows(widget.roomId, d.id, m['at'], owner: Me.isOwner, old: _oldIds.contains(d.id))) continue;
         // the owner sees every entry (A to Z); others see a person's repeated joins once
         if (m['type'] == 'join' && !Me.isOwner) {
           final who = (m['uid'] ?? m['sid'] ?? m['name'] ?? '').toString();

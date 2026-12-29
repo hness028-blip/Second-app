@@ -3,6 +3,7 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'cloud.dart';
+import 'chatrule.dart';
 
 import 'package:flutter/material.dart';
 
@@ -434,19 +435,21 @@ class _MiniLive extends StatelessWidget {
               ]);
             },
           ),
-          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          ValueListenableBuilder<int>(valueListenable: ChatRule.tick, builder: (_, __, ___) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: room.collection('messages').orderBy('at', descending: true).limit(1).snapshots(),
             builder: (_, s) {
               final d = s.data?.docs;
               if (d == null || d.isEmpty) return const SizedBox.shrink();
               final v = d.first.data();
+              // cleared chat does not show here either
+              if (!ChatRule.shows(roomId, d.first.id, v['at'], owner: Me.isOwner)) return const SizedBox.shrink();
               final who = (v['name'] ?? '').toString();
               final t = (v['text'] ?? '').toString();
               final line = (v['type'] == 'gift') ? '$who sent ${v['gift'] ?? 'a gift'}' : '$who: $t';
               return Text(line, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 10));
             },
-          ),
+          )),
         ]),
       ),
     );
