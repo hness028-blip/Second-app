@@ -71,6 +71,7 @@ import 'search.dart' show SearchPage;
 import 'swipereply.dart';
 import 'salary.dart' show addMicMinute, flushMicTime;
 import 'saver.dart' show Beat, Burst;
+import 'seatsafe.dart';
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName;
 import 'state.dart';
@@ -90,6 +91,29 @@ final _inRooms = <String>{};
 /// room pages open right now, newest last: only the newest one may say "I'm here" / beat a seat
 /// (owner 21 Dec: an ID showed in the old room AND the new one - the old page under the new one kept beating)
 final _roomStack = <String>[];
+
+/// how often each room was opened: a late clean-up of an earlier visit must not touch the mic of this one
+final _visits = <String, int>{};
+DateTime _beatAt = DateTime(2020); // my last "still on the mic" mark
+
+/// App opened: what the phone had not sent before it was closed goes up only now, also an old "I sit here" - my ID then sat
+/// in a room where I am not (owner 29 Dec: old IDs came and went). Taken off again, unless I am in a room by now.
+Future<void> cleanLastRoom() async {
+  try {
+    await Future.delayed(const Duration(seconds: 12));
+    bool out() => _inRooms.isEmpty && MiniRoom.roomId.isEmpty;
+    final me = Cloud.user?.uid ?? '', id = (await SharedPreferences.getInstance()).getString('lastRoom') ?? '';
+    if (me.isEmpty || id.isEmpty || !out()) return;
+    await FirebaseFirestore.instance.waitForPendingWrites().timeout(const Duration(minutes: 2));
+    if (!out()) return;
+    final ref = roomsCol.doc(id);
+    final q = await ref.collection('seats').where('uid', isEqualTo: me).get(const GetOptions(source: Source.server));
+    for (final d in q.docs) {
+      await freeSeat(d.reference, me, still: out);
+    }
+    if (out()) await ref.collection('here').doc(me).delete();
+  } catch (_) {}
+}
 
 /// the pages of the rooms open right now (a private chat can lie on top of its room)
 final _roomPages = <String, BuildContext>{};
@@ -797,6 +821,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     super.initState();
     // the room list already holds name, picture, admins ... of this room: show it at once, never "?" (owner 26 Dec)
     if (info.isEmpty) info = Map.of(HomeRooms.known(widget.roomId) ?? const {});
+    _visits.update(widget.roomId, (n) => n + 1, ifAbsent: () => 1);
     HomeRooms.hold(true); // the list of all rooms does not load anything while I sit in a room
     ChatRule.enter(widget.roomId, _cameIn); // fix the chat start now (before this room is marked as entered)
     ChatRule.note(widget.roomId, info['chatClear']);
@@ -916,10 +941,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           {'target': (req['from'] ?? '').toString(), 'targetName': (req['fromName'] ?? '').toString(), 'cpType': (req['type'] ?? 'Couple').toString(), 'cpWith': Me.name});
     };
     _musicMarkOff = () => RoomMusic.tick.removeListener(musicMark);
-    _live(() => seatsCol.snapshots(), (q) {
+    // with metadata: "the server says the same" is told too, otherwise the phone's old copy would never be confirmed
+    _live(() {
+      _seatNews.again();
+      return seatsCol.snapshots(includeMetadataChanges: true);
+    }, (q) {
       if (!mounted) return;
-      // the phone's empty memory is not an answer: it wiped the people already shown on the mics for a moment
-      if (q.metadata.isFromCache && q.docs.isEmpty && seats.any((e) => e?['uid'] != null)) return;
+      // the phone's own old copy (people of my last visit) is not an answer: old IDs came and went (owner 29 Dec)
+      if (!_seatNews.take(fromCache: q.metadata.isFromCache)) return;
+      final live = _seatNews.live; // only what the server says now may take anybody off
       setState(() {
         for (var i = 0; i < kSeats; i++) {
           seats[i] = null;
@@ -955,15 +985,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             final gone = v['uid'] != null && v['uid'] != myUid && (v['sid'] ?? '').toString() != '143' &&
                 (kickedUntil(info, v['uid'].toString()) != null || ((info['black'] as List?) ?? const []).contains(v['uid']));
             if (stale) _dropDead(i, v['uid'].toString()); // asks the server first; until then the ID stays on the mic
-            if (leftover || gone) {
-              d.reference.delete().catchError((_) {});
+            if (_leaving && v['uid'] == myUid) {
+              seats[i] = seatRest(v);
+            } else if (leftover || gone) {
+              if (live) unawaited(freeSeat(d.reference, v['uid'].toString(), tries: 1));
             } else if (v['ghost'] == true && v['uid'] != myUid) {
               // the owner in hidden mode: his seat looks empty to everyone else (or locked, when somebody locks it)
               ghosts.add(i);
               if (v['locked'] == true) seats[i] = {'locked': true};
             } else if (v['uid'] == null && v['locked'] == true && ((v['lockUntil'] as num?) ?? 0) > 0 &&
                 ((v['lockUntil'] as num?) ?? 0) < DateTime.now().millisecondsSinceEpoch) {
-              d.reference.delete().catchError((_) {}); // a timed mic lock ran out: the mic opens by itself
+              if (live) unawaited(_emptySeat(i, const {}, quiet: true)); // a timed mic lock ran out: the mic opens by itself
             } else {
               seats[i] = v;
             }
@@ -1004,7 +1036,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 : hbOf(seats[i]!) > hbOf(seats[b]!);
             final drop = keepNew ? b : i;
             if (keepNew) best[k] = i;
-            if (k == myUid) _freeSeatDoc(drop);
+            if (k == myUid && live && !_moving) _freeSeatDoc(drop);
             seats[drop] = null;
           }
         }
@@ -1026,12 +1058,21 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           for (var i = 0; i < kSeats; i++) {
             if (i == at || seats[i]?['uid'] != myUid) continue;
             if (sure) {
-              _freeSeatDoc(i);
+              if (live && !_moving) _freeSeatDoc(i);
               seats[i] = null;
             } else if (!_moving) {
               _mySeatIdx = i;
               break;
             }
+          }
+        }
+        // I have just sat down and this news is older than that: my ID stays on the mic
+        final sat = _sat;
+        if (sat != null) {
+          if (_mySeatIdx != sat.$1 || (!_moving && (seats[sat.$1]?['uid'] == myUid || DateTime.now().difference(sat.$3).inSeconds > 8))) {
+            _sat = null;
+          } else if (seats[sat.$1]?['uid'] == null) {
+            seats[sat.$1] = sat.$2;
           }
         }
       });
@@ -1125,12 +1166,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     here();
     _inRoomMark();
     // _live: when the line breaks it starts again by itself. Before, this list stood still for good and everybody hid
-    _live(() => room.collection('here').snapshots(), (q) {
-      if (!mounted || (q.metadata.isFromCache && q.docs.isEmpty && _hereDocs.isNotEmpty)) return;
+    final hereNews = SeatNews();
+    _live(() {
+      hereNews.again();
+      return room.collection('here').snapshots(includeMetadataChanges: true);
+    }, (q) {
+      if (!mounted || !hereNews.take(fromCache: q.metadata.isFromCache)) return; // not the phone's old copy
       _hereDocs = {for (final d in q.docs) d.id: d.data()};
       for (final v in _hereDocs.values) {
         _sawTime(v['at']);
       }
+      if (hereNews.live) _sweepSeats(); // now the server's time is known: IDs left over from before go at once, not after 15 s
       _rebuildMembers();
     });
     _miniWatch?.cancel();
@@ -1154,7 +1200,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
-      if (m != null && hbN % 7 == 0) Beat.send(seatsCol.doc('$m').path, () => seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']})); // every 105 s (gone after 300 s)
+      // only over a working line, and not while I change the mic: a beat that waits on the phone lands on the next person's mic
+      if (m != null && _seatNews.live && !_moving && DateTime.now().difference(_beatAt).inSeconds >= 100) {
+        _beatAt = DateTime.now();
+        Beat.send(seatsCol.doc('$m').path, () => seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']})); // every 105 s (gone after 300 s)
+      }
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);
@@ -1196,10 +1246,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     MiniRoom.roomId = id;
     // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
     _miniHb?.cancel();
-    _miniHb = Timer.periodic(const Duration(seconds: 105), (_) {
+    final miniNews = SeatNews();
+    var miniN = 0;
+    _miniHb = Timer.periodic(const Duration(seconds: 35), (_) {
       final s = sits;
-      if (s != null) Beat.send(seatsCol.doc('$s').path, () => seatsCol.doc('$s').update({'hb': FieldValue.serverTimestamp()}));
-      Beat.send(hereRef.path, () => hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
+      if (s != null && miniNews.live && DateTime.now().difference(_beatAt).inSeconds >= 100) {
+        _beatAt = DateTime.now();
+        Beat.send(seatsCol.doc('$s').path, () => seatsCol.doc('$s').update({'hb': FieldValue.serverTimestamp()}));
+      }
+      if (++miniN % 3 == 0) Beat.send(hereRef.path, () => hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
     });
     // a new wave / frame from the Store shows on my mic while I am still in there
     if (_miniTags != null) Me.saved.removeListener(_miniTags!);
@@ -1217,7 +1272,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniSeats?.cancel();
     _miniSeats = sits == null
         ? null
-        : seatsCol.snapshots().listen((q) {
+        : seatsCol.snapshots(includeMetadataChanges: true).listen((q) {
+            miniNews.take(fromCache: q.metadata.isFromCache);
             if (MiniRoom.roomId != id || sits == null || q.metadata.isFromCache) return;
             final mineNow = [for (final d in q.docs) if (d.data()['uid'] == myId) d];
             if (mineNow.isEmpty) {
@@ -1268,7 +1324,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       _miniTags = null;
       _inRooms.remove(id);
       _keptChat.remove(id);
-      if (sits != null) seatsCol.doc('$sits').delete().catchError((_) {});
+      if (sits != null) unawaited(freeSeat(seatsCol.doc('$sits'), myId, still: () => !_inRooms.contains(id)));
       hereRef.delete().catchError((_) {});
       Rtc.leave();
     };
@@ -1334,13 +1390,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   /// take me off every seat in this room (also seats left over from an old session / other phone)
   Future<void> _removeMe() async {
+    // on a slow net this arrives late: I may be in this room again by then, and on a mic
+    final me = myUid, n = _visits[widget.roomId];
+    bool gone() => _visits[widget.roomId] == n;
     try {
-      final q = await seatsCol.where('uid', isEqualTo: myUid).get();
+      final q = await seatsCol.where('uid', isEqualTo: me).get();
       for (final d in q.docs) {
-        await _freeSeatDoc(int.tryParse(d.id) ?? -1);
+        await freeSeat(d.reference, me, still: gone);
       }
     } catch (_) {}
-    _mySeatIdx = null;
+    if (gone()) _mySeatIdx = null;
   }
 
   /// on entering: if an old session left me sitting on a seat, free it
@@ -1369,13 +1428,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       try {
         final q = await ref.collection('seats').where('uid', isEqualTo: myUid).get();
         for (final d in q.docs) {
-          final m = d.data();
-          // a seat's permanent "mic off" stays, only I leave it
-          if (m['micOff'] == true) {
-            await d.reference.set({'micOff': true, 'micOffBy': m['micOffBy'] ?? 1});
-          } else {
-            await d.reference.delete();
-          }
+          await freeSeat(d.reference, myUid, tries: 2); // a mic's "permanently off" stays, only I leave it
         }
       } catch (_) {}
       ref.collection('here').doc(myUid).delete().catchError((_) {});
@@ -1722,7 +1775,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         MenuItem('Clear all mics', Icons.event_seat_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
           for (var k = 0; k < kSeats; k++) {
             final v = seats[k];
-            if (v != null && v['uid'] != null && v['uid'] != myUid) seatsCol.doc('$k').delete().catchError((_) {});
+            if (v != null && v['uid'] != null && v['uid'] != myUid) unawaited(freeSeat(seatsCol.doc('$k'), v['uid'].toString()));
           }
           toast(context, 'Everyone taken off the mics');
         }),
@@ -2104,7 +2157,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   onTap: () {
                     final u = seats[i]!['uid'];
                     Navigator.pop(context);
-                    if (i >= 0) seatsCol.doc('$i').delete().catchError((_) {});
+                    if (i >= 0) unawaited(freeSeat(seatsCol.doc('$i'), u.toString()));
                     room.update({'black': FieldValue.arrayUnion([u]), 'blackNames.$u': seats[i]!['name'] ?? '', 'blackAt.$u': DateTime.now().millisecondsSinceEpoch});
                     logMod('blocked from room', {...seats[i]!}, room: widget.roomId);
                     toast(context, 'Blocked from this room');
@@ -2214,7 +2267,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// "Exit room" on the notification: leave the seat and the room, mic is freed.
   void _exitFromNotification() {
     final s = mySeat;
-    if (s != null) seatsCol.doc('$s').delete().catchError((_) {});
+    if (s != null) unawaited(freeSeat(seatsCol.doc('$s'), myUid));
     _outOfRoom(); // out of the people list too (app cleared from recents / Exit on the notification)
     // really leave (owner 27 Dec: IDs stayed in the room after leaving). maybePop only MINIMIZED the room here, and the
     // minimized room went on saying "I'm still here". The page's own timer stops now too, not only when the page is gone.
@@ -2963,6 +3016,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // EARLIER change could arrive late on a slow net and delete the mic the person sat on by then.
     final go = ++_seatGo;
     _moving = true;
+    _leaving = false;
     try {
       // voice not joined yet (or it dropped)? join as a speaker - but NEVER wait for it before taking the
       // seat (a stuck voice join used to make every seat tap do nothing)
@@ -2974,39 +3028,88 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       }
       _mySeatIdx = i;
       // a seat whose mic is permanently off: whoever sits there stays muted until a boss opens it
-      final off = cur != null && cur['micOff'] == true;
+      var off = cur != null && cur['micOff'] == true;
       if (off) {
         _lockMuted = true;
         muted = true;
       }
-      final seat = {...myPublic(), 'aid': Rtc.myUid, 'muted': muted || _lockMuted, if (_lockMuted) 'lockMute': true, 'locked': false, 'hb': FieldValue.serverTimestamp(), if (Me.hidden) 'ghost': true,
+      final me = myUid;
+      Map<String, dynamic> seat(Map<String, dynamic>? v) => {...myPublic(), 'aid': Rtc.myUid, 'muted': muted || _lockMuted || v?['micOff'] == true,
+        if (_lockMuted || v?['micOff'] == true) 'lockMute': true, 'locked': false, if (Me.hidden) 'ghost': true,
         if (RoomMusic.playing && !RoomMusic.paused) 'music': true,
-        if (off) 'micOff': true, if (off) 'micOffBy': cur['micOffBy'] ?? 1, if (off) 'lockBy': cur['micOffBy'] ?? 1};
-      // the new mic is taken and the old one emptied in ONE step: nobody ever sees the ID on none or on two mics
-      WriteBatch step(Map<String, dynamic> me) {
-        final w = Cloud.db.batch();
-        w.set(seatsCol.doc('$i'), me);
-        for (var k = 0; k < kSeats; k++) {
-          final v = seats[k];
-          if (k == i || v == null || v['uid'] != myUid) continue;
-          if (v['micOff'] == true) {
-            w.set(seatsCol.doc('$k'), {'micOff': true, 'micOffBy': v['micOffBy'] ?? 1}); // its "permanently off" stays
-          } else {
-            w.delete(seatsCol.doc('$k'));
+        if (v?['micOff'] == true) ...{'micOff': true, 'micOffBy': v!['micOffBy'] ?? 1, 'lockBy': v['micOffBy'] ?? 1}};
+      // my ID shows on the new mic at once; the server's answer follows (owner 29 Dec: "Take mic" did nothing)
+      final mine = {for (var k = 0; k < kSeats; k++) if (k != i && seats[k]?['uid'] == me) k: seats[k]!};
+      _sat = (i, {...seat(cur), 'hb': Timestamp.now()}, DateTime.now());
+      if (mounted) {
+        setState(() {
+          for (final k in mine.keys) {
+            seats[k] = seatRest(mine[k]);
           }
+          seats[i] = _sat!.$2;
+        });
+      }
+      // the new mic is taken and the old one emptied in ONE step on the server: nobody ever sees the ID on none or on two
+      // mics, nobody is sat upon, and nothing waits on the phone to arrive hours later
+      final ref = seatsCol.doc('$i');
+      var late = false;
+      final step = Cloud.db.runTransaction<String?>((t) async {
+        final v = (await t.get(ref)).data();
+        final olds = [for (final k in mine.keys) await t.get(seatsCol.doc('$k'))];
+        final no = seatNo(v, me, boss: _boss, owner: Me.isOwner, dead: (x) {
+          final hb = x['hb'];
+          return (x['sid'] ?? '').toString() != '143' && hb is Timestamp && _longGone(hb.millisecondsSinceEpoch);
+        });
+        if (no != null) return no;
+        off = v?['micOff'] == true;
+        t.set(ref, {...seat(v), 'hb': FieldValue.serverTimestamp()});
+        for (final o in olds) {
+          if (o.data()?['uid'] != me) continue;
+          final rest = seatRest(o.data());
+          rest == null ? t.delete(o.reference) : t.set(o.reference, rest);
         }
-        return w;
-      }
-
-      Future<void> send(Map<String, dynamic> me) => step(me).commit().timeout(const Duration(seconds: 8), onTimeout: () {}); // slow net: it is on its way
+        return null;
+      });
+      // given up, but the server did it after all: my ID does not stay behind on that mic
+      unawaited(step.then((no) {
+        if (late && no == null && _mySeatIdx != i) freeSeat(ref, me);
+      }, onError: (_) {}));
+      String? no;
       try {
-        await send(seat);
-      } catch (_) {
-        if (go != _seatGo) return;
-        await send(Map.of(seat)..remove('pic')..remove('hb')); // older server rules
+        no = await step.timeout(const Duration(seconds: 12));
+      } catch (e) {
+        late = true;
+        no = seatWhy(e);
       }
-      if (go != _seatGo) return; // moved again meanwhile: that newer move does the rest
+      if (no != null) {
+        if (go != _seatGo) return;
+        _sat = null;
+        _mySeatIdx = old;
+        if (off) _lockMuted = false; // looked at again with the next news of the room
+        if (mounted) {
+          setState(() {
+            if (seats[i]?['uid'] == me) seats[i] = cur;
+            mine.forEach((k, v) {
+              if (seats[k]?['uid'] == null) seats[k] = v;
+            });
+          });
+          toast(context, no);
+        }
+        if (old == null) unawaited(Rtc.setSpeaker(false));
+        return;
+      }
+      _beatAt = DateTime.now();
+      if (_sat?.$1 == i) _sat = (i, _sat!.$2, DateTime.now());
+      if (off && !_lockMuted) {
+        _lockMuted = true;
+        muted = true;
+      }
+      if (go != _seatGo) {
+        if (_mySeatIdx != i) unawaited(freeSeat(ref, me, still: () => _mySeatIdx != i)); // left while the server was answering
+        return;
+      }
       _moving = false;
+      if (seats[i]?['muted'] != (muted || _lockMuted)) ref.update({'muted': muted || _lockMuted}).catchError((_) {}); // tapped meanwhile
       if (Me.hidden && mounted) toast(context, 'You are on mic NO.${i + 1} - Hidden mode is ON, others see this mic empty');
       if (_lockMuted) muted = true;
       if (voiceJoin != null) await voiceJoin;
@@ -3027,6 +3130,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       } catch (_) {}
     } catch (e) {
       if (go == _seatGo) {
+        _sat = null;
         _mySeatIdx = old; // the move failed: stay on the old seat
         if (old == null) unawaited(Rtc.setSpeaker(false));
       }
@@ -3037,6 +3141,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   int _seatGo = 0;
+  final _seatNews = SeatNews();
+  bool _leaving = false; // my mic is being emptied on the server: older news does not put me back on it
+  /// (mic, my seat, when): I have just sat down, the room's news may still be older than that
+  (int, Map<String, dynamic>, DateTime)? _sat;
   bool _moving = false; // my own mic change is on its way
 
   /// a new wave, frame, name, badge ... shows on my mic at once (before: only after a minute or a mic change)
@@ -3045,7 +3153,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _tagT?.cancel();
     _tagT = Timer(const Duration(milliseconds: 500), () {
       final m = mySeat;
-      if (!mounted || m == null || Me.hidden) return;
+      if (!mounted || m == null || Me.hidden || _moving) return;
       final now = seats[m] ?? const <String, dynamic>{};
       final diff = <String, dynamic>{};
       myPublic().forEach((k, v) {
@@ -3275,16 +3383,24 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       return m;
     }
     try {
-      final w = Cloud.db.batch();
-      w.set(seatsCol.doc('$to'), carry(a, b));
-      if (takenB) {
-        w.set(seatsCol.doc('$from'), carry(b!, a));
-      } else if (a['micOff'] == true) {
-        w.set(seatsCol.doc('$from'), {'micOff': true, 'micOffBy': a['micOffBy'] ?? 1});
-      } else {
-        w.delete(seatsCol.doc('$from'));
+      // asked at the server: only when the same people still sit there
+      final rf = seatsCol.doc('$from'), rt = seatsCol.doc('$to');
+      final done = await Cloud.db.runTransaction<bool>((t) async {
+        final va = (await t.get(rf)).data(), vb = (await t.get(rt)).data();
+        if (va?['uid'] != a['uid'] || vb?['uid'] != b?['uid']) return false;
+        t.set(rt, carry(va!, vb));
+        if (takenB) {
+          t.set(rf, carry(vb!, va));
+        } else {
+          final rest = seatRest(va);
+          rest == null ? t.delete(rf) : t.set(rf, rest);
+        }
+        return true;
+      }).timeout(const Duration(seconds: 12));
+      if (!done) {
+        if (mounted) toast(context, 'Somebody else sits there now - try again');
+        return;
       }
-      await w.commit();
       if (a['uid'] == myUid) _mySeatIdx = to;
       if (takenB && b!['uid'] == myUid) _mySeatIdx = from;
       _say('text', takenB
@@ -3324,24 +3440,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
   }
 
-  /// empty a seat: delete it, or if the server refuses, overwrite it as an empty seat
+  /// my ID leaves mic [i]; somebody else who sits there by now stays
   Future<void> _freeSeatDoc(int i) async {
     if (i < 0 || i >= kSeats) return;
-    final s0 = seats[i];
-    if (s0 != null && s0['micOff'] == true) {
-      // the seat's "mic permanently off" stays after the person leaves
-      try {
-        await seatsCol.doc('$i').set({'micOff': true, 'micOffBy': s0['micOffBy'] ?? 1});
-        return;
-      } catch (_) {}
-    }
-    try {
-      await seatsCol.doc('$i').delete();
-    } catch (_) {
-      try {
-        await seatsCol.doc('$i').set({'locked': false});
-      } catch (_) {}
-    }
+    await freeSeat(seatsCol.doc('$i'), myUid, still: () => _left || !mounted || _mySeatIdx != i);
   }
 
   Future<void> _leaveSeat() async {
@@ -3351,11 +3453,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _mySeatIdx = null;
     muted = true;
     final off = Rtc.setSpeaker(false); // the phone's mic first: a slow net must not keep it open
+    _sat = null;
     if (s == null) return off;
-    await _freeSeatDoc(s);
-    for (var i = 0; i < kSeats; i++) {
-      if (i != s && seats[i]?['uid'] == myUid) await _freeSeatDoc(i);
+    final mine = [for (var i = 0; i < kSeats; i++) if (seats[i]?['uid'] == myUid) i];
+    if (mounted) {
+      setState(() {
+        for (final i in mine) {
+          seats[i] = seatRest(seats[i]); // off my own screen at once
+        }
+      });
     }
+    final go = _seatGo;
+    _leaving = true;
+    await Future.wait([for (final i in mine) _freeSeatDoc(i)]);
+    if (go == _seatGo) _leaving = false;
     await off;
   }
 
@@ -3372,7 +3483,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (!muted && !Rtc.seated) await Rtc.setSpeaker(true, muted: true); // the voice did not know my seat yet
     await Rtc.mute(muted);
     final s = mySeat;
-    if (s != null) {
+    if (s != null && !_moving) { // still sitting down: _takeSeat writes it
       try {
         await seatsCol.doc('$s').update({'muted': muted});
       } catch (_) {}
@@ -3600,7 +3711,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           child: OutlinedButton.icon(
             onPressed: () {
               Navigator.pop(context);
-              seatsCol.doc('$i').delete();
+              unawaited(freeSeat(seatsCol.doc('$i'), d['uid'].toString()));
               _say('text', 'removed ${d['name']} from the mic');
               logMod('took off mic', d, room: widget.roomId);
             },
@@ -3670,9 +3781,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 Navigator.pop(c);
                 final secs = o[1] as int;
                 final until = secs == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + secs * 1000;
-                if (i >= 0) seatsCol.doc('$i').delete().catchError((_) {});
+                if (i >= 0) unawaited(freeSeat(seatsCol.doc('$i'), d['uid'].toString()));
                 for (var k = 0; k < kSeats; k++) {
-                  if (k != i && seats[k]?['uid'] == d['uid']) seatsCol.doc('$k').delete().catchError((_) {});
+                  if (k != i && seats[k]?['uid'] == d['uid']) unawaited(freeSeat(seatsCol.doc('$k'), d['uid'].toString()));
                 }
                 room.collection('here').doc('${d['uid']}').delete().catchError((_) {});
                 // saved on the room itself too (the server list can be full for the day): kicks.<uid> = until (0 = forever)
@@ -4166,7 +4277,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _keptChat.remove(widget.roomId); // real exit: next entry starts with a fresh chat
     _outOfRoom();
     final s = mySeat;
-    if (s != null) seatsCol.doc('$s').delete().catchError((_) {});
+    if (s != null) unawaited(freeSeat(seatsCol.doc('$s'), myUid, still: () => !_inRooms.contains(widget.roomId)));
     _removeMe();
     Rtc.leave();
     super.dispose();

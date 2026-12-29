@@ -164,3 +164,4 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 ## 29 Dec 2026
 - Firebase daily limit (lib/saver.dart): gift combos are added up for 3 s (first tap at once), one board write for all receivers, mic time goes up 5 minutes at a time (kept on the phone), "still here" marks are never queued on top of each other. Do not go back to one write for each tap / minute.
 - Search finds a person also without a saved public card (ids -> users). A private message and its chat card are saved in ONE step; a message that has not left the phone says "Not sent yet".
+- Mic seats are safe (owner 29 Dec, lib/seatsafe.dart): sitting down, moving and leaving are done on the server in one step, never as a write that waits on the phone (after a day over the Firebase limit such old writes put old IDs over people sitting there). A room and the Home cards show people only after the server has answered, never the phone's old copy. A mic that cannot be taken says why.

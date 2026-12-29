@@ -565,6 +565,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     Guard.start(); // blocked phone / ID check
+    cleanLastRoom();
     PlayBill.start(); // Play Store build: Google payments (finishes any paid but undelivered pack)
     Updater.start(); // 'Update available' when a newer build is out
     // just updated: open the room I was in before the update

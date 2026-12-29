@@ -1208,7 +1208,9 @@ class _RoomsById extends StatelessWidget {
 final _seatLast = <String, QuerySnapshot<Map<String, dynamic>>>{};
 final _seatStreams = <String, Stream<QuerySnapshot<Map<String, dynamic>>>>{};
 Stream<QuerySnapshot<Map<String, dynamic>>> _seatsOf(String id) =>
-    _seatStreams[id] ??= roomsCol.doc(id).collection('seats').snapshots().map((q) => _seatLast[id] = q).asBroadcastStream(
+    _seatStreams[id] ??= roomsCol.doc(id).collection('seats').snapshots(includeMetadataChanges: true)
+        .where((q) => !q.metadata.isFromCache) // not the phone's old copy: people of the last visit (owner 29 Dec)
+        .map((q) => _seatLast[id] = q).asBroadcastStream(
         onCancel: (sub) {
       sub.cancel(); // card off screen: stop listening (no reads for rooms nobody looks at)
       _seatStreams.remove(id);
