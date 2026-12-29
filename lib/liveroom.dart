@@ -33,7 +33,7 @@ import 'invite.dart';
 import 'roomthemes.dart';
 import 'roomlock.dart';
 import 'giftsound.dart';
-import 'swirlshow.dart' show kWorldGifts;
+import 'swirlshow.dart' show kTallGift, kWorldGifts;
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
@@ -2757,7 +2757,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final lucky = gg.tab == 'Lucky';
     final animated = !lucky && (giftIsLuxury(gg) || giftAnimPath(gg) != null);
     // custom gifts have their own picture (not one of the app): they keep the old line
-    final line = gg.tab != 'Custom' && gg.price < kWorldGiftPrice && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000;
+    final film = kTallGift.containsKey(gg.pic); // a whole-screen film, also when it is cheap: nothing is drawn over it
+    final line = !film && gg.tab != 'Custom' && gg.price < kWorldGiftPrice && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000;
     final quick = lucky || line || (flyFx.isNotEmpty && gname == _lastGift && now.difference(_lastGiftAt).inMilliseconds < 4000);
     _lastGift = gname;
     _lastGiftAt = now;
@@ -2799,7 +2800,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // multiplier and the coins won
     final total = ii(m['count'], 1) * combo;
     final won = ii(m['won'], 0);
-    if (gg.price < kWorldGiftPrice && (lucky || total > 1 || won > 0)) {
+    if (!film && gg.price < kWorldGiftPrice && (lucky || total > 1 || won > 0)) {
       late Widget lb;
       lb = LuckyBurst(
         key: ValueKey('lb$k'),

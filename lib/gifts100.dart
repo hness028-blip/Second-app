@@ -111,6 +111,18 @@ final List<Gift> kMoreGifts = () {
     Gift('Helicopter', 'ga_helicopter', 800000, 'Exclusive'), // changed places with the tiger (owner 28 Dec)
     Gift('Crown Black Luxury', 'ga_crownluxury', 900000, 'Exclusive'),
     Gift('Roaring Lion', 'ga_roarlion', 1000000, 'Exclusive'), // whole screen, for everybody in the app, with its own roar
+    // our own 11 whole-screen films (29 Dec), each with its own sound; the owner wants them small: 5,000 to 50,000. "Love You" stands on the first six
+    Gift('Red Kiss', 'ga_redkiss', 5000, 'Couple'),
+    Gift('Do Dil Ek Teer', 'ga_loveheart', 10000, 'Couple'),
+    Gift('Heart Balloon', 'ga_loveballoon', 15000, 'Couple'),
+    Gift('Love Lock', 'ga_lovelock', 20000, 'Couple'),
+    Gift('Love Swans', 'ga_loveswans', 20000, 'Couple'),
+    Gift('Diamond Ring', 'ga_diamondring', 25000, 'Couple'),
+    Gift('Treasure Chest', 'ga_treasurechest', 30000, 'Luxury'),
+    Gift('Royal Crown', 'ga_royalcrown', 35000, 'Luxury'),
+    Gift('Royal Ship', 'ga_royalship', 40000, 'Luxury'),
+    Gift('Dream Castle', 'ga_dreamcastle', 45000, 'Luxury'),
+    Gift('Fire Phoenix', 'ga_firephoenix', 50000, 'Luxury'),
     Gift('Parrot', 'ga_parrot', 14999, 'Popular'),
     Gift('Golden Rose', 'ga_goldrose', 4999, 'Popular'),
     Gift('Paper Airplane', 'ga_airplane', 2999, 'Popular'),
