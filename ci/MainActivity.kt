@@ -31,6 +31,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private var snd: android.media.MediaPlayer? = null
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         // battery (owner 25 Dec): 60 pictures a second are enough; phones with a 90 / 120 Hz screen drew everything twice
@@ -77,6 +79,32 @@ class MainActivity : FlutterActivity() {
                 var rec = 0
                 try { if (Build.VERSION.SDK_INT >= 24) rec = am.activeRecordingConfigurations.size } catch (e: Exception) { }
                 result.success(mapOf("mode" to am.mode, "rec" to rec))
+                return@setMethodCallHandler
+            }
+            if (call.method == "snd") {
+                // a gift sound outside a room (the worldwide lion): as media, once; never over a phone / WhatsApp call
+                var ok = false
+                try {
+                    val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                    val rec = if (Build.VERSION.SDK_INT >= 24) am.activeRecordingConfigurations.size else 0
+                    if (am.mode == android.media.AudioManager.MODE_NORMAL && rec == 0) {
+                        val key = io.flutter.FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(call.argument<String>("path")!!)
+                        val p = android.media.MediaPlayer()
+                        p.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        assets.openFd(key).use { p.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                        val v = (call.argument<Double>("vol") ?: 0.6).toFloat()
+                        p.setVolume(v, v)
+                        p.setOnCompletionListener { it.release(); if (snd === it) snd = null }
+                        p.setOnErrorListener { m, _, _ -> m.release(); if (snd === m) snd = null; true }
+                        p.prepare()
+                        try { snd?.release() } catch (e: Exception) { }
+                        snd = p
+                        p.start()
+                        ok = true
+                    }
+                } catch (e: Exception) { }
+                result.success(ok)
                 return@setMethodCallHandler
             }
             if (call.method == "webpFrame") {

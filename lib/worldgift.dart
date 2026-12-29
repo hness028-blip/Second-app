@@ -11,7 +11,7 @@ import 'fx.dart' show giftByName;
 import 'guard.dart' show Guard;
 import 'state.dart';
 import 'roomplus.dart' show navKey;
-import 'swirlshow.dart' show VideoGiftShow, kWholeScreenGift;
+import 'swirlshow.dart' show VideoGiftShow, kWorldGifts;
 import 'ui.dart';
 
 const kWorldGiftPrice = 19999; // gifts from this price are worldwide
@@ -29,19 +29,28 @@ class WorldGifts {
   /// Menu > Animation of the open room
   static bool Function()? showFx;
 
-  /// the roaring lion (owner 28 Dec: "poori screen pe worldwide show"): over the whole screen of everybody who has the
-  /// app open. Touches go through it. The room it was sent in plays it by itself.
-  static bool _lion = false;
+  /// owner 28 Dec: five gifts (kWorldGifts) play over the whole screen of everybody who has the app open, in every room,
+  /// wherever they are sent. Touches go through. The room it was sent in plays it by itself. Several = one after another.
+  static bool _bigOn = false;
+  static final _big = <Gift>[];
   static void _wholeScreen(Map<String, dynamic> d) {
     final g = giftByName((d['gift'] ?? '').toString());
-    if (appHidden || g.pic != kWholeScreenGift || _lion || (d['roomId'] ?? '').toString() == (Updater.inRoom) || !(showFx?.call() ?? true)) return;
+    if (appHidden || !kWorldGifts.contains(g.pic) || _big.length >= 4 || (d['roomId'] ?? '').toString() == (Updater.inRoom)) return;
+    _big.add(g);
+    _nextBig();
+  }
+
+  static void _nextBig() {
+    if (_bigOn || _big.isEmpty) return;
     final ov = navKey.currentState?.overlay;
-    if (ov == null) return;
-    _lion = true;
+    if (ov == null || appHidden || !(showFx?.call() ?? true)) return _big.clear();
+    final g = _big.removeAt(0);
+    _bigOn = true;
     late OverlayEntry e;
     e = OverlayEntry(builder: (_) => Positioned.fill(child: VideoGiftShow(gift: g, onDone: () {
           e.remove();
-          _lion = false;
+          _bigOn = false;
+          _nextBig();
         })));
     ov.insert(e);
   }

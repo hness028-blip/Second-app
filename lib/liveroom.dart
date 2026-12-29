@@ -33,6 +33,7 @@ import 'invite.dart';
 import 'roomthemes.dart';
 import 'roomlock.dart';
 import 'giftsound.dart';
+import 'swirlshow.dart' show kWorldGifts;
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
@@ -2660,7 +2661,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _lastGift = gname;
     _lastGiftAt = now;
     // one tap = one gift, quick taps = a line of big gifts, in the middle it parts to every chosen mic (as in AFFI Ludo)
-    if (lucky || line) {
+    if (lucky || line || (!kVibe && isSmallGift(gg))) {
       _streamKey.currentState?.play(
         gift: gg,
         from: (m['name'] ?? '').toString(),
@@ -5505,6 +5506,22 @@ class _GiftCell extends StatelessWidget {
                 Text(' ${fmt(g.price)}', style: const TextStyle(fontSize: 11.5, height: 1.25, color: Color(0xFFE6DFC8))),
               ]),
             ]),
+            if (!kVibe && kWorldGifts.contains(g.pic))
+              Positioned(
+                left: 0,
+                top: 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF4A3208), Color(0xFF1C1204)]),
+                      border: Border.all(color: const Color(0xFFFFD36B), width: .9),
+                      boxShadow: const [BoxShadow(color: Color(0x66FFB52E), blurRadius: 5)]),
+                  child: ShaderMask(
+                      shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF3C0), Color(0xFFFFC12E)]).createShader(r),
+                      child: const Text('Worldwide', style: TextStyle(fontSize: 9, height: 1.1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white))),
+                ),
+              ),
             if (g.tab == 'Lucky')
               Positioned(
                 left: 2,

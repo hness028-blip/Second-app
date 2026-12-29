@@ -97,16 +97,18 @@ final List<Gift> kMoreGifts = () {
   // Prices, owner 28 Dec: Exclusive goes up in steps of 1 lakh, the better the gift the dearer and the bigger its show.
   // To change a price: only the number here.
   out.insertAll(0, const [
-    Gift('Roaring Lion', 'ga_roarlion', 1000000, 'Exclusive'), // whole screen, for everybody in the app, with its own roar
-    Gift('Crown Black Luxury', 'ga_crownluxury', 900000, 'Exclusive'),
-    Gift('Fire Tiger', 'ga_firetiger', 800000, 'Exclusive'),
-    Gift('Lion', 'ga_lion', 700000, 'Exclusive'),
-    Gift('Helicopter', 'ga_helicopter', 600000, 'Exclusive'),
-    Gift('Blue Sports Car', 'ga_bluesports', 500000, 'Exclusive'),
-    Gift('White Luxury Sedan', 'ga_sedan', 400000, 'Exclusive'),
-    Gift('Black SUV', 'ga_blacksuv', 300000, 'Exclusive'),
-    Gift('Red Sports Car', 'ga_redsports', 200000, 'Exclusive'),
+    // cheapest first, the big lion last (owner 28 Dec)
     Gift('Silver Vintage Car', 'ga_vintagecar', 100000, 'Exclusive'),
+    Gift('Red Sports Car', 'ga_redsports', 200000, 'Exclusive'),
+    Gift('Black SUV', 'ga_blacksuv', 300000, 'Exclusive'),
+    Gift('White Luxury Sedan', 'ga_sedan', 400000, 'Exclusive'),
+    Gift('Blue Sports Car', 'ga_bluesports', 500000, 'Exclusive'),
+    Gift('Golden Rocket', 'ga_goldrocket', 500000, 'Exclusive'), // our own film after his GIF (28 Dec): fire, space, the earth, a star
+    Gift('Fire Tiger', 'ga_firetiger', 600000, 'Exclusive'),
+    Gift('Lion', 'ga_lion', 700000, 'Exclusive'),
+    Gift('Helicopter', 'ga_helicopter', 800000, 'Exclusive'), // changed places with the tiger (owner 28 Dec)
+    Gift('Crown Black Luxury', 'ga_crownluxury', 900000, 'Exclusive'),
+    Gift('Roaring Lion', 'ga_roarlion', 1000000, 'Exclusive'), // whole screen, for everybody in the app, with its own roar
     Gift('Parrot', 'ga_parrot', 14999, 'Popular'),
     Gift('Golden Rose', 'ga_goldrose', 4999, 'Popular'),
     Gift('Paper Airplane', 'ga_airplane', 2999, 'Popular'),

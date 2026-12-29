@@ -13,6 +13,7 @@ import 'rocketbox.dart' show hueTint;
 import 'ui.dart';
 import 'gifts100.dart' show isGift3d, Gift3dShow, goldenGift;
 import 'swirlshow.dart';
+import 'worldgift.dart' show kWorldGiftPrice;
 
 /// SVGA file name of a gift (every gift has one, small or big).
 String giftSvga(Gift g) {
@@ -39,10 +40,15 @@ String? giftAnimPath(Gift g) => _stillOnly.contains(g.pic)
 /// tall gifts from his art that play across the whole screen
 const kFullGift = {'ga_lionrun', 'ga_rkt_l'};
 
+/// owner 28 Dec: small gifts go to the people like the lucky ones; only the big ones (his films, the yachts, the dear ones)
+/// play over the whole room like the lion
+bool isSmallGift(Gift g) =>
+    g.tab != 'Lucky' && g.tab != 'Custom' && !g.pic.startsWith('gx_') && g.price < kWorldGiftPrice && !kVideoGift.containsKey(g.pic) && !kTallGift.containsKey(g.pic) && !kFullGift.contains(g.pic);
+
 /// one clear big picture for the stream of gifts (lucky gifts: the clean ones of AFFI Ludo), else the usual one
 String giftStill(Gift g) => g.pic.startsWith('lk_') ? 'assets/still_${g.pic}.webp' : giftAnimPath(g) ?? g.path;
 
-bool _hasStill(Gift g) => g.tab != 'Old' && g.tab != 'Custom' && !g.pic.startsWith('f3d/');
+bool _hasStill(Gift g) => (g.tab != 'Old' || kGoneGifts.contains(g.name)) && g.tab != 'Custom' && !g.pic.startsWith('f3d/');
 
 /// The gift's picture: moving version when there is one.
 Widget giftPic(Gift g, double size, {bool moving = false}) {
@@ -107,7 +113,7 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     // his videos start their sound themselves, together with the picture
-    if (!kVideoGift.containsKey(widget.gift.pic) && widget.gift.pic != kWholeScreenGift) GiftSound.play(widget.gift, small: widget.quick);
+    if (!kVideoGift.containsKey(widget.gift.pic) && !kTallGift.containsKey(widget.gift.pic)) GiftSound.play(widget.gift, small: widget.quick);
     if (widget.quick) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -144,18 +150,18 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
           // his gift videos (rose, heart): played over the room as they are
           if (!flying && widget.gift.pic.startsWith('gx_'))
             Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: GxShow(name: widget.gift.pic.substring(3), onDone: _showDone))
-          else if (!flying && widget.gift.pic == kWholeScreenGift)
+          else if (!flying && kTallGift.containsKey(widget.gift.pic))
             Positioned.fill(child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
           else if (!flying && kVideoGift.containsKey(widget.gift.pic))
-            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
+            Positioned.fill(child: VideoGiftShow(gift: widget.gift, onDone: _showDone))
           // every other gift: the same show as his videos - golden swirl, grows, bursts over the room
           // (lucky gifts keep their lucky show; lion run / rocket keep their own full-room ride)
           else if (!flying && widget.gift.tab != 'Lucky' && !kFullGift.contains(widget.gift.pic))
-            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: SwirlBurstShow(gift: widget.gift, onDone: _showDone))
+            Positioned.fill(child: SwirlBurstShow(gift: widget.gift, onDone: _showDone))
           else if (!flying && isGift3d(widget.gift))
             Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: Gift3dShow(gift: widget.gift, onDone: _showDone))
           else if (!flying && (giftAnimPath(widget.gift) != null || kFullGift.contains(widget.gift.pic)))
-            Positioned(left: 0, right: 0, bottom: 0, top: widget.top, child: BigGiftShow(gift: widget.gift, onDone: _showDone))
+            Positioned.fill(child: BigGiftShow(gift: widget.gift, onDone: _showDone))
           else if (!flying)
             Positioned(
               left: widget.show.dx - showW / 2,

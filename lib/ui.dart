@@ -166,7 +166,23 @@ class Gift {
 }
 
 // + 100 more 3D gifts with their own shows (lib/gifts100.dart), 4 coins up to 1,000,000
-final List<Gift> kGifts = [...kGiftsBase, ...kMoreGifts];
+/// owner 28 Dec: gifts that are only a picture (a gleam or a slide is no animation) and the second one of a pair (Rainbow Macaw next to
+/// Parrot, the still yachts next to Royal Yacht) are out of the gift list. Names, pictures and shows stay: old lines, received
+/// gifts and people with an older app still show them. To bring one back: take its name out here.
+const kGoneGifts = {
+  // one still picture
+  'Peacock Feather', 'Lucky Clover', 'Lucky Bell', 'Lucky Moon', 'Lucky Diamond', 'Lucky Orb', 'Magic Lamp', 'Royal Chariot',
+  // the second one of a pair: the same thing with a real animation is in the list (they stay entries in the Store)
+  'Rainbow Macaw', 'Paper Plane', 'Golden Fire Tiger', 'Red Helicopter', 'Flame Supercar', 'White Pearl Limo', 'Gold Storm Jeep',
+  'Crown King Car', 'Thunder Hypercar', 'Silver Classic Car', 'Little Yacht', 'Lucky Yacht', 'Silver Yacht', 'Royal Mega Yacht',
+  // a still picture with a gleam running over it
+  'Lion Cub', 'Lucky Cub', 'Golden Lion', 'Lucky Lion', 'Lion King', 'Baby Dragon', 'Lucky Dragon', 'Fire Dragon', 'Dragon King',
+  'Private Jet', 'Lucky Jet', 'Mini Rocket', 'Lucky Rocket', 'Silver Rocket', 'Crown Rocket',
+  'Lion Box', 'Panther Box', 'Phoenix Box', 'Dragon Box',
+};
+final List<Gift> kGifts = [
+  for (final g in [...kGiftsBase, ...kMoreGifts]) !kVibe && kGoneGifts.contains(g.name) ? Gift(g.name, g.pic, g.price, 'Old') : g
+];
 
 /// gifts made by people (lib/customgift.dart): name -> gift, key -> its picture
 final Map<String, Gift> kCustomGift = {};

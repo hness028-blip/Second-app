@@ -1,46 +1,46 @@
 // Gift shows like his two reference videos (21 Dec):
 //  * his own videos (rose that grows, heart that bursts) play over the whole room as they are
 //  * every other gift gets the SAME kind of show in code: it appears small, a golden light line
-//    spirals round it, it grows big and shines, then bursts into many small copies + sparkles that
-//    fly over the whole screen.
+//    spirals round it, it grows big over the whole room and shines to the end.
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import 'giftfly.dart' show giftPic;
+import 'giftfly.dart' show giftPic, giftSvga, giftIsLuxury, giftAnimPath;
 import 'giftsound.dart';
+import 'svga.dart' show SvgaView;
 import 'ui.dart';
 
 /// his green-screen gift videos (keyed to see-through animated WebP, 10 s each) and the place of the gift itself in the
-/// wide picture (left, right, top, bottom, as parts of it): the show is sized by the gift, not by the empty air round it
+/// wide picture (left, right, top, bottom, as parts of it, then the picture's width / height): the show is sized by the gift, not by the empty air round it
 const kVideoGift = <String, List<double>>{
-  'ga_heartburst': [0.137, 0.867, 0.085, 0.948],
-  'ga_rosebloom': [0.200, 0.817, 0.152, 1.0],
-  'ga_goldrose': [0.283, 0.717, 0.148, 0.752],
-  'ga_firetiger': [0.279, 0.725, 0.078, 0.922],
-  'ga_lion': [0.190, 0.796, 0.030, 0.978],
-  'ga_helicopter': [0.281, 0.713, 0.152, 0.759],
-  'ga_crownluxury': [0.067, 0.825, 0.167, 0.822],
-  'ga_bluesports': [0.092, 0.902, 0.304, 0.741],
-  'ga_sedan': [0.175, 0.825, 0.252, 0.789],
-  'ga_blacksuv': [0.075, 0.815, 0.204, 0.837],
-  'ga_redsports': [0.219, 0.740, 0.330, 0.696],
-  'ga_vintagecar': [0.085, 0.915, 0.278, 0.826],
-  'ga_parrot': [0.281, 0.727, 0.148, 0.952],
-  'ga_airplane': [0.271, 0.750, 0.207, 0.767],
+  'ga_heartburst': [0.137, 0.867, 0.085, 0.948, 1.780],
+  'ga_rosebloom': [0.200, 0.817, 0.152, 1.000, 1.777],
+  'ga_goldrose': [0.283, 0.717, 0.148, 0.752, 1.778],
+  'ga_firetiger': [0.118, 0.920, 0.079, 0.933, 1.000],
+  'ga_lion': [0.190, 0.796, 0.030, 0.978, 1.778],
+  'ga_helicopter': [0.106, 0.870, 0.179, 0.918, 1.221],
+  'ga_crownluxury': [0.067, 0.825, 0.167, 0.822, 1.778],
+  'ga_bluesports': [0.092, 0.902, 0.304, 0.741, 1.778],
+  'ga_sedan': [0.175, 0.825, 0.252, 0.789, 1.778],
+  'ga_blacksuv': [0.075, 0.815, 0.204, 0.837, 1.778],
+  'ga_redsports': [0.219, 0.740, 0.330, 0.696, 1.778],
+  'ga_vintagecar': [0.085, 0.915, 0.278, 0.826, 1.778],
+  'ga_parrot': [0.281, 0.727, 0.148, 0.952, 1.778],
+  'ga_airplane': [0.271, 0.750, 0.207, 0.767, 1.778],
 };
 
 /// his lion video (28 Dec): 9:16, over the whole screen, 8 s
 const kWholeScreenGift = 'ga_roarlion';
 
+/// these play for everybody in the app, in every room (owner 28 Dec), and carry the small "Worldwide" sign in the gift list
+const kWorldGifts = {kWholeScreenGift, 'ga_crownluxury', 'ga_helicopter', 'ga_lion', 'ga_goldrocket'};
+
+/// upright films that fill the screen by themselves, and how long one round is
+const kTallGift = {kWholeScreenGift: 7900, 'ga_lionrun': 4000, 'ga_goldrocket': 7950};
+
 /// owner 28 Dec: the big gifts stand a little higher, their feet above the button bar of the room. So much place stays free below them.
 double giftFloor(BuildContext c) => max(86, 62 + MediaQuery.viewPaddingOf(c).bottom);
-
-/// the lights go down softly from the top, so no hard line lies across the last mics (the big gifts may touch them)
-Widget _dark(double a) => Positioned.fill(
-    child: DecoratedBox(
-        decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withValues(alpha: a), Colors.black.withValues(alpha: a)], stops: const [0, .16, 1]))));
 
 class VideoGiftShow extends StatefulWidget {
   final Gift gift;
@@ -51,8 +51,8 @@ class VideoGiftShow extends StatefulWidget {
 }
 
 class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProviderStateMixin {
-  late final bool whole = widget.gift.pic == kWholeScreenGift;
-  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: whole ? 7900 : 9800));
+  late final bool whole = kTallGift.containsKey(widget.gift.pic);
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: kTallGift[widget.gift.pic] ?? 9800));
   late final AssetImage img = AssetImage('assets/${widget.gift.pic}.webp');
   bool _asked = false, _ready = false;
 
@@ -93,11 +93,12 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
         var at = Rect.fromLTWH(0, 0, w, h);
         final c = kVideoGift[widget.gift.pic];
         if (!whole && c != null) {
-          // the dearer, the bigger: from 88% of the free place up to all of it
-          final f = 0.88 + 0.12 * (log(max(1, widget.gift.price) / 2000) / log(450)).clamp(0.0, 1.0);
-          final cw = c[1] - c[0], ch = c[3] - c[2], free = h - giftFloor(context);
-          final fw = min(w * 1.04 * f / cw, free * f / (ch * 0.5625)), fh = fw * 0.5625;
-          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, -c[2] * fh, fw, fh);
+          // owner 28 Dec: every big gift like the roaring lion - over the whole room, heavy, the gift itself from edge to edge
+          // [c] is the place of the gift in its picture, the last number the picture's width / height
+          final cw = c[1] - c[0], ch = c[3] - c[2], asp = c[4];
+          final long = (cw * asp / ch / 1.5).clamp(1.0, 1.2); // cars are long and low: a little over the edges, so they are heavy too
+          final fw = min(w * 1.06 * long / cw, h * .8 * asp / ch), fh = fw / asp;
+          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, h * .52 - (c[2] + ch / 2) * fh, fw, fh);
         }
         return AnimatedBuilder(
           animation: a,
@@ -106,8 +107,8 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
             final dim = ((v / 0.05).clamp(0.0, 1.0) * (v > 0.92 ? 1 - (v - 0.92) / 0.08 : 1.0)).clamp(0.0, 1.0);
             return IgnorePointer(
               child: Stack(children: [
-                if (whole) Positioned.fill(child: Container(color: Colors.black.withValues(alpha: 0.6 * dim))) else _dark(0.35 * dim),
-                Positioned.fromRect(rect: at, child: Opacity(opacity: dim, child: child)),
+                Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: 0.6 * dim))),
+                Positioned.fromRect(rect: at, child: Opacity(opacity: dim, child: whole ? child : Transform.scale(scale: .72 + .28 * Curves.easeOutCubic.transform(min(1, v * 4)), child: child))), // comes towards you
               ]),
             );
           },
@@ -125,22 +126,12 @@ class SwirlBurstShow extends StatefulWidget {
   State<SwirlBurstShow> createState() => _SwirlBurstShowState();
 }
 
-class _Bit {
-  final double ang, speed, size, spin, delay;
-  _Bit(this.ang, this.speed, this.size, this.spin, this.delay);
-}
-
 class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProviderStateMixin {
   late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))
     ..forward().whenComplete(() {
       if (mounted) widget.onDone();
     });
   late final Random rnd = Random(widget.gift.name.hashCode);
-  late final List<_Bit> bits = [
-    for (var i = 0; i < 26; i++)
-      _Bit(i / 26 * 2 * pi + rnd.nextDouble() * 0.4, 0.55 + rnd.nextDouble() * 0.6, 0.07 + rnd.nextDouble() * 0.08,
-          (rnd.nextDouble() - 0.5) * 6, rnd.nextDouble() * 0.06)
-  ];
   late final List<List<double>> sparks = [
     for (var i = 0; i < 80; i++) [rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble() * 6.28, 0.6 + rnd.nextDouble()]
   ];
@@ -155,71 +146,31 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.of(context).size.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
-        final free = h - giftFloor(context), cx = w / 2, cy = min(w, free * 1.2) * 0.4; // its top at the last mics
-        final art = giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
-        final small = giftPic(widget.gift, w * 0.16);
+        final free = h * .86, cx = w / 2, cy = h * .5; // the middle of the whole room, like the lion
+        final moves = giftAnimPath(widget.gift) == null && giftIsLuxury(widget.gift); // yachts, hearts: their own film, not its picture
+        final art = moves ? SizedBox.square(dimension: w * 0.86, child: SvgaView(giftSvga(widget.gift), placeholder: giftPic(widget.gift, w * 0.86))) : giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
         return AnimatedBuilder(
           animation: a,
           builder: (_, __) {
             final v = a.value;
             final dim = ((v / 0.06).clamp(0.0, 1.0) * (v > 0.9 ? 1 - (v - 0.9) / 0.1 : 1.0)).clamp(0.0, 1.0);
             final grow = Curves.easeOutBack.transform(((v - 0.04) / 0.36).clamp(0.0, 1.0));
-            final size = min(w, free * 1.2) * (0.24 + 0.58 * grow) * (1 + 0.04 * sin(v * 40));
-            const burstAt = 0.6;
-            final mainOp = v < burstAt ? 1.0 : (1 - (v - burstAt) / 0.14).clamp(0.0, 1.0);
+            final size = min(w, free * 1.2) * (0.24 + 0.86 * grow) * (1 + 0.04 * sin(v * 40));
+            // whole to the end: nothing breaks into small pieces (owner 28 Dec)
             final kids = <Widget>[
-              _dark(0.38 * dim),
+              Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: 0.6 * dim))),
               Positioned.fill(child: CustomPaint(painter: _Sparkles(sparks, v, dim))),
               Positioned.fill(child: CustomPaint(painter: _Swirl(v, Offset(cx, cy), size, dim, false))),
             ];
             // the gift itself, growing in the middle
-            if (mainOp > 0) {
-              kids.add(Positioned(
+            kids.add(Positioned(
                 left: cx - size / 2,
                 top: cy - size / 2,
                 width: size,
                 height: size,
-                child: Opacity(opacity: mainOp * dim, child: FittedBox(child: art)),
+                child: Opacity(opacity: dim, child: FittedBox(child: art)),
               ));
-            }
             kids.add(Positioned.fill(child: CustomPaint(painter: _Swirl(v, Offset(cx, cy), size, dim, true))));
-            // bright flash at the burst
-            if (v > burstAt - 0.02 && v < burstAt + 0.14) {
-              final t = ((v - burstAt + 0.02) / 0.16).clamp(0.0, 1.0);
-              final r = w * (0.2 + 0.7 * t);
-              kids.add(Positioned(
-                left: cx - r,
-                top: cy - r,
-                width: r * 2,
-                height: r * 2,
-                child: Opacity(
-                  opacity: (1 - t) * 0.85,
-                  child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(colors: [Color(0xFFFFFFFF), Color(0xAAFFD54F), Color(0x00FF80AB)]))),
-                ),
-              ));
-            }
-            // the burst: many small copies of the gift fly out over the whole screen
-            if (v > burstAt) {
-              for (final b in bits) {
-                final t = ((v - burstAt - b.delay) / (1 - burstAt)).clamp(0.0, 1.0);
-                if (t <= 0) continue;
-                final d = Curves.easeOutCubic.transform(t) * max(w, h) * 0.62 * b.speed;
-                final p = Offset(cx + cos(b.ang) * d, cy + sin(b.ang) * d + t * t * h * 0.12);
-                final s = w * b.size * (1.2 - 0.4 * t);
-                kids.add(Positioned(
-                  left: p.dx - s / 2,
-                  top: p.dy - s / 2,
-                  width: s,
-                  height: s,
-                  child: Opacity(
-                      opacity: ((1 - t) * 1.4).clamp(0.0, 1.0) * dim,
-                      child: Transform.rotate(angle: b.spin * t, child: FittedBox(child: small))),
-                ));
-              }
-            }
             return IgnorePointer(child: Stack(clipBehavior: Clip.hardEdge, children: kids));
           },
         );

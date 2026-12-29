@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'rtc.dart';
@@ -15,12 +16,21 @@ class GiftSound {
   static final _path = <String, String>{};
   static DateTime _lastSmall = DateTime(2000);
   static int _id = 0;
+  static const _own = {
+    'ga_roarlion': 'king', 'ga_lion': 'lion', 'ga_lionrun': 'lionrun', 'ga_lion_l': 'lionking', 'ga_goldrocket': 'goldrocket',
+    'ga_crownluxury': 'rolls', 'ga_bluesports': 'bluesports', 'ga_redsports': 'redsports', 'ga_blacksuv': 'suv', 'ga_sedan': 'sedan', 'ga_vintagecar': 'vintage',
+    'gx_king': 'rolls', 'gx_pearl': 'sedan', 'gx_volt': 'bluesports', 'gx_flame': 'redsports', 'gx_storm': 'suv', 'gx_vintage': 'vintage',
+    'svga_yacht_rose_icon': 'sea2', 'ga_rosebloom': 'rose2',
+  };
+  static const _phone = MethodChannel('second/keepalive');
 
   /// which file belongs to a gift
   static String of(Gift g) {
     final p = g.pic;
     bool has(List<String> l) => l.any(p.contains);
-    if (p == 'ga_roarlion') return 'king';
+    // every lion and every car its own voice (owner 28 Dec); the whole-screen lion the heaviest of all
+    final own = _own[p];
+    if (own != null) return own;
     if (has(const ['tiger', 'panther'])) return 'tiger';
     if (p.contains('dragon')) return 'dragon';
     if (p.contains('phoenix')) return 'fire';
@@ -53,13 +63,20 @@ class GiftSound {
       _lastSmall = now;
     }
     final e = Rtc.engine;
-    if (e == null) return; // only in a room or a live
     final f = of(g);
+    if (e == null) {
+      // outside a room (the worldwide lion) there is no voice engine: the phone plays it itself. In a room whose voice waits
+      // for a call to end it stays silent (the phone side looks for the call).
+      try {
+        await _phone.invokeMethod('snd', {'path': 'assets/snd/$f.mp3', 'vol': small ? .35 : (f == 'king' ? 1.0 : .75)});
+      } catch (_) {}
+      return;
+    }
     try {
       final path = _path[f] ??= (await e.getAssetAbsolutePath('assets/snd/$f.mp3')) ?? '';
       if (path.isEmpty) return;
       _id = _id % 6 + 1;
-      await e.playEffect(soundId: 7000 + _id, filePath: path, loopCount: 0, pitch: 1, pan: 0, gain: small ? 32 : 55, publish: false);
+      await e.playEffect(soundId: 7000 + _id, filePath: path, loopCount: 0, pitch: 1, pan: 0, gain: small ? 34 : (f == 'king' ? 100 : 72), publish: false);
     } catch (_) {}
   }
 }
