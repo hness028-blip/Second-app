@@ -43,10 +43,35 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) { }
     }
 
+    private var recWatch: android.media.AudioManager.AudioRecordingCallback? = null
+
+    override fun onDestroy() {
+        try {
+            if (Build.VERSION.SDK_INT >= 24) recWatch?.let {
+                (getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it)
+            }
+        } catch (e: Exception) { }
+        recWatch = null
+        super.onDestroy()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "second/keepalive")
         channel = ch
+        // another app starts / stops recording (a WhatsApp voice message ...): lib/rtc.dart lends it the mic at once
+        try {
+            if (Build.VERSION.SDK_INT >= 24 && recWatch == null) {
+                val w = object : android.media.AudioManager.AudioRecordingCallback() {
+                    override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
+                        try { channel?.invokeMethod("rec", null) } catch (e: Exception) { }
+                    }
+                }
+                (getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager)
+                    .registerAudioRecordingCallback(w, Handler(Looper.getMainLooper()))
+                recWatch = w
+            }
+        } catch (e: Exception) { }
         // a fresh app start is never inside a room: stop a room service left over from before (it held the mic)
         try { stopService(Intent(this, KeepAliveService::class.java)) } catch (e: Exception) { }
         ch.setMethodCallHandler { call, result ->
@@ -77,8 +102,11 @@ class MainActivity : FlutterActivity() {
                 // a phone (SIM) call ringing / on, or another app (WhatsApp ...) recording a call?
                 val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 var rec = 0
-                try { if (Build.VERSION.SDK_INT >= 24) rec = am.activeRecordingConfigurations.size } catch (e: Exception) { }
-                result.success(mapOf("mode" to am.mode, "rec" to rec))
+                val src = ArrayList<Int>() // what each recorder is for: 7 = a call, 1 = a voice message ...
+                try {
+                    if (Build.VERSION.SDK_INT >= 24) for (c in am.activeRecordingConfigurations) { rec++; src.add(c.clientAudioSource) }
+                } catch (e: Exception) { }
+                result.success(mapOf("mode" to am.mode, "rec" to rec, "src" to src))
                 return@setMethodCallHandler
             }
             if (call.method == "snd") {
