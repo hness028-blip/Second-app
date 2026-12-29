@@ -102,9 +102,11 @@ final List<Gift> kMoreGifts = () {
     Gift('Red Sports Car', 'ga_redsports', 200000, 'Exclusive'),
     Gift('Black SUV', 'ga_blacksuv', 300000, 'Exclusive'),
     Gift('White Luxury Sedan', 'ga_sedan', 400000, 'Exclusive'),
+    Gift('Golden Fighter Jet', 'ga_goldjet', 400000, 'Exclusive'), // our own film (28 Dec): one jet; both prices are the owner's
     Gift('Blue Sports Car', 'ga_bluesports', 500000, 'Exclusive'),
     Gift('Golden Rocket', 'ga_goldrocket', 500000, 'Exclusive'), // our own film after his GIF (28 Dec): fire, space, the earth, a star
     Gift('Fire Tiger', 'ga_firetiger', 600000, 'Exclusive'),
+    Gift('Royal Fighter Jet', 'ga_royaljet', 600000, 'Exclusive'), // our own film (28 Dec): three jets
     Gift('Lion', 'ga_lion', 700000, 'Exclusive'),
     Gift('Helicopter', 'ga_helicopter', 800000, 'Exclusive'), // changed places with the tiger (owner 28 Dec)
     Gift('Crown Black Luxury', 'ga_crownluxury', 900000, 'Exclusive'),

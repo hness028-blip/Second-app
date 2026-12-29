@@ -34,10 +34,10 @@ const kVideoGift = <String, List<double>>{
 const kWholeScreenGift = 'ga_roarlion';
 
 /// these play for everybody in the app, in every room (owner 28 Dec), and carry the small "Worldwide" sign in the gift list
-const kWorldGifts = {kWholeScreenGift, 'ga_crownluxury', 'ga_helicopter', 'ga_lion', 'ga_goldrocket'};
+const kWorldGifts = {kWholeScreenGift, 'ga_crownluxury', 'ga_helicopter', 'ga_lion', 'ga_goldrocket', 'ga_goldjet', 'ga_royaljet'};
 
 /// upright films that fill the screen by themselves, and how long one round is
-const kTallGift = {kWholeScreenGift: 7900, 'ga_lionrun': 4000, 'ga_goldrocket': 7950};
+const kTallGift = {kWholeScreenGift: 7900, 'ga_lionrun': 4000, 'ga_goldrocket': 7950, 'ga_goldjet': 9550, 'ga_royaljet': 11950};
 
 /// owner 28 Dec: the big gifts stand a little higher, their feet above the button bar of the room. So much place stays free below them.
 double giftFloor(BuildContext c) => max(86, 62 + MediaQuery.viewPaddingOf(c).bottom);
@@ -69,7 +69,7 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
     try {
       await img.evict(); // from its first picture, not from where the last show stopped
       if (!mounted) return;
-      await precacheImage(img, context, onError: (_, __) {}).timeout(const Duration(seconds: 15));
+      await precacheImage(img, context, onError: (_, __) {}).timeout(const Duration(seconds: 40)); // the jets are 7 and 12 MB, the first time from the internet
     } catch (_) {}
     if (!mounted) return;
     setState(() => _ready = true);

@@ -29,7 +29,7 @@ class WorldGifts {
   /// Menu > Animation of the open room
   static bool Function()? showFx;
 
-  /// owner 28 Dec: five gifts (kWorldGifts) play over the whole screen of everybody who has the app open, in every room,
+  /// owner 28 Dec: the kWorldGifts play over the whole screen of everybody who has the app open, in every room,
   /// wherever they are sent. Touches go through. The room it was sent in plays it by itself. Several = one after another.
   static bool _bigOn = false;
   static final _big = <Gift>[];

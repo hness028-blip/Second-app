@@ -17,7 +17,7 @@ class GiftSound {
   static DateTime _lastSmall = DateTime(2000);
   static int _id = 0;
   static const _own = {
-    'ga_roarlion': 'king', 'ga_lion': 'lion', 'ga_lionrun': 'lionrun', 'ga_lion_l': 'lionking', 'ga_goldrocket': 'goldrocket',
+    'ga_roarlion': 'king', 'ga_lion': 'lion', 'ga_lionrun': 'lionrun', 'ga_lion_l': 'lionking', 'ga_goldrocket': 'goldrocket', 'ga_goldjet': 'goldjet', 'ga_royaljet': 'royaljet',
     'ga_crownluxury': 'rolls', 'ga_bluesports': 'bluesports', 'ga_redsports': 'redsports', 'ga_blacksuv': 'suv', 'ga_sedan': 'sedan', 'ga_vintagecar': 'vintage',
     'gx_king': 'rolls', 'gx_pearl': 'sedan', 'gx_volt': 'bluesports', 'gx_flame': 'redsports', 'gx_storm': 'suv', 'gx_vintage': 'vintage',
     'svga_yacht_rose_icon': 'sea2', 'ga_rosebloom': 'rose2',
