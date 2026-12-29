@@ -269,8 +269,9 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
     _beat++;
     if (_subs.length < _looks.length && _beat % 6 == 0) _listen();
     final k = _beat % 3;
-    final n = (_top[_looks[k].board] ?? const []).length;
-    if (n < 2) return;
+    final have = (_top[_looks[k].board] ?? const []).length;
+    final n = HomeTopCard.places(k, have);
+    if (have == 0 || n < 2) return;
     setState(() {
       _was[k] = _at[k];
       _at[k] = (_at[k] + 1) % n;
@@ -317,7 +318,21 @@ class HomeTopCard extends StatelessWidget {
   final Animation<double>? turn; // only while it turns
   const HomeTopCard(this.kind, this.top, this.at, {super.key, this.was = 0, this.turn});
 
+  /// Charm and Family always show TOP 1, 2 and 3, also while the board has fewer; a couple's card turns only through real couples
+  static int places(int kind, int have) => kind == 1 ? have : 3;
+
+  /// a place nobody has won yet
+  Widget _free(double d) => Container(
+        width: d,
+        height: d,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+            shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0xFF9A2418), Color(0xFF4A0A08)])),
+        child: Icon(kind == 2 ? Icons.shield_outlined : Icons.person_outline, size: d * .56, color: const Color(0xFFFFDC70)),
+      );
+
   Widget _face(int rank, int side, double d) {
+    if (kind != 1 && rank >= top.length) return _free(d);
     var name = '', pic = '';
     if (rank < top.length) {
       final m = top[rank];
@@ -359,7 +374,7 @@ class HomeTopCard extends StatelessWidget {
         aspectRatio: 372 / 334,
         child: LayoutBuilder(builder: (_, b) {
           final w = b.maxWidth, h = b.maxHeight;
-          final n = top.length;
+          final n = places(kind, top.length);
           final at = n == 0 ? 0 : this.at % n; // the board can get shorter
           final was = n == 0 ? 0 : this.was % n;
           final small = w * .2;
