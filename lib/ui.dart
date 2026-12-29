@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'pack.dart' show PackPic;
 import 'codeentry.dart' show codeEntryIcon;
 import 'gifts100.dart' show kMoreGifts;
 import 'movdp.dart' show MoveDp;
@@ -270,6 +271,7 @@ Widget pic(String path, double size, {bool round = false, BoxFit fit = BoxFit.co
       child: Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
     );
   }
+  if (path.startsWith('assets/np3_')) return PackPic(path, width: size, height: size, fit: fit, none: Icon(Icons.image_not_supported, size: size * 0.5, color: kSub));
   final im = Image.asset(path, width: size, height: size, fit: fit,
       cacheWidth: path.endsWith('.png') && fit == BoxFit.contain ? pxFor(size, 1.3) : null, // not bigger in memory than it shows
       errorBuilder: (_, __, ___) => Icon(Icons.image_not_supported, size: size * 0.5, color: kSub));

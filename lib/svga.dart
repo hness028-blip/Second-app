@@ -1,7 +1,7 @@
 // Real SVGA player (SVGA 1.x: zip with movie.spec JSON + PNG images).
 // Every sprite is drawn with its own matrix each frame, smooth and sharp at any size.
 // Files come from our own server (GitHub "svga/" folder) and are cached on the phone.
-import 'pack.dart' show packBundle;
+import 'pack.dart' show PackPic, packBundle;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -395,7 +395,7 @@ int famShieldTier(int lv) {
 }
 
 Widget famShield(int lv, {double size = 24}) =>
-    fxOver(Image.asset('assets/fam_shield_${famShieldTier(lv)}.png', height: size, fit: BoxFit.contain),
+    fxOver(PackPic('assets/fam_shield_${famShieldTier(lv)}.png', height: size),
         kind: famShieldTier(lv) >= 4 ? 'fx_embers' : 'fx_sparkle');
 
 /// Family badge: the family's level shield + the moving family plate + the family's name.

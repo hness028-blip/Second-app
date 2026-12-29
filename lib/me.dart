@@ -1,3 +1,4 @@
+import 'pack.dart' show PackPic;
 import 'words.dart';
 import 'ledger.dart' show Ledger, ReceiptsPage;
 import 'salarysend.dart' show SalaryInPage, kSellerPosts;
@@ -373,7 +374,7 @@ Widget namePlate(String pic, String name, {double height = 40}) => SizedBox(
         aspectRatio: 2.6,
         child: Shine(
           child: Stack(children: [
-            Positioned.fill(child: fxOver(Image.asset('assets/$pic.png', fit: BoxFit.contain))),
+            Positioned.fill(child: fxOver(PackPic('assets/$pic.png'))),
             Positioned.fill(
               child: FractionallySizedBox(
                 alignment: const Alignment(0.55, 0),

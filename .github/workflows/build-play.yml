@@ -161,12 +161,7 @@ jobs:
           pip install --quiet pillow || pip install --quiet --break-system-packages pillow
           no=$(sed -n 's/^const kPackNo = \([0-9]*\);.*/\1/p' lib/pack.dart)
           echo "no=$no" >> $GITHUB_OUTPUT
-          if curl -fsSL -o pack.txt https://github.com/${{ github.repository }}/releases/download/second-pack-$no/pack.txt; then
-            python3 ci/pack.py
-          else
-            python3 ci/pack.py make
-            echo "made=1" >> $GITHUB_OUTPUT
-          fi
+          python3 ci/pack.py ${{ github.repository }}
 
       - uses: softprops/action-gh-release@v2
         if: steps.pack.outputs.made == '1'
@@ -180,7 +175,7 @@ jobs:
           make_latest: false
 
       - name: Do the pictures arrive?
-        run: flutter test ci/pack_test.dart
+        run: flutter test ci/pack_test.dart ci/packpic_test.dart
 
       - name: Same signing key every build
         env:

@@ -1,6 +1,7 @@
 // Light app (owner 28 Dec, the same way as AFFI Ludo): the big moving pictures (gifts, entries, frames, VIP cards) are not
 // in the APK. Each one comes by itself the first time somebody looks at it, and then stays on the phone.
-// ci/pack.py puts them, unchanged, into one file on GitHub and writes assets/pack.txt: name, from, length, check.
+// ci/pack.py puts them, unchanged, into one file on GitHub and writes assets/pack.txt: name, from, length, check, pack.
+// Pictures of older packs stay in those packs, so an update never fetches them again.
 // No assets/pack.txt in a build = every picture is in the app itself, as before.
 import 'dart:async';
 import 'dart:convert';
@@ -13,11 +14,12 @@ import 'package:flutter/services.dart';
 
 
 const kPackNo = 3; // new or changed pictures stay in the app until this number goes up
-const _url = 'https://github.com/hness028-blip/Second-app/releases/download/second-pack-$kPackNo/pack.bin';
+String packHome = 'https://github.com/hness028-blip/Second-app/releases/download'; // another one only in tests
+String _url(int no) => '$packHome/second-pack-$no/pack.bin';
 
 class Pack {
   static String _dir = '';
-  static Future<Map<String, (int, int)>>? _index;
+  static Future<Map<String, (int, int, int)>>? _index;
   static final _coming = <String, Future<Uint8List?>>{};
   static final _wait = <Completer<void>>[];
   static int _open = 0;
@@ -28,17 +30,17 @@ class Pack {
   static String get dir {
     if (_dir.isEmpty) {
       final m = RegExp(r'^(.*/com\.shutup\.[a-z]+)/').firstMatch('${Directory.systemTemp.path}/');
-      _dir = '${m == null ? Directory.systemTemp.path : '${m.group(1)}/files'}/pack$kPackNo';
+      _dir = '${m == null ? Directory.systemTemp.path : '${m.group(1)}/files'}/pack';
     }
     return _dir;
   }
 
-  static Future<Map<String, (int, int)>> _list() async {
+  static Future<Map<String, (int, int, int)>> _list() async {
     try {
-      final out = <String, (int, int)>{};
+      final out = <String, (int, int, int)>{};
       for (final l in const LineSplitter().convert(await rootBundle.loadString('assets/pack.txt'))) {
         final p = l.split(' ');
-        if (p.length >= 3) out[p[0]] = (int.parse(p[1]), int.parse(p[2]));
+        if (p.length >= 3) out[p[0]] = (int.parse(p[1]), int.parse(p[2]), p.length > 4 ? int.parse(p[4]) : kPackNo);
       }
       return out;
     } catch (_) {
@@ -51,11 +53,11 @@ class Pack {
     if (!key.startsWith('assets/')) return null;
     final at = (await (_index ??= _list()))[key];
     if (at == null) return null;
-    final f = File('$dir/${key.replaceAll('/', '_')}');
+    final f = File('$dir${at.$3}/${key.replaceAll('/', '_')}');
     try {
       if (await f.exists() && await f.length() == at.$2) return await f.readAsBytes();
     } catch (_) {}
-    final b = await (_coming[key] ??= _fetch(f, at.$1, at.$2).whenComplete(() {
+    final b = await (_coming[key] ??= _fetch(f, at.$1, at.$2, at.$3).whenComplete(() {
       // no '=>' here: it would give back the very same Future, and that one would wait for itself for ever
       _coming.remove(key);
     }));
@@ -63,7 +65,7 @@ class Pack {
     return b;
   }
 
-  static Future<Uint8List?> _fetch(File f, int from, int n) async {
+  static Future<Uint8List?> _fetch(File f, int from, int n, int no) async {
     if (_open >= 6) {
       final c = Completer<void>();
       _wait.add(c);
@@ -73,7 +75,7 @@ class Pack {
     try {
       for (var t = 0; t < 3; t++) {
         try {
-          final q = await _http.getUrl(Uri.parse(_url));
+          final q = await _http.getUrl(Uri.parse(_url(no)));
           q.headers.set('Range', 'bytes=$from-${from + n - 1}');
           final r = await q.close().timeout(const Duration(seconds: 25));
           if (r.statusCode != 206) {
@@ -128,4 +130,25 @@ class PackScope extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => DefaultAssetBundle(bundle: _own, child: child);
+}
+
+/// A moving picture of the app. While it is on its way (or without internet) its first picture stands there, small (ci/pack.py still).
+class PackPic extends StatelessWidget {
+  const PackPic(this.path, {super.key, this.width, this.height, this.fit = BoxFit.contain, this.filter = FilterQuality.medium, this.none});
+  final String path;
+  final double? width, height;
+  final BoxFit fit;
+  final FilterQuality filter;
+  final Widget? none; // when there is no picture at all
+
+  @override
+  Widget build(BuildContext context) {
+    final name = path.split('/').last;
+    final dot = name.lastIndexOf('.');
+    Widget still() => Image.asset('assets/still_p_${dot < 0 ? name : name.substring(0, dot)}.webp',
+        width: width, height: height, fit: fit, filterQuality: filter, gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => none ?? SizedBox(width: width, height: height));
+    return Image.asset(path, width: width, height: height, fit: fit, filterQuality: filter, gaplessPlayback: true,
+        frameBuilder: (_, child, n, sync) => sync || n != null ? child : still(), errorBuilder: (_, __, ___) => still());
+  }
 }

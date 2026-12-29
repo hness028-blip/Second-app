@@ -1,5 +1,6 @@
 // Room Menu (like the big apps: Atmosphere + Manage with round shiny icons) and the
 // half-screen emoji panel with tabs (glossy picture emojis that bounce on the mic).
+import 'pack.dart' show PackPic;
 import 'f3d_list.dart';
 import 'dart:math';
 
@@ -43,8 +44,7 @@ Widget emoPic(String e, double size) {
         filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
   }
   if (e.startsWith('n:')) {
-    return Image.asset('assets/noto/${e.substring(2)}.webp', width: size * 1.15, height: size * 1.15, gaplessPlayback: true,
-        filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+    return PackPic('assets/noto/${e.substring(2)}.webp', width: size * 1.15, height: size * 1.15);
   }
   if (kEmoAnim.contains(e) || e.startsWith('b_')) {
     return Image.asset('assets/emo_$e.webp', width: size * 1.1, height: size * 1.1, gaplessPlayback: true,
