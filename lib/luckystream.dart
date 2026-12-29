@@ -1,6 +1,7 @@
-// Lucky gifts (owner 28 Dec, from his video): the gifts come out small at the bottom, one behind the other, grow big in the
-// middle of the room, gather in one place right under the last mics, and from there they fly on to everybody who gets them, getting small on
-// the way (never dots of light). Until that flight the gifts stay UNDER the last row of mics (owner 28 Dec: lower, each one to be seen whole, 3D, as quick as the finger). Above them, line under line: who sent what to whom, how many. The win is a small plate on the row of All / Chat / Gifts, beside the gifts.
+// Lucky gifts (owner 28 Dec): the gift appears small in the middle, right under the last row of mics, grows there on its
+// place, and from there the gift itself flies on to everybody who gets it, smaller and smaller (never dots of light).
+// It is never big over the mics, looks 3D and is as quick as the finger. Above, line under line: who sent what to whom,
+// how many. The win is a small plate on the row of All / Chat / Gifts, beside the gifts.
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -36,7 +37,7 @@ class LuckyStreamLayer extends StatefulWidget {
 }
 
 class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerProviderStateMixin {
-  static const life = 2.3; // a gift needs so long from the bottom to the seat (owner 28 Dec, after trying 3.9: quick, like the finger)
+  static const life = 2.0; // a gift needs so long from its first moment to the seat (owner 28 Dec, after trying 3.9: quick, like the finger)
   late final Ticker tick = createTicker(_go);
   final now = ValueNotifier<double>(0);
   final bits = <_Bit>[];
@@ -208,7 +209,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
               Positioned(
                 left: w * .5 + bigOf(w, h * .93 - (under > 0 ? under : h * .4)) / 2 + 6,
                 right: 5,
-                top: (under > 0 ? under : h * .4) + 5,
+                top: (under > 0 ? under : h * .4) + 12,
                 child: Align(
                   alignment: Alignment.topRight,
                   child: TweenAnimationBuilder<double>(
@@ -217,28 +218,29 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
                     duration: const Duration(milliseconds: 600),
                     curve: Curves.elasticOut,
                     builder: (_, s, c) => Transform.scale(scale: s, alignment: Alignment.centerRight, child: c),
-                    child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.fromLTRB(4, 2, 12, 2),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2E8B4A), Color(0xFF0C3F20)]),
-                        border: Border.all(color: const Color(0xFFFFD54F), width: 1.8),
-                        boxShadow: const [BoxShadow(color: Color(0xCCFFB300), blurRadius: 12)],
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Avatar(g.name, pic: g.pic, size: 28, ring: false),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
-                              Text('GOT ${fmt(g.won)}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 17, height: 1.1, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
-                              Text('$kCoinName${g.times > 1 ? '  x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w900, fontSize: 13, height: 1.1)),
-                            ]),
+                    child: CustomPaint(
+                      painter: _PlateP(now),
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.fromLTRB(5, 6, 12, 2),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            padding: const EdgeInsets.all(1.5),
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFD54F)),
+                            child: Avatar(g.name, pic: g.pic, size: 26, ring: false),
                           ),
-                        ),
-                      ]),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Text('GOT ${fmt(g.won)}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 17, height: 1.1, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
+                                Text('$kCoinName${g.times > 1 ? '  x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w900, fontSize: 13, height: 1.1)),
+                              ]),
+                            ),
+                          ),
+                        ]),
+                      ),
                     ),
                   ),
                 ),
@@ -246,6 +248,51 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
           ]);
         }),
       );
+}
+
+/// the win plate, our own drawing (owner 28 Dec: like the lucky plate in his video): green glass with a light running
+/// over it, a golden frame with leaves, a "LUCKY GIFT" ribbon on top and twinkling stars
+class _PlateP extends CustomPainter {
+  _PlateP(this.t) : super(repaint: t);
+  final ValueNotifier<double> t;
+  static final _tag = TextPainter(
+      text: const TextSpan(text: 'LUCKY GIFT', style: TextStyle(fontFamily: 'Roboto', fontSize: 9, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white, shadows: [Shadow(color: Color(0xFF0B3D1A), blurRadius: 3)])),
+      textDirection: TextDirection.ltr)
+    ..layout();
+
+  @override
+  void paint(Canvas c, Size z) {
+    final box = RRect.fromRectAndRadius(Offset.zero & z, Radius.circular(z.height / 2)), v = t.value;
+    const gold = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF3B0), Color(0xFFFFC22E), Color(0xFFA86100)]);
+    c.drawRRect(box.inflate(2), Paint()..color = const Color(0x99FFB300)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
+    // leaves on the upper edge, to both sides of the ribbon
+    final leaf = Paint()..shader = gold.createShader(Rect.fromLTWH(0, -10, z.width, 16));
+    for (final side in [-1, 1]) {
+      for (var i = 0; i < 4; i++) {
+        final x = z.width / 2 + side * (z.width * .2 + i * z.width * .075), h = 11.0 - i * 1.9;
+        c.drawPath(Path()..moveTo(x - 4, 3)..quadraticBezierTo(x + side * 2, -h * .7, x + side * 10, -h)..quadraticBezierTo(x + side * 8, -h * .1, x + 5, 3)..close(), leaf);
+      }
+    }
+    c.drawRRect(box, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7ACB2B), Color(0xFF2B7D1E), Color(0xFF0C3F20)]).createShader(Offset.zero & z));
+    c.save();
+    c.clipRRect(box);
+    final x = (v * .7 % 1.4 - .2) * z.width;
+    c.drawPath(Path()..moveTo(x, 0)..lineTo(x + 20, 0)..lineTo(x + 6, z.height)..lineTo(x - 14, z.height)..close(), Paint()..color = const Color(0x66FFFFFF)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    c.restore();
+    c.drawRRect(box, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.6..shader = gold.createShader(Offset.zero & z));
+    // the ribbon
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(z.width / 2, -1), width: _tag.width + 14, height: 14), const Radius.circular(7));
+    c.drawRRect(r, Paint()..shader = const LinearGradient(colors: [Color(0xFF1E7A2C), Color(0xFF46B530), Color(0xFF1E7A2C)]).createShader(r.outerRect));
+    c.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.3..color = const Color(0xFFFFD54F));
+    _tag.paint(c, Offset(z.width / 2 - _tag.width / 2, -1 - _tag.height / 2));
+    for (var i = 0; i < 5; i++) {
+      final s = sin((v * .9 + i * .37) % 1 * pi) * 4, o = Offset(z.width * (.06 + .22 * i), i.isEven ? 0 : z.height);
+      c.drawPath(Path()..moveTo(o.dx, o.dy - s)..lineTo(o.dx + s * .2, o.dy - s * .2)..lineTo(o.dx + s, o.dy)..lineTo(o.dx + s * .2, o.dy + s * .2)..lineTo(o.dx, o.dy + s)..lineTo(o.dx - s * .2, o.dy + s * .2)..lineTo(o.dx - s, o.dy)..lineTo(o.dx - s * .2, o.dy - s * .2)..close(), Paint()..color = const Color(0xFFFFFDE7));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlateP o) => false;
 }
 
 class _StreamP extends CustomPainter {
@@ -283,17 +330,17 @@ class _StreamP extends CustomPainter {
       c.restore();
     }
 
-    // the first animation of the lucky gifts, as the owner wants it (28 Dec): it comes out of the bottom, gets big, and from there
-    // goes to everybody it was played for, smaller and smaller. It is biggest right under the names of the last mics.
+    // as the owner wants it (28 Dec): it does not travel up from the bottom. It appears small in the middle, right under the
+    // names of the last mics, grows there on its place, and then goes to everybody it was played for, smaller and smaller.
     void draw(_Bit b, double u, double fade) {
       if (u <= 0 || u >= 1) return;
       final hub = Offset(w * .5, top + half(b, big));
-      if (u < .6) {
-        final k = u / .6;
-        put(b, Offset.lerp(low, hub, k)!, big * (.14 + .86 * pow(k, 1.25)), (k * 5).clamp(0.0, 1.0) * fade);
+      if (u < .5) {
+        final k = Curves.easeOut.transform(min(1.0, u / .43));
+        put(b, hub, big * (.08 + .92 * k), min(1.0, u / .06) * fade);
         return;
       }
-      final f = (u - .6) / .4, k = Curves.easeIn.transform(f), size = big * (1 - .7 * f);
+      final f = (u - .5) / .5, k = Curves.easeIn.transform(f), size = big * (1 - .7 * f);
       if (b.to.isEmpty) return put(b, hub, size, (1 - f) * fade);
       for (final to in b.to) {
         final up = Offset(w * .5 + (to.dx - w * .5) * .45, top - big * .1);
@@ -304,13 +351,13 @@ class _StreamP extends CustomPainter {
     // golden light behind the middle
     final on = s.bits.where((b) => t > b.born + .2).length;
     if (on > 0) {
-      final o = Offset(w * .5, mid.dy + big * .3), r = big * .95;
+      final o = Offset(w * .5, mid.dy), r = big * .95;
       c.drawCircle(o, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD54F).withValues(alpha: .5 * min(1, on / 4)), const Color(0x00FFD54F)]).createShader(Rect.fromCircle(center: o, radius: r)));
     }
     // the older ones first, so every head stays in sight
     for (final b in s.bits) {
       final u = (t - b.born) / LuckyStreamLayerState.life;
-      if (u > .62) {
+      if (u > .54) {
         draw(b, u - .035, .28); // a soft trail while it rushes to the seat
         draw(b, u - .018, .4);
       }
@@ -324,7 +371,7 @@ class _StreamP extends CustomPainter {
     if (on > 0) {
       for (var i = 0; i < 14; i++) {
         final p = (t * .9 + i * .37) % 1, side = i.isEven ? 1 : -1, v = sin(p * pi);
-        final o = Offset(w * .5 + side * big * (.3 + .35 * ((i * 53) % 10) / 10), low.dy - room * (.1 + .75 * ((i * 29 % 14) / 14)) - p * 30), r = 4 + 7 * v;
+        final o = Offset(w * .5 + side * big * (.35 + .45 * ((i * 53) % 10) / 10), top + big * (.1 + 1.1 * ((i * 29 % 14) / 14)) - p * 20), r = 4 + 7 * v;
         final q = Path();
         for (var k = 0; k < 8; k++) {
           final a = k * pi / 4, d = k.isEven ? r : r * .22;

@@ -97,7 +97,7 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
           final f = 0.88 + 0.12 * (log(max(1, widget.gift.price) / 2000) / log(450)).clamp(0.0, 1.0);
           final cw = c[1] - c[0], ch = c[3] - c[2], free = h - giftFloor(context);
           final fw = min(w * 1.04 * f / cw, free * f / (ch * 0.5625)), fh = fw * 0.5625;
-          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, free * 0.5 - (c[2] + ch / 2) * fh, fw, fh);
+          at = Rect.fromLTWH(w / 2 - (c[0] + cw / 2) * fw, -c[2] * fh, fw, fh);
         }
         return AnimatedBuilder(
           animation: a,
@@ -155,7 +155,7 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.of(context).size.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
-        final free = h - giftFloor(context), cx = w / 2, cy = min(free * 0.5, h * 0.42);
+        final free = h - giftFloor(context), cx = w / 2, cy = min(w, free * 1.2) * 0.4; // its top at the last mics
         final art = giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
         final small = giftPic(widget.gift, w * 0.16);
         return AnimatedBuilder(
