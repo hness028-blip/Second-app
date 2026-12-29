@@ -78,6 +78,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Room header: room name, Room ID, gift total and family name flow slowly in bright shiny colours with a white light crossing them. Menu > Header colours: 11 choices (kHeadCols, saved as 'headCol' on the room), for the owner and supervisors of every room; default Aurora.
 - Ten more moving room backgrounds: Shooting Stars, Planets, Thunder Storm, Sky Lanterns, Butterflies, Autumn Leaves, Fireworks, Moon Sea, Party Lights, Diamond Rain.
 - Emoji panel tab 'New' (second tab): his 24 3D people + moving Hairaan and Party.
+- Emoji panel tab 'Fun' (third tab, 28 Dec): his 9 moving emojis, in place of the Love tab, which is gone on his order.
 - Coin receipts: every coin order leaves a message to the person and to the owner (given / NOT given / arrived), chat "Coin receipts" (lib/receipts.dart).
 - Official section (Messages top row + Me menu): complaints, my complaints with status, direct chat with every official; officials answer and mark solved (lib/official.dart).
 - Chat pictures: long-press > Copy picture (PM + room), "Paste the copied picture" in the + menu, also goes to the phone's clipboard.
