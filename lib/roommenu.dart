@@ -33,7 +33,8 @@ const kEmoBuddy = ['b_cheer', 'b_lolcry', 'b_hearteyes', 'b_thumbsup', 'b_angryh
 
 /// Moving emojis like the owner's video (28 Dec 2026): assets/emo_v_<name>.webp plays on the mic (2.1 s, twice),
 /// assets/emo_vs_<name>.webp is its still picture for the panel. The kiss exists to the left and to the right.
-const kEmoVideo = ['v_sawal', 'v_kissl', 'v_kissr', 'v_welcome', 'v_hansi', 'v_paisa', 'v_dhol', 'v_guitar', 'v_matha'];
+const kEmoVideo = ['v_sawal', 'v_kissl', 'v_kissr', 'v_welcome', 'v_hansi', 'v_paisa', 'v_dhol', 'v_guitar', 'v_matha',
+  'v_ronahaath', 'v_rona', 'v_gussa', 'v_neend', 'v_taali', 'v_dance', 'v_hairan', 'v_bye', 'v_cool', 'v_sharm', 'v_fkissl', 'v_fkissr'];
 
 const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', 'g_laugh', 'g_diamond', 'g_music'];
 

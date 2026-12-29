@@ -32,11 +32,17 @@ class _Files extends PlatformAssetBundle {
 }
 
 void main() {
-  test('files: 42 frames of 50 ms, endless; a still one each', () async {
+  test('files: a loop of 2.1 s, 20 pictures a second (equal ones are stored as one longer frame); a still one each', () async {
     for (final e in kEmoVideo) {
       final c = await ui.instantiateImageCodec(File('assets/emo_$e.webp').readAsBytesSync());
-      expect(c.frameCount, 42, reason: e);
-      expect((await c.getNextFrame()).duration.inMilliseconds, 50, reason: e);
+      expect(c.frameCount, inInclusiveRange(38, 42), reason: e);
+      var ms = 0;
+      for (var i = 0; i < c.frameCount; i++) {
+        final d = (await c.getNextFrame()).duration.inMilliseconds;
+        expect(d % 50, 0, reason: e);
+        ms += d;
+      }
+      expect(ms, 2100, reason: e);
       final s = await ui.instantiateImageCodec(File('assets/emo_vs_${e.substring(2)}.webp').readAsBytesSync());
       expect(s.frameCount, 1, reason: e);
     }
