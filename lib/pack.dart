@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 
-const kPackNo = 4; // new or changed pictures stay in the app until this number goes up
+const kPackNo = 4; // 4 = the new VIP / SVIP frames and moving emojis of 28 Dec; new or changed pictures stay in the app until this number goes up
 String packHome = 'https://github.com/hness028-blip/Second-app/releases/download'; // another one only in tests
 String _url(int no) => '$packHome/second-pack-$no/pack.bin';
 

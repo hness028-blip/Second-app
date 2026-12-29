@@ -99,7 +99,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Custom gifts: ID level 20, 20,000 gold, one name = one gift, gift panel > Custom (lib/customgift.dart).
 - Room Info / Member panel: leather + gold (lib/royalpanel.dart). 80 more mic waves, 60 more bubbles. Emoji tab More is gone.
 - Salary & target page for everyone (lib/salarypanel.dart): target, done, left, salary bills; the owner sees everybody and marks paid.
-- VIP1-8 and SVIP1-8 frames (24 Dec): 16 new moving frames, each level its own design (assets/frame_pulse_vipx1-8, frame_pulse_svip1-8; 448 px, 32 pictures). They lie OVER the photo (lib/svga.dart kFrameOver). VIP 6-8 = lions, SVIP = his own 8 frames.
+- VIP1-8 and SVIP1-8 frames (owner 28 Dec): SVIP 1-8 = new 3D gold frames after the owner's video: 1 blue crown, 2 crowned lion, 3 two dragons, 4 phoenix, 5 fire lion, 6 gold and red mask, 7 roaring lion, 8 crystal dragon that opens its mouth. VIP 1-8 = the frames that were on SVIP 1-8 before, with VIP on the plate. All 448 px, 32 pictures (assets/frame_pulse_svip1-8, frame_pulse_vipx1-8; made by tools/vipframes). They lie OVER the photo (lib/svga.dart kFrameOver); lib/me.dart kFrameHole says where the photo sits.
 - Every VIP / SVIP level has its own moving name colours (lib/social.dart _kVipName / _kSvipName); Mehfil keeps its own.
 - Wallet > Diamonds shows only what can really be exchanged (30%), 1 = 1 gold; never the full number.
 
