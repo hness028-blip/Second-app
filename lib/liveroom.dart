@@ -328,6 +328,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   late final bool _restored = _inRooms.contains(widget.roomId) && _keptChat.containsKey(widget.roomId);
   late final DateTime _cameIn = _restored ? _keptChat[widget.roomId]!.$1 : DateTime.now().add(Guard.skew); // server time: a phone with a wrong clock saw old chat
   late final Set<String> _oldIds = _restored ? _keptChat[widget.roomId]!.$2 : <String>{};
+  static StreamSubscription? _miniSeats; // minimized: taken off the mic = the phone's mic is let go
+  static Timer? _miniOff;
   static StreamSubscription? _miniWatch; // minimized: kicks and blocks still reach me
   static Timer? _miniHb; // heartbeat while the room is minimized
   String _chatTab = 'All'; // room chat shows All / Chat / Gifts
@@ -1032,7 +1034,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           }
         }
       });
-      _checkTakenOff();
+      _checkTakenOff(sure: !q.metadata.isFromCache);
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
     _live(() => msgCol.orderBy('at', descending: true).limit(Me.isOwner ? 100 : 25).snapshots(), _onMsgs);
@@ -1132,6 +1134,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     });
     _miniWatch?.cancel();
     _miniWatch = null;
+    _miniSeats?.cancel();
+    _miniSeats = null;
+    _miniOff?.cancel();
+    _miniOff = null;
     _miniHb?.cancel(); // back in the room: the page's own heartbeat takes over
     _miniHb = null;
     var hbN = 0;
@@ -1183,14 +1189,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     minimizing = true;
     final id = widget.roomId, seat = mySeat;
     _keptChat[id] = (_cameIn, _oldIds); // back from the bubble: same messages + join lines stay
-    final seatRef = seat == null ? null : seatsCol.doc('$seat');
+    final myId = myUid;
+    int? sits = _mySeatIdx ?? seat; // my mic while the room is only the bubble (a boss may move me or take me off)
     final hereRef = room.collection('here').doc(myUid);
     MiniRoom.roomId = id;
     // minimized: keep saying "I'm still here" so nobody's phone clears my seat (the page's own timer stops)
     _miniHb?.cancel();
     _miniHb = Timer.periodic(const Duration(seconds: 105), (_) {
-      final s = _mySeatIdx ?? seat;
-      (s == null ? seatRef : seatsCol.doc('$s'))?.update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
+      final s = sits;
+      if (s != null) seatsCol.doc('$s').update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
       hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
     });
     // a new wave / frame from the Store shows on my mic while I am still in there
@@ -1199,12 +1206,35 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniTags = () {
       tt?.cancel();
       tt = Timer(const Duration(seconds: 1), () {
-        final s = _mySeatIdx ?? seat;
+        final s = sits;
         if (s == null || Me.hidden || MiniRoom.roomId != id) return;
         seatsCol.doc('$s').update({...myTags(), 'name': Me.name}).catchError((_) {});
       });
     };
     if (seat != null) Me.saved.addListener(_miniTags!);
+    // owner 29 Dec: the mic is used only on a seat. Taken off the mic while minimized: the phone's mic is let go here too
+    _miniSeats?.cancel();
+    _miniSeats = sits == null
+        ? null
+        : seatsCol.snapshots().listen((q) {
+            if (MiniRoom.roomId != id || sits == null || q.metadata.isFromCache) return;
+            final mineNow = [for (final d in q.docs) if (d.data()['uid'] == myId) d];
+            if (mineNow.isEmpty) {
+              _miniOff ??= Timer(const Duration(milliseconds: 1500), () async {
+                // moving to another mic is empty for a moment; still empty now = really off
+                _miniOff = null;
+                if (MiniRoom.roomId != id || sits == null) return;
+                sits = null;
+                await Rtc.setSpeaker(false);
+                final c = navKey.currentContext;
+                if (c != null && c.mounted) toast(c, 'You were taken off the mic');
+              });
+              return;
+            }
+            _miniOff?.cancel();
+            _miniOff = null;
+            if (!mineNow.any((d) => d.id == '$sits')) sits = int.tryParse(mineNow.first.id) ?? sits;
+          }, onError: (_) {});
     // kicked / blocked / room closed while the room is only a bubble: out at once, voice off
     final since = _cameIn, me = myUid;
     _miniWatch?.cancel();
@@ -1227,13 +1257,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     MiniRoom.onClose = () {
       _miniWatch?.cancel();
       _miniWatch = null;
+      _miniSeats?.cancel();
+      _miniSeats = null;
+      _miniOff?.cancel();
+      _miniOff = null;
       _miniHb?.cancel();
       _miniHb = null;
       if (_miniTags != null) Me.saved.removeListener(_miniTags!);
       _miniTags = null;
       _inRooms.remove(id);
       _keptChat.remove(id);
-      seatRef?.delete().catchError((_) {});
+      if (sits != null) seatsCol.doc('$sits').delete().catchError((_) {});
       hereRef.delete().catchError((_) {});
       Rtc.leave();
     };
@@ -1244,10 +1278,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
 
   bool _seatSeen = false; // the server showed me on a mic
   /// a boss took me off the mic: my voice stops right away on this phone too
-  void _checkTakenOff() {
+  void _checkTakenOff({bool sure = true}) {
     bool on() => seats.any((v) => v != null && v['uid'] == myUid);
     if (on()) {
       _seatSeen = true;
+      return;
+    }
+    // back from the bubble and no mic shows me, but the voice still thinks I sit: the phone's mic is let go
+    bool lost() => _mySeatIdx == null && Rtc.seated && Rtc.channel == 'room_${widget.roomId}';
+    if (sure && lost()) {
+      Future.delayed(const Duration(milliseconds: 1500), () async {
+        if (!mounted || _left || _moving || on() || !lost()) return;
+        setState(() => muted = true);
+        await Rtc.setSpeaker(false);
+      });
       return;
     }
     if (!_seatSeen || _mySeatIdx == null) return;
@@ -2969,7 +3013,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // from one mic to another the voice simply goes on; only a new sit-down (or a mic that is off) switches it
       if (old == null || off || voiceJoin != null || Rtc.micMuted != muted) {
         await Rtc.setSpeaker(true, muted: muted).timeout(const Duration(seconds: 5), onTimeout: () {});
-        await Rtc.mute(muted).timeout(const Duration(seconds: 5), onTimeout: () {});
+        if (go == _seatGo) await Rtc.mute(muted).timeout(const Duration(seconds: 5), onTimeout: () {});
+        if (go != _seatGo && _mySeatIdx == null) await Rtc.setSpeaker(false); // left again meanwhile
       }
       // a seat still holding my ID from an old session or another phone - never the one I sit on now
       try {
@@ -2980,7 +3025,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
       } catch (_) {}
     } catch (e) {
-      if (go == _seatGo) _mySeatIdx = old; // the move failed: stay on the old seat
+      if (go == _seatGo) {
+        _mySeatIdx = old; // the move failed: stay on the old seat
+        if (old == null) unawaited(Rtc.setSpeaker(false));
+      }
       if (mounted) toast(context, 'Seat not taken: $e');
     } finally {
       if (go == _seatGo) _moving = false;
@@ -3300,13 +3348,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _seatGo++;
     _moving = false;
     _mySeatIdx = null;
-    if (s == null) return;
+    muted = true;
+    final off = Rtc.setSpeaker(false); // the phone's mic first: a slow net must not keep it open
+    if (s == null) return off;
     await _freeSeatDoc(s);
     for (var i = 0; i < kSeats; i++) {
       if (i != s && seats[i]?['uid'] == myUid) await _freeSeatDoc(i);
     }
-
-    await Rtc.setSpeaker(false);
+    await off;
   }
 
   /// the room owner / an admin muted my mic: only they can open it again
@@ -3317,7 +3366,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       toast(context, 'Your mic was muted by the room admin');
       return;
     }
+    if (mySeat == null) return; // the mic is only for a seat
     setState(() => muted = !muted);
+    if (!muted && !Rtc.seated) await Rtc.setSpeaker(true, muted: true); // the voice did not know my seat yet
     await Rtc.mute(muted);
     final s = mySeat;
     if (s != null) {
