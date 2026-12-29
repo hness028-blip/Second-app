@@ -10,6 +10,7 @@ import 'flavor.dart';
 import 'me.dart' show fmt;
 import 'ownerplus.dart' show AppCfg;
 import 'salarypanel.dart' show weekMicTarget;
+import 'saver.dart' show MicWait;
 import 'state.dart';
 import 'ui.dart';
 
@@ -24,16 +25,26 @@ String dayKey([DateTime? d]) {
   return '${x.year}${x.month.toString().padLeft(2, '0')}${x.day.toString().padLeft(2, '0')}';
 }
 
+/// mic time goes up 5 minutes at a time (it was one write every minute for everybody on a mic: the biggest part of the
+/// daily limit). The rest goes up when I leave the mic or the app goes to the background.
+final _micWait = MicWait((uid, days) {
+  Cloud.db.collection('mictime').doc(uid).set({
+    'd': {for (final e in days.entries) e.key: FieldValue.increment(e.value)},
+    'total': FieldValue.increment(days.values.fold<int>(0, (a, b) => a + b)),
+    if (Cloud.user?.uid == uid) 'sid': Me.shownId,
+    if (Cloud.user?.uid == uid) 'name': Me.name,
+  }, SetOptions(merge: true)).catchError((_) {});
+});
+
 /// called every 60 s while I sit on a mic
 void addMicMinute() {
   final u = Cloud.user?.uid;
-  if (u == null) return;
-  Cloud.db.collection('mictime').doc(u).set({
-    'd': {dayKey(): FieldValue.increment(60)},
-    'total': FieldValue.increment(60),
-    'sid': Me.shownId,
-    'name': Me.name,
-  }, SetOptions(merge: true)).catchError((_) {});
+  if (u != null) _micWait.add(u, dayKey(), 60);
+}
+
+/// what still waits on the phone goes up now
+Future<void> flushMicTime() async {
+  if (Cloud.user != null) await _micWait.flush();
 }
 
 String hm(int secs) => '${secs ~/ 3600}h ${(secs % 3600) ~/ 60}m';
@@ -57,6 +68,7 @@ class MicTimePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (uid.isEmpty) flushMicTime(); // my own page shows every minute
     final u = uid.isEmpty ? (Cloud.user?.uid ?? '') : uid;
     return Scaffold(
       appBar: AppBar(title: Text(title)),

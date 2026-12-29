@@ -69,7 +69,8 @@ import 'ownerpro.dart' show logMod, goldRain, BlockFinderPage, AllBlocksPage, Ro
 import 'ownerhub.dart' show OwnerHubPage;
 import 'search.dart' show SearchPage;
 import 'swipereply.dart';
-import 'salary.dart' show addMicMinute;
+import 'salary.dart' show addMicMinute, flushMicTime;
+import 'saver.dart' show Beat, Burst;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName;
 import 'state.dart';
@@ -1117,9 +1118,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     void here() {
       if (Me.shownId.isEmpty) return;
       // hide mode: my ID shows nowhere (not in anyone's Follow > Users, not in a room)
-      Cloud.db.collection('pub').doc(Me.shownId).set(
+      Beat.send('pub/${Me.shownId}/${widget.roomId}/${Me.hidden}', () => Cloud.db.collection('pub').doc(Me.shownId).set(
           Me.hidden ? {'room': '', 'hid': true} : {'room': widget.roomId, 'roomAt': FieldValue.serverTimestamp(), 'hid': false},
-          SetOptions(merge: true)).catchError((_) {});
+          SetOptions(merge: true)));
     }
     here();
     _inRoomMark();
@@ -1147,13 +1148,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (_roomStack.isNotEmpty && _roomStack.last != widget.roomId) return; // another room is open on top: this one is left
       // Firebase free limit (owner 21 Dec): fewer writes - every write here is read again by every phone in the room
       if (++hbN % 16 == 0) here(); // pub 'in room' mark: every 4 min
-      if (hbN % 4 == 0 && mySeat != null) addMicMinute(); // mic time: one more minute on a mic
+      if (hbN % 4 == 0) mySeat != null ? addMicMinute() : flushMicTime(); // mic time: one more minute on a mic; off the mic: the rest goes up
       if (hbN % 14 == 0) _inRoomMark(); // members list: every 3.5 min (people drop off after 10 min)
       _rebuildMembers(); // people whose phone stopped saying "here" drop off the top list
       _sweepSeats(); // app closed / cleared: its ID leaves the mic even if nothing else in the room changes
       final m = mySeat;
       // heartbeat also refreshes my VIP / SVIP / levels / frame on the seat so everyone sees the newest
-      if (m != null && hbN % 7 == 0) seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']}).catchError((_) {}); // every 105 s (gone after 300 s)
+      if (m != null && hbN % 7 == 0) Beat.send(seatsCol.doc('$m').path, () => seatsCol.doc('$m').update({'hb': FieldValue.serverTimestamp(), if (!Me.hidden) ...myTags(), if (!Me.hidden) 'roles': myPublic()['roles']})); // every 105 s (gone after 300 s)
     });
     if (!_inRooms.contains(widget.roomId)) {
       _inRooms.add(widget.roomId);
@@ -1197,8 +1198,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _miniHb?.cancel();
     _miniHb = Timer.periodic(const Duration(seconds: 105), (_) {
       final s = sits;
-      if (s != null) seatsCol.doc('$s').update({'hb': FieldValue.serverTimestamp()}).catchError((_) {});
-      hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)).catchError((_) {});
+      if (s != null) Beat.send(seatsCol.doc('$s').path, () => seatsCol.doc('$s').update({'hb': FieldValue.serverTimestamp()}));
+      Beat.send(hereRef.path, () => hereRef.set({'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
     });
     // a new wave / frame from the Store shows on my mic while I am still in there
     if (_miniTags != null) Me.saved.removeListener(_miniTags!);
@@ -3794,6 +3795,19 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (seats[i] != null && seats[i]!['uid'] != null) seats[i]!,
       ];
 
+  /// gold played in this room, added up during a combo: (gold, starts a new week)
+  late final _roomGold = Burst<(int, bool)>((week, s) {
+    room.update({
+      'weekGifts': s.$2 ? s.$1 : FieldValue.increment(s.$1),
+      'weekKey': week,
+      // room supporters: total of all gifts played here + each sender's own total (for the ranking)
+      'giftsAll': FieldValue.increment(s.$1),
+      'sup.${Me.shownId}.v': FieldValue.increment(s.$1),
+      'sup.${Me.shownId}.name': Me.name,
+      'sup.${Me.shownId}.pic': Me.pic,
+    }).catchError((_) {});
+  }, (a, b) => (a.$1 + b.$1, a.$2 || b.$2));
+
   /// Sends a gift to the chosen people (each one gets it), or to the room if nobody is chosen.
   void _sendGift(Gift g, List<Map<String, dynamic>> to, int count, {bool combo = false}) {
     if (Restrict.blocked(context, 'gifts', 'gifts')) return;
@@ -3822,16 +3836,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final spent = total;
     // a new week (Monday): the weekly total starts again from this gift
     final newWeek = info['weekKey'] != roomWeekKey();
-    if (newWeek) info['weekKey'] = roomWeekKey();
-    room.update({
-      'weekGifts': newWeek ? spent : FieldValue.increment(spent),
-      'weekKey': roomWeekKey(),
-      // room supporters: total of all gifts played here + each sender's own total (for the ranking)
-      'giftsAll': FieldValue.increment(spent),
-      'sup.${Me.shownId}.v': FieldValue.increment(spent),
-      'sup.${Me.shownId}.name': Me.name,
-      'sup.${Me.shownId}.pic': Me.pic,
-    }).catchError((_) {});
+    if (newWeek) {
+      _roomGold.flush(); // what waits belongs to the old week
+      info['weekKey'] = roomWeekKey();
+    }
+    _roomGold.add(roomWeekKey(), (spent, newWeek)); // a combo is added up for 3 s: every write here is read by all phones in the room
     addTop('wealth', myUid, Me.name, Me.shownId, spent, pic: Me.pic);
     {
       // CP points (and the CP level) grow with every gift sent to your CP partner, and with Couple / Relation gifts
@@ -4139,6 +4148,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.cameBack.removeListener(_back);
     Rtc.joinedLater.removeListener(_voiceOn);
     HomeRooms.hold(false);
+    _roomGold.close();
+    if (!minimizing) flushMicTime();
     _hb?.cancel();
     Me.saved.removeListener(_tagsChanged);
     _tagT?.cancel();

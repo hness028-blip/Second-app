@@ -12,6 +12,7 @@ import 'liveroom.dart' show kickedUntil, kickText;
 import 'guard.dart' show Guard;
 import 'me.dart' show fmt, kRoomTiers, toast;
 import 'state.dart';
+import 'saver.dart' show Burst;
 import 'svga.dart';
 import 'ui.dart';
 import 'flavor.dart';
@@ -665,13 +666,34 @@ class RocketPanel extends StatelessWidget {
 // ---------------------------------------------------------------- Wealth / CP / Family TOP cards
 Future<void> addTop(String board, String key, String name, String sid, int amount, {String pic = '', String pic2 = ''}) async {
   if (Cloud.user == null || key.isEmpty || amount <= 0) return;
-  try {
-    await Cloud.db.collection('tops').doc(board).set({
-      'u': {
-        key: {'name': name, 'sid': sid, 'v': FieldValue.increment(amount), if (pic.isNotEmpty) 'pic': pic, if (pic2.isNotEmpty) 'pic2': pic2}
-      }
-    }, SetOptions(merge: true));
-  } catch (_) {}
+  _tops.add(board, {key: (name, sid, amount, pic, pic2)});
+}
+
+/// one write for a board, however many people are in it (a gift to 8 mics was 8 writes, and every open Home read all 8)
+final _tops = Burst<Map<String, (String, String, int, String, String)>>((board, m) {
+  Cloud.db.collection('tops').doc(board).set({
+    'u': {
+      for (final e in m.entries)
+        e.key: {
+          'name': e.value.$1,
+          'sid': e.value.$2,
+          'v': FieldValue.increment(e.value.$3),
+          if (e.value.$4.isNotEmpty) 'pic': e.value.$4,
+          if (e.value.$5.isNotEmpty) 'pic2': e.value.$5,
+        }
+    }
+  }, SetOptions(merge: true)).catchError((_) {});
+}, joinTops);
+
+/// two sums for one board: the points are added, name and picture are the newest
+Map<String, (String, String, int, String, String)> joinTops(
+    Map<String, (String, String, int, String, String)> a, Map<String, (String, String, int, String, String)> b) {
+  final out = Map.of(a);
+  b.forEach((k, v) {
+    final o = out[k];
+    out[k] = o == null ? v : (v.$1, v.$2, o.$3 + v.$3, v.$4.isEmpty ? o.$4 : v.$4, v.$5.isEmpty ? o.$5 : v.$5);
+  });
+  return out;
 }
 
 /// His moving TOP banners (Rank / CP / Family) sliding on the home page: the TOP 1-2-3 pictures sit in

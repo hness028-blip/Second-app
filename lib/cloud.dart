@@ -11,6 +11,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'guard.dart' show Guard;
 import 'ledger.dart' show Ledger;
 import 'state.dart';
+import 'saver.dart' show Burst;
+import 'salary.dart' show flushMicTime;
 import 'ownername.dart' show Names;
 
 class Cloud {
@@ -37,12 +39,23 @@ class Cloud {
       if (u.isEmpty) continue;
       final n = DateTime.now().toUtc().add(const Duration(hours: 5)); // Pakistan time, like the salary week
       final day = '${n.year}${n.month.toString().padLeft(2, '0')}${n.day.toString().padLeft(2, '0')}';
-      db.collection('earn').doc(u).set({
-        't': FieldValue.increment(each),
-        // per day, for the salary target. The owner's own gifts are free for him, so they never make a salary.
-        if (!Me.isOwner) 'dd': {day: FieldValue.increment(each)},
-      }, SetOptions(merge: true)).catchError((_) {});
+      // per day, for the salary target. The owner's own gifts are free for him, so they never make a salary.
+      _earn.add(u, (each, Me.isOwner ? const {} : {day: each}));
     }
+  }
+
+  /// a combo is added up for 3 s: one write for each receiver, not one for every tap
+  static final _earn = Burst<(int, Map<String, int>)>((u, s) {
+    db.collection('earn').doc(u).set({
+      't': FieldValue.increment(s.$1),
+      if (s.$2.isNotEmpty) 'dd': {for (final e in s.$2.entries) e.key: FieldValue.increment(e.value)},
+    }, SetOptions(merge: true)).catchError((_) {});
+  }, (a, b) => (a.$1 + b.$1, {for (final k in {...a.$2.keys, ...b.$2.keys}) k: (a.$2[k] ?? 0) + (b.$2[k] ?? 0)}));
+
+  /// what still waits on the phone is handed over while this login is still open
+  static Future<void> _sendWaiting() async {
+    Burst.flushAll();
+    await flushMicTime().timeout(const Duration(seconds: 2), onTimeout: () {}).catchError((_) {});
   }
 
   static bool ready = false;
@@ -409,6 +422,7 @@ class Cloud {
   }
 
   static Future<void> signOut() async {
+    await _sendWaiting();
     await flushWallet().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {}); // my things are safe first
     try {
       // Google forgets the account on this phone: next login asks which Gmail again
@@ -421,6 +435,7 @@ class Cloud {
   /// Log out at once: nothing of this ID stays on the phone. delete = the account itself is removed too.
   static Future<void> logoutFully({bool delete = false}) async {
     final u = ready ? auth.currentUser : null;
+    await _sendWaiting();
     if (delete && u != null) {
       final sid = Me.uid;
       await Names.free(Me.name); // the name is open for others again

@@ -159,3 +159,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Big gifts play over the whole screen like the Roaring Lion (big, edge to edge, whole to the end). Every small gift, Couple too, goes to the people like a lucky gift. No gift breaks into small scattered pieces. The strip with the names (sender, to whom, how many) is small at the left side of the mics, never over the gift box or the buttons.
 - The phone's mic belongs to the app ONLY on a mic seat (owner 29 Dec; lib/rtc.dart _hold): on the seat with the mic open it stays, room open or minimized; off the seat (left, taken off, also while minimized; a song playing) it is let go at once, and entering a room never opens it.
 - Another app records (a WhatsApp voice message): the mic is lent to it at once, also on a seat; seat, mute state and room sound stay, and the mic comes back by itself (Rtc._lend / _takeBack, 'rec' in MainActivity). A call (phone, WhatsApp, Claude voice) still silences the room until it ends. Android 9 and older can not report another app that waits for the mic.
+
+## 29 Dec 2026
+- Firebase daily limit (lib/saver.dart): gift combos are added up for 3 s (first tap at once), one board write for all receivers, mic time goes up 5 minutes at a time (kept on the phone), "still here" marks are never queued on top of each other. Do not go back to one write for each tap / minute.
+- Search finds a person also without a saved public card (ids -> users). A private message and its chat card are saved in ONE step; a message that has not left the phone says "Not sent yet".

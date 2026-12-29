@@ -508,6 +508,7 @@ Widget badgeLine(Map<String, dynamic> d, {double scale = 1}) {
 final Map<String, Map<String, dynamic>> _pubCache = {};
 Timer? _pubTimer;
 String _pubLast = '';
+String _pubWaits = '';
 
 /// my public card goes up now (new powers) instead of waiting for the next minute
 Future<void> publishNow() async {
@@ -522,15 +523,19 @@ void startPublishing() {
   _pubTimer?.cancel();
   Future<void> push() async {
     if (Cloud.user == null || Me.shownId.isEmpty) return;
+    if (_pubWaits == Cloud.user!.uid) return; // the last card still waits for the server: no second one on top every minute
     final p = Map<String, dynamic>.from(myPublic())..remove('ghost'); // profile stays normal in Hidden mode
     p['hid'] = Me.hidden; // Hidden mode switched on or off: known within a minute, also without entering a room
     if (Me.hidden) p['room'] = '';
     final key = p.toString();
     if (key == _pubLast) return;
+    final u = Cloud.user!.uid;
+    _pubWaits = u;
     try {
       await Cloud.db.collection('pub').doc(Me.shownId).set({...p, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true)); // merge: without it the 'in room' mark was wiped and Track found nobody
       _pubLast = key;
     } catch (_) {}
+    if (_pubWaits == u) _pubWaits = '';
   }
   Future<void> cpEnds() async {
     // a CP partner used a Separation card: the CP ends on my side too

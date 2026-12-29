@@ -126,7 +126,8 @@ class HomeRooms with WidgetsBindingObserver {
     }
     _subs.clear();
     _wait.clear();
-    _listen('top');
+    final again = (_parts['top2'] ?? const []).isNotEmpty; // the long list was here before: not the short one first and then both
+    _listen(again ? 'top2' : 'top');
     _listen('pin');
     _listen('mine');
     // the big parts a moment later, so the first rooms are on the screen quickly on a slow net
@@ -134,7 +135,7 @@ class HomeRooms with WidgetsBindingObserver {
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (run != _run) return;
       _listen('new');
-      _listen('top2');
+      if (!again) _listen('top2');
     });
     _watchdog(run, 0);
   }

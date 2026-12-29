@@ -1,4 +1,6 @@
-// Search by ID: finds the person (their newest public card) and the room with that ID.
+// Search by ID: finds the person (their newest public card) and the room with that ID. A person whose public card was
+// never saved (weak internet, daily limit) is found by the account itself.
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'cloud.dart';
@@ -6,6 +8,22 @@ import 'liveroom.dart' show LiveRoomPage;
 import 'social.dart' show showUserCard, ShinyName, isSpecialId;
 import 'fx.dart' show tierOf;
 import 'ui.dart';
+
+/// a card made from the account (users/<uid>), for a person without a saved public card
+Map<String, dynamic> cardOfAccount(String id, String uid, Map<String, dynamic> d) {
+  final w = d['wallet'] is Map ? d['wallet'] as Map : const {};
+  final own = (d['owner'] == true ? '143' : w['prettyId'] ?? '').toString();
+  final light = (w['light'] ?? '').toString(), thumb = (w['thumb'] ?? '').toString();
+  return {
+    'uid': uid,
+    'sid': own.isNotEmpty ? own : id,
+    'pretty': own.isNotEmpty,
+    'name': (d['name'] ?? 'User').toString(),
+    'nf': (d['nf'] ?? '').toString(),
+    'pic': light.isNotEmpty ? light : (thumb.length < 90000 ? thumb : ''),
+    'roles': const <String>[],
+  };
+}
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -38,10 +56,12 @@ class _SearchPageState extends State<SearchPage> {
       msg = '';
     });
     try {
-      final u = await Cloud.db.collection('pub').doc(id).get();
-      final r = await Cloud.db.collection('rooms').where('sid', isEqualTo: id.toUpperCase()).limit(5).get();
+      const wait = Duration(seconds: 12);
+      final u = await Cloud.db.collection('pub').doc(id).get().timeout(wait);
+      final r = await Cloud.db.collection('rooms').where('sid', isEqualTo: id.toUpperCase()).limit(5).get().timeout(wait);
+      final who = u.data()?['name'] == null ? await byAccount(id).timeout(wait) ?? u.data() : u.data();
       // the room they are in right now (their public card keeps it)
-      final cur = (u.data()?['room'] ?? '').toString();
+      final cur = (who?['room'] ?? '').toString();
       DocumentSnapshot<Map<String, dynamic>>? ni;
       if (cur.isNotEmpty && !r.docs.any((d) => d.id == cur)) {
         try {
@@ -52,14 +72,32 @@ class _SearchPageState extends State<SearchPage> {
       if (!mounted) return;
       setState(() {
         nowIn = ni;
-        user = u.data();
+        user = who;
         rooms = r.docs.where((d) => d.data()['closed'] != true).toList();
         if (user == null && rooms.isEmpty) msg = 'Nothing found for ID $id';
       });
     } catch (e) {
-      if (mounted) setState(() => msg = 'Search failed: $e');
+      final t = '$e';
+      final busyNet = e is TimeoutException || t.contains('unavailable') || t.contains('resource-exhausted') || t.contains('quota');
+      if (mounted) setState(() => msg = busyNet ? 'No answer from the server. The ID can still be right - please try again in a little while.' : 'Search failed: $e');
     }
     if (mounted) setState(() => busy = false);
+  }
+
+  /// ids/<ID> -> the login -> its account: the same fields a public card has
+  static Future<Map<String, dynamic>?> byAccount(String id) async {
+    if (id.contains('/')) return null;
+    final uid = ((await Cloud.db.collection('ids').doc(id).get()).data()?['uid'] ?? '').toString();
+    if (uid.isEmpty) return null;
+    final d = (await Cloud.db.collection('users').doc(uid).get()).data();
+    if (d == null) return null;
+    final card = cardOfAccount(id, uid, d);
+    // the person uses a special ID now: that card is the living one (messages go there)
+    if (card['sid'] != id) {
+      final p = (await Cloud.db.collection('pub').doc(card['sid'].toString()).get()).data();
+      if (p != null) return p;
+    }
+    return card;
   }
 
   Widget _roomTile(String id, Map<String, dynamic> d, String label) => Padding(

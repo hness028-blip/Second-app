@@ -18,6 +18,7 @@ import 'rtc.dart';
 import 'social.dart' show loadBlocked, showUserCard, publishNow;
 import 'ownerplus.dart';
 import 'state.dart';
+import 'salary.dart' show flushMicTime;
 import 'cloud.dart';
 import 'ownertools.dart' show Restrict, takeWarning;
 import 'rewards.dart' show Rw;
@@ -136,6 +137,7 @@ class Guard {
   /// Call once after login; keeps checking every minute (sent gold arrives within ~1 min, or at once when the Wallet opens).
   static void start() {
     loadBlocked();
+    unawaited(flushMicTime()); // mic minutes from before the app was closed
     check();
     _t?.cancel();
     // battery: every minute while the app is open, every 5 minutes behind other apps, at once when it is opened again

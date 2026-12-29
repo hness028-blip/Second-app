@@ -38,8 +38,10 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
   if (Cloud.user == null || id.isEmpty || id == Me.shownId) return false;
   final chat = _chats.doc(_pair(Me.shownId, id));
   try {
-    await chat.collection('msgs').add({'from': Me.shownId, 'type': type, 'text': body, ...extra, 'at': FieldValue.serverTimestamp()});
-    await chat.set({
+    // one step: when it had to wait on the phone and the app was closed, only the line arrived and the other person never saw it
+    final w = Cloud.db.batch();
+    w.set(chat.collection('msgs').doc(), {'from': Me.shownId, 'type': type, 'text': body, ...extra, 'at': FieldValue.serverTimestamp()});
+    w.set(chat, {
       'ids': [Me.shownId, id],
       'names': {Me.shownId: Me.name, id: name},
       'pics': {Me.shownId: Me.pic, if (pic.isNotEmpty) id: pic},
@@ -48,6 +50,7 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
       'at': FieldValue.serverTimestamp(),
       'unread': {id: FieldValue.increment(1), Me.shownId: 0},
     }, SetOptions(merge: true));
+    await w.commit();
     return true;
   } catch (_) {
     return false;
@@ -58,8 +61,9 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
 Future<void> sendPmAs(String from, String fromName, String to, String toName, String body) async {
   if (Cloud.user == null || from.isEmpty || to.isEmpty || from == to) return;
   final chat = _chats.doc(_pair(from, to));
-  await chat.collection('msgs').add({'from': from, 'type': 'text', 'text': body, 'at': FieldValue.serverTimestamp()});
-  await chat.set({
+  final w = Cloud.db.batch();
+  w.set(chat.collection('msgs').doc(), {'from': from, 'type': 'text', 'text': body, 'at': FieldValue.serverTimestamp()});
+  w.set(chat, {
     'ids': [from, to],
     'names': {if (fromName.isNotEmpty) from: fromName, if (toName.isNotEmpty) to: toName},
     'last': body.split('\n').first,
@@ -67,6 +71,7 @@ Future<void> sendPmAs(String from, String fromName, String to, String toName, St
     'at': FieldValue.serverTimestamp(),
     'unread': {to: FieldValue.increment(1)},
   }, SetOptions(merge: true));
+  await w.commit();
 }
 
 /// Following someone puts their chat in my Chats list right away (no message needed, nothing unread).
@@ -266,7 +271,8 @@ class _DmPageState extends State<DmPage> {
     }
     final myName = Me.name;
     try {
-      await chat.collection('msgs').add({
+      final w = Cloud.db.batch(); // line and chat card in one step (see sendPmTo)
+      w.set(chat.collection('msgs').doc(), {
         'from': Me.shownId,
         'type': type,
         'text': body,
@@ -276,7 +282,7 @@ class _DmPageState extends State<DmPage> {
         ...extra,
         'at': FieldValue.serverTimestamp(),
       });
-      await chat.set({
+      w.set(chat, {
         'ids': [Me.shownId, widget.id],
         'names': {Me.shownId: myName, widget.id: widget.name},
         'pics': {Me.shownId: Me.pic, if (widget.pic.isNotEmpty) widget.id: widget.pic},
@@ -285,6 +291,7 @@ class _DmPageState extends State<DmPage> {
         'at': FieldValue.serverTimestamp(),
         'unread': {widget.id: FieldValue.increment(1), Me.shownId: 0},
       }, SetOptions(merge: true));
+      await w.commit();
       if (err.isNotEmpty && mounted) setState(() => err = '');
     } catch (e) {
       if (mounted) setState(() => err = e.toString().contains('PERMISSION') ? 'Server rules block private chat - owner must allow chats/*' : '$e');
@@ -586,7 +593,7 @@ class _DmPageState extends State<DmPage> {
                     tier: tier,
                     skin: bb,
                     child: Text((m['text'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 15))),
-                if (at is Timestamp) mine ? _tick(at) : Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)),
+                if (at is Timestamp) mine ? _tick(at) : Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)) else if (mine) const NotSentYet(),
               ]),
             ),
           ),
@@ -616,12 +623,52 @@ class _DmPageState extends State<DmPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
             body,
             if (at is Timestamp)
-              mine ? _tick(at, plain: Colors.black54, seen: const Color(0xFF0B55C4)) : Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub)),
+              mine ? _tick(at, plain: Colors.black54, seen: const Color(0xFF0B55C4)) : Text(_when(at.toDate()), style: const TextStyle(fontSize: 10, color: kSub))
+            else if (mine)
+              const NotSentYet(plain: Colors.black54, bad: Color(0xFFB3001B)),
           ]),
         ),
       ),
     );
   }
+}
+
+/// under my own message while the server does not have it yet. After 10 s it says so plainly (before, a message that never
+/// left the phone looked like a sent one). It goes by itself when the server takes it.
+class NotSentYet extends StatefulWidget {
+  final Color plain, bad;
+  const NotSentYet({super.key, this.plain = kSub, this.bad = const Color(0xFFFF6B6B)});
+  @override
+  State<NotSentYet> createState() => _NotSentYetState();
+}
+
+class _NotSentYetState extends State<NotSentYet> {
+  bool slow = false;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(const Duration(seconds: 10), () {
+      if (mounted) setState(() => slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(slow ? Icons.error_outline_rounded : Icons.schedule_rounded, size: 12, color: slow ? widget.bad : widget.plain),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(slow ? 'Not sent yet - it goes by itself later' : 'Sending...',
+              style: TextStyle(fontSize: 10, fontWeight: slow ? FontWeight.w800 : FontWeight.w400, color: slow ? widget.bad : widget.plain)),
+        ),
+      ]);
 }
 
 /// Room bottom bar: private messages button with a red count of unread messages; tap = inbox.
