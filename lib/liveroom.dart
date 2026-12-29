@@ -4195,7 +4195,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final e = (v['emo'] ?? '').toString();
         final at = ii(v['emoAt']);
         if (e.isEmpty || at <= best) continue;
-        if (DateTime.now().millisecondsSinceEpoch - at < (e.startsWith('n:') || e.startsWith('f:') ? 4500 : 3500)) {
+        if (DateTime.now().millisecondsSinceEpoch - at < (e.startsWith('n:') || e.startsWith('f:') ? 4500 : e.startsWith('img:v_') ? 4200 : 3500)) {
           best = at;
           emo = e;
         }
@@ -4309,7 +4309,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             ),
           if (emoFresh)
-            (emo.startsWith('img:') || emo.startsWith('zip:') || emo.startsWith('n:') || emo.startsWith('f:'))
+            emo.startsWith('img:v_')
+                ? EmoVideoPop(emo.substring(4), key: ValueKey(emo), size: sz * 0.85)
+                : (emo.startsWith('img:') || emo.startsWith('zip:') || emo.startsWith('n:') || emo.startsWith('f:'))
                 ? EmoImgPop(emo.startsWith('img:') ? emo.substring(4) : emo, size: sz * 0.85)
                 : EmoPop(emo, size: 40),
         ]))),

@@ -31,6 +31,10 @@ const kEmoBuddy = ['b_cheer', 'b_lolcry', 'b_hearteyes', 'b_thumbsup', 'b_angryh
     'b_dizzy', 'b_bashful', 'b_cool', 'b_thinking', 'b_sob', 'b_annoyed', 'b_scared', 'b_starry', 'b_partyhat', 'b_melt', 'b_pleading',
     'b_peace', 'b_pout', 'b_heartkiss'];
 
+/// Moving emojis like the owner's video (28 Dec 2026): assets/emo_v_<name>.webp plays on the mic (2.1 s, twice),
+/// assets/emo_vs_<name>.webp is its still picture for the panel. The kiss exists to the left and to the right.
+const kEmoVideo = ['v_sawal', 'v_kissl', 'v_kissr', 'v_welcome', 'v_hansi', 'v_paisa', 'v_dhol', 'v_guitar', 'v_matha'];
+
 const kEmoGlow = ['g_heart', 'g_star', 'g_crown', 'g_mic', 'g_fire', 'g_lips', 'g_laugh', 'g_diamond', 'g_music'];
 
 /// Emojis that have a moving version (assets/emo_<name>.webp, his MP4s keyed out).
@@ -46,6 +50,8 @@ Widget emoPic(String e, double size) {
   if (e.startsWith('n:')) {
     return PackPic('assets/noto/${e.substring(2)}.webp', width: size * 1.15, height: size * 1.15);
   }
+  // in the panel they stand still, on the mic EmoImgPop plays them
+  if (e.startsWith('v_')) return _emoStill(e, size * 1.2);
   if (kEmoAnim.contains(e) || e.startsWith('b_')) {
     return Image.asset('assets/emo_$e.webp', width: size * 1.1, height: size * 1.1, gaplessPlayback: true,
         errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
@@ -53,6 +59,51 @@ Widget emoPic(String e, double size) {
   if (e.startsWith('zip:')) return ZipAnim('assets/emo_${e.substring(4)}.zip', size: size * 1.25, fps: 10);
   return Image.asset('assets/emo_$e.png', width: size, height: size,
       errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+}
+
+Widget _emoStill(String e, double size) => Image.asset('assets/emo_vs_${e.substring(2)}.webp', width: size, height: size, gaplessPlayback: true,
+    filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size));
+
+/// One of kEmoVideo over a mic: covers the person's picture, moves from its first frame on, and takes no more room than [size].
+class EmoVideoPop extends StatefulWidget {
+  final String id;
+  final double size;
+  const EmoVideoPop(this.id, {super.key, required this.size});
+  @override
+  State<EmoVideoPop> createState() => _EmoVideoPopState();
+}
+
+class _EmoVideoPopState extends State<EmoVideoPop> {
+  ImageConfiguration _conf = ImageConfiguration.empty;
+  String get _path => 'assets/emo_${widget.id}.webp';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _conf = createLocalImageConfiguration(context);
+  }
+
+  @override
+  void dispose() {
+    // out of the picture memory: the next time it starts at its first frame again, not in the middle
+    AssetImage(_path).evict(configuration: _conf).catchError((_) => false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size * 1.53; // the ball itself is two thirds of the picture (hearts, sticks and notes fly around it)
+    return IgnorePointer(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: OverflowBox(
+          minWidth: s, maxWidth: s, minHeight: s, maxHeight: s,
+          child: PackPic(_path, width: s, height: s, none: _emoStill(widget.id, s)),
+        ),
+      ),
+    );
+  }
 }
 
 /// Bouncing picture emoji over a mic seat.
@@ -134,7 +185,7 @@ void openEmojiPanel(BuildContext context, void Function(String id, bool all) pic
           // his 3D face emojis first (first row), then the other 3D faces
           'Faces': [...kEmoHisFaces, for (final f in _f3dFaces) 'f:$f'],
           // his new ones, right after the first tab; the Live tab is gone (owner 23 Dec), old ones still show in chats
-          'New': [...kEmoBuddyMove, ...kEmoBuddy],
+          'New': [...kEmoVideo, ...kEmoBuddyMove, ...kEmoBuddy],
           if (_f3dLove.isNotEmpty) 'Love': [for (final f in _f3dLove) 'f:$f'],
           '3D': [for (final e in kEmoHis) if (!kEmoHisFaces.contains(e)) e],
           // the More tab is gone (owner 23 Dec); emojis already sent from it still show in chats
