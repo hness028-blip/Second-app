@@ -10,7 +10,8 @@ import 'state.dart';
 import 'ui.dart';
 
 const _ink = Color(0xFF2A1A10), _soft = Color(0xFF8A6A4A);
-const _boards = ['charm', 'cp2', 'family'], _titles = ['Charm', 'CP', 'Family'];
+const _boards = ['charm', 'cp2', 'family', 'wealth'], _titles = ['Charm', 'CP', 'Family', 'Wealth'];
+const _what = ['Who got the most gifts', 'Couples: gifts to each other', 'Gifts sent by the family, with the ID of its maker', 'Who sent the most gifts'];
 
 /// everybody of a board, biggest first; 'key' = who it is (user, couple or family)
 List<Map<String, dynamic>> ranked(Map<String, dynamic>? doc) {
@@ -22,10 +23,14 @@ List<Map<String, dynamic>> ranked(Map<String, dynamic>? doc) {
   return l;
 }
 
-/// the one or two people of a row: uid, sid, name, pic. [ids] = user -> ID, for couples saved before their IDs were
+/// the one or two people of a row: uid, sid, name, pic. [ids] = user or family -> ID, for rows saved before their IDs were
 List<Map<String, dynamic>> peopleOf(int kind, Map<String, dynamic> m, Map<String, String> ids) {
   String s(String k) => (m[k] ?? '').toString();
-  if (kind != 1) return [{'uid': kind == 0 ? s('key') : '', 'sid': s('sid'), 'name': s('name'), 'pic': s('pic')}];
+  if (kind == 2) {
+    final maker = s('sid').isNotEmpty ? s('sid') : ids[s('key')] ?? '';
+    return [{'uid': '', 'sid': maker, 'name': s('name'), 'pic': s('pic')}];
+  }
+  if (kind != 1) return [{'uid': s('key'), 'sid': s('sid'), 'name': s('name'), 'pic': s('pic')}];
   final uid = s('key').split('_'), name = s('name').split(' & '), sid = s('sid').split(' & ');
   String at(List<String> l, int i) => l.length > i ? l[i] : '';
   return [
@@ -34,8 +39,19 @@ List<Map<String, dynamic>> peopleOf(int kind, Map<String, dynamic> m, Map<String
   ];
 }
 
+/// family -> ID of its maker; two people with the same family name: nobody is shown rather than the wrong one
+Map<String, String> makersOf(List<(String, String)> cards) {
+  final m = <String, String>{}, two = <String>{};
+  for (final (fam, id) in cards) {
+    if (m.containsKey(fam) && m[fam] != id) two.add(fam);
+    m[fam] = id;
+  }
+  two.forEach(m.remove);
+  return m;
+}
+
 class TopListPage extends StatefulWidget {
-  final int kind; // 0 Charm, 1 CP, 2 Family
+  final int kind; // 0 Charm, 1 CP, 2 Family, 3 Wealth
   const TopListPage(this.kind, {super.key});
   @override
   State<TopListPage> createState() => _TopListPageState();
@@ -44,10 +60,11 @@ class TopListPage extends StatefulWidget {
 class _TopListPageState extends State<TopListPage> {
   late int kind = widget.kind;
   late var _doc = _open();
-  Map<String, String> _ids = const {};
+  Map<String, String> _ids = const {}, _makers = const {};
 
   Stream<DocumentSnapshot<Map<String, dynamic>>>? _open() {
     if (kind == 1 && _ids.isEmpty) _loadIds();
+    if (kind == 2 && _makers.isEmpty) _loadMakers();
     return Cloud.user == null ? null : Cloud.db.collection('tops').doc(_boards[kind]).snapshots();
   }
 
@@ -57,6 +74,19 @@ class _TopListPageState extends State<TopListPage> {
       final got = await Future.wait([for (final b in const ['wealth', 'charm']) Cloud.db.collection('tops').doc(b).get()]);
       final m = <String, String>{for (final d in got) for (final r in ranked(d.data())) if ((r['sid'] ?? '').toString().isNotEmpty) r['key'].toString(): r['sid'].toString()};
       if (mounted) setState(() => _ids = m);
+    } catch (_) {} // the list is there without the IDs
+  }
+
+  /// families saved before the ID of their maker was: the public cards know who wears the family
+  Future<void> _loadMakers() async {
+    if (Cloud.user == null) return;
+    try {
+      final d = await Cloud.db.collection('tops').doc('family').get();
+      final need = [for (final r in ranked(d.data()).take(30)) if ((r['sid'] ?? '').toString().isEmpty) r['key'].toString()];
+      if (need.isEmpty) return;
+      final q = await Cloud.db.collection('pub').where('fam', whereIn: need).limit(60).get();
+      final m = makersOf([for (final p in q.docs) (p.data()['fam'].toString(), p.id)]);
+      if (mounted) setState(() => _makers = m);
     } catch (_) {} // the list is there without the IDs
   }
 
@@ -75,7 +105,7 @@ class _TopListPageState extends State<TopListPage> {
             decoration: const BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF7A040), Color(0xFFFFF3E2)])),
             child: Row(children: [
-              for (var i = 0; i < 3; i++)
+              for (var i = 0; i < _titles.length; i++)
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -87,7 +117,7 @@ class _TopListPageState extends State<TopListPage> {
                       });
                     },
                     child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
@@ -96,11 +126,15 @@ class _TopListPageState extends State<TopListPage> {
                         color: i == kind ? null : const Color(0xCCFFFFFF),
                         border: Border.all(color: const Color(0xFFE9B45A)),
                       ),
-                      child: Text(_titles[i], style: TextStyle(fontWeight: FontWeight.w900, color: i == kind ? const Color(0xFFFFE39A) : _ink)),
+                      child: FittedBox(child: Text(_titles[i], style: TextStyle(fontWeight: FontWeight.w900, color: i == kind ? const Color(0xFFFFE39A) : _ink))),
                     ),
                   ),
                 ),
             ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(_what[kind], textAlign: TextAlign.center, style: const TextStyle(color: _soft, fontSize: 12.5, fontWeight: FontWeight.w700)),
           ),
           Expanded(
             child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -110,7 +144,7 @@ class _TopListPageState extends State<TopListPage> {
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFFB3261E)))
                   : s.hasError
                       ? const Center(child: Text('No answer from the server - try again', style: TextStyle(color: _soft)))
-                      : TopRows(kind, ranked(s.data?.data()), _ids),
+                      : TopRows(kind, ranked(s.data?.data()), kind == 2 ? _makers : _ids),
             ),
           ),
         ]),
@@ -123,11 +157,12 @@ class TopRows extends StatelessWidget {
   final Map<String, String> ids;
   const TopRows(this.kind, this.list, this.ids, {super.key});
 
-  static Future<void> _card(BuildContext context, Map<String, dynamic> p) async {
+  Future<void> _card(BuildContext context, Map<String, dynamic> p) async {
     if (p['sid'] == '') return;
     // the board keeps the name and picture of the last gift: the public card is newer
     final f = await freshPublic({'sid': p['sid'], 'uid': p['uid']});
-    if (context.mounted) await showUserCard(context, {...p, ...f});
+    // a family row opens its maker: never with the name and picture of the family
+    if (context.mounted) await showUserCard(context, {if (kind != 2) ...p, ...f});
   }
 
   Widget _place(int i) => SizedBox(

@@ -3972,7 +3972,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     if (Me.family.isNotEmpty) {
       final fam = Me.family;
-      famThumb().then((p) => addTop('family', fam, fam, '', spent, pic: p));
+      // a family has no ID of its own: the list shows the one of its maker (not when the owner hides the family)
+      final sid = Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.shownId;
+      famThumb().then((p) => addTop('family', fam, fam, sid, spent, pic: p));
     }
     // charm board (Leaderboard > Charm): what each receiver got
     for (final e in to) {
