@@ -5006,7 +5006,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   setState(() => typing = true);
                   WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
                 },
-                pm: const PmBell(size: 32),
+                pm: const PmBell(size: 34, art: true),
                 onEmoji: _openEmojis,
                 onGift: () => _openGifts(),
                 onMenu: _openMenu,
