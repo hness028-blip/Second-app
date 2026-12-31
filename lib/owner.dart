@@ -366,9 +366,10 @@ class _MyTeamPageState extends State<MyTeamPage> {
               if (d.data()['st'] == 'wait') d.data()
           ];
         } catch (_) {}
-        final role = (r['role'] ?? '').toString();
-        if (role.isNotEmpty && role != Me.role) {
-          Me.role = role;
+        final role = (r['role'] ?? '').toString(), roles = [for (final x in (r['roles'] as List?) ?? const []) '$x'];
+        if (role != Me.role || roles.join('|') != Me.roles.join('|')) {
+          Me.role = role; // also when a post was taken away: the list below follows at once
+          Me.roles = roles;
           await Me.save();
         }
       } else {

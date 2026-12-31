@@ -35,11 +35,23 @@ const kPowersBelow = <String, List<String>>{
 };
 
 /// Owner 28 Dec: everybody with a post sees and gives only the posts BELOW his own, never the same or a higher one.
-/// Without a post: the whole list (null) - the owner decides about every request.
+/// Without a post: the whole list (null) - the owner decides about every request. A post this app does not know counts as
+/// the smallest one, never as "no post".
 Set<String>? postsBelow(Iterable<String> mine) {
-  final m = mine.where(kStaffRoles.contains).toSet();
+  final m = mine.map((r) => r.trim()).where((r) => r.isNotEmpty).toSet();
   if (m.isEmpty) return null;
   return {'Host', for (final r in m) ...?kPowersBelow[r]}..removeAll(const {'CEO', 'Co-Owner', 'Official'});
+}
+
+/// may somebody with the posts [giver] ask for [role] for an ID that has the posts [has] now? '' = yes, else why not.
+/// Never the same or a higher post, and nothing at all for an ID whose post is not below his (owner 28 + 31 Dec).
+String mayGive(Iterable<String> giver, String role, Iterable<String> has) {
+  final may = postsBelow(giver) ?? const <String>{};
+  if (!may.contains(role)) return '$role is not below this post - only the owner gives it';
+  for (final h in has) {
+    if (h.trim().isNotEmpty && !may.contains(h.trim())) return 'this ID is already $h, that is not below this post';
+  }
+  return '';
 }
 
 void tickPower(Set<String> sel, String r, bool on) {

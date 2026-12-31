@@ -768,9 +768,9 @@ async function banRoutes(req, env, url) {
       if (!id || id === "143" || id === by) return Response.json({ ok: false, error: "Wrong ID" });
       const cur = await rolesFor(id);
       if (nr) {
-        if (!can.includes(nr)) return Response.json({ ok: false, error: (role || "Your ID") + " cannot give " + nr });
-        if (cur.length && par[id] !== by && !cur.every(r => can.includes(r))) return Response.json({ ok: false, error: "ID " + id + " already has " + cur.join(", ") + " (higher power)" });
-        all[id] = (await saveRoles(id, [...cur, nr])).join(", "); par[id] = by;
+        // owner 25 + 31 Dec: nobody but the owner puts a post on an ID; staff send him a request (My team in the app).
+        // Very old apps still tried it here, and a Reseller could even make a Super BD. TEAM is only for taking off now.
+        return Response.json({ ok: false, error: "Only the owner gives posts. Update the app: My team sends him your request" });
       } else {
         if (par[id] !== by) return Response.json({ ok: false, error: "You can only remove your own team" });
         const left = await saveRoles(id, cur.filter(r => !can.includes(r)));   // powers the owner gave himself stay
@@ -782,7 +782,7 @@ async function banRoutes(req, env, url) {
       await put("teamlog", [{ by, byRole: role, id, role: nr, at: Date.now() }, ...log].slice(0, 500));
     }
     const team = Object.keys(par).filter(k => par[k] === by).map(k => ({ id: k, role: all[k] || "" }));
-    return Response.json({ ok: true, role, roles, can, team });
+    return Response.json({ ok: true, role, roles, can: [], team });
   }
   // ---- public routes the apps call (config, reseller sends) - these must live here, in banRoutes
   // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them

@@ -14,7 +14,7 @@ import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
 import 'me.dart' show myRoles, toast;
 import 'owner.dart' show Owner, kStaffRoles;
-import 'powers.dart' show kPowersBelow, postsBelow;
+import 'powers.dart' show mayGive, kPowersBelow, postsBelow;
 import 'state.dart';
 import 'teamshare.dart' show kTeamShare, shareTitle;
 import 'ui.dart';
@@ -151,16 +151,37 @@ class Posts {
   static Future<Map<String, dynamic>?> card(String id) async =>
       (await Cloud.db.collection('pub').doc(id).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 10))).data();
 
+  /// the posts I have, from the server too: right after a login or an update this phone does not know them yet, and an ID
+  /// "without a post" would see the whole list (owner 31 Dec). null = no answer, so nobody can say what is below me.
+  static Future<Set<String>?> mine() async {
+    final out = {...myRoles()};
+    if (Me.isOwner) return out;
+    var known = out.isNotEmpty;
+    try {
+      final r = await Guard.post('/ban/team', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId}).timeout(const Duration(seconds: 12));
+      if (r['ok'] == true) {
+        known = true;
+        out.addAll([for (final x in (r['roles'] as List?) ?? const []) '$x']);
+      }
+    } catch (_) {}
+    return known ? out : null;
+  }
+
   /// '' = sent, else the reason in clear words. [id] = who gets the post, [up] = the ID above.
   static Future<String> ask({required String id, required String role, required String up, String note = '', bool byUp = false}) async {
     if (Cloud.user == null) return 'Log in first';
     if (!RegExp(r'^\d+$').hasMatch(id) || !RegExp(r'^\d+$').hasMatch(up)) return 'Write the ID number';
     if (id == up) return 'Write the ID of the person above, not the same ID';
-    final may = Me.isOwner ? null : postsBelow(myRoles());
+    final have = Me.isOwner ? const <String>{} : await mine() ?? const {'Host'};
+    final may = postsBelow(have);
     if (may != null && !may.contains(role)) return '$role is not below your post - only the owner gives it';
     try {
       final who = await card(id);
       if (who == null) return 'ID $id was not found';
+      if (!Me.isOwner && id != Me.shownId) {
+        final no = mayGive(have, role, [for (final r in (who['roles'] as List?) ?? const []) '$r']);
+        if (no.isNotEmpty) return 'Not sent: $no';
+      }
       // already a host (or another post), but in nobody's team: may come in under somebody
       if (((who['roles'] as List?) ?? const []).contains(role)) {
         final a = await above(id);
@@ -239,6 +260,12 @@ class Posts {
       if (yes) {
         final now = await staff();
         if (now == null) return 'Put your password in the Owner Panel first';
+        // sent by somebody for another ID, maybe from an old app: only a post below his own (server list)
+        final by = '${d['by']}';
+        if (d['byUp'] == true && by != '143') {
+          final no = mayGive(now[by] ?? [for (final r in (d['upRoles'] as List?) ?? const []) '$r'], role, now[id] ?? const []);
+          if (no.isNotEmpty) return 'ID $by may not give this: $no. If you want it yourself: Owner Panel > powers';
+        }
         final e = await put(id, [...?now[id], role]);
         if (e.isNotEmpty) return e;
         // one ID = one team: with the new place the old one ends
@@ -272,7 +299,21 @@ class _ApplyPageState extends State<ApplyPage> {
   late String role = widget.role;
   final up = TextEditingController(), note = TextEditingController();
   String msg = '';
-  bool busy = false, good = false;
+  bool busy = false, good = false, asked = Me.isOwner;
+  Set<String>? _srv;
+
+  @override
+  void initState() {
+    super.initState();
+    if (asked) return;
+    Posts.mine().then((v) {
+      if (!mounted) return;
+      setState(() {
+        asked = true;
+        _srv = v ?? const {'Host'}; // no answer: only the smallest post, never the whole list
+      });
+    });
+  }
 
   @override
   void dispose() {
@@ -297,7 +338,7 @@ class _ApplyPageState extends State<ApplyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final have = myRoles(), may = postsBelow(have);
+    final have = myRoles(), may = !asked ? const <String>{} : (Me.isOwner ? null : postsBelow(_srv ?? have));
     return Scaffold(
       appBar: AppBar(title: const Text('Apply for a post')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -305,6 +346,7 @@ class _ApplyPageState extends State<ApplyPage> {
         const SizedBox(height: 16),
         const Text('1. What do you want to be?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
+        if (!asked) const LinearProgressIndicator(minHeight: 2),
         Wrap(spacing: 8, runSpacing: 2, children: [
           for (final r in kApplyRoles)
             if (may == null || may.contains(r)) ChoiceChip(label: Text(r), selected: role == r, onSelected: (_) => setState(() => role = r)),
@@ -348,7 +390,7 @@ class _ApplyPageState extends State<ApplyPage> {
         SizedBox(
           height: 50,
           child: FilledButton(
-            onPressed: busy ? null : _send,
+            onPressed: busy || !asked ? null : _send,
             child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text('Apply to be $role', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           ),
         ),
@@ -403,6 +445,10 @@ class _PostRequestsPageState extends State<PostRequestsPage> {
     setState(() => busy.remove(d.id));
     toast(context, e.isEmpty ? (yes ? '${d['name']} is ${d['role']} now' : 'Refused') : 'Not done: $e');
   }
+
+  /// a request that somebody sent for another ID, for a post that is not below his own (old apps still let him)
+  static String _over(Map<String, dynamic> d) =>
+      d['byUp'] == true && '${d['by']}' != '143' ? mayGive([for (final r in (d['upRoles'] as List?) ?? const []) '$r'], '${d['role']}', const []) : '';
 
   /// people who got their post before: on hosting too
   Future<void> _hostAll() async {
@@ -463,12 +509,13 @@ class _PostRequestsPageState extends State<PostRequestsPage> {
                       const SizedBox(height: 4),
                       Text('Under: ${d['upName']} (ID ${d['up']}) - ${((d['upRoles'] as List?) ?? const []).join(', ')}', style: const TextStyle(color: kSub)),
                       if (d['byUp'] == true) Text('Sent by ID ${d['by']}, not by the person', style: const TextStyle(color: kSub)),
+                      if (_over(d.data()).isNotEmpty) Text('Not allowed: ${_over(d.data())}', style: const TextStyle(color: Color(0xFFFF8A8A), fontWeight: FontWeight.w800)),
                       if ('${d['note']}'.isNotEmpty) Text('"${d['note']}"', style: const TextStyle(color: kSub)),
                       const SizedBox(height: 10),
                       Row(children: [
                         Expanded(child: OutlinedButton(onPressed: busy.contains(d.id) ? null : () => _do(d, false), child: const Text('Refuse'))),
                         const SizedBox(width: 10),
-                        Expanded(child: FilledButton(onPressed: busy.contains(d.id) ? null : () => _do(d, true), child: Text(busy.contains(d.id) ? '...' : 'Approve'))),
+                        Expanded(child: FilledButton(onPressed: busy.contains(d.id) || _over(d.data()).isNotEmpty ? null : () => _do(d, true), child: Text(busy.contains(d.id) ? '...' : 'Approve'))),
                       ]),
                     ]),
                   ),
