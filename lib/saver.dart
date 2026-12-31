@@ -67,10 +67,18 @@ class Burst<T> {
 /// otherwise a phone collects hundreds of them and sends all when the limit opens again
 class Beat {
   static final _busy = <String>{};
+  static DateTime? _okAt;
   static void send(String key, Future<void> Function() write) {
     if (!_busy.add(key)) return;
-    write().catchError((_) {}).whenComplete(() => _busy.remove(key));
+    write().then((_) => ok(), onError: (_) {}).whenComplete(() => _busy.remove(key));
   }
+
+  /// the server has just saved something of mine
+  static void ok([DateTime? at]) => _okAt = at ?? DateTime.now();
+
+  /// Does the server save marks right now? While it takes none (daily limit, trouble there) nobody's mark moves, and
+  /// silence proves nothing: nobody may be taken off a mic or out of the list for it (owner 31 Dec: IDs vanished).
+  static bool works(int sec) => _okAt != null && DateTime.now().difference(_okAt!).inSeconds < sec;
 }
 
 /// mic seconds waiting on the phone, for one login: day -> seconds. Kept on the phone, so closing the app loses nothing.

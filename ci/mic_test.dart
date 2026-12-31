@@ -10,19 +10,27 @@ import 'package:second/rtc.dart';
 
 /// A pretend voice engine: remembers whether it holds the phone's mic.
 class FakeEngine implements RtcEngine {
-  bool mic = false, silent = false, voiceOut = false;
-  int opened = 0;
+  bool mic = false, silent = false, voiceOut = false, everSilent = false;
+  int opened = 0, joins = 0;
+  int switches = 0; // the phone's mic opened or closed
+  RtcEngineEventHandler? handler;
   @override
   dynamic noSuchMethod(Invocation i) {
     final n = i.memberName;
     if (n == #enableLocalAudio) {
       final on = i.positionalArguments.first as bool;
       if (on && !mic) opened++;
+      if (on != mic) switches++;
       mic = on;
     }
     if (n == #muteAllRemoteAudioStreams) silent = i.positionalArguments.first as bool;
+    if (silent) everSilent = true;
+    if (n == #joinChannel) joins++;
     if (n == #muteLocalAudioStream) voiceOut = !(i.positionalArguments.first as bool);
-    if (n == #registerEventHandler) return null;
+    if (n == #registerEventHandler) {
+      handler = i.positionalArguments.first as RtcEngineEventHandler;
+      return null;
+    }
     return Future<void>.value();
   }
 }
@@ -31,6 +39,10 @@ const keep = MethodChannel('second/keepalive');
 late FakeEngine e;
 var others = <int>[]; // sources other apps record with
 var mode = 0;
+var bg = true; // may this build use the mic behind other apps?
+var sdk = 34;
+var asleep = 0; // recorders Android keeps silent
+var slow = 0; // ms the token server needs
 var service = <bool>[]; // microphone type of the background service
 
 Future<void> changed() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -44,17 +56,19 @@ void main() {
 
   setUpAll(() async {
     HttpOverrides.global = null;
+    Rtc.watchApp(); // the app itself does this at the start
     srv = await HttpServer.bind('127.0.0.1', 0);
     srv.listen((q) async {
       await q.drain();
+      if (slow > 0) await Future.delayed(Duration(milliseconds: slow));
       q.response.write(jsonEncode({'token': 't'}));
       await q.response.close();
     });
     HttpOverrides.global = _Local(srv.port);
     final m = b.defaultBinaryMessenger;
     m.setMockMethodCallHandler(keep, (c) async {
-      if (c.method == 'callState') return {'mode': mode, 'rec': others.length + (e.mic ? 1 : 0), 'src': [...others, if (e.mic) 1]};
-      if (c.method == 'bgMic') return true;
+      if (c.method == 'callState') return {'mode': mode, 'rec': others.length + (e.mic ? 1 : 0), 'src': [...others, if (e.mic) 1], 'off': asleep, 'sdk': sdk};
+      if (c.method == 'bgMic') return bg;
       if (c.method == 'start') service.add((c.arguments as Map)['mic'] == true);
       return true;
     });
@@ -68,6 +82,11 @@ void main() {
     others = [];
     mode = 0;
     service = [];
+    slow = 0;
+    sdk = 34;
+    asleep = 0;
+    bg = true;
+    Rtc.forgetBuild();
     e = FakeEngine();
     Rtc.makeEngine = () => e;
     app(AppLifecycleState.resumed);
@@ -121,7 +140,7 @@ void main() {
     expect(e.opened, 1);
     app(AppLifecycleState.resumed);
     await Rtc.mute(true);
-    expect(e.mic, isFalse);
+    expect(e.voiceOut, isFalse);
     await Rtc.musicOn(true);
     await Rtc.mute(false);
     expect(service.last, isTrue, reason: 'heard while minimized with a song on');
@@ -203,6 +222,168 @@ void main() {
     mode = 0;
     await secs(4.5);
     expect(e.silent, isFalse);
+    expect(e.mic, isFalse);
+  });
+
+  // ---- owner 31 Dec: "I mute and the room's sound stops", "back from Minimize there is no sound"
+  test('muting: the room sound is not touched, my voice is off at once, the mic goes when the app is left', () async {
+    await sit();
+    final n = e.switches;
+    await Rtc.mute(true);
+    expect(e.voiceOut, isFalse, reason: 'nobody hears me');
+    expect(e.switches, n, reason: 'opening / closing the phone mic interrupts the room sound (Agora)');
+    await Rtc.mute(false);
+    expect(e.voiceOut, isTrue);
+    expect(e.switches, n);
+    await Rtc.mute(true);
+    minimize();
+    await secs(.2);
+    expect(e.mic, isFalse, reason: 'other apps get the mic');
+    expect(e.silent, isFalse);
+  });
+
+  test('our own mic closing slowly behind another app is not a call', () async {
+    bg = false; // Play build: the mic closes when the app is left
+    Rtc.forgetBuild();
+    await sit();
+    await secs(7.5);
+    minimize();
+    others = [7]; // still our own recorder
+    mode = 3;
+    await changed();
+    await secs(.2);
+    await changed();
+    await secs(.2);
+    await changed();
+    await secs(2.5);
+    expect(e.silent, isFalse);
+    others = [];
+    mode = 0;
+    await secs(2.5);
+    app(AppLifecycleState.resumed);
+    await secs(.3);
+    expect(e.silent, isFalse);
+    expect(Rtc.micMuted, isFalse, reason: 'open stays open');
+    expect(e.mic, isTrue);
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test('several reports in one moment are one look, not a call', () async {
+    await secs(7.5);
+    others = [7];
+    for (var i = 0; i < 4; i++) {
+      await changed();
+      await secs(.05);
+    }
+    others = [];
+    await changed();
+    await secs(2.5);
+    expect(e.everSilent, isFalse);
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test('a seat taken while the voice is still connecting does not cut the voice', () async {
+    await Rtc.leave();
+    slow = 600;
+    final a = Rtc.joinVoice('room_x', onSeat: false);
+    await secs(.2);
+    final c = Rtc.joinVoice('room_x', onSeat: true);
+    expect(await a, isNull);
+    expect(await c, isNull);
+    expect(Rtc.channel, 'room_x');
+    expect(e.joins, 1 + 1, reason: 'one for room_t, one for room_x');
+  });
+
+  test('left while connecting: no voice of a room I am not in', () async {
+    await Rtc.leave();
+    slow = 600;
+    final n = e.joins;
+    final a = Rtc.joinVoice('room_x', onSeat: false);
+    await secs(.2);
+    await Rtc.leave(room: 'room_x');
+    await a;
+    expect(e.joins, n);
+    expect(Rtc.channel, isNull);
+  });
+
+  test('an old page that closes late does not cut the new room', () async {
+    await Rtc.leave(room: 'room_old');
+    expect(Rtc.channel, 'room_t');
+  });
+
+  test('the voice line broke for good: it connects again by itself, seat and mic as before', () async {
+    await sit();
+    final n = e.joins;
+    e.handler!.onConnectionStateChanged!(const RtcConnection(), ConnectionStateType.connectionStateFailed,
+        ConnectionChangedReasonType.connectionChangedTokenExpired);
+    await secs(3);
+    expect(e.joins, n + 1);
+    expect(Rtc.channel, 'room_t');
+    expect(Rtc.seated, isTrue);
+    expect(e.mic, isTrue);
+  });
+
+  test('Menu > Sound OFF stays off after a call', () async {
+    await Rtc.roomSound(false);
+    mode = 2;
+    await secs(4.5);
+    mode = 0;
+    await secs(4.5);
+    expect(e.silent, isTrue);
+    await Rtc.roomSound(true);
+    expect(e.silent, isFalse);
+  });
+
+  // ---- "You are on a call" without a call
+  test('coming in while something records that is no call: the room is heard', () async {
+    await Rtc.leave();
+    others = [1]; // a voice message, or our own mic of the room before
+    expect(await Rtc.joinVoice('room_x', onSeat: false), isNull);
+    others = [7];
+    asleep = 1; // an app asleep behind the others
+    await secs(5);
+    expect(e.silent, isFalse);
+    expect(await Rtc.joinVoice('room_y', onSeat: false), isNull);
+  });
+
+  test('our own mic of the room before is still closing: no call', () async {
+    await Rtc.leave();
+    others = [7];
+    mode = 3;
+    Future.delayed(const Duration(milliseconds: 900), () {
+      others = [];
+      mode = 0;
+    });
+    expect(await Rtc.joinVoice('room_x', onSeat: false), isNull);
+  });
+
+  test('a real call: the room waits; "not on a call" brings the sound and it stays', () async {
+    await Rtc.leave();
+    others = [7];
+    mode = 3;
+    expect(await Rtc.joinVoice('room_x', onSeat: false), Rtc.waitNote);
+    await Rtc.notOnCall();
+    expect(Rtc.channel, 'room_x');
+    await secs(9);
+    expect(e.silent, isFalse);
+    others = [];
+    mode = 0;
+    await secs(2.5);
+    others = [7]; // the next one is a call again
+    mode = 3;
+    await secs(6);
+    expect(e.silent, isTrue);
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test('Bluetooth earbuds and old phones: muted = the mic is let go at once', () async {
+    await sit();
+    e.handler!.onAudioRoutingChanged!(5);
+    await Rtc.mute(true);
+    expect(e.mic, isFalse);
+    e.handler!.onAudioRoutingChanged!(3);
+    await Rtc.mute(false);
+    await Rtc.mute(true);
+    expect(e.mic, isTrue);
+    e.handler!.onAudioRoutingChanged!(10); // plugged in while muted
+    await secs(.1);
     expect(e.mic, isFalse);
   });
 }
