@@ -9,6 +9,23 @@ import 'package:second/swirlshow.dart';
 import 'package:second/ui.dart';
 
 void main() {
+  test('every gift in the list has a sound of its own', () {
+    final by = <String, String>{}, bytes = <int, String>{};
+    for (final g in kGifts.where((g) => g.tab != 'Old')) {
+      final f = GiftSound.of(g), file = File('assets/snd/$f.mp3');
+      expect(file.existsSync(), true, reason: '${g.name}: $f');
+      expect(by[f], null, reason: '${g.name} sounds like ${by[f]}: $f');
+      by[f] = g.name;
+      final h = Object.hashAll(file.readAsBytesSync());
+      expect(bytes[h], null, reason: '$f is the same file as ${bytes[h]}');
+      bytes[h] = f;
+    }
+    for (final g in kGifts) {
+      expect(File('assets/snd/${GiftSound.of(g)}.mp3').existsSync(), true, reason: g.name);
+    }
+    // ignore: avoid_print
+    print('${by.length} gifts, ${by.length} sounds: $by');
+  });
   testWidgets('whole-screen gift films', (t) async {
     await t.runAsync(() async {
       for (final e in kTallGift.entries) {
