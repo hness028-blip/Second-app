@@ -16,6 +16,7 @@ import 'ledger.dart' show Ledger;
 import 'flavor.dart';
 import 'svga.dart' show hueFilter;
 import 'fx.dart' show vipBadge;
+import 'gamesafe.dart' show roundOf, spinTo, spinWait;
 import 'guard.dart' show Guard;
 import 'codeentry.dart' show codeEntryIcon;
 import 'flowfx.dart' show FlowFrame, WaveRing;
@@ -339,6 +340,8 @@ class _WheelSheetState extends State<WheelSheet> {
   int? result; // of this round, known only after the play time
   bool asking = false;
   DateTime _nextAsk = DateTime(2000);
+  int _fails = 0; // answers missed one after the other
+  double? _gotAt; // when this round's result came (seconds of the round), if the lights were already running
   List<int> hist = [];
   Map<int, int> mine = {}, last = {}, _send = {};
   Map<int, int> total = {};
@@ -407,19 +410,26 @@ class _WheelSheetState extends State<WheelSheet> {
     _nextAsk = DateTime.now().add(const Duration(milliseconds: 1500));
     try {
       final a = DateTime.now().millisecondsSinceEpoch;
-      final want = <int>{for (final p in _Pend.l) if (p['g'] == g.key) (p['r'] as num).toInt(), if (round >= 0) round}.take(20).toList();
-      final x = await Guard.post('/ban/wheel', {'g': g.key, 'rounds': want, 'v': 2});
+      final want = <int>{if (round >= 0) round, for (final p in _Pend.l) if (p['g'] == g.key) (p['r'] as num).toInt()}.take(20).toList();
+      final x = await Guard.post('/ban/wheel', {'g': g.key, 'rounds': want, 'v': 2}).timeout(Duration(seconds: min(15, 5 + 4 * _fails))); // one lost answer must not hold the whole round: ask again (a slow line gets more time)
       final z = DateTime.now().millisecondsSinceEpoch;
       if (x['ok'] != true) throw x['error'] ?? 'Error';
-      _off = (x['now'] as num).toInt() - (a + z) ~/ 2;
+      // a slow answer tells the time badly: it only counts when the clock is unknown or really wrong
+      final off = (x['now'] as num).toInt() - (a + z) ~/ 2;
+      if (_off == null || z - a < 1500 || (off - _off!).abs() > z - a) _off = off;
       final res = (x['res'] as Map?) ?? const {};
       luck = ((x['luck'] as num?) ?? 1).toDouble();
       wins = ((x['wins'] as num?) ?? 100).toDouble();
       hist = [for (final h in (x['hist'] as List?) ?? const []) (h as num).toInt()];
-      if (res['$round'] is num) result = (res['$round'] as num).toInt();
+      if (res['$round'] is num && result == null) {
+        if (t > _open) _gotAt = t;
+        result = (res['$round'] as num).toInt();
+      }
       _pay(res);
       err = '';
+      _fails = 0;
     } catch (e) {
+      _fails++;
       err = '$e'.contains('update the app') ? 'Please update the app' : 'No connection - trying again...';
     }
     asking = false;
@@ -432,7 +442,7 @@ class _WheelSheetState extends State<WheelSheet> {
 
   /// pays every finished round exactly once (this round's win is shown when the lights stop)
   void _pay(Map res) {
-    var got = 0, gotB = 0, day = 0;
+    var got = 0, gotB = 0, day = 0, late = 0, lateB = 0;
     final left = <Map<String, dynamic>>[];
     for (final p in _Pend.l) {
       final w = res['${p['r']}'];
@@ -450,6 +460,9 @@ class _WheelSheetState extends State<WheelSheet> {
         won = all;
         wonB = kVibe ? 0 : all - cw;
         face = all;
+      } else {
+        late += all;
+        lateB += kVibe ? 0 : all - cw;
       }
     }
     if (left.length == _Pend.l.length) return;
@@ -469,6 +482,8 @@ class _WheelSheetState extends State<WheelSheet> {
         }, SetOptions(merge: true)).catchError((_) {});
       }
     }
+    // a round whose result came too late to be shown (weak line, minimized): say that the win is there
+    if (late > 0 && mounted) toast(context, 'Your last round won ${winText(late, lateB)}');
     if (won > 0 && Cloud.user != null && !Me.hidden) {
       _doc(round).set({
         'w': {Cloud.user!.uid: {'n': Me.name, 'x': won, 'xb': wonB, 'sid': Me.shownId}} // xb = the Beans part; the DP is looked up by ID (WinDp)
@@ -479,14 +494,14 @@ class _WheelSheetState extends State<WheelSheet> {
   void _tick() {
     if (!mounted) return;
     // smooth only while the lights / wheel run; otherwise ten times a second is enough
-    if (++_n % 3 != 0 && (result == null || t < _open - 0.2 || t > _stop + (g.kind == 'slots' ? 2.4 : 0.2))) return;
+    if (++_n % 3 != 0 && (t < _open - 0.2 || t > _stop + (g.kind == 'slots' ? 2.4 : 0.2))) return;
     if (_off == null) {
       _ask();
       return;
     }
     final now = (DateTime.now().millisecondsSinceEpoch + _off!) / 1000;
-    final r = now ~/ _cycle;
-    t = now - r * _cycle;
+    final r = roundOf(now, _cycle, round);
+    t = max(0.0, now - r * _cycle);
     if (r != round) {
       _flush();
       final first = round < 0;
@@ -494,6 +509,7 @@ class _WheelSheetState extends State<WheelSheet> {
       if (result != null && r == round + 1) hist = [result!, ...hist.take(11)];
       round = r;
       result = null;
+      _gotAt = null;
       won = wonB = face = 0;
       mine = {};
       // opened again (minimized before): the coins I already have in this round are still there
@@ -610,15 +626,17 @@ class _WheelSheetState extends State<WheelSheet> {
 
   /// how far the light / wheel has run, in places (null = not running)
   double? get _spin {
-    if (result == null || t < _open) return null;
+    if (t < _open || !_known) return null;
     final n = g.ring.length;
+    if (result == null) return spinWait(t, _open, n); // the answer is on its way: the lights keep running
     final end = _endOf(result!, round);
     final miss = result! < 0 ? 0.5 : 0.0; // no win: the turning wheel stops on a line, the light goes out
     if (t >= _stop) return end + miss;
-    return (n * 5 + end + miss) * Curves.easeOutCubic.transform(((t - _open) / (_stop - _open)).clamp(0.0, 1.0));
+    final at = _gotAt ?? _open;
+    return spinTo(t, at, _stop, spinWait(at, _open, n), end + miss, n);
   }
 
-  int? get _light => _spin == null || (result! < 0 && t >= _stop) ? null : _spin!.floor() % g.ring.length;
+  int? get _light => _spin == null || (result != null && result! < 0 && t >= _stop) ? null : _spin!.floor() % g.ring.length;
 
   void _rules() {
     final back = [for (var i = 0; i < g.items.length; i++) wheelChance(g, i, luck) * g.items[i].x * wins / 100];
@@ -766,7 +784,9 @@ class _WheelSheetState extends State<WheelSheet> {
     );
   }
 
-  Widget _chipRow(double s, {bool tray = false}) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+  // the chips and the last results stand still: painted once, not with every step of the lights (the game ran heavy)
+  Widget _chipRow(double s, {bool tray = false}) => RepaintBoundary(child: _chipRow0(s, tray));
+  Widget _chipRow0(double s, bool tray) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         for (var i = 0; i < _chips.length; i++)
           GestureDetector(
             key: _tray(i),
@@ -788,7 +808,8 @@ class _WheelSheetState extends State<WheelSheet> {
   bool get _canRepeat => canPlay && mine.isEmpty && last.isNotEmpty;
 
   /// last results, the newest first with a NEW sign
-  Widget _record(double s, {int n = 9}) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+  Widget _record(double s, {int n = 9}) => RepaintBoundary(child: _record0(s, n));
+  Widget _record0(double s, int n) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         for (var i = 0; i < min(n, hist.length); i++)
           Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
             if (hist[i] < 0) Icon(Icons.block_rounded, size: s * 0.8, color: Colors.white54) else WheelSign(g.items[hist[i]], size: s, shield: g.shield),
@@ -2129,11 +2150,12 @@ class _WheelSheetState extends State<WheelSheet> {
 
   Widget _reel(int j, double w, double h) {
     final end = 22 + j * 9;
+    final wait = _known && result == null && t >= _open; // the answer is on its way: the reels keep turning
     final go = result != null && t >= _open;
     final u = go ? ((t - _open) / (_reelStop[j] - _open)).clamp(0.0, 1.0) : 0.0;
     // runs up fast, slows down, goes a little too far and falls back into its place
-    final x = !go ? 0.0 : (u < 0.92 ? Curves.easeOutQuad.transform(u / 0.92) * (end + 0.22) : end + 0.22 * (1 - Curves.easeOut.transform((u - 0.92) / 0.08)));
-    final fast = go && u < 0.72;
+    final x = wait ? (t - _open) * 16 : !go ? 0.0 : (u < 0.92 ? Curves.easeOutQuad.transform(u / 0.92) * (end + 0.22) : end + 0.22 * (1 - Curves.easeOut.transform((u - 0.92) / 0.08)));
+    final fast = wait || (go && u < 0.72);
     final mid = x.round();
     final win = result != null && result! >= 0 && t >= _stop;
     final s = w * 0.74;
@@ -2463,7 +2485,8 @@ class _WheelSheetState extends State<WheelSheet> {
     };
     return SafeArea(
       top: false,
-      child: ClipRRect(
+      child: RepaintBoundary(
+          child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         child: Container(
           decoration: BoxDecoration(
@@ -2501,7 +2524,7 @@ class _WheelSheetState extends State<WheelSheet> {
               ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

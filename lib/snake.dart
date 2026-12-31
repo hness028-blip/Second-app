@@ -11,6 +11,7 @@ import 'ui.dart';
 void openSnake(BuildContext context) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      enableDrag: false, // a swipe down turns the snake, it must not pull the sheet away
       backgroundColor: const Color(0xFF0E1A12),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (_) => SizedBox(height: MediaQuery.of(context).size.height * 0.9, child: const SnakeGame()),
@@ -31,6 +32,7 @@ class _SnakeGameState extends State<SnakeGame> {
   Timer? t;
   int score = 0, best = 0;
   bool over = false, running = false;
+  Offset _swipe = Offset.zero;
 
   @override
   void initState() {
@@ -117,13 +119,20 @@ class _SnakeGameState extends State<SnakeGame> {
     final cell = w / n;
     return Column(children: [
       const SizedBox(height: 10),
-      const Text('Snake', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF7CFF8A))),
+      Row(children: [
+        SizedBox(width: 48, child: IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kSub), tooltip: 'Close')),
+        const Expanded(child: Center(child: Text('Snake', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF7CFF8A))))),
+        const SizedBox(width: 48),
+      ]),
       Text('Score $score   ·   Best $best', style: const TextStyle(color: kText, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       GestureDetector(
+        onPanStart: (_) => _swipe = Offset.zero,
         onPanUpdate: (d) {
-          final v = d.delta;
-          if (v.distance < 2) return;
+          // added up: fast screens report tiny steps, and a slow swipe did nothing
+          final v = _swipe += d.delta;
+          if (v.distance < 10) return;
+          _swipe = Offset.zero;
           if (v.dx.abs() > v.dy.abs()) {
             _turn(Point(v.dx > 0 ? 1 : -1, 0));
           } else {

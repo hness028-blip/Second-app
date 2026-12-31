@@ -8,7 +8,7 @@ import 'gamekit.dart';
 import 'ui.dart';
 
 void openCarrom(BuildContext context, GameDocRef room, {required bool roomOwner}) =>
-    openRoomGame(context, () => CarromView(game: room.collection('game').doc('carrom'), roomOwner: roomOwner));
+    openRoomGame(context, () => CarromView(game: room.collection('game').doc('carrom'), roomOwner: roomOwner), drag: false);
 
 // board units: playing surface is 0..1 on both axes
 const _coinR = 0.031;
@@ -154,6 +154,8 @@ class CarromView extends StatefulWidget {
 class _CarromViewState extends LiveGameState<CarromView> {
   @override
   GameDocRef get doc => widget.game;
+  @override
+  int get maxPlayers => 2;
 
   double strikerX = 0.5;
   Offset? aim; // finger position while aiming (board units)
@@ -175,6 +177,7 @@ class _CarromViewState extends LiveGameState<CarromView> {
       _shownShot = n; // don't replay an old shot when opening the sheet
       return;
     }
+    if (now['shot'] is! Map) _shownShot = n; // a new game counts from 0 again
     if (n != _shownShot && now['shot'] is Map && now['before'] is List) {
       _shownShot = n;
       final s = Map<String, dynamic>.from(now['shot'] as Map);
@@ -433,7 +436,7 @@ class _CarromViewState extends LiveGameState<CarromView> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
         child: playing
             ? (myIdx >= 0 ? Align(alignment: Alignment.centerRight, child: TextButton(onPressed: leave, child: const Text('Quit', style: TextStyle(color: kSub)))) : const SizedBox())
-            : lobbyBar(minPlayers: 2, maxPlayers: 2, start: _start, roomOwner: widget.roomOwner),
+            : lobbyBar(minPlayers: 2, start: _start, roomOwner: widget.roomOwner),
       ),
     ]);
   }

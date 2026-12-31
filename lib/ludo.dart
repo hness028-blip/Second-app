@@ -5,6 +5,9 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'cloud.dart';
+import 'gamekit.dart' show gameTx;
+import 'gamesafe.dart';
+import 'guard.dart' show Guard;
 import 'social.dart' show myPublic;
 import 'ui.dart';
 
@@ -112,6 +115,8 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
   StreamSubscription? sub;
   Timer? tick;
   bool rolling = false;
+  final _still = Stopwatch()..start(); // how long nothing has changed, measured on this phone (its clock may be wrong)
+  Object? _at;
   int shownDice = 1;
   String err = '';
   late final AnimationController pulse =
@@ -136,13 +141,21 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
       if (!mounted) return;
       setState(() {
         g = s.data() ?? {};
+        if (g['at'] != _at) {
+          _at = g['at'];
+          _still.reset();
+        }
+        if (gameDead(g, 4, DateTime.now().add(Guard.skew))) g = {}; // left standing by people who are gone: an empty table
         if (g['dice'] is int && !rolling) shownDice = g['dice'] as int;
       });
     }, onError: (e) {
       if (mounted) setState(() => err = 'Game could not load: $e');
     });
     // a player who walks away loses the turn after 30 s (any phone in the game can pass it on)
-    tick = Timer.periodic(const Duration(seconds: 5), (_) => _skipIfIdle());
+    tick = Timer.periodic(const Duration(seconds: 5), (_) {
+      _skipIfIdle();
+      if (mounted && g['state'] != 'play') setState(() {}); // Start opens for everybody when the host is away
+    });
   }
 
   @override
@@ -154,24 +167,15 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
   }
 
   Future<void> _tx(void Function(Map<String, dynamic> d) change) async {
-    try {
-      await FirebaseFirestore.instance.runTransaction((t) async {
-        final s = await t.get(widget.game);
-        final d = Map<String, dynamic>.from(s.data() ?? {});
-        change(d);
-        d['at'] = FieldValue.serverTimestamp();
-        t.set(widget.game, d);
-      });
-      if (mounted && err.isNotEmpty) setState(() => err = '');
-    } catch (e) {
-      if (mounted) setState(() => err = e.toString().contains('PERMISSION') ? 'Server rules block games - owner must allow rooms/*/game' : '$e');
-    }
+    final e = await gameTx(widget.game, change);
+    if (mounted && e != err) setState(() => err = e);
   }
 
   List<Map<String, dynamic>> _pl(Map<String, dynamic> d) =>
       ((d['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
   void _join() => _tx((d) {
+        if (gameDead(d, 4, DateTime.now().add(Guard.skew))) d.clear();
         if (d['state'] == 'play') return;
         final ps = _pl(d);
         if (ps.any((p) => p['uid'] == me) || ps.length >= 4) return;
@@ -184,23 +188,7 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
         d['host'] ??= me;
       });
 
-  void _leave() => _tx((d) {
-        final ps = _pl(d)..removeWhere((p) => p['uid'] == me);
-        d['players'] = ps;
-        if (ps.isEmpty) {
-          d.clear();
-          d['state'] = 'wait';
-        } else if (d['state'] == 'play') {
-          if (ps.length < 2) {
-            d['state'] = 'done';
-            d['winner'] = ps.first['name'];
-          } else {
-            d['turn'] = (d['turn'] as int? ?? 0) % ps.length;
-            d['rolled'] = false;
-          }
-        }
-        if (d['host'] == me && ps.isNotEmpty) d['host'] = ps.first['uid'];
-      });
+  void _leave() => _tx((d) => gameRemove(d, me, (_) => d['rolled'] = false));
 
   void _start() => _tx((d) {
         final ps = _pl(d);
@@ -209,6 +197,7 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
         d['players'] = ps;
         d['tok'] = {for (final p in ps) '${p['color']}': [-1, -1, -1, -1]};
         d['state'] = 'play';
+        d.remove('miss');
         d['turn'] = 0;
         d['dice'] = 1;
         d['rolled'] = false;
@@ -300,18 +289,20 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
       });
 
   void _skipIfIdle() {
-    if (g['state'] != 'play' || myIdx < 0 || myTurn) return;
-    final at = g['at'];
-    if (at is! Timestamp || DateTime.now().difference(at.toDate()).inSeconds < 30) return;
-    final stuck = turn;
+    if (g['state'] != 'play' || myIdx < 0 || myTurn || _still.elapsed.inSeconds < 30) return;
+    final seen = _at;
     _tx((d) {
-      final ps = _pl(d);
-      final a = d['at'];
-      if (d['state'] != 'play' || d['turn'] != stuck || a is! Timestamp) return;
-      if (DateTime.now().difference(a.toDate()).inSeconds < 30) return;
-      d['turn'] = (stuck + 1) % ps.length;
-      d['rolled'] = false;
-      d['log'] = '${ps[stuck]['name']} took too long - turn passed';
+      if (d['state'] != 'play' || d['at'] != seen) {
+        d['keep'] = true; // somebody played or passed it on meanwhile
+        return;
+      }
+      // twice in a row not there = out, the others play on
+      gameIdle(d, 2, (stuck) {
+        final ps = _pl(d);
+        d['turn'] = (stuck + 1) % ps.length;
+        d['rolled'] = false;
+        d['log'] = '${ps[stuck]['name']} took too long - turn passed';
+      }, (_, __) => d['rolled'] = false);
     });
   }
 
@@ -320,7 +311,7 @@ class _LudoViewState extends State<LudoView> with SingleTickerProviderStateMixin
     final ps = players;
     final state = (g['state'] ?? 'wait').toString();
     final inGame = myIdx >= 0;
-    final host = g['host'] == me || widget.roomOwner;
+    final host = g['host'] == me || widget.roomOwner || _still.elapsed.inSeconds >= 20; // the host is away: any player may start
     return Column(children: [
       const SizedBox(height: 10),
       Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
