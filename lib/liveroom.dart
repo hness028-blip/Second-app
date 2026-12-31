@@ -52,7 +52,7 @@ import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
-import 'rocketbox.dart' show RocketFlight, drawRain, rocketLaunch, rocketStage, showBoxPrizes;
+import 'rocketbox.dart' show RocketFlight, drawRain, rocketLaunch, showBoxPrizes;
 import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
 import 'chatrule.dart';
@@ -5112,7 +5112,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
                     boxShadow: const [BoxShadow(color: Color(0x66FFB300), blurRadius: 10)],
                   ),
-                  child: rocketLaunch(kVibe ? 3 : rocketStage(roomWeekGifts(info)), 70), // the rocket the room is filling now
+                  child: rocketLaunch(3, 70), // always the last one, the golden king (owner 31 Dec)
                 ),
                 const SizedBox(height: 2),
                 const Text('Rocket', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
