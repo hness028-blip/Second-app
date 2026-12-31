@@ -1,4 +1,5 @@
-// The owner's name "Shut Up" and his ID 143 belong to him alone (owner 25 Dec): what anybody else writes turns into stars.
+// The owner's name "Shut Up" and his ID 143 belong to him alone (owner 25 Dec): what anybody else writes turns into stars,
+// and so does the word "official" (owner 31 Dec).
 // When somebody writes them - or "official" - in a public place (room chat, live comments, room / family / own name ...),
 // the owner gets a message in his chat "Alerts". Private messages only get the stars: nothing of them is sent to anybody.
 import 'dart:async';
@@ -27,16 +28,22 @@ class Words {
 
   static final _official = RegExp('o+${_s}f+$_s(?:f+$_s)?i+${_s}[cs]h?${_s}i*$_s[ae]+${_s}l+|[ऑआओ]$_s[फ]़?${_s}[िी]?${_s}[शस]${_s}[िी]?$_s[यअ]?${_s}ल|آ$_sف$_s[یي]?$_sش$_s[یي]?${_s}ل', caseSensitive: false, unicode: true);
 
+  // "official" with spaces or signs inside counts only when all its letters are there: "office le jao", "off, I call" stay
+  static final _offFull = RegExp(r'^(?:o+f+i+[cs]h?i+[ae]+l+|[ऑआओ]फ़?[िी]?[शस][िी][यअ]?ल|آف[یي]?ش[یي]?ل)$', caseSensitive: false, unicode: true);
+  static final _gap = RegExp(r'[\s\p{P}\p{S}\p{Cf}_]+', unicode: true);
+  static bool _isOff(String m) => !_gap.hasMatch(m) || _offFull.hasMatch(m.replaceAll(_gap, ''));
+
   static bool _hasId(String t) => _id.allMatches(t).any((m) => !_price.hasMatch(m[0]!));
   static bool hasMine(String t) => _name.hasMatch(t) || _hasId(t);
-  static bool hasOfficial(String t) => _official.hasMatch(t);
+  static bool hasOfficial(String t) => _official.allMatches(t).any((m) => _isOff(m[0]!));
 
   /// the text the way everybody sees it
   static String stars(String t) {
     if (Me.isOwner || t.isEmpty) return t;
     return t
         .replaceAllMapped(_name, (m) => '*' * m[0]!.length.clamp(3, 10).toInt())
-        .replaceAllMapped(_id, (m) => _price.hasMatch(m[0]!) ? m[0]! : '***');
+        .replaceAllMapped(_id, (m) => _price.hasMatch(m[0]!) ? m[0]! : '***')
+        .replaceAllMapped(_official, (m) => _isOff(m[0]!) ? '*' * m[0]!.length.clamp(3, 10).toInt() : m[0]!);
   }
 
   static String _last = '';
@@ -47,7 +54,7 @@ class Words {
     if (Me.isOwner || t.isEmpty) return t;
     final mine = hasMine(t);
     if (mine || hasOfficial(t)) tell(t, where: where, what: mine ? 'your name / ID' : 'the word "official"');
-    return mine ? stars(t) : t;
+    return stars(t);
   }
 
   static void tell(String t, {required String where, required String what}) {

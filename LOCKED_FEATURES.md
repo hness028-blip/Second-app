@@ -112,7 +112,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Games (not Mehfil), 28 Dec: a win is paid and shown in what it was played with: Coins win = full win in Coins plus 1 Bean for every 100 won, Beans win = full win in Beans (the win card and the top winners name it: winText). Always written in the game. Beans shop also sells VIP days. Beans never become coins, gifts or diamonds.
 - Mic keeps its state: open stays open, muted stays muted when the app is minimized or somebody changes the mic.
 - Light DPs (movdp.dart): only a small still picture travels; a moving one is stored once in mpic. Never send Me.thumb to the server, use Me.pic.
-- "Shut Up" and 143 belong to the owner (words.dart): stars for everybody else. Public places also tell the owner ("Alerts" chat), also the word "official". Private messages are never sent to anybody; the person who got one can report it.
+- "Shut Up" and 143 belong to the owner (words.dart): stars for everybody else, and the word "official" too (31 Dec). Public places also tell the owner ("Alerts" chat), all three words. Private messages are never sent to anybody; the person who got one can report it.
 - Deleted room messages move to rooms/<id>/deleted: only the owner sees them. Chat search = tap a day.
 - Cleared room chat never comes back (lib/chatrule.dart): who comes in or comes in again sees nothing old, back from Minimize = the chat of the own stay without the cleared part. Only the app owner (143) keeps seeing everything.
 - Salary targets: gifts above a completed target (gifts + mic time) go on into the next week; a week without a completed target carries nothing.
