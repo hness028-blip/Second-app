@@ -2727,7 +2727,7 @@ class _SettingsPageState extends State<SettingsPage> {
             row('Announce to whole app', () => ownerAnnounce(context), sub: 'A message on every phone in the app'),
           ],
           head('HOSTS, AGENTS, BDs, STAFF'),
-          if (!Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, BD, Manager, Reseller ... - the owner approves'),
+          if (!Me.isOwner) row('Apply for a post', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), sub: 'Host, Agent, Agency, BD - the owner approves'),
           head('ACCOUNT'),
           // About only shows the app info. The owner door is a long press (no more "tap 7 times" for everyone)
           GestureDetector(

@@ -409,7 +409,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
   @override
   Widget build(BuildContext context) {
     final mine = Me.roles.isNotEmpty ? Me.roles : [Me.role];
-    final below = postsBelow(mine) ?? const <String>{};
+    final below = mine.every((r) => r.isEmpty) ? const <String>{} : postsBelow(mine);
     final can = [for (final r in kStaffRoles) if (below.contains(r)) r]; // only the posts below mine (owner 28 Dec)
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${mine.join(', ')})')),

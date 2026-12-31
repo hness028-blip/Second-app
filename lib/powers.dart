@@ -34,19 +34,22 @@ const kPowersBelow = <String, List<String>>{
   'Super Host': ['Host'],
 };
 
+/// what somebody without any post can apply for; everything bigger only the owner gives
+const kFirstPosts = {'Host', 'Agent', 'Agency', 'BD'};
+
 /// Owner 28 Dec: everybody with a post sees and gives only the posts BELOW his own, never the same or a higher one.
-/// Without a post: the whole list (null) - the owner decides about every request. A post this app does not know counts as
-/// the smallest one, never as "no post".
-Set<String>? postsBelow(Iterable<String> mine) {
+/// Without a post: only the first small ones ([kFirstPosts]); nobody is shown the big posts (owner 31 Dec). A post this app
+/// does not know counts as the smallest one, never as "no post".
+Set<String> postsBelow(Iterable<String> mine) {
   final m = mine.map((r) => r.trim()).where((r) => r.isNotEmpty).toSet();
-  if (m.isEmpty) return null;
+  if (m.isEmpty) return kFirstPosts;
   return {'Host', for (final r in m) ...?kPowersBelow[r]}..removeAll(const {'CEO', 'Co-Owner', 'Official'});
 }
 
 /// may somebody with the posts [giver] ask for [role] for an ID that has the posts [has] now? '' = yes, else why not.
 /// Never the same or a higher post, and nothing at all for an ID whose post is not below his (owner 28 + 31 Dec).
 String mayGive(Iterable<String> giver, String role, Iterable<String> has) {
-  final may = postsBelow(giver) ?? const <String>{};
+  final may = giver.every((r) => r.trim().isEmpty) ? const <String>{} : postsBelow(giver);
   if (!may.contains(role)) return '$role is not below this post - only the owner gives it';
   for (final h in has) {
     if (h.trim().isNotEmpty && !may.contains(h.trim())) return 'this ID is already $h, that is not below this post';

@@ -17,7 +17,7 @@ void main() {
     for (final r in kStaffRoles) {
       // the post alone, and with everything the owner's Approve puts on the ID together with it
       for (final mine in [{r}, Posts.full([r])]) {
-        final may = postsBelow(mine)!;
+        final may = postsBelow(mine);
         for (final x in may) {
           expect(x == 'Host' || rank[x]! < rank[r]!, true, reason: '$mine sees $x');
         }
@@ -39,9 +39,9 @@ void main() {
     expect(postsBelow(['Moderator']), {'Host'});
   });
 
-  test('no post: whole list for himself, nothing for others; an unknown post counts as the smallest', () {
-    expect(postsBelow(const []), null);
-    expect(postsBelow(const ['']), null);
+  test('no post: only the first small posts for himself, nothing for others; an unknown post counts as the smallest', () {
+    expect(postsBelow(const []), {'Host', 'Agent', 'Agency', 'BD'});
+    expect(postsBelow(const ['']), {'Host', 'Agent', 'Agency', 'BD'});
     expect(postsBelow(const ['Something new']), {'Host'});
     expect(mayGive(const [], 'Host', const []), isNotEmpty);
   });

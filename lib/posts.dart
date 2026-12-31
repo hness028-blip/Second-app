@@ -173,8 +173,7 @@ class Posts {
     if (!RegExp(r'^\d+$').hasMatch(id) || !RegExp(r'^\d+$').hasMatch(up)) return 'Write the ID number';
     if (id == up) return 'Write the ID of the person above, not the same ID';
     final have = Me.isOwner ? const <String>{} : await mine() ?? const {'Host'};
-    final may = postsBelow(have);
-    if (may != null && !may.contains(role)) return '$role is not below your post - only the owner gives it';
+    if (!Me.isOwner && !postsBelow(have).contains(role)) return '$role: only the owner gives it';
     try {
       final who = await card(id);
       if (who == null) return 'ID $id was not found';
