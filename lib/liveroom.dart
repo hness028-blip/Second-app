@@ -76,7 +76,7 @@ import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName;
 import 'state.dart';
 import 'ui.dart';
-import 'vibe.dart' show missionStep, LuckyBoxPage, myFamLevel;
+import 'vibe.dart' show missionStep, LuckyBoxPage, myFamLevel, famThumb;
 import 'ludo.dart' show openLudo;
 import 'carrom.dart' show openCarrom;
 import 'domino.dart' show openDomino;
@@ -3964,12 +3964,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         if (other.isNotEmpty && other != myUid) {
           final mineFirst = myUid.compareTo(other) < 0;
           addTop('cp2', mineFirst ? '${myUid}_$other' : '${other}_$myUid',
-              mineFirst ? '${Me.name} & ${e['name'] ?? ''}' : '${e['name'] ?? ''} & ${Me.name}', '', spent ~/ n,
+              mineFirst ? '${Me.name} & ${e['name'] ?? ''}' : '${e['name'] ?? ''} & ${Me.name}',
+              mineFirst ? '${Me.shownId} & ${e['sid'] ?? ''}' : '${e['sid'] ?? ''} & ${Me.shownId}', spent ~/ n,
               pic: mineFirst ? Me.pic : (e['pic'] ?? '').toString(), pic2: mineFirst ? (e['pic'] ?? '').toString() : Me.pic);
         }
       }
     }
-    if (Me.family.isNotEmpty) addTop('family', Me.family, Me.family, '', spent);
+    if (Me.family.isNotEmpty) {
+      final fam = Me.family;
+      famThumb().then((p) => addTop('family', fam, fam, '', spent, pic: p));
+    }
     // charm board (Leaderboard > Charm): what each receiver got
     for (final e in to) {
       final other = (e['uid'] ?? '').toString();

@@ -10,6 +10,7 @@ import 'cloud.dart';
 import 'dm.dart' show dmUnread;
 import 'lightloop.dart';
 import 'state.dart';
+import 'toplist.dart';
 import 'ui.dart';
 
 const kHomeInk = Color(0xFF2A1A10);
@@ -219,14 +220,7 @@ const _looks = [
 ];
 
 /// the first three of a board, biggest first
-List<Map<String, dynamic>> topThree(Map<String, dynamic>? doc) {
-  final u = doc?['u'];
-  if (u is! Map) return const [];
-  final l = [for (final e in u.values) if (e is Map) Map<String, dynamic>.from(e)];
-  num v(Map m) => m['v'] is num ? m['v'] as num : 0;
-  l.sort((a, b) => v(b).compareTo(v(a)));
-  return l.take(3).toList();
-}
+List<Map<String, dynamic>> topThree(Map<String, dynamic>? doc) => ranked(doc).take(3).toList();
 
 /// Charm, CP and Family side by side; each turns by itself: TOP 1, TOP 2, TOP 3 with the real people of the app.
 class HomeTops extends StatefulWidget {
@@ -306,7 +300,13 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) => Row(children: [
         for (var k = 0; k < _looks.length; k++) ...[
           if (k > 0) const SizedBox(width: 5),
-          Expanded(child: HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null)),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TopListPage(k))),
+              child: HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null),
+            ),
+          ),
         ],
       ]);
 }
@@ -346,16 +346,17 @@ class HomeTopCard extends StatelessWidget {
     return Avatar(name, pic: pic, size: d, ring: false);
   }
 
-  /// while turning, the new picture grows over the old one
+  /// while turning, the old picture closes and then the new one opens, like a coin: never two people in one frame
+  /// (owner 31 Dec: the new one growing over the old one looked like two pictures on top of each other)
   Widget _turn(Widget now, Widget old) => turn == null
       ? now
       : AnimatedBuilder(
           animation: turn!,
           child: now,
-          builder: (_, c) => Stack(alignment: Alignment.center, children: [
-            old,
-            Transform.scale(scale: Curves.easeOutCubic.transform((turn!.value * 1.1).clamp(0.0, 1.0)), child: c),
-          ]),
+          builder: (_, c) {
+            final v = (turn!.value * 1.1).clamp(0.0, 1.0);
+            return Transform.scale(scaleX: v < .5 ? 1 - v * 2 : v * 2 - 1, scaleY: 1, child: v < .5 ? old : c);
+          },
         );
 
   Widget _title(String s, double w, Color? c, List<Shadow>? shadows) => SizedBox(
@@ -383,7 +384,10 @@ class HomeTopCard extends StatelessWidget {
               Positioned(
                 left: w * l.holes[i][0] - w * l.holes[i][2] / 2,
                 top: h * l.holes[i][1] - w * l.holes[i][2] / 2,
-                child: _turn(_face(at, i, w * l.holes[i][2]), _face(was, i, w * l.holes[i][2])),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: l.shade), // behind the turning picture
+                  child: _turn(_face(at, i, w * l.holes[i][2]), _face(was, i, w * l.holes[i][2])),
+                ),
               ),
             Positioned.fill(child: Image.asset('assets/home_card_${l.art}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
             // the two others wait at the sides (a couple has no room for them)

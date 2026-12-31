@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'words.dart';
 import 'ledger.dart' show Ledger;
@@ -13,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
 import 'cpfx.dart';
+import 'gifpic.dart' show photoJpeg;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'me.dart' show fmt, toast;
@@ -45,6 +47,25 @@ class VStore {
   static String today() {
     final n = DateTime.now();
     return '${n.year}-${n.month}-${n.day}';
+  }
+}
+
+String _famOf = '', _famSmall = '';
+
+/// my family's picture, small, for the Family TOP (it lived only on this phone: everybody saw just a letter); '' = none
+Future<String> famThumb() async {
+  try {
+    await VStore.load();
+    final p = (VStore.d['famPic'] ?? '').toString();
+    if (p.isEmpty) return '';
+    if (p != _famOf) {
+      final j = await compute(photoJpeg, (base64Decode(p), 160, 12 * 1024));
+      _famSmall = j == null ? '' : base64Encode(j);
+      _famOf = p;
+    }
+    return _famSmall;
+  } catch (_) {
+    return ''; // the points count without the picture too
   }
 }
 

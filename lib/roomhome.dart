@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'fx.dart' show ShinyLevelBar;
 
 import 'cloud.dart';
+import 'customgift.dart' show MakeGiftPage;
 import 'homerooms.dart' show HomeRooms, RoomDoc;
 import 'search.dart' show SearchPage;
 import 'liveroom.dart';
@@ -592,6 +593,15 @@ class _GiftBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // owner's moving gift-stage banner with the title written on it
+    // a tap opens the page where a person makes the own gift (owner 31 Dec: nothing happened)
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MakeGiftPage())),
+      child: _banner(),
+    );
+  }
+
+  Widget _banner() {
     if (!kVibe) return HomeBannerFrame(child: _pic());
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
