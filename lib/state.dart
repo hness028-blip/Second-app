@@ -1,5 +1,6 @@
 import 'flavor.dart';
 import 'ledger.dart' show Ledger;
+import 'lvkeep.dart' show LvKeep;
 // Everything the app remembers about me (saved on the phone).
 import 'dart:convert';
 import 'dart:math' show max;
@@ -39,6 +40,10 @@ class Me {
   static int gold = 0; // a new ID gets its first coins once for each phone: Cloud.startCoins
   static int received = 0; // gifts I got (charm + diamonds)
   static int sent = 0; // gold I spent (wealth)
+  /// what levels are counted from: never less than this account already had (lvkeep.dart)
+  static int get wealth => max(sent, LvKeep.sent);
+  static int get charm => max(received, LvKeep.recv);
+  static int get boughtTop => max(bought, LvKeep.bought);
   static int recharged = 0; // gold I bought
   static int bought = 0; // all gold ever bought from the owner / a reseller (never goes down) -> VIP level
   static int diaUsed = 0;
@@ -98,7 +103,7 @@ class Me {
   static int get vipNow {
     if (isOwner) return 8;
     final given = (vip > 0 && vipUntil > nowSec()) ? vip : 0;
-    final paid = vipFromBought(bought);
+    final paid = vipFromBought(boughtTop);
     final won = beanVipUntil > nowSec() ? beanVip : 0;
     return max(max(given, paid), won);
   }
@@ -132,7 +137,7 @@ class Me {
   static int get svipNow {
     if (isOwner) return 8;
     final given = (svip > 0 && svipUntil > nowSec()) ? svip : 0; // given by the owner (Control / card)
-    final played = svipFromPlayed(sent);
+    final played = svipFromPlayed(wealth);
     return given > played ? given : played;
   }
 
@@ -169,6 +174,7 @@ class Me {
   /// [what] is written on the receipt; '' = the caller writes a better one itself
   static bool spend(int n, {bool game = false, String what = 'Spent'}) {
     if (isOwner && !game) { // the owner never runs out: everything is free for him
+      LvKeep.sent = wealth + n;
       sent += n;
       save();
       if (what.isNotEmpty) Ledger.log('Bought', '$what: $n (free, app owner)');
@@ -176,6 +182,7 @@ class Me {
     }
     if (gold < n) return false;
     gold -= n;
+    LvKeep.sent = wealth + n;
     sent += n;
     save();
     if (what.isNotEmpty) Ledger.log('Bought', '$what: $n', coins: -n);
@@ -188,6 +195,7 @@ class Me {
     uid = p.getString('uid') ?? '';
     authUid = p.getString('authUid') ?? '';
     hideMe = p.getBool('ownerHidden') ?? false;
+    if (authUid.isNotEmpty) LvKeep.use(p, authUid);
     final raw = p.getString('state');
     if (raw == null) return;
     try {
@@ -290,6 +298,7 @@ class Me {
   /// each account's wallet / VIP / items are kept on ITS account in the cloud (Cloud sets this hook),
   /// so a second account on the same phone never gets the first one's VIP, gold or name
   static void Function(Map<String, dynamic> state)? onSaved;
+  static void Function()? onReset;
   static String authUid = '';
   static int savedAt = 0; // when this phone last changed my things (to pick the newest copy between phones)
 
@@ -298,7 +307,12 @@ class Me {
 
   static Future<void> save() async {
     final p = await SharedPreferences.getInstance();
-    if (authUid.isNotEmpty) await p.setString('authUid', authUid);
+    if (authUid.isNotEmpty) {
+      await p.setString('authUid', authUid);
+      LvKeep.use(p, authUid);
+      LvKeep.take({'s': sent, 'r': received, 'b': bought});
+      await LvKeep.store(p);
+    }
     await p.setString('name', name);
     await p.setString('uid', uid);
     await p.setBool('ownerHidden', hideMe);
@@ -377,7 +391,14 @@ class Me {
     final mn = p.getStringList('music_names'), mp = p.getStringList('music_paths');
     // the one-time "log in again" of 20 Dec is done on this phone: wiping its mark made people log in again at every start
     final re = p.getBool('relogin_20dec') == true;
+    // the highest levels of each login stay too: logging in again never brings a lower one
+    final lv = {for (final k in p.getKeys()) if (k.startsWith(LvKeep.key)) k: p.getString(k) ?? ''};
     await p.clear();
+    for (final e in lv.entries) {
+      await p.setString(e.key, e.value);
+    }
+    LvKeep.clear();
+    onReset?.call();
     if (re) await p.setBool('relogin_20dec', true);
     if (mn != null && mp != null) {
       await p.setStringList('music_names', mn);

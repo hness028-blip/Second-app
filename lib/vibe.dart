@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'me.dart' show fmt, toast;
 import 'state.dart';
+import 'lvkeep.dart' show LvKeep;
 import 'cloud.dart';
 import 'svga.dart';
 import 'ui.dart';
@@ -29,7 +30,9 @@ class VStore {
   static bool _loaded = false;
 
   static Future<void> load() async {
-    if (_loaded) return;
+    // another login on this phone never gets this one's family points
+    Me.onReset = () => d.removeWhere((k, _) => k.startsWith('fam'));
+    if (_loaded) return _keepFam();
     final p = await SharedPreferences.getInstance();
     try {
       d = Map<String, dynamic>.from(jsonDecode(p.getString('vibe') ?? '{}') as Map);
@@ -37,6 +40,15 @@ class VStore {
       d = {};
     }
     _loaded = true;
+    await _keepFam();
+  }
+
+  /// my family's points go to the highest totals of my login
+  static Future<void> _keepFam() async {
+    if (Me.family.isEmpty || LvKeep.uid.isEmpty || LvKeep.uid != Me.authUid) return;
+    if (LvKeep.famName == Me.family && LvKeep.fam >= famExpNow()) return;
+    LvKeep.family(Me.family, famExpNow());
+    await LvKeep.store(await SharedPreferences.getInstance());
   }
 
   static Future<void> save() async {
@@ -113,7 +125,10 @@ class FamilyPage extends StatefulWidget {
 }
 
 /// my family's level (1 + family exp / 1000), for the family shield next to my name
-int myFamLevel() => 1 + ((VStore.d['famExp'] ?? 0) as int) ~/ 1000;
+int myFamLevel() => 1 + famExpNow() ~/ 1000;
+
+/// my family's points: what this phone has, never less than they already were (they lived only on the phone)
+int famExpNow() => max((VStore.d['famExp'] ?? 0) as int, LvKeep.famName == Me.family ? LvKeep.fam : 0);
 
 class _FamilyPageState extends State<FamilyPage> {
   final ctl = TextEditingController();
@@ -126,7 +141,7 @@ class _FamilyPageState extends State<FamilyPage> {
     });
   }
 
-  int get exp => (VStore.d['famExp'] ?? 0) as int;
+  int get exp => famExpNow();
   int get level => 1 + exp ~/ 1000;
 
   static const perks = [
@@ -151,8 +166,8 @@ class _FamilyPageState extends State<FamilyPage> {
     }
     // a family can be made only from this wealth level (owner can change it: config famLevel)
     final need = (AppCfg.c['famLevel'] as num?)?.toInt() ?? 20;
-    if (!Me.isOwner && levelOf(Me.sent) < need) {
-      toast(context, 'You can make a family from wealth level $need (you are Lv.${levelOf(Me.sent)})');
+    if (!Me.isOwner && levelOf(Me.wealth) < need) {
+      toast(context, 'You can make a family from wealth level $need (you are Lv.${levelOf(Me.wealth)})');
       return;
     }
     if (!Me.spend(5000, what: 'Made a family')) {
@@ -163,6 +178,8 @@ class _FamilyPageState extends State<FamilyPage> {
     await Me.save();
     VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
     VStore.d['famExp'] = 0;
+    LvKeep.family(Me.family, 0, fresh: true);
+    await Me.save();
     VStore.d['famMembers'] = [Me.name];
     await VStore.save();
     if (mounted) setState(() {});
@@ -210,7 +227,9 @@ class _FamilyPageState extends State<FamilyPage> {
         if (!Me.isOwner && left > 0) {
           if (mounted) toast(context, 'Name can change once a week - wait ${(left / 86400000).ceil()} more day(s)');
         } else {
+          final pts = exp;
           Me.family = Words.open(n, where: 'Family name');
+          LvKeep.family(Me.family, pts);
           VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
         }
       }
@@ -228,6 +247,8 @@ class _FamilyPageState extends State<FamilyPage> {
     }
     VStore.d['famCheck'] = VStore.today();
     VStore.d['famExp'] = exp + 120;
+    LvKeep.family(Me.family, exp);
+    await Me.save();
     await VStore.save();
     final g = level >= 5 ? 400 : 200;
     addGold(g);
