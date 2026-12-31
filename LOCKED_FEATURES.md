@@ -61,7 +61,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Rocket box opened = rocket flight and rocket rain for everyone in the room; mic blinks while that person plays music; bubble corner medal per VIP/SVIP level
 - Swipe a message = reply (room chat + PM, quoted); emoji panel stays open; emoji tabs Faces/New/Love/3D/More (Live tab removed on his order 23 Dec)
 - Music: wave runs while playing (soft ring if none), music mode while music plays, call mode when only talking; no audio restart on screenshot / minimize / return
-- Room video volume slider; Music button home low on the right next to Rocket
+- Room video volume slider; Music button home low on the right, under the Rocket and the game remote
 - Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows
 
 - Owner-only "User info" on every user card (ID 143): name, shown + inner ID, Gmail, IDs on same Gmail and same phone, city/area (only if the user allowed location once), country, gender, birthday, phone, app build, first login, last seen, Send email button. Data in uinfo/<uid> (lib/userinfo.dart).
@@ -73,7 +73,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Live video: the screen stays on; leaving the app for a moment keeps the live (camera, mic, sound off; back when the app opens; ends after 3 minutes away). Lives carry a mark every 45 s ('hb'); a live with no mark for 4 minutes is not shown anywhere (lib/pk.dart liveFresh).
 - Leaving a room always lets the mic go for the next room too (lib/rtc.dart leave).
 - Every good app build also builds the Play file and sends it to Google Play internal testing by itself (secret PLAY_SA_JSON; .github/workflows/build-play.yml, ci/play_upload.py). Never production.
-- Room bottom bar: chat, PM, emoji | gift box | game remote (EVERY game: with friends on top, coin games under them; none in the 4-dot menu), menu, mic; equal space, slightly smaller bar. Music button = only the round record.
+- Room bottom bar: chat, PM, emoji | gift box | menu, mic; equal space, slightly smaller bar. On the right side above it, top to bottom (owner 31 Dec): Rocket, game remote (EVERY game: with friends on top, coin games under them; none in the 4-dot menu), round Music button. Music button = only the round record.
 - Coin games: Minimize button (little round button brings the game back), one number per box (Greedy King keeps its own look), coins of everybody seen flying onto the board, small signs in the boxes.
 - Games never stay stuck (31 Dec, lib/gamesafe.dart): coin games ask again when an answer of the server gets lost (5 s) and the lights keep running meanwhile; games with friends pass an idle turn and take out who is away twice in a row (chess: 3 minutes = the other one wins), a table everybody left is free again; Snake and Carrom sheets do not move under the finger.
 - Room header: room name, Room ID, gift total and family name flow slowly in bright shiny colours with a white light crossing them. Menu > Header colours: 11 choices (kHeadCols, saved as 'headCol' on the room), for the owner and supervisors of every room; default Aurora.
