@@ -210,7 +210,7 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
   bool busy = false;
   String note = '';
 
-  int get _lv => Me.isOwner ? 100 : levelOf(Me.sent);
+  int get _lv => Me.isOwner ? 100 : levelOf(Me.wealth);
 
   Future<void> _photo() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 92);

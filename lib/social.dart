@@ -17,7 +17,7 @@ import 'me.dart' show badgeArt, pickMyGif, myRoles, roleTag, toast, fmt, MyAvata
 import 'dart:io';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
-import 'vibe.dart' show myFamLevel, CpPage;
+import 'vibe.dart' show myFamLevel, CpPage, VStore;
 import 'flavor.dart';
 import 'state.dart';
 import 'lvplates.dart';
@@ -39,6 +39,7 @@ import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
 import 'lightloop.dart';
 import 'track.dart' show trackUser;
+import 'lvkeep.dart' show LvKeep, LvSeen;
 
 int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 
@@ -477,8 +478,8 @@ Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, doubl
 /// The badges of a person without the name (chat lines, the card on top of a private chat).
 Widget badgeLine(Map<String, dynamic> d, {double scale = 1}) {
   final fam = (d['fam'] ?? '').toString();
-  final wl = (d['wl'] is num) ? (d['wl'] as num).toInt() : 1;
-  final cl = (d['cl'] is num) ? (d['cl'] as num).toInt() : 1;
+  final wl = LvSeen.of(d, 'wl');
+  final cl = LvSeen.of(d, 'cl');
   // every badge the same height, in one even line that simply continues on the next line
   return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4 * scale, runSpacing: 3 * scale, children: [
       // same order as the user card: roles (Owner > CEO > Official...), SVIP, VIP,
@@ -493,7 +494,7 @@ Widget badgeLine(Map<String, dynamic> d, {double scale = 1}) {
         (19.0, levelPill(cl, charm: true)),
         if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
         if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
-        if (fam.isNotEmpty) (26.0, familyBadge(fam, height: 26, lv: ii(d['flv'], 1))), // bigger: it was too small to see
+        if (fam.isNotEmpty) (26.0, familyBadge(fam, height: 26, lv: LvSeen.of(d, 'flv'))), // bigger: it was too small to see
         if ((d['cp'] ?? '').toString().contains('|'))
           (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
       ])
@@ -510,10 +511,29 @@ Timer? _pubTimer;
 String _pubLast = '';
 String _pubWaits = '';
 
+/// before my first card of this login goes up: what the old one says. Levels on it are never pulled down by a phone that knows less
+String _cardRead = '';
+int _cardMiss = 0;
+Future<bool> _myCardFirst() async {
+  final u = Cloud.user?.uid ?? '', me = '$u/${Me.shownId}';
+  if (_cardRead == me) return true;
+  try {
+    final p = (await Cloud.db.collection('pub').doc(Me.shownId).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8))).data();
+    if ((Cloud.user?.uid ?? '') != u) return false; // another login meanwhile
+    if (p != null && LvKeep.uid == u && (p['uid'] == u || Me.isOwner) && LvKeep.take({'s': p['sent'], 'r': p['recv']})) await Me.save();
+  } catch (_) {
+    if (++_cardMiss < 3) return false; // tried again; after that the card goes up anyway, or nobody finds this ID
+  }
+  _cardMiss = 0;
+  _cardRead = me;
+  return true;
+}
+
 /// my public card goes up now (new powers) instead of waiting for the next minute
 Future<void> publishNow() async {
   if (Cloud.user == null || Me.shownId.isEmpty) return;
   try {
+    if (!await _myCardFirst()) return; // the card goes up with the next minute
     await Cloud.db.collection('pub').doc(Me.shownId).set(
         {...Map<String, dynamic>.from(myPublic())..remove('ghost'), 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
   } catch (_) {}
@@ -524,6 +544,8 @@ void startPublishing() {
   Future<void> push() async {
     if (Cloud.user == null || Me.shownId.isEmpty) return;
     if (_pubWaits == Cloud.user!.uid) return; // the last card still waits for the server: no second one on top every minute
+    await VStore.load(); // my family's points: before, a card went up with family level 1 until a family page was open
+    if (!await _myCardFirst()) return;
     final p = Map<String, dynamic>.from(myPublic())..remove('ghost'); // profile stays normal in Hidden mode
     p['hid'] = Me.hidden; // Hidden mode switched on or off: known within a minute, also without entering a room
     if (Me.hidden) p['room'] = '';
@@ -612,8 +634,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
   final id = (d['sid'] ?? '').toString();
   final name = (d['name'] ?? '').toString();
   final roles = rolesOf(d);
-  final wl = ii(d['wl'], 1);
-  final cl = ii(d['cl'], 1);
+  final wl = LvSeen.of(d, 'wl');
+  final cl = LvSeen.of(d, 'cl');
   // users' card has no Follow bar any more: opening it still counts as a visit
   if (!Me.isOwner && id.isNotEmpty && id != Me.shownId) Follow.visit({'sid': id, 'name': name});
   // the ID is copied only when you tap the ID itself (not on every tap on a user)
@@ -728,7 +750,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     if (ii(d['sv']) > 0) svipBadge(ii(d['sv'])),
                     if (ii(d['vip']) > 0) vipBadge(ii(d['vip'])),
                     if ((d['fam'] ?? '').toString().isNotEmpty)
-                      familyBadge((d['fam'] ?? '').toString(), height: 22, lv: ii(d['flv'], 1)),
+                      familyBadge((d['fam'] ?? '').toString(), height: 22, lv: LvSeen.of(d, 'flv')),
                     idLevelMedal(wl, size: 30),
                     // the nameplate they wear, with their name inside (shows in rooms too)
                     if (wornNameplate(c, d, height: 30) != null) wornNameplate(c, d, height: 30)!,
@@ -1037,8 +1059,8 @@ class FullProfilePage extends StatelessWidget {
     final d = data;
     final id = (d['sid'] ?? '').toString();
     final name = (d['name'] ?? '').toString();
-    final wl = ii(d['wl'], 1);
-    final cl = ii(d['cl'], 1);
+    final wl = LvSeen.of(d, 'wl');
+    final cl = LvSeen.of(d, 'cl');
     final sv = ii(d['sv']);
     final vip = ii(d['vip']);
     final mine = id == Me.shownId;
@@ -1396,8 +1418,8 @@ class _YumiProfileState extends State<YumiProfile> {
     final d = widget.data;
     final id = (d['sid'] ?? '').toString();
     final name = (d['name'] ?? '').toString();
-    final wl = ii(d['wl'], 1);
-    final cl = ii(d['cl'], 1);
+    final wl = LvSeen.of(d, 'wl');
+    final cl = LvSeen.of(d, 'cl');
     final mine = id == Me.shownId;
     final owner = id == '143';
     final sv = owner ? 8 : ii(d['sv']);
@@ -1568,8 +1590,8 @@ class _YumiProfileState extends State<YumiProfile> {
           child: Row(children: [
             // Following / Followers are in the row just below (real counts) - this card shows gold sent / received
             for (final p in [
-              ['Send', fmt(ii(d['sent']) > 0 ? ii(d['sent']) : (id == Me.shownId ? Me.sent : 0))],
-              ['Receive', fmt(ii(d['recv']) > 0 ? ii(d['recv']) : (id == Me.shownId ? Me.received : 0))],
+              ['Send', fmt(ii(d['sent']) > 0 ? ii(d['sent']) : (id == Me.shownId ? Me.wealth : 0))],
+              ['Receive', fmt(ii(d['recv']) > 0 ? ii(d['recv']) : (id == Me.shownId ? Me.charm : 0))],
             ])
               Expanded(
                 child: Column(children: [
@@ -1589,7 +1611,7 @@ class _YumiProfileState extends State<YumiProfile> {
                 // only ONE nameplate (the one worn)
                 if (wornNameplate(context, d) != null) wornNameplate(context, d, height: 46)!,
                 if (fam.isNotEmpty)
-                  tapBig(context, 'nameplate_leader', familyBadge(fam, height: 40, lv: ii(d['flv'], 1)), title: 'Family'),
+                  tapBig(context, 'nameplate_leader', familyBadge(fam, height: 40, lv: LvSeen.of(d, 'flv')), title: 'Family'),
               ])),
         // badge gallery (medals): lit when reached, grey until then; tap to play
         _section(
@@ -1681,7 +1703,7 @@ class _YumiProfileState extends State<YumiProfile> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(fam, style: const TextStyle(fontFamily: 'serif', fontStyle: FontStyle.italic, fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
                             const SizedBox(height: 4),
-                            familyBadge(fam, height: 30, lv: ii(d['flv'], 1)),
+                            familyBadge(fam, height: 30, lv: LvSeen.of(d, 'flv')),
                           ]),
                         ),
                       ]),
@@ -2314,8 +2336,8 @@ Widget? wornNameplate(BuildContext context, Map<String, dynamic> d, {double heig
   final name = owner && name0.isEmpty ? 'SHUT UP' : name0;
   final vip = owner ? 8 : ii(d['vip']);
   final sv = owner ? 8 : ii(d['sv']);
-  final wl = ii(d['wl'], 1);
-  final cl = ii(d['cl'], 1);
+  final wl = LvSeen.of(d, 'wl');
+  final cl = LvSeen.of(d, 'cl');
   final myPlate = mine ? platePic(Me.plate) : (d['np'] ?? '').toString();
   if (myPlate.isNotEmpty) return namePlate(myPlate, name, height: height);
   if (vip > 0 || sv >= 5 || owner) {

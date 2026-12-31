@@ -12,12 +12,13 @@ import 'cloud.dart';
 import 'movdp.dart' show MoveDp;
 import 'netfix.dart' show NetFix;
 import 'state.dart';
+import 'lvkeep.dart' show LvSeen;
 
 /// one room of the list (from the Firebase line or from the ordinary web way)
 class RoomDoc {
   final String id;
   final Map<String, dynamic> _d;
-  RoomDoc(this.id, this._d);
+  RoomDoc(this.id, Map<String, dynamic> d) : _d = LvSeen.room(id, d);
   Map<String, dynamic> data() => _d;
   DocumentReference<Map<String, dynamic>> get reference => Cloud.db.collection('rooms').doc(id);
 }

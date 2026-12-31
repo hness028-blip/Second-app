@@ -441,7 +441,7 @@ class _SvipPageState extends State<SvipPage> with SingleTickerProviderStateMixin
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                        Me.svipFromPlayed(Me.sent) >= lv || Me.isOwner
+                        Me.svipFromPlayed(Me.wealth) >= lv || Me.isOwner
                             ? 'SVIP$lv is open for you'
                             : 'Play ${_short(Me.svipSteps[lv - 1])} $kCoinName in gifts in total to open SVIP$lv',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: kGold)),
@@ -770,7 +770,7 @@ class SvipLadder extends StatelessWidget {
   const SvipLadder({super.key});
   @override
   Widget build(BuildContext context) {
-    final cur = Me.isOwner ? 8 : Me.svipFromPlayed(Me.sent);
+    final cur = Me.isOwner ? 8 : Me.svipFromPlayed(Me.wealth);
     return SizedBox(
       height: 78,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 14), children: [
@@ -809,28 +809,28 @@ class _LevelLine extends StatelessWidget {
     late final double v;
     late final String left;
     if (vip) {
-      cur = Me.vipFromBought(Me.bought);
+      cur = Me.vipFromBought(Me.boughtTop);
       final steps = Me.vipSteps;
       if (Me.isOwner || cur >= 8) {
         v = 1;
         left = 'Top level reached';
       } else {
         final from = cur == 0 ? 0 : steps[cur - 1], to = steps[cur];
-        v = ((Me.bought - from) / (to - from)).clamp(0.0, 1.0);
-        final need = to - Me.bought;
+        v = ((Me.boughtTop - from) / (to - from)).clamp(0.0, 1.0);
+        final need = to - Me.boughtTop;
         left = '${need >= 1000 ? '${(need / 1000).toStringAsFixed(1)}K' : need} gold left to VIP${cur + 1}';
       }
     } else {
       // SVIP opens by playing: gold spent on gifts towards the next SVIP
-      cur = Me.svipFromPlayed(Me.sent);
+      cur = Me.svipFromPlayed(Me.wealth);
       final steps = Me.svipSteps;
       if (Me.isOwner || cur >= 8) {
         v = 1;
         left = Me.isOwner ? 'Forever' : 'Top level reached';
       } else {
         final from = cur == 0 ? 0 : steps[cur - 1], to = steps[cur];
-        v = ((Me.sent - from) / (to - from)).clamp(0.0, 1.0);
-        left = 'Play ${_short(to - Me.sent)} more gold in gifts to open SVIP${cur + 1}';
+        v = ((Me.wealth - from) / (to - from)).clamp(0.0, 1.0);
+        left = 'Play ${_short(to - Me.wealth)} more gold in gifts to open SVIP${cur + 1}';
       }
     }
     final tag = vip ? 'VIP' : 'SVIP';
