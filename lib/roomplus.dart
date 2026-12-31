@@ -7,7 +7,7 @@ import 'chatrule.dart';
 
 import 'package:flutter/material.dart';
 
-import 'fx.dart' show Shine, plateWithName;
+import 'fx.dart' show GleamPic, Shine, plateWithName;
 import 'state.dart';
 import 'rtc.dart';
 import 'svga.dart';
@@ -66,6 +66,24 @@ const kRolePic = {
   'Super BD': 'superbd', 'BD': 'bd', 'Agent': 'agent', 'Host': 'host',
 };
 
+/// the other posts: 3D badges of our own (31 Dec, tools/rolebadges), each its own colour and sign; picture + width for a height of 1
+const kRole3d = <String, (String, double)>{
+  'Admin': ('admin', 2.267),
+  'Agency': ('agency', 2.425),
+  'Co-Owner': ('coowner', 2.808),
+  'CS': ('cs', 1.658),
+  'Moderator': ('moderator', 2.842),
+  'Official': ('official', 2.342),
+  'Sub Reseller': ('subreseller', 3.092),
+  'Super Admin': ('superadmin', 3.183),
+  'Super Agency': ('superagency', 3.35),
+  'Super Host': ('superhost', 2.875),
+  'Super Manager': ('supermanager', 3.55),
+  'Super Reseller': ('superreseller', 3.4),
+  'Supervisor': ('supervisor', 2.9),
+  'VIP Reseller': ('vipreseller', 3.017),
+};
+
 /// badge size follows the position: Owner biggest, then CEO, then the rest a little smaller each
 double roleScale(String r) {
   final x = r.toLowerCase();
@@ -88,6 +106,8 @@ Widget shinyRoleBadge(String r, {double h = 22}) {
         width: h * 1.25 * 2.5,
         child: Image.asset('assets/role_$rp.webp', fit: BoxFit.contain, gaplessPlayback: true));
   }
+  final r3 = kVibe ? null : kRole3d[r];
+  if (r3 != null) return Role3dBadge('assets/roleb_${r3.$1}.webp', width: h * 1.36 * r3.$2, height: h * 1.36);
   final look = kRoleLook[r] ?? const [Color(0xFF9E9E9E), Color(0xFF424242), Icons.star_rounded];
   final hi = look[0] as Color;
   final lo = look[1] as Color;
@@ -122,6 +142,34 @@ Widget shinyRoleBadge(String r, {double h = 22}) {
       ]),
     ),
   );
+}
+
+/// one 3D badge with the light running over it
+class Role3dBadge extends StatefulWidget {
+  final String asset;
+  final double width, height;
+  const Role3dBadge(this.asset, {super.key, required this.width, required this.height});
+  @override
+  State<Role3dBadge> createState() => _Role3dBadgeState();
+}
+
+class _Role3dBadgeState extends State<Role3dBadge> with SingleTickerProviderStateMixin {
+  late final AnimationController a = LightLoop(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: Stack(fit: StackFit.expand, children: [
+          Image.asset(widget.asset, fit: BoxFit.fill, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+          GleamPic(widget.asset, a, strength: 0.5),
+        ]),
+      );
 }
 
 // ------------------------------------------------------------------ big preview of a moving badge

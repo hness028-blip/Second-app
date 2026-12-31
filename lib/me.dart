@@ -671,6 +671,7 @@ Widget levelPill(int lv, {bool charm = false}) => lv < 0
     : charm
     ? LvBadge(lv, set: kVibe ? 'lvsend' : 'lvbadge', height: 18)
     : LvBadge(lv, set: kVibe ? 'lvbadge' : 'lvsend', height: 24);
+const _kSendY = [0.592, 0.50, 0.483, 0.54, 0.555, 0.468, 0.50, 0.53, 0.495, 0.50, 0.505]; // middle of the plate, where the number stands
 const _kSendRatio = [2.06, 2.235, 2.697, 2.185, 2.275, 2.15, 2.33, 1.945, 2.375, 2.28, 2.08];
 
 /// Wealth level badge from the owner's set (one design per 10 levels: star, diamond, crown,
@@ -715,7 +716,7 @@ class _LvBadgeState extends State<LvBadge> with SingleTickerProviderStateMixin {
         Positioned(
           left: w * (send ? 0.42 : 0.40),
           right: w * (send ? 0.12 : 0.10),
-          top: h * ((send ? 0.48 : _kLvY[t]) - 0.30),
+          top: h * ((send ? _kSendY : _kLvY)[t] - 0.30),
           height: h * 0.60,
           child: FittedBox(
             child: Text('${widget.lv}',
