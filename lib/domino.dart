@@ -22,6 +22,8 @@ class DominoView extends StatefulWidget {
 class _DominoViewState extends LiveGameState<DominoView> {
   @override
   GameDocRef get doc => widget.game;
+  @override
+  int get maxPlayers => 4;
   final scroll = ScrollController();
 
   static List<String> _list(dynamic v) => ((v as List?) ?? const []).map((e) => e.toString()).toList();
@@ -190,9 +192,9 @@ class _DominoViewState extends LiveGameState<DominoView> {
   }
 
   @override
-  void onLeaveDuringPlay(Map<String, dynamic> d, int idx) {
+  void onLeaveDuringPlay(Map<String, dynamic> d, int idx, String uid) {
     final hands = Map<String, dynamic>.from((d['hands'] as Map?) ?? {});
-    final tiles = _list(hands.remove(gameMe));
+    final tiles = _list(hands.remove(uid));
     d['hands'] = hands;
     d['yard'] = [..._list(d['yard']), ...tiles]..shuffle(Random());
   }
@@ -299,7 +301,7 @@ class _DominoViewState extends LiveGameState<DominoView> {
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
         child: playing
             ? (myIdx >= 0 ? Align(alignment: Alignment.centerRight, child: TextButton(onPressed: leave, child: const Text('Quit', style: TextStyle(color: kSub)))) : const SizedBox())
-            : lobbyBar(minPlayers: 2, maxPlayers: 4, start: _start, roomOwner: widget.roomOwner),
+            : lobbyBar(minPlayers: 2, start: _start, roomOwner: widget.roomOwner),
       ),
     ]);
   }

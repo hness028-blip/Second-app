@@ -52,6 +52,8 @@ class CardsView extends StatefulWidget {
 class _CardsViewState extends LiveGameState<CardsView> {
   @override
   GameDocRef get doc => widget.game;
+  @override
+  int get maxPlayers => 6;
 
   List<String> handOf(String uid) => (((g['hands'] as Map?)?[uid] as List?) ?? const []).map((e) => e.toString()).toList();
   String get top => (g['top'] ?? 'r0').toString();
@@ -199,9 +201,9 @@ class _CardsViewState extends LiveGameState<CardsView> {
   }
 
   @override
-  void onLeaveDuringPlay(Map<String, dynamic> d, int idx) {
+  void onLeaveDuringPlay(Map<String, dynamic> d, int idx, String uid) {
     final hands = Map<String, dynamic>.from((d['hands'] as Map?) ?? {});
-    final cards = _list(hands.remove(gameMe));
+    final cards = _list(hands.remove(uid));
     d['hands'] = hands;
     d['deck'] = [..._list(d['deck']), ...cards]..shuffle(Random());
     d['drew'] = false;
@@ -334,7 +336,7 @@ class _CardsViewState extends LiveGameState<CardsView> {
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
         child: playing
             ? (myIdx >= 0 ? Align(alignment: Alignment.centerRight, child: TextButton(onPressed: leave, child: const Text('Quit', style: TextStyle(color: kSub)))) : const SizedBox())
-            : lobbyBar(minPlayers: 2, maxPlayers: 6, start: _start, roomOwner: widget.roomOwner),
+            : lobbyBar(minPlayers: 2, start: _start, roomOwner: widget.roomOwner),
       ),
     ]);
   }

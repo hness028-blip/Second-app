@@ -143,6 +143,8 @@ class ChessView extends StatefulWidget {
 class _ChessViewState extends LiveGameState<ChessView> {
   @override
   GameDocRef get doc => widget.game;
+  @override
+  int get maxPlayers => 2;
   int? sel;
 
   String get board => (g['board'] ?? _kBoard0).toString();
@@ -150,8 +152,11 @@ class _ChessViewState extends LiveGameState<ChessView> {
   bool get whiteTurn => turn == 0;
   bool get iAmWhite => myIdx == 0;
 
+  // chess: no turn skipping; 3 minutes without a move = he is gone and the other one wins (before, it hung for ever)
   @override
-  void passIdle(Map<String, dynamic> d, int stuck) {} // chess: no turn skipping
+  int get idleSec => 180;
+  @override
+  int get idleMax => 1;
 
   void _start(Map<String, dynamic> d) {
     final ps = gamePlayers(d);
@@ -295,7 +300,7 @@ class _ChessViewState extends LiveGameState<ChessView> {
                   Expanded(child: gameBtn('Reset', kCard2, kText, reset)),
                 ],
               ])
-            : lobbyBar(minPlayers: 2, maxPlayers: 2, start: _start, roomOwner: widget.roomOwner),
+            : lobbyBar(minPlayers: 2, start: _start, roomOwner: widget.roomOwner),
       ),
     ]);
   }

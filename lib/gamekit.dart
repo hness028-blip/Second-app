@@ -4,44 +4,55 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'cloud.dart';
+import 'gamesafe.dart';
+import 'guard.dart' show Guard;
 import 'social.dart' show myPublic;
 import 'ui.dart';
 
+export 'gamesafe.dart' show gamePlayers;
+
 typedef GameDocRef = DocumentReference<Map<String, dynamic>>;
 
-void openRoomGame(BuildContext context, Widget Function() view) {
+/// [drag] false: games played with the finger (carrom) - else pulling down moves the whole sheet and not the striker
+void openRoomGame(BuildContext context, Widget Function() view, {bool drag = true}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    enableDrag: drag,
     backgroundColor: const Color(0xFF15121F),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (_) => SizedBox(height: MediaQuery.of(context).size.height * 0.9, child: view()),
   );
 }
 
-List<Map<String, dynamic>> gamePlayers(Map<String, dynamic> d) =>
-    ((d['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-
 String get gameMe => Cloud.user?.uid ?? '';
 
+DateTime get _serverNow => DateTime.now().add(Guard.skew);
+
 /// Runs [change] on the live game doc inside a transaction. Returns an error text or ''.
+/// [change] sets d['keep'] = true when there is nothing to change. A weak line gives up after some seconds and says so:
+/// before, the dice and the striker waited half a minute and the game looked dead.
 Future<String> gameTx(GameDocRef doc, void Function(Map<String, dynamic> d) change) async {
   try {
     await FirebaseFirestore.instance.runTransaction((t) async {
       final s = await t.get(doc);
       final d = Map<String, dynamic>.from(s.data() ?? {});
       change(d);
+      if (d['keep'] == true) return;
+      final miss = d['miss'];
+      if (miss is Map && miss.containsKey(gameMe)) d['miss'] = Map<String, dynamic>.from(miss)..remove(gameMe); // I am here
       d['at'] = FieldValue.serverTimestamp();
       t.set(doc, d);
-    });
+    }, timeout: const Duration(seconds: 10)).timeout(const Duration(seconds: 12));
     return '';
   } catch (e) {
-    return e.toString().contains('PERMISSION') ? 'Server rules block games - owner must allow rooms/*/game' : '$e';
+    return gameErr(e);
   }
 }
 
 /// Adds me to the waiting list (max [maxPlayers]).
 void gameJoin(Map<String, dynamic> d, int maxPlayers) {
+  if (gameDead(d, maxPlayers, _serverNow)) d.clear(); // everybody had gone
   if (d['state'] == 'play') return;
   final ps = gamePlayers(d);
   if (ps.any((p) => p['uid'] == gameMe) || ps.length >= maxPlayers) return;
@@ -52,9 +63,18 @@ void gameJoin(Map<String, dynamic> d, int maxPlayers) {
   d['host'] ??= gameMe;
 }
 
-/// Base state for a live game sheet: listens to the doc, passes idle turns after 40 s.
+/// Base state for a live game sheet: listens to the doc, passes idle turns after 40 s, takes out who is really gone.
 abstract class LiveGameState<T extends StatefulWidget> extends State<T> with TickerProviderStateMixin<T> {
   GameDocRef get doc;
+  int get maxPlayers;
+
+  /// so many seconds without a move = the turn is passed; so many times in a row = out of the game
+  int get idleSec => 40;
+  int get idleMax => 2;
+
+  /// how long nothing has changed, measured on this phone: a wrong phone clock can not stop it (it did before)
+  final _still = Stopwatch()..start();
+  Object? _at;
   Map<String, dynamic> g = {};
   StreamSubscription? _sub;
   Timer? _tick;
@@ -83,13 +103,21 @@ abstract class LiveGameState<T extends StatefulWidget> extends State<T> with Tic
     super.initState();
     _sub = doc.snapshots().listen((s) {
       if (!mounted) return;
-      final now = s.data() ?? {};
+      var now = s.data() ?? {};
+      if (now['at'] != _at) {
+        _at = now['at'];
+        _still.reset();
+      }
+      if (gameDead(now, maxPlayers, _serverNow)) now = {}; // left standing by people who are gone: an empty table
       onDoc(g, now);
       setState(() => g = now);
     }, onError: (e) {
       if (mounted) setState(() => err = 'Game could not load: $e');
     });
-    _tick = Timer.periodic(const Duration(seconds: 5), (_) => _skipIfIdle());
+    _tick = Timer.periodic(const Duration(seconds: 5), (_) {
+      _skipIfIdle();
+      if (mounted && state != 'play') setState(() {}); // Start opens for everybody when the host is away
+    });
   }
 
   @override
@@ -106,46 +134,21 @@ abstract class LiveGameState<T extends StatefulWidget> extends State<T> with Tic
   }
 
   void _skipIfIdle() {
-    if (state != 'play' || myIdx < 0 || myTurn) return;
-    final at = g['at'];
-    if (at is! Timestamp || DateTime.now().difference(at.toDate()).inSeconds < 40) return;
-    final stuck = turn;
+    if (state != 'play' || myIdx < 0 || myTurn || _still.elapsed.inSeconds < idleSec) return;
+    final seen = _at;
     tx((d) {
-      final a = d['at'];
-      if (d['state'] != 'play' || d['turn'] != stuck || a is! Timestamp) return;
-      if (DateTime.now().difference(a.toDate()).inSeconds < 40) return;
-      passIdle(d, stuck);
+      if (d['state'] != 'play' || d['at'] != seen) {
+        d['keep'] = true; // somebody played or passed it on meanwhile
+        return;
+      }
+      gameIdle(d, idleMax, (stuck) => passIdle(d, stuck), (i, uid) => onLeaveDuringPlay(d, i, uid));
     });
   }
 
-  void leave() => tx((d) {
-        final ps = gamePlayers(d);
-        final i = ps.indexWhere((p) => p['uid'] == gameMe);
-        if (i < 0) return;
-        ps.removeAt(i);
-        d['players'] = ps;
-        if (ps.isEmpty) {
-          d.clear();
-          d['state'] = 'wait';
-          d['players'] = [];
-          return;
-        }
-        if (d['state'] == 'play') {
-          if (ps.length < 2) {
-            d['state'] = 'done';
-            d['winner'] = ps.first['name'];
-            d['log'] = '${ps.first['name']} wins - the other player left';
-          } else {
-            onLeaveDuringPlay(d, i);
-            final t = d['turn'] as int? ?? 0;
-            d['turn'] = (t > i ? t - 1 : t) % ps.length;
-          }
-        }
-        if (d['host'] == gameMe) d['host'] = ps.first['uid'];
-      });
+  void leave() => tx((d) => gameRemove(d, gameMe, (i) => onLeaveDuringPlay(d, i, gameMe)));
 
   /// Clean up the leaving player's things (cards, tiles...) while a game runs.
-  void onLeaveDuringPlay(Map<String, dynamic> d, int idx) {}
+  void onLeaveDuringPlay(Map<String, dynamic> d, int idx, String uid) {}
 
   void reset() => tx((d) {
         d.clear();
@@ -195,10 +198,10 @@ abstract class LiveGameState<T extends StatefulWidget> extends State<T> with Tic
   }
 
   /// Join / Leave / Start row shown when no game is running.
-  Widget lobbyBar({required int minPlayers, required int maxPlayers, required void Function(Map<String, dynamic> d) start, bool roomOwner = false}) {
+  Widget lobbyBar({required int minPlayers, required void Function(Map<String, dynamic> d) start, bool roomOwner = false}) {
     final ps = players;
     final inGame = myIdx >= 0;
-    final host = g['host'] == gameMe || roomOwner;
+    final host = g['host'] == gameMe || roomOwner || _still.elapsed.inSeconds >= 20; // the host is away: any player may start
     return Row(children: [
       if (!inGame && ps.length < maxPlayers) Expanded(child: gameBtn('Join game', kGold, Colors.black, () => tx((d) => gameJoin(d, maxPlayers)))),
       if (inGame) Expanded(child: gameBtn('Leave', kCard2, kText, leave)),
@@ -207,6 +210,7 @@ abstract class LiveGameState<T extends StatefulWidget> extends State<T> with Tic
         Expanded(
             child: gameBtn(state == 'done' ? 'Play again' : 'Start', kGold, Colors.black, () => tx((d) {
                   if (gamePlayers(d).length < minPlayers || d['state'] == 'play') return;
+                  d.remove('miss');
                   start(d);
                 }))),
       ],
@@ -223,7 +227,7 @@ abstract class LiveGameState<T extends StatefulWidget> extends State<T> with Tic
         Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
         const SizedBox(height: 8),
         Row(children: [
-          const SizedBox(width: 48),
+          SizedBox(width: 48, child: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kSub), tooltip: 'Close')),
           Expanded(child: Center(child: GoldText(title, size: 24))),
           SizedBox(
             width: 48,
