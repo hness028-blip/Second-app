@@ -121,7 +121,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
       if (Me.car.isNotEmpty && Me.car != 'none') chat.add('${Me.name} arrived in style');
       entryFx = entrySheet(Me.car, Me.svipNow);
       if (entryFx != null) entryLabel = '${Me.name} arrived';
-      final myLv = Me.isOwner ? 99 : levelOf(Me.sent);
+      final myLv = Me.isOwner ? 99 : levelOf(Me.wealth);
       chat.add('${Me.name} (Lv$myLv) entered the room');
       if (myLv >= 20) slides.add({'name': Me.name, 'lv': myLv, 'out': false});
     }
@@ -395,7 +395,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
       case 'profile':
         showUserCard(context,
             u == Me.name
-                ? {'name': Me.name, 'sid': Me.shownId, 'wl': levelOf(Me.sent), 'cl': levelOf(Me.received), 'vip': Me.vipNow, 'sv': Me.svipNow}
+                ? {'name': Me.name, 'sid': Me.shownId, 'wl': levelOf(Me.wealth), 'cl': levelOf(Me.charm), 'vip': Me.vipNow, 'sv': Me.svipNow}
                 : {'name': u, 'sid': '${70000 + (u.hashCode.abs() % 29999)}', 'wl': 3 + i, 'cl': 2 + i},
             onGift: () => openGifts(i));
         break;

@@ -7,10 +7,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'guard.dart' show Guard;
 import 'ledger.dart' show Ledger;
 import 'state.dart';
+import 'lvkeep.dart' show LvKeep;
 import 'saver.dart' show Burst;
 import 'salary.dart' show flushMicTime;
 import 'ownername.dart' show Names;
@@ -191,6 +193,13 @@ class Cloud {
     };
   }
 
+  /// the levels on my account: the higher ones count (another phone may have grown them)
+  static Future<void> takeLevels(Map<String, dynamic>? acc) async {
+    if (acc == null || LvKeep.uid.isEmpty || LvKeep.uid != Me.authUid) return;
+    final a = LvKeep.take(acc['lvTop']), b = LvKeep.takeWallet(acc['wallet']);
+    if (a || b) await LvKeep.store(await SharedPreferences.getInstance());
+  }
+
   static Future<void> flushWallet() async {
     _walletT?.cancel();
     final st = _walletPending;
@@ -203,8 +212,15 @@ class Cloud {
       final mark = db.collection('wmark').doc(u.uid);
       final sent = (st['sent'] as num?) ?? 0;
       if (_fullAt == null || _fullFor != u.uid || DateTime.now().difference(_fullAt!).inMinutes >= 10) {
-        final cur = (await db.collection('users').doc(u.uid).get()).data()?['wallet'];
-        if (cur is Map && ((cur['sent'] as num?) ?? 0) > sent) return;
+        final acc = (await db.collection('users').doc(u.uid).get()).data();
+        if (Me.authUid != u.uid) return;
+        final cur = acc?['wallet'];
+        await takeLevels(acc);
+        if (cur is Map && ((cur['sent'] as num?) ?? 0) > sent) {
+          // this phone's things are the older ones and stay here, but its levels count
+          if (LvKeep.uid == u.uid) await db.collection('users').doc(u.uid).set({'lvTop': LvKeep.map}, SetOptions(merge: true));
+          return;
+        }
         _thumbUp = cur is Map ? (cur['thumb'] ?? '').toString() : null;
         _fullAt = DateTime.now();
         _fullFor = u.uid;
@@ -216,7 +232,7 @@ class Cloud {
       final th = (st['thumb'] ?? '').toString();
       final w = Map<String, dynamic>.of(st);
       if (th == _thumbUp) w.remove('thumb');
-      await db.collection('users').doc(u.uid).set({'wallet': w, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      await db.collection('users').doc(u.uid).set({'wallet': w, if (LvKeep.uid == u.uid) 'lvTop': LvKeep.map, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       _thumbUp = th;
       mark.set({'sent': sent}).catchError((_) {});
     } catch (_) {}
@@ -290,6 +306,8 @@ class Cloud {
           if (ct > Me.savedAt && cs >= Me.sent) await Me.restore(Map<String, dynamic>.from(w));
         } catch (_) {}
       }
+      LvKeep.use(await SharedPreferences.getInstance(), u.uid);
+      await takeLevels(d);
       Me.name = (d['name'] ?? Me.name).toString();
       var sid = (d['shortId'] ?? '').toString();
       if (sid.isEmpty && d['owner'] != true) {
@@ -325,6 +343,7 @@ class Cloud {
     if (name.trim().length < 2) return false;
     // a NEW account starts new: nothing from the account that was on this phone before (no VIP, gold, name)
     await Me.reset();
+    await LvKeep.forget(u.uid);
     Me.authUid = u.uid;
     // this account already took a number before (profile write failed half way)? use THAT one, never a second ID
     String? id;
@@ -438,6 +457,7 @@ class Cloud {
     await _sendWaiting();
     if (delete && u != null) {
       final sid = Me.uid;
+      _walletPending = null; // nothing of it is saved again
       await Names.free(Me.name); // the name is open for others again
       try {
         await db.collection('users').doc(u.uid).delete().timeout(const Duration(seconds: 8));
@@ -465,6 +485,7 @@ class Cloud {
       if (ready) await auth.signOut();
     } catch (_) {}
     await Me.reset(); // nothing of this ID stays on the phone
+    if (delete && u != null) await LvKeep.forget(u.uid);
   }
 }
 

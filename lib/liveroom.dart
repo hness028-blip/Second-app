@@ -75,6 +75,7 @@ import 'seatsafe.dart';
 import 'share.dart' show openShareSheet, kAppLink;
 import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoomName;
 import 'state.dart';
+import 'lvkeep.dart' show LvSeen;
 import 'ui.dart';
 import 'vibe.dart' show missionStep, LuckyBoxPage, myFamLevel, famThumb;
 import 'ludo.dart' show openLudo;
@@ -509,7 +510,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         'name': Me.name,
         'pic': Me.pic,
         if (info['prettySid'] != true) 'sid': Me.shownId,
-        'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent),
+        'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.wealth),
       });
       if (mounted) toast(context, 'This room is yours now - Room ID ${Me.shownId}');
     } catch (e) {
@@ -786,7 +787,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           return;
         }
         setState(() {
-          info = r;
+          info = LvSeen.room(widget.roomId, r);
           _dropCleared();
           if (st != null && seats.every((e) => e == null)) {
             st.forEach((k, v) {
@@ -805,7 +806,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final s = await room.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
         if (mounted && info.isEmpty && s.data() != null) {
           setState(() {
-            info = s.data()!;
+            info = LvSeen.room(widget.roomId, s.data()!);
             _dropCleared();
           });
         }
@@ -846,10 +847,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     };
     addRecentRoom(widget.roomId); // Home > My > Recently
     room.get().then((d) {
+      _keepRoomLevel(d.data());
       if (d.data() != null && (Me.isOwner || d.data()!['ownerId'] == myUid)) HomeRooms.slimRoom(room, d.data()!); // old member pictures out
       if (d.data()?['ownerId'] == myUid && myUid.isNotEmpty) {
         room.update({
-          'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.sent), // room name shine
+          'ownerVip': Me.vipNow, 'ownerSvip': Me.svipNow, 'ownerWl': levelOf(Me.wealth), // room name shine
           // the room ID is the owner's own ID (143 for the owner) - unless a special room ID was bought
           if (d.data()?['prettySid'] != true && (d.data()?['sid'] ?? '').toString() != Me.shownId) 'sid': Me.shownId,
           'name': Me.name, if (Me.pic.isNotEmpty) 'pic': Me.pic, // owner's newest name + DP on the room
@@ -901,7 +903,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         _rocketShare(ii(rr['box'], 0), (rr['by'] ?? '').toString());
       }
       setState(() {
-        info = s.data() ?? {};
+        info = LvSeen.room(widget.roomId, s.data() ?? {});
         _dropCleared(); // chat cleared by the owner / an admin: away at once on this phone too, newer lines stay
       });
       RoomRoles.admins = ((info['admins'] as List?) ?? const []).map((e) => e.toString()).toSet();
@@ -2875,7 +2877,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (Me.opts['seeEntries'] == false && m['uid'] != myUid) return;
     final k = fxKey++;
     late Widget w;
-    final wl = ii(m['wl'], 1);
+    final wl = LvSeen.of(m, 'wl');
     void done() {
       if (mounted) setState(() => banners.remove(w));
     }
@@ -3903,6 +3905,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       'sup.${Me.shownId}.pic': Me.pic,
     }).catchError((_) {});
   }, (a, b) => (a.$1 + b.$1, a.$2 || b.$2));
+
+  /// An older room whose total is smaller than its week (it was counted from later on) showed its level from the week,
+  /// and fell on Monday when the week began again: the total takes over the week's number, so the level stays.
+  void _keepRoomLevel(Map<String, dynamic>? d) {
+    if (d == null || ii(d['weekGifts']) <= ii(d['giftsAll'])) return;
+    Cloud.db.runTransaction((t) async {
+      final n = (await t.get(room)).data();
+      if (n != null && ii(n['weekGifts']) > ii(n['giftsAll'])) t.update(room, {'giftsAll': ii(n['weekGifts'])});
+    }).catchError((_) {});
+  }
 
   /// Sends a gift to the chosen people (each one gets it), or to the room if nobody is chosen.
   void _sendGift(Gift g, List<Map<String, dynamic>> to, int count, {bool combo = false}) {
