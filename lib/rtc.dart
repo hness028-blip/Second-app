@@ -71,10 +71,16 @@ class Rtc {
     // owner 25 Dec: the mic stays the way it is when the app is minimized - open stays open, muted stays muted.
     // Where the phone does not let this version use the mic in the background, my voice pauses and comes back by itself.
     // (in a call the mic is with the call already; it comes back as it was when the call ends)
+    if (_warm) await _cool();
     if (micOpen && !micMuted) {
       if (await _bgMic()) return;
       if (!micOpen || micMuted) return; // changed meanwhile
       _resumeMic = true;
+    }
+    if (!micOpen && !mixing) {
+      // only listening: nothing of ours is open, so nothing is switched and the room plays on
+      wentAway.value++;
+      return;
     }
     try {
       micOpen = false;
@@ -84,6 +90,7 @@ class Rtc {
       } else {
         // owner 21 Dec: muted = the phone's mic is let go AT ONCE (other apps can talk); the room sound keeps
         // playing; the ID stays on the seat. Only unmuting takes the mic again.
+        _ourSwitch(); // our own recorder closes a moment later: that is not a call
         await e?.muteLocalAudioStream(true);
         await e?.enableLocalAudio(false);
         await _role(); // muted = only listening: full music sound, other apps don't see a voice call
@@ -95,6 +102,8 @@ class Rtc {
 
   static bool _resumeMic = false; // my mic was open when the app was left
   static bool? _bgOk;
+  @visibleForTesting
+  static void forgetBuild() => _bgOk = null;
   static Future<bool> _bgMic() async {
     try {
       return _bgOk ??= (await _keep.invokeMethod('bgMic')) == true;
@@ -144,9 +153,6 @@ class Rtc {
     } catch (_) {}
   }
 
-  static Timer? _bgTimer;
-  static bool _released = false;
-
   // ---- phone / WhatsApp call while in a room (owner 20 Dec): the room goes silent both ways so the
   // call sounds right, then everything comes back by itself when the call ends
   static Timer? _callTimer;
@@ -160,7 +166,11 @@ class Rtc {
   static int _own = 0;
   static bool _preCall = false;
   static DateTime _settle = DateTime(2000);
-  static void _ourSwitch() => _settle = DateTime.now().add(const Duration(seconds: 7));
+  static DateTime _bgSettle = DateTime(2000);
+  static void _ourSwitch() {
+    _settle = DateTime.now().add(const Duration(seconds: 7));
+    _bgSettle = DateTime.now().add(const Duration(seconds: 4));
+  }
 
   static void _watchCalls() {
     _callTimer ??= Timer.periodic(const Duration(milliseconds: 2000), (_) => _look());
@@ -179,7 +189,44 @@ class Rtc {
   static bool _lentSeen = false;
 
   /// may (and should) this app hold the phone's mic right now? One rule for every audio room.
-  static bool get _hold => _seat && (micOpen || mixing) && !micLent && !inPhoneCall;
+  static bool get _hold => _seat && (micOpen || mixing || _warm) && !micLent && !inPhoneCall;
+
+  // ---- owner 31 Dec: "I mute and the room's sound stops". Agora: every opening / closing of the phone's mic interrupts
+  // the sound of the others for a moment. So mute only stops MY VOICE (nothing goes out), the mic itself stays with us
+  // while the room is on the screen. It is let go when the app is left, when another app records, for a call, off the
+  // seat - and at once with Bluetooth earbuds (an open mic makes them sound like a phone call) and on Android 9 and
+  // older (no other app could record there).
+  /// muted on the seat, the phone's mic still open (nothing is sent)
+  static bool _warm = false;
+  static bool _bt = false;
+  static int _sdk = 0;
+  static bool get _mayWarm {
+    final st = WidgetsBinding.instance.lifecycleState;
+    return _seat && !video && !_bt && _sdk >= 29 && !micLent && !inPhoneCall && (st == null || st == AppLifecycleState.resumed);
+  }
+
+  /// the muted mic is really let go
+  static Future<void> _cool() async {
+    if (!_warm) return;
+    _warm = false;
+    if (_hold) return;
+    _ourSwitch();
+    try {
+      await _e?.enableLocalAudio(false);
+      await _role();
+    } catch (_) {}
+    await _dropIfNotMine();
+  }
+
+  /// what the person wants to hear (Menu > Sound); a call never changes it
+  static bool soundOn = true;
+  static Future<void> roomSound(bool on) async {
+    soundOn = on;
+    if (inPhoneCall) return; // the end of the call looks at it
+    try {
+      await _e?.muteAllRemoteAudioStreams(!on);
+    } catch (_) {}
+  }
 
   static bool _looking = false, _lookAgain = false;
 
@@ -198,7 +245,8 @@ class Rtc {
     _looking = true;
     try {
       final r = await _keep.invokeMethod('callState');
-      if (_e != null && r is Map) await _judge((r['mode'] as int?) ?? 0, (r['rec'] as int?) ?? 0, ((r['src'] as List?) ?? const []).cast<int>());
+      if (r is Map && r['sdk'] is int) _sdk = r['sdk'] as int;
+      if (_e != null && r is Map) await _judge((r['mode'] as int?) ?? 0, _others((r['rec'] as int?) ?? 0, (r['off'] as int?) ?? 0), ((r['src'] as List?) ?? const []).cast<int>());
     } catch (_) {
     } finally {
       _looking = false;
@@ -209,16 +257,34 @@ class Rtc {
     }
   }
 
+  /// recorders that count: not those the person said are no call; and while we hold no mic, not those Android keeps silent
+  static int _others(int rec, int off) {
+    if (rec - (_hold ? 1 : 0) < _ign) _ign = max(0, rec - (_hold ? 1 : 0)); // gone: the next one counts again
+    return max<int>(0, rec - max<int>(_ign, _hold || video ? 0 : off));
+  }
+
   static void _lookIn(int ms) => Timer(Duration(milliseconds: ms), () {
         if (_e != null) _look();
       });
+
+  /// Two looks prove a call - two looks at different moments. Android sends several reports within a blink when a recorder
+  /// opens or closes; they counted as two and our OWN closing mic silenced the room (owner 31 Dec).
+  static DateTime _hitAt = DateTime(2000);
+  static bool _hit() {
+    final now = DateTime.now();
+    if (_callHits > 0 && now.difference(_hitAt).inMilliseconds < 900) return false;
+    _hitAt = now;
+    if (++_callHits >= 2) return true;
+    _lookIn(1000);
+    return false;
+  }
 
   static Future<void> _judge(int mode, int rec, List<int> src) async {
     final now = DateTime.now();
     final sim = mode == 1 || mode == 2; // ringing / SIM call
     // our mic is let go now, so every recorder is somebody else's. A call (WhatsApp, Claude voice ...) puts the phone in
     // call mode or records as VOICE_COMMUNICATION (7) / VOICE_CALL (4); a voice message does neither.
-    final call = sim || (rec > 0 && (mode == 3 || src.contains(7) || src.contains(4)));
+    final call = _isCall(mode, rec, src);
 
     if (inPhoneCall) {
       if (sim || rec > 0) {
@@ -235,11 +301,9 @@ class Rtc {
       _lentSeen = true;
       if (call) {
         _freeHits = 0;
-        if (++_callHits >= 2) {
+        if (_hit()) {
           micLent = false;
           await _callStarted();
-        } else {
-          _lookIn(1000);
         }
         return;
       }
@@ -271,24 +335,27 @@ class Rtc {
       if (mine == 0) await _e?.enableLocalAudio(false); // let our own recorder go: we only listen
       return;
     }
+    // left the app a moment ago and we hold no mic: our own recorder may still be closing. Looked at again after that
+    if (rec > mine && !sim && !_preCall && !front && mine == 0 && now.isBefore(_bgSettle)) return;
     final other = rec > (mine > _own ? mine : _own);
     // the mic is ours and another app records too. Behind other apps it is let go at once; with our own app on the
     // screen it is looked at twice
     if (other && !sim && _hold) {
-      if (front && ++_callHits < 2) return;
+      if (front && !_hit()) return;
       _callHits = 0;
       await _lend(rec);
       return;
     }
     // listening / muted: a voice message changes nothing, a call silences the room
     if (sim || (other && (call || video))) {
-      if (++_callHits >= 2) await _callStarted();
+      if (_hit()) await _callStarted();
     } else {
       _callHits = 0;
     }
   }
 
   static Future<void> _lend(int rec) async {
+    if (_warm) return _cool(); // muted: nothing to bring back later, the next unmute opens it
     micLent = true;
     _lentAt = DateTime.now();
     _lentRec = rec;
@@ -331,6 +398,7 @@ class Rtc {
   static Future<void> _callStarted() async {
     _callHits = _endHits = 0;
     inPhoneCall = true;
+    _warm = false;
     phoneCall.value = true;
     final e = _e;
     try {
@@ -347,7 +415,7 @@ class Rtc {
     phoneCall.value = false;
     final e = _e;
     try {
-      await e?.muteAllRemoteAudioStreams(false);
+      await e?.muteAllRemoteAudioStreams(!(video ? !_liveSoundOff && !liveHidden : soundOn));
       if (mixing) await e?.resumeAudioMixing();
       if (!video) {
         await _openAgain();
@@ -440,6 +508,22 @@ class Rtc {
       audioScenario: AudioScenarioType.audioScenarioGameStreaming,
     ));
     e.registerEventHandler(RtcEngineEventHandler(
+      onAudioRoutingChanged: (int route) {
+        // 5 = Bluetooth (call sound), 10 = Bluetooth (music sound)
+        _bt = route == 5 || route == 10;
+        if (_bt && _warm) unawaited(_cool());
+      },
+      // slept too long / no internet for 20 minutes / the pass ran out: Agora gives up and the room stayed silent until
+      // it was left and opened again. Now it connects again by itself.
+      onRequestToken: (RtcConnection c) => _lostLine(e),
+      onConnectionStateChanged: (RtcConnection c, ConnectionStateType st, ConnectionChangedReasonType why) {
+        if (st == ConnectionStateType.connectionStateFailed &&
+            why != ConnectionChangedReasonType.connectionChangedBannedByServer &&
+            why != ConnectionChangedReasonType.connectionChangedRejectedByServer &&
+            why != ConnectionChangedReasonType.connectionChangedSameUidLogin) {
+          _lostLine(e);
+        }
+      },
       onJoinChannelSuccess: (RtcConnection c, int elapsed) {
         status = 'connected';
         if (!_hold && !video) _e?.enableLocalAudio(false).catchError((_) {});
@@ -513,7 +597,7 @@ class Rtc {
   // When a call / another app is using the mic at that moment, the room's voice is NOT connected at all (nothing
   // of ours can touch the mic or the phone's sound). It connects by itself when that call ends, or at once when
   // the person unmutes on a seat. The seat, chat and gifts work as always meanwhile.
-  static const waitNote = 'You are on a call - room sound starts when it ends';
+  static const waitNote = 'You are on a call - room sound starts when it ends. Not on a call? Tap here';
   static Timer? _waitT;
   static String? _waitCh;
   static bool _waitSeat = false;
@@ -525,14 +609,47 @@ class Rtc {
     _waitCh = null;
   }
 
+  /// The same rule everywhere for "he is on a call": ringing / SIM call, or somebody records AS A CALL. Any recorder used to
+  /// count when a room was opened - our own one still closing from the room before, a voice message, "Hey Google" - and the
+  /// room stayed silent with "You are on a call" although there was none (owner 31 Dec).
+  static bool _isCall(int mode, int rec, List<int> src) =>
+      mode == 1 || mode == 2 || (rec > 0 && (mode == 3 || src.contains(7) || src.contains(4)));
+
+  /// The person said "I am not on a call" (tap on the note): this many recorders on this phone are not one.
+  static int _ign = 0;
+  static Future<void> notOnCall() async {
+    try {
+      final r = await _keep.invokeMethod('callState');
+      _ign = (r is Map ? r['rec'] as int? : null) ?? 0;
+      if (_hold) _ign = max(0, _ign - 1); // one of them is ours
+    } catch (_) {}
+    if (_waitCh != null) {
+      await _joinWaiting();
+    } else if (inPhoneCall) {
+      await _callEnded();
+    }
+  }
+
   static Future<bool> _micBusy() async {
     try {
       final r = await _keep.invokeMethod('callState');
-      final m = (r is Map ? r['mode'] as int? : null) ?? 0;
-      return m == 1 || m == 2 || ((r is Map ? r['rec'] as int? : null) ?? 0) > 0;
+      if (r is! Map) return false;
+      // nothing of ours records here, so a recorder that Android keeps silent is an app asleep behind the others
+      final int all = (r['rec'] as int?) ?? 0, off = (r['off'] as int?) ?? 0;
+      final rec = all - max<int>(_ign, off);
+      return _isCall((r['mode'] as int?) ?? 0, rec, ((r['src'] as List?) ?? const []).cast<int>());
     } catch (_) {
       return false;
     }
+  }
+
+  /// on a call before our own voice starts? Our own mic of the room before closes within a moment: looked at again
+  static Future<bool> _onCall() async {
+    for (var n = 0; n < 4; n++) {
+      if (!await _micBusy()) return false;
+      if (n < 3) await Future.delayed(const Duration(milliseconds: 700));
+    }
+    return true;
   }
 
   static void _waitForCallEnd(String ch, bool onSeat) {
@@ -561,15 +678,69 @@ class Rtc {
     if (err == null) joinedLater.value++;
   }
 
+  static bool _mending = false, _mendSeat = false, _mendOpen = false;
+  static int _leaveGo = 0;
+  static Future<void> _lostLine(RtcEngine of) async {
+    final ch = channel;
+    if (_mending || ch == null || video || !identical(of, _e)) return;
+    _mending = true;
+    _mendSeat = _seat;
+    _mendOpen = micOpen && !micMuted; // a tap on the mic / leaving the seat meanwhile changes these two
+    final go = _leaveGo;
+    try {
+      var tried = false;
+      for (final wait in const [1, 4, 10, 20, 30, 60]) {
+        await Future.delayed(Duration(seconds: wait));
+        // left, another room, or connected another way meanwhile
+        if (go != _leaveGo || (channel != null && channel != ch) || (_joinCh != null && _joinCh != ch) || (tried && channel == ch)) return;
+        tried = true;
+        await joinVoice(ch, onSeat: _mendSeat, force: true, again: true);
+        if (channel != ch) continue;
+        if (_mendSeat) {
+          final open = _mendOpen;
+          await setSpeaker(true, muted: true);
+          if (open) await mute(false);
+        }
+        if (!soundOn) await roomSound(false);
+        return;
+      }
+    } catch (_) {
+    } finally {
+      _mending = false;
+    }
+  }
+
+  // Joining takes a few seconds. A second join of the same room meanwhile (a mic was tapped, back from another app) waits
+  // for the first one - before, it tore the first one down and the sound came and went. Leaving meanwhile stops it.
+  static int _joinGo = 0;
+  static String? _joinCh;
+  static Future<String?>? _joining;
+
   /// Audio room: everyone listens; people on a seat also talk.
-  static Future<String?> joinVoice(String ch, {required bool onSeat, bool force = false}) async {
+  static Future<String?> joinVoice(String ch, {required bool onSeat, bool force = false, bool again = false}) async {
+    if (_joinCh == ch && _joining != null) return await _joining;
+    if (channel != ch) soundOn = true;
+    final go = ++_joinGo;
+    _joinCh = ch;
+    final f = _joining = _join(ch, go, onSeat: onSeat, force: force, again: again);
+    try {
+      return await f;
+    } finally {
+      if (go == _joinGo) {
+        _joinCh = null;
+        _joining = null;
+      }
+    }
+  }
+
+  static Future<String?> _join(String ch, int go, {required bool onSeat, required bool force, required bool again}) async {
+    bool off() => go != _joinGo; // left, or a newer join
     _stopWait();
-    _bgTimer?.cancel(); // back in the app before the 2 s: never leave the voice after this join
-    _released = false;
     try {
       if (!(await Permission.microphone.request()).isGranted) return 'Mic permission is needed';
       Permission.notification.request().catchError((_) => PermissionStatus.denied);
-      if (channel == ch && _e != null) {
+      if (off()) return null;
+      if (channel == ch && _e != null && !again) {
         // already in this room's voice (coming back from the bubble / minimize): change NOTHING -
         // switching the mic / scenario here made the song drop to call quality and come back
         return null;
@@ -577,13 +748,7 @@ class Rtc {
       await _btOk();
       // is a call (phone, WhatsApp ...) on already, before our own voice starts?
       if (_e == null) {
-        try {
-          final r = await _keep.invokeMethod('callState');
-          final m = (r is Map ? r['mode'] as int? : null) ?? 0;
-          _preCall = m == 1 || m == 2 || ((r is Map ? r['rec'] as int? : null) ?? 0) > 0;
-        } catch (_) {
-          _preCall = false;
-        }
+        _preCall = await _onCall();
       } else {
         _preCall = inPhoneCall;
       }
@@ -593,14 +758,19 @@ class Rtc {
       inPhoneCall = false; // looked at again from the start for this room
       phoneCall.value = false;
       final busy = _preCall;
-      await leave(); // frees the old engine first
+      if (off()) return null;
+      await _leave(); // frees the old engine first
+      if (off()) return null;
       if (busy && !force && !(onSeat && !micMuted)) {
         _waitForCallEnd(ch, onSeat);
         return waitNote;
       }
-      final e = await _engine();
+      // the pass first: without it no engine is needed, and nobody can take the engine away meanwhile
       final uid = myUid;
       final token = await _token(ch, uid);
+      if (off()) return null;
+      final e = await _engine();
+      if (off()) return null;
       _ourSwitch();
       await e.disableVideo();
       await e.enableAudio();
@@ -639,6 +809,7 @@ class Rtc {
       keepAlive(true, mic: onSeat && !micMuted); // the room keeps playing in the background
       return null;
     } catch (e) {
+      if (off()) return null;
       channel = null;
       final t = '$e';
       // plain words instead of a technical error on the room screen
@@ -665,7 +836,8 @@ class Rtc {
       micMuted = muted;
       return;
     }
-    _seat = onSeat;
+    _seat = _mendSeat = onSeat;
+    if (!onSeat || !muted) _warm = false;
     if (!onSeat) {
       _resumeMic = false;
       _micRetry?.cancel();
@@ -693,7 +865,10 @@ class Rtc {
     await _dropIfNotMine(); // left the mic: let go of the phone's mic
     if (channel != null && !video) keepAlive(true, mic: onSeat && !muted); // background service: microphone type only while my mic is open
     try {
-      if (!_gate) await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: onSeat && !muted);
+      if (!_gate) {
+        _vad = onSeat && !muted;
+        await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: _vad);
+      }
     } catch (_) {}
     await _role();
   }
@@ -708,7 +883,7 @@ class Rtc {
   static Future<void> _role() async {
     final e = _e;
     if (e == null || channel == null || video) return;
-    final sp = _seat && (!micMuted || mixing);
+    final sp = _seat && (!micMuted || mixing || _warm);
     if (_speaker == sp) return;
     _speaker = sp;
     try {
@@ -728,7 +903,7 @@ class Rtc {
   /// it stays off). The usual free filter always runs; on top of it my mic goes low by itself while I am not speaking, so
   /// a room with many open mics does not hum. It comes up again the moment a voice is heard.
   /// Normal = low, Strong = nearly silent, Off = as before (room Menu > Noise cancel).
-  static bool _gate = false, _heard = false;
+  static bool _gate = false, _heard = false, _vad = false;
   static int _level = 100, _voiceAt = 0;
 
   static Future<void> noiseSync() async {
@@ -738,7 +913,17 @@ class Rtc {
     _heard = false; // only after a voice was really recognised on this phone may the mic go low
     _voiceAt = DateTime.now().millisecondsSinceEpoch;
     _setLevel(100);
-    if (!_gate) return;
+    if (!_gate) {
+      // muted: no voice detection either, it can wake the phone's mic and that looked like a call
+      if (_vad) {
+        _vad = false;
+        try {
+          await e.enableAudioVolumeIndication(interval: 400, smooth: 3, reportVad: false);
+        } catch (_) {}
+      }
+      return;
+    }
+    _vad = true;
     try {
       await e.enableAudioVolumeIndication(interval: 200, smooth: 3, reportVad: true);
     } catch (_) {}
@@ -790,24 +975,9 @@ class Rtc {
   static Future<void> fixAudio() async {
     final e = _e;
     if (e == null || channel == null || video) return;
-    // back within 15 s (screenshot, quick look at another app): nothing was let go, so change nothing -
-    // no restart of the sound, no switch to call mode
-    _bgTimer?.cancel();
-    if (!_released) return;
-    _released = false;
-    try {
-      await e.enableAudio();
-      // only the DEFAULT route (used when nothing is plugged in) - never force the speaker, so earbuds /
-      // Bluetooth / hands-free keep playing without dropping to the phone
-      await e.setDefaultAudioRouteToSpeakerphone(true);
-      if (micOpen) {
-        await e.enableLocalAudio(false);
-        await e.enableLocalAudio(true);
-        await e.muteLocalAudioStream(false);
-      } else if (!mixing) {
-        await e.enableLocalAudio(false); // only listening: the phone's mic stays free (no green mic dot)
-      }
-    } catch (_) {}
+    // nothing is restarted (that made earbuds drop and songs change their sound): only make sure the room is heard
+    if (!inPhoneCall) await roomSound(soundOn);
+    unawaited(_look()); // a call that ended meanwhile: the sound comes back now, not 4 s later
   }
 
   /// room music is playing from this phone (the mic track must stay open for it)
@@ -826,15 +996,18 @@ class Rtc {
       }
       return;
     }
+    _mendOpen = !m;
     final e = _e;
     if (e == null) return;
     if (!m && !_seat && !video) return; // not on a mic seat: the phone's mic is never opened
     _ourSwitch();
+    final wasOpen = _seat && micOpen && !mixing && !micLent;
     if (!m) micLent = false; // my own tap: I want to talk now
     micOpen = !m;
     micMuted = m;
     unawaited(noiseSync());
     if (mixing) {
+      _warm = false;
       // music playing: the room keeps hearing the song; mute only silences my voice
       try {
         await e.enableLocalAudio(_hold);
@@ -847,10 +1020,24 @@ class Rtc {
     }
     if (m) {
       _micRetry?.cancel();
+      if (wasOpen && _mayWarm) {
+        // only my voice stops; the room's sound is not touched
+        _warm = true;
+        await e.muteLocalAudioStream(true);
+        if (!_mayWarm) await _cool(); // the app was left in that very moment
+        if (channel != null) keepAlive(true, mic: false);
+        return;
+      }
+      _warm = false;
       await e.muteLocalAudioStream(true);
       await e.enableLocalAudio(false); // mic let go at once
       await _role();
       if (channel != null) keepAlive(true, mic: false);
+    } else if (_warm) {
+      _warm = false;
+      await e.muteLocalAudioStream(false); // the mic was never closed
+      await _dropIfNotMine();
+      if (channel != null) keepAlive(true, mic: micOpen && _seat);
     } else {
       try {
         await e.muteRecordingSignal(false);
@@ -870,6 +1057,7 @@ class Rtc {
   static Future<void> musicOn(bool on) async {
     final e = _e;
     mixing = on;
+    _warm = false; // the song opens / closes the mic by its own rule
     if (e == null) return;
     unawaited(noiseSync());
     _ourSwitch();
@@ -1019,7 +1207,21 @@ class Rtc {
     }
   }
 
-  static Future<void> leave() async {
+  /// [room] = only that room's voice: a page that closes late never cuts the room opened since
+  static Future<void> leave({String? room}) {
+    if (room != null && channel != room && _waitCh != room && _joinCh != room && (channel ?? _waitCh ?? _joinCh) != null) {
+      return Future.value();
+    }
+    if (room == null || _joinCh == null || _joinCh == room) {
+      _joinGo++; // a join on its way stops
+      _leaveGo++;
+      _joinCh = null;
+      _joining = null;
+    }
+    return _leave();
+  }
+
+  static Future<void> _leave() async {
     final waited = _waitCh != null;
     _stopWait();
     final e = _e;
@@ -1027,7 +1229,8 @@ class Rtc {
       _seat = false;
       micOpen = false;
       micMuted = true;
-      if (waited) keepAlive(false);
+      _warm = false;
+      if (waited) _serviceOff();
       return;
     }
     // always leave, even if we think we are out: a failed join can leave the engine half-inside,
@@ -1053,6 +1256,8 @@ class Rtc {
     if (identical(_e, e)) {
       _e = null;
       _speaker = null;
+      _warm = false;
+      _bt = false;
       _seat = false;
       channel = null;
       video = false;
@@ -1067,7 +1272,12 @@ class Rtc {
       remotes.value = [];
       talking.value = <int>{};
     }
-    keepAlive(false);
+    _serviceOff();
+  }
+
+  /// the background service ends - not when another room is open or opening by now
+  static void _serviceOff() {
+    if (channel == null && _joinCh == null && _waitCh == null) keepAlive(false);
   }
 
   /// Foreground service: the room keeps running (and you stay on the mic) with the app in the background.
