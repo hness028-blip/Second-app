@@ -1,5 +1,6 @@
 // Second > bottom bar > Games (owner 21 Dec, like the game center he showed): balance, today's chests, Ludo banner,
 // and every game as a colourful card. Room games (Ludo, Carrom ...) open in my own room.
+import 'newyear.dart';
 import 'package:flutter/material.dart';
 
 import 'flavor.dart';
@@ -48,7 +49,13 @@ class _GameCenterTabState extends State<GameCenterTab> {
   Widget _card(int i, String name, String key, VoidCallback f) => GestureDetector(
         onTap: f,
         child: Stack(alignment: Alignment.topCenter, children: [
-          Positioned.fill(
+          if (NewYear.on)
+            Positioned.fill(
+              top: 12,
+              child: NyCard(NyTint.at(i * 2 + i ~/ 3), radius: 18, line: 2.2),
+            )
+          else
+            Positioned.fill(
               top: 12,
               child: kVibe
                   ? hueShift(Image.asset('assets/wg_card${i % 5}.webp', fit: BoxFit.fill, gaplessPlayback: true), _cardTurn[i % 5])
@@ -83,7 +90,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         child: Container(
           margin: const EdgeInsets.only(right: 10),
           padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: kVibe ? const Color(0x99062A20) : const Color(0x99402A10)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: NewYear.on ? Border.all(color: Colors.white, width: 1.4) : null, color: NewYear.on ? const Color(0xCC30105A) : kVibe ? const Color(0x99062A20) : const Color(0x99402A10)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             BeanCoin(beans: beans, size: 23),
             const SizedBox(width: 5),
@@ -121,7 +128,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
       _card(4, 'Colour Cards', 'cc', () => _room('Cards')),
     ];
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: NewYear.on ? const BoxDecoration(gradient: NewYear.page) : const BoxDecoration(
           gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -133,7 +140,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         CustomScrollView(slivers: [
         SliverToBoxAdapter(
           child: Stack(children: [
-            Positioned.fill(
+            if (NewYear.on) const NyHeader() else Positioned.fill(
               child: ShaderMask(
                 shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, 0.6, 1]).createShader(r),
                 blendMode: BlendMode.dstIn,
@@ -145,6 +152,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (NewYear.on) const NyGap(),
                   Row(children: [
                     _pill(false, Me.gold, null),
                     _pill(true, Me.beans, _shop),
@@ -153,7 +161,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                         onTap: _shop,
                         child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: kVibe ? const Color(0xFF0E7A5A) : const Color(0xFFE0602A)),
+                            decoration: NewYear.on ? nyButton(16) : BoxDecoration(borderRadius: BorderRadius.circular(16), color: kVibe ? const Color(0xFF0E7A5A) : const Color(0xFFE0602A)),
                             child: const Text('Beans shop', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)))),
                   ]),
                   const SizedBox(height: 12),
@@ -161,7 +169,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                   const SizedBox(height: 12),
                   Container(
                       padding: const EdgeInsets.fromLTRB(4, 5, 10, 5),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xE6FFFFFF)),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xE6FFFFFF), border: NewYear.on ? Border.all(color: const Color(0xFFC79AFF), width: 1.6) : null),
                       child: WinChests(key: ValueKey(Me.beans), light: true)),
                 ]),
               ),
@@ -176,21 +184,24 @@ class _GameCenterTabState extends State<GameCenterTab> {
                   onTap: () => setState(() => tab = e.key),
                   child: Container(
                     height: 48,
+                    margin: NewYear.on ? const EdgeInsets.symmetric(horizontal: 6) : null,
                     alignment: Alignment.center,
-                    decoration: tab == e.key
+                    decoration: NewYear.on
+                        ? (tab == e.key ? nyButton(24) : BoxDecoration(borderRadius: BorderRadius.circular(24), color: const Color(0xE6FFFFFF), border: Border.all(color: const Color(0xFFC79AFF), width: 1.4)))
+                        : tab == e.key
                         ? const BoxDecoration(
                             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
                             gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: kVibe ? [Color(0xFFE9C58E), Color(0x66A8784A), Color(0x0007120F)] : [Color(0xFFFFDF5E), Color(0xFFFFEE9E), Color(0x00FFF6D0)]))
                         : null,
                     child: Stack(alignment: Alignment.center, children: [
-                      if (tab == e.key)
+                      if (tab == e.key && !NewYear.on)
                         Positioned(left: 0, top: 0, bottom: 0, child: Image.asset('assets/wg_tab.webp', fit: BoxFit.contain, gaplessPlayback: true)),
                       Padding(
-                        padding: EdgeInsets.only(left: tab == e.key ? 44 : 0),
+                        padding: EdgeInsets.only(left: tab == e.key && !NewYear.on ? 44 : 0),
                         child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(e.value,
-                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: tab == e.key ? (kVibe ? Colors.white : const Color(0xFF241A10)) : const Color(0xFF9AA0AA)))),
+                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: NewYear.on ? (tab == e.key ? Colors.white : const Color(0xFF6A4A80)) : tab == e.key ? (kVibe ? Colors.white : const Color(0xFF241A10)) : const Color(0xFF9AA0AA)))),
                       ),
                     ]),
                   ),
@@ -229,7 +240,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         ),
         _grid(tab == 0 ? center : rooms),
         ]),
-        Positioned(
+        if (!NewYear.on) Positioned(
           left: 0,
           right: 0,
           bottom: 0,

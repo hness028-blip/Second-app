@@ -1,3 +1,4 @@
+import 'newyear.dart';
 import 'pack.dart' show PackPic;
 import 'words.dart';
 import 'ledger.dart' show Ledger, ReceiptsPage;
@@ -900,7 +901,7 @@ class _MeTabState extends State<MeTab> {
                   colors: [cols.first.withValues(alpha: 0.38), cols.last.withValues(alpha: 0.30)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight),
-              border: Border.all(color: edge.withValues(alpha: 0.45), width: 1),
+              border: Border.all(color: NewYear.on ? edge : edge.withValues(alpha: 0.45), width: NewYear.on ? 1.5 : 1),
               boxShadow: [BoxShadow(color: cols.first.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(children: [
@@ -927,6 +928,8 @@ class _MeTabState extends State<MeTab> {
         ),
       );
     }
+    final list = _meList(items, shortcut, wl, cl, teal);
+    if (NewYear.on) return NyPage(child: SafeArea(bottom: false, child: Column(children: [const NyGap(), Expanded(child: list)])));
     // clean: a soft blue-gold silk picture behind, darkened so the text stays easy to read
     return Container(
       decoration: BoxDecoration(
@@ -945,7 +948,14 @@ class _MeTabState extends State<MeTab> {
                     Color.lerp(const Color(0xFF0A1528), kLaunchWash[2], 0.10)!.withValues(alpha: 0.93)]),
       ),
       child: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 90), children: [
+        child: list,
+      ),
+      ),
+    );
+  }
+
+  Widget _meList(List<List<Object>> items, Widget Function(IconData, String, Widget) shortcut, int wl, int cl, Color teal) =>
+      ListView(padding: EdgeInsets.fromLTRB(14, 8, 14, NewYear.on ? 130 : 90), children: [
           // AYOME style: big background picture(s) on top (as many as he likes, they slide), the profile lower down
           Stack(children: [
           Positioned(
@@ -1217,11 +1227,7 @@ class _MeTabState extends State<MeTab> {
                 ]),
               ),
             ),
-        ]),
-      ),
-      ),
-    );
-  }
+        ]);
 
   /// CP partners' pictures for the small slots (read once each, not on every redraw)
   static final Map<String, Future<String>> _partnerPics = {};

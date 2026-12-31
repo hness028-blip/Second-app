@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'cloud.dart';
 import 'dm.dart' show dmUnread;
 import 'lightloop.dart';
+import 'newyear.dart';
 import 'state.dart';
 import 'toplist.dart';
 import 'ui.dart';
@@ -34,9 +35,9 @@ class HomeGoldButton extends StatelessWidget {
               height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
+                gradient: NewYear.on ? NewYear.btn : const LinearGradient(
                     begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE39A), Color(0xFFF7A92C), Color(0xFFE07A10)]),
-                border: Border.all(color: const Color(0xFFFFF0BE), width: 2),
+                border: Border.all(color: NewYear.on ? Colors.white : const Color(0xFFFFF0BE), width: 2),
                 boxShadow: const [BoxShadow(color: Color(0x66A04A00), blurRadius: 5, offset: Offset(0, 2))],
               ),
               child: Icon(icon, color: Colors.white, size: 23, shadows: const [Shadow(color: Color(0x99904000), blurRadius: 3, offset: Offset(0, 1))]),
@@ -68,13 +69,15 @@ class HomeBannerFrame extends StatelessWidget {
 /// the small silver button with the flame (room heat)
 class HomeFirePill extends StatelessWidget {
   final int n;
-  const HomeFirePill(this.n, {super.key});
+  final NyTint? tint; // New Year: the colour of the card
+  const HomeFirePill(this.n, {super.key, this.tint});
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(7, 2, 10, 2),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          gradient: const LinearGradient(
+          color: tint?.edge,
+          gradient: tint != null ? null : const LinearGradient(
               begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFD9D4D2), Color(0xFFA39C99), Color(0xFFBDB6B3)]),
           border: Border.all(color: Colors.white, width: 1.4),
           boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1.5))],
@@ -93,7 +96,7 @@ class HomeFirePill extends StatelessWidget {
       );
 }
 
-/// cream card of one room on Home, a pale crown behind, now and then a popper or balloons on its edge
+/// cream card of one room on Home, now and then a popper or balloons on its edge
 class HomeRoomCard extends StatelessWidget {
   final Widget child;
   final String id, frame;
@@ -107,7 +110,7 @@ class HomeRoomCard extends StatelessWidget {
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
           left: 22, // the picture frame stands out on the left
-          child: DecoratedBox(
+          child: NewYear.on ? NyCard(NyTint.frame(frame), light: true) : DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               gradient: LinearGradient(
@@ -115,15 +118,6 @@ class HomeRoomCard extends StatelessWidget {
               border: Border.all(color: blue ? const Color(0xFFD8ECFF) : const Color(0xFFFFE9C6)),
               boxShadow: const [BoxShadow(color: Color(0x26C07020), blurRadius: 7, offset: Offset(0, 3))],
             ),
-          ),
-        ),
-        Positioned(
-          right: 22,
-          top: 14,
-          height: 62,
-          child: IgnorePointer(
-            child: Image.asset('assets/home_crown.png',
-                opacity: AlwaysStoppedAnimation(blue ? .16 : .12), color: blue ? const Color(0xFF3E8CF0) : null, colorBlendMode: blue ? BlendMode.srcIn : null),
           ),
         ),
         child,
@@ -147,7 +141,7 @@ class HomeBubble extends StatelessWidget {
         height: size,
         child: Stack(alignment: Alignment.center, children: [
           Image.asset(on ? 'assets/home_bubble_on.webp' : 'assets/home_bubble.webp', width: size, height: size, gaplessPlayback: true),
-          Image.asset('assets/home_nav_$art.png', width: on ? 32 : 29, height: on ? 32 : 29, gaplessPlayback: true),
+          Image.asset(NewYear.on ? 'assets/ny_nav_$art.png' : 'assets/home_nav_$art.png', width: on ? 32 : 29, height: on ? 32 : 29, gaplessPlayback: true),
           Image.asset('assets/home_bubble_shine.webp', width: size, height: size, gaplessPlayback: true),
         ]),
       );
@@ -214,9 +208,9 @@ class _Look {
 }
 
 const _looks = [
-  _Look('charm', 'charm', 'Charm', [[.501, .597, .375]], .845, Color(0xFF6A2A00)),
-  _Look('cp2', 'cp', 'CP', [[.292, .552, .285], [.709, .552, .285]], .832, Color(0xFF9C0F55)),
-  _Look('family', 'family', 'Family', [[.501, .577, .325]], .826, Color(0xFF6A2A00)),
+  _Look('charm', 'charm', 'Charm', [[.504, .561, .40]], .843, Color(0xFF7A24D8)),
+  _Look('cp2', 'cp', 'CP', [[.304, .514, .285], [.722, .514, .285]], .80, Color(0xFFD81C60)),
+  _Look('family', 'family', 'Family', [[.50, .525, .35]], .812, Color(0xFF1C62E0)),
 ];
 
 /// the first three of a board, biggest first
@@ -304,7 +298,10 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TopListPage(k))),
-              child: HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null),
+                Text(_looks[k].title, textScaler: TextScaler.noScaling, style: TextStyle(color: _looks[k].shade, fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w900)),
+              ]),
             ),
           ),
         ],
@@ -359,14 +356,6 @@ class HomeTopCard extends StatelessWidget {
           },
         );
 
-  Widget _title(String s, double w, Color? c, List<Shadow>? shadows) => SizedBox(
-        width: double.infinity,
-        child: Text(s,
-            textAlign: TextAlign.center,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(color: c ?? const Color(0xFFFFDC70), fontSize: w * .125, height: 1.15, fontWeight: FontWeight.w900, shadows: shadows)),
-      );
-
   @override
   Widget build(BuildContext context) {
     final l = _looks[kind];
@@ -380,16 +369,20 @@ class HomeTopCard extends StatelessWidget {
           final was = n == 0 ? 0 : this.was % n;
           final small = w * .2;
           return Stack(children: [
+            Positioned.fill(child: Image.asset('assets/home_card_${l.art}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
             for (var i = 0; i < l.holes.length; i++)
               Positioned(
                 left: w * l.holes[i][0] - w * l.holes[i][2] / 2,
                 top: h * l.holes[i][1] - w * l.holes[i][2] / 2,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: l.shade), // behind the turning picture
-                  child: _turn(_face(at, i, w * l.holes[i][2]), _face(was, i, w * l.holes[i][2])),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: goldGrad, boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 3)]),
+                  child: Padding(
+                      padding: const EdgeInsets.all(1.8),
+                      child: DecoratedBox(
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: l.shade), // behind the turning picture
+                          child: _turn(_face(at, i, w * l.holes[i][2] - 3.6), _face(was, i, w * l.holes[i][2] - 3.6)))),
                 ),
               ),
-            Positioned.fill(child: Image.asset('assets/home_card_${l.art}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
             // the two others wait at the sides (a couple has no room for them)
             if (kind != 1)
               for (var i = 1; i < n; i++)
@@ -403,20 +396,6 @@ class HomeTopCard extends StatelessWidget {
                     child: _turn(_face((at + i) % n, 0, small - 3.2), _face((was + i) % n, 0, small - 3.2)),
                   ),
                 ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: h * .1,
-              child: Stack(children: [
-                _title(l.title, w, null, [Shadow(color: l.shade, offset: const Offset(0, 1.2), blurRadius: 2), Shadow(color: l.shade, blurRadius: 4)]),
-                ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(
-                          begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFBE0), Color(0xFFFFDC70), Color(0xFFFFB02E)])
-                      .createShader(r),
-                  child: _title(l.title, w, Colors.white, null),
-                ),
-              ]),
-            ),
             Positioned(
               left: w * .3,
               right: w * .3,

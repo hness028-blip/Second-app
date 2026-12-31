@@ -1,6 +1,8 @@
 // Owner control center: app switches (games, gifts, notice, maintenance), gold + resellers
 // with full logs (fraud control), salaries, and the power ladder (a higher role gets
 // every feature of the roles below it automatically).
+import 'newyear.dart';
+import 'flavor.dart' show kVibe;
 import 'package:flutter/material.dart';
 
 import 'guard.dart' show Guard;
@@ -57,7 +59,10 @@ class AppCfg {
   static Future<void> pull() async {
     try {
       final r = await Guard.post('/ban/config', {});
-      if (r['ok'] == true && r['config'] is Map) c = Map<String, dynamic>.from(r['config'] as Map);
+      if (r['ok'] == true && r['config'] is Map) {
+        c = Map<String, dynamic>.from(r['config'] as Map);
+        NewYear.apply(c);
+      }
       final el = c['entryLevels'];
       if (el is List) AppCfgLevels.levels = [for (final x in el) if (x is num) x.toInt()];
     } catch (_) {}
@@ -118,6 +123,7 @@ class _AppControlTabState extends State<AppControlTab> {
       if (r['ok'] == true) {
         c = Map<String, dynamic>.from(r['config'] as Map);
         AppCfg.c = c;
+        NewYear.apply(c);
         note = 'Saved - every phone gets it within 2 minutes';
       } else {
         note = (r['error'] ?? 'error').toString();
@@ -149,6 +155,12 @@ class _AppControlTabState extends State<AppControlTab> {
         title: const Text('Free gold from games / daily / spin / lucky box (OFF = nobody can take free gold)'),
         onChanged: (v) => _save({'freeGold': v}),
       ),
+      if (!kVibe)
+        SwitchListTile(
+          value: c['newYearOff'] != true,
+          title: const Text('New Year look (OFF = the look from before; ends by itself on 15 January)'),
+          onChanged: (v) => _save({'newYearOff': !v}),
+        ),
       // how many IDs one phone may make (0 = no limit); per phone the owner can allow more in Users
       ListTile(
         leading: const Icon(Icons.phone_android_rounded),

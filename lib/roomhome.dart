@@ -28,6 +28,7 @@ import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'ownerplus.dart' show AppCfg;
 import 'lightloop.dart';
+import 'newyear.dart';
 import 'homelook.dart';
 import 'feed.dart' show FeedSection;
 
@@ -153,7 +154,7 @@ class _RoomsHomeState extends State<RoomsHome> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: NewYear.on ? const BoxDecoration(gradient: NewYear.page) : const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -165,7 +166,7 @@ class _RoomsHomeState extends State<RoomsHome> {
       ),
       child: Stack(children: [
         // his festive palace picture behind the top of Home (fades into the page)
-        if (!kVibe)
+        if (NewYear.on) const NyHeader() else if (!kVibe)
           Positioned(
             top: 0,
             left: 0,
@@ -187,6 +188,7 @@ class _RoomsHomeState extends State<RoomsHome> {
         SafeArea(
         bottom: kVibe, // Second: the rooms run on behind the bar
         child: Column(children: [
+          if (NewYear.on) const NyGap(),
           // top tabs + home + search
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 8, 0),
@@ -202,13 +204,13 @@ class _RoomsHomeState extends State<RoomsHome> {
                           style: TextStyle(
                               fontSize: tab == i ? 24 : 17,
                               fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600,
-                              color: tab == i ? _ink : _ink.withValues(alpha: kVibe ? 0.7 : 0.85),
-                              shadows: kVibe ? null : const [Shadow(color: Color(0x99FFE6B0), blurRadius: 6)])),
+                              color: NewYear.on ? (tab == i ? Colors.white : Colors.white) : tab == i ? _ink : _ink.withValues(alpha: kVibe ? 0.7 : 0.85),
+                              shadows: NewYear.on ? const [Shadow(color: Color(0xCC400000), blurRadius: 5, offset: Offset(0, 1))] : kVibe ? null : const [Shadow(color: Color(0x99FFE6B0), blurRadius: 6)])),
                       Container(
                           width: kVibe ? 22 : 54,
                           height: 4,
                           decoration: BoxDecoration(
-                              gradient: !kVibe && tab == i ? const LinearGradient(colors: [Color(0xFF5AA8FF), Color(0xFF1C62E0)]) : null,
+                              gradient: !kVibe && tab == i ? LinearGradient(colors: NewYear.on ? const [Colors.white, Colors.white] : const [Color(0xFF5AA8FF), Color(0xFF1C62E0)]) : null,
                               color: tab == i ? (kVibe ? _teal : null) : Colors.transparent, borderRadius: BorderRadius.circular(2))),
                     ]),
                   ),
@@ -341,7 +343,17 @@ class _RoomsHomeState extends State<RoomsHome> {
                             for (var i = 0; i < kCountries.length; i++)
                               GestureDetector(
                                 onTap: () => setState(() => country = i),
-                                child: Container(
+                                child: NewYear.on
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(right: 8, top: 1, bottom: 5),
+                                        child: _chip(
+                                          i, Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                                            child: Center(widthFactor: 1, child: Text('${kCountries[i][1]} ${kCountries[i][0]}', style: TextStyle(color: country == i ? Colors.white : _ink, fontSize: 15, fontWeight: FontWeight.w700))),
+                                          ),
+                                        ),
+                                      )
+                                    : Container(
                                   margin: const EdgeInsets.only(right: 8),
                                   padding: const EdgeInsets.symmetric(horizontal: 14),
                                   alignment: Alignment.center,
@@ -391,10 +403,14 @@ class _RoomsHomeState extends State<RoomsHome> {
     );
   }
 
+  /// New Year: a country, the chosen one like a button, the others each in its colour
+  Widget _chip(int i, Widget child) => country == i ? DecoratedBox(decoration: nyButton(20), child: child) : NyCard(NyTint.at(i), light: true, radius: 20, child: child);
+
   Widget _row(String id, Map<String, dynamic> d) {
     final lv = roomLevel(d);
     final notice = (d['notice'] ?? d['announcement'] ?? 'Welcome everyone!').toString();
     final fr = roomFrame(d);
+    final tint2 = NyTint.frame(fr);
     final tint = {
       'gold': const Color(0xFFFFF4DA),
       'amethyst': const Color(0xFFF3EAFF),
@@ -433,7 +449,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                   child: Text('Room:${d['sid'] ?? ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _teal, fontSize: 14, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: NewYear.on ? tint2.edge : _teal, fontSize: 14, fontWeight: NewYear.on ? FontWeight.w700 : FontWeight.w600)),
                 ),
               ]),
               const SizedBox(height: 5),
@@ -450,6 +466,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                     ),
                   ),
                   const SizedBox(width: 6),
+                  if (!kVibe) Padding(padding: const EdgeInsets.only(right: 3), child: Image.asset('assets/home_crown.png', height: 18, gaplessPlayback: true)),
                   Text('Lv.$lv', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF2E7D32))),
                 ]);
               }),
@@ -460,7 +477,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                   child: Text(notice,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _soft, fontSize: 13)),
                 ),
-                _Fire(id),
+                _Fire(id, tint: NewYear.on ? tint2 : null),
               ]),
             ]),
           ),
@@ -979,7 +996,8 @@ List<Map<String, dynamic>> _sitting(QuerySnapshot<Map<String, dynamic>>? q) {
 /// room heat: 40 for every person sitting in the room right now (like AYOME), with a flame badge
 class _Fire extends StatelessWidget {
   final String id;
-  const _Fire(this.id);
+  final NyTint? tint;
+  const _Fire(this.id, {this.tint});
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -987,7 +1005,7 @@ class _Fire extends StatelessWidget {
       stream: _seatsOf(id),
       builder: (_, snap) {
         final n = _sitting(snap.data).length * 40;
-        if (!kVibe) return HomeFirePill(n);
+        if (!kVibe) return HomeFirePill(n, tint: tint);
         return Container(
           padding: const EdgeInsets.fromLTRB(6, 2, 9, 2),
           decoration: BoxDecoration(color: kVibe ? const Color(0x22FFFFFF) : const Color(0x14000000), borderRadius: BorderRadius.circular(12)),

@@ -1,3 +1,4 @@
+import 'newyear.dart';
 import 'ownertools.dart' show Restrict;
 // Private chat (1-on-1): text, pictures and moving emojis.
 // chats/{a_b} holds both IDs, names, small pictures, last line and unread counts;
@@ -111,14 +112,47 @@ class InboxPage extends StatelessWidget {
   const InboxPage({super.key});
   @override
   Widget build(BuildContext context) {
+    if (NewYear.on) {
+      return Scaffold(
+        body: NyPage(
+          child: SafeArea(
+            bottom: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const NyGap(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 14, 10),
+                child: Row(children: [
+                  if (Navigator.canPop(context)) const BackButton(color: Colors.white) else const SizedBox(width: 10),
+                  const Text('Messages',
+                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0xCC300000), blurRadius: 6, offset: Offset(0, 1))])),
+                ]),
+              ),
+              Expanded(child: _list(context)),
+            ]),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900))),
-      body: Cloud.user == null
+      body: _list(context),
+    );
+  }
+
+  /// New Year: every line on its own glossy card
+  static Widget nyLine(int i, Widget child) => NewYear.on
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: NyCard(NyTint.at(i), child: Material(type: MaterialType.transparency, child: child)))
+      : child;
+
+  Widget _list(BuildContext context) {
+    return Cloud.user == null
           ? const Center(child: Text('Log in to chat', style: TextStyle(color: kSub)))
           : Column(children: [
-              const OfficialRow(),
-              if (Me.isOwner) const ReceiptsRow(),
-              const Divider(height: 1, color: Colors.white10),
+              nyLine(3, const OfficialRow()),
+              if (Me.isOwner) nyLine(1, const ReceiptsRow()),
+              if (!NewYear.on) const Divider(height: 1, color: Colors.white10),
               Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _chats.where('ids', arrayContains: Me.shownId).snapshots(),
               builder: (c, s) {
@@ -136,7 +170,7 @@ class InboxPage extends StatelessWidget {
                 }
                 return ListView.separated(
                   itemCount: docs.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10),
+                  separatorBuilder: (_, __) => NewYear.on ? const SizedBox.shrink() : const Divider(height: 1, color: Colors.white10),
                   itemBuilder: (_, i) {
                     final d = docs[i].data();
                     final other = ((d['ids'] as List?) ?? const []).map((e) => e.toString()).firstWhere((e) => e != Me.shownId, orElse: () => '');
@@ -144,7 +178,7 @@ class InboxPage extends StatelessWidget {
                     final pic = ((d['pics'] as Map?)?[other] ?? '').toString();
                     final unread = (d['unread'] as Map?)?[Me.shownId];
                     final at = d['at'];
-                    return ListTile(
+                    return nyLine(i, ListTile(
                       leading: Avatar(name, pic: pic, size: 48),
                       // name + the person's ID, so you always know who it is
                       title: Row(children: [
@@ -164,13 +198,12 @@ class InboxPage extends StatelessWidget {
                           ),
                       ]),
                       onTap: () => openDm(context, id: other, name: name, pic: pic),
-                    );
+                    ));
                   },
                 );
               },
             )),
-            ]),
-    );
+            ]);
   }
 }
 

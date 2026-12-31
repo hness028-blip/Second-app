@@ -1,6 +1,7 @@
 // Second - live video, audio rooms, gifts.  Stage 1: look + screens (demo data).
 import 'words.dart';
 import 'launchhue.dart';
+import 'newyear.dart';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
@@ -51,8 +52,9 @@ import 'vibe.dart';
 import 'ui.dart';
 import 'broadcast.dart' show BroadcastBanner;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await NewYear.load();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light));
@@ -571,10 +573,22 @@ class _HomePageState extends State<HomePage> {
     // just updated: open the room I was in before the update
     WidgetsBinding.instance.addPostFrameCallback((_) => Future.delayed(const Duration(milliseconds: 600), () => Updater.resume(
         (id) => navKey.currentState?.push(MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id))))));
+    NewYear.tick.addListener(_look);
     startPublishing(); // my newest VIP / SVIP / badges for everyone's cards
     // worldwide gift banners; tapping one opens that room
     WorldGifts.openRoom = (id) => navKey.currentState?.push(MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id)));
     WorldGifts.start();
+  }
+
+  // the owner switched the New Year look: draw the pages again
+  void _look() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    NewYear.tick.removeListener(_look);
+    super.dispose();
   }
 
   @override
@@ -607,7 +621,7 @@ class _HomePageState extends State<HomePage> {
       // Second: the page shows behind the curved top of the bar (no black strip above it)
       extendBody: !kVibe,
       backgroundColor: !kVibe && tab == 0 ? const Color(0xFFFFF4E8) : null,
-      body: IndexedStack(index: tab, children: [
+      body: IndexedStack(key: ValueKey(NewYear.on), index: tab, children: [
         // pages that are not on the screen stand still
         for (var i = 0; i < pages.length; i++) TickerMode(enabled: i == tab, child: pages[i]),
       ]),
@@ -747,9 +761,12 @@ class _LiveTabState extends State<LiveTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NewYear.on ? NyPage(child: _page(context)) : _page(context);
+
+  Widget _page(BuildContext context) {
     return SafeArea(
       child: Column(children: [
+        if (NewYear.on) const NyGap(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
           child: Row(children: [
