@@ -261,6 +261,9 @@ class Me {
     if (car.isNotEmpty && car != 'none' && !owned(car)) car = '';
     // 'none' = he took the frame off: keep it off (never put a frame back by itself)
     if (frame.isNotEmpty && frame != 'none' && !frame.startsWith('frame_pulse_') && !owned(frame)) frame = '';
+    // a VIP / SVIP frame won for some days (Treasure Rocket) goes off when they are over, unless my own VIP / SVIP reaches it
+    final won = RegExp(r'^frame_pulse_(svip|vipx)(\d)').firstMatch(frame);
+    if (won != null && (bag[frame] ?? 0) > 0 && !owned(frame) && int.parse(won.group(2)!) > (won.group(1) == 'svip' ? svipNow : vipNow)) frame = '';
     if (seat.isNotEmpty && seat != 'none' && !owned(seat)) seat = '';
     if (wave.isNotEmpty && wave != 'none' && !owned(wave)) wave = '';
     // badges free with VIP / SVIP stay while the VIP lasts

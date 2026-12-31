@@ -42,6 +42,9 @@ const kTallGift = {kWholeScreenGift: 7900, 'ga_lionrun': 4000, 'ga_goldrocket': 
   'ga_redkiss': 7450, 'ga_loveheart': 7950, 'ga_loveballoon': 8450, 'ga_lovelock': 7950, 'ga_loveswans': 8450, 'ga_diamondring': 7950, 'ga_treasurechest': 7950, 'ga_royalcrown': 7950, 'ga_royalship': 8450, 'ga_dreamcastle': 8450, 'ga_firephoenix': 7950,
 };
 
+/// the flights of the four Treasure Rocket boxes (rocketbox.dart), no gifts: small, bigger, bigger still, the king
+const kBoxFilm = {'boxrkt1': 5950, 'boxrkt2': 6550, 'boxrkt3': 7250, 'boxrkt4': 7950};
+
 /// owner 28 Dec: the big gifts stand a little higher, their feet above the button bar of the room. So much place stays free below them.
 double giftFloor(BuildContext c) => max(86, 62 + MediaQuery.viewPaddingOf(c).bottom);
 
@@ -54,8 +57,8 @@ class VideoGiftShow extends StatefulWidget {
 }
 
 class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProviderStateMixin {
-  late final bool whole = kTallGift.containsKey(widget.gift.pic);
-  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: kTallGift[widget.gift.pic] ?? 9800));
+  late final bool whole = kTallGift.containsKey(widget.gift.pic) || kBoxFilm.containsKey(widget.gift.pic);
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: kTallGift[widget.gift.pic] ?? kBoxFilm[widget.gift.pic] ?? 9800));
   late final AssetImage img = AssetImage('assets/${widget.gift.pic}.webp');
   bool _asked = false, _ready = false;
 

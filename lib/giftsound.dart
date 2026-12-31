@@ -21,6 +21,7 @@ class GiftSound {
     'ga_redkiss': 'redkiss', 'ga_loveheart': 'loveheart', 'ga_loveballoon': 'loveballoon', 'ga_lovelock': 'lovelock', 'ga_loveswans': 'loveswans', 'ga_diamondring': 'diamondring', 'ga_treasurechest': 'treasurechest', 'ga_royalcrown': 'royalcrown', 'ga_royalship': 'royalship', 'ga_dreamcastle': 'dreamcastle', 'ga_firephoenix': 'firephoenix',
     'ga_crownluxury': 'rolls', 'ga_bluesports': 'bluesports', 'ga_redsports': 'redsports', 'ga_blacksuv': 'suv', 'ga_sedan': 'sedan', 'ga_vintagecar': 'vintage',
     'gx_king': 'rolls', 'gx_pearl': 'sedan', 'gx_volt': 'bluesports', 'gx_flame': 'redsports', 'gx_storm': 'suv', 'gx_vintage': 'vintage',
+    'boxrkt1': 'boxrkt1', 'boxrkt2': 'boxrkt2', 'boxrkt3': 'boxrkt3', 'boxrkt4': 'boxrkt4', // Treasure Rocket boxes
     'svga_yacht_rose_icon': 'sea2', 'ga_rosebloom': 'rose2',
   };
   static const _phone = MethodChannel('second/keepalive');

@@ -176,6 +176,12 @@ const kFrameHole = {
   'frame_pulse_svip7': [0.0, 0.0, 0.468],
   'frame_pulse_svip8': [0.0, 0.0, 0.468],
 };
+/// a moving VIP / SVIP frame as a thing in the Bag (won in a rocket box): 'frame_pulse_svip5' -> 'SVIP5 Frame'
+Item? pulseFrameItem(String key) {
+  final m = RegExp(r'^frame_pulse_(svip|vipx)([1-8])$').firstMatch(key);
+  return m == null ? null : Item(key, '${m.group(1) == 'svip' ? 'SVIP' : 'VIP'}${m.group(2)} Frame', key, 0);
+}
+
 const kSeats = [
   // 12 new mixed ones (owner 28 Dec); the four thrones with a mic on them went out, see kSeatGone in state.dart
   Item('seat_t_crown_ruby', 'Ruby Crown Seat', 'seatskin_t_crown_ruby', 999),
@@ -2347,6 +2353,9 @@ class _BagPageState extends State<BagPage> {
         mine.insertAll(0, [
           if (sv > 0) Item('frame_pulse_svip$sv', 'SVIP$sv Frame (free)', 'frame_pulse_svip$sv', 0),
           if (v > 0) Item('frame_pulse_vipx$v', 'VIP$v Frame (free)', 'frame_pulse_vipx$v', 0),
+          // won ones (Treasure Rocket) stand here too, as long as their days last
+          for (final k in Me.bag.keys)
+            if ((Me.bag[k] ?? 0) > nowSec() && k != 'frame_pulse_svip$sv' && k != 'frame_pulse_vipx$v' && pulseFrameItem(k) != null) pulseFrameItem(k)!,
         ]);
       }
       body = mine.isEmpty

@@ -52,13 +52,13 @@ import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
-import 'rocketbox.dart' show rocketLaunch;
+import 'rocketbox.dart' show RocketFlight, drawRain, rocketLaunch, rocketStage, showBoxPrizes;
 import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
 import 'chatrule.dart';
 import 'roomplus.dart' show MiniRoom, MiniInfo, navKey;
 import 'svga.dart' show SvgaView, familyBadge;
-import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames, kCars, kWaves;
+import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames;
 import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim, kFrameOver;
 import 'rtc.dart';
@@ -2885,61 +2885,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   String _lastRain = '';
   VoidCallback? _musicMarkOff;
 
-  /// my share of an opened rocket box: gold (bigger box = more) and, from box 3, a 1-day ride
-  void _rocketShare(int box, String by) {
-    // everyone gets something different: some gold, some a frame, some a ride, some a mic wave
-    // (bigger box = bigger gift), so people come to rooms where rockets open
-    const base = [500, 2000, 5000, 20000];
-    final rnd = Random();
-    final now = nowSec();
-    final days = 1 + box; // 1 ... 4 days
-    var gold = 0;
-    var extra = '';
-    void give(String key) {
-      final cur = Me.bag[key] ?? 0;
-      Me.bag[key] = (cur > now ? cur : now) + days * 86400;
-    }
-    final roll = rnd.nextInt(100);
-    if (roll < 45) {
-      final b = base[box.clamp(0, 3)] * kCoinX;
-      gold = b ~/ 2 + rnd.nextInt(b ~/ 2 + 1);
-      Me.gold += gold;
-    } else if (roll < 65 && kFrames.isNotEmpty) {
-      final it = kFrames[rnd.nextInt(kFrames.length)];
-      give(it.key);
-      extra = '${it.name} frame for $days day${days > 1 ? 's' : ''}';
-    } else if (roll < 85 && kCars.isNotEmpty) {
-      final it = kCars[rnd.nextInt(kCars.length)];
-      give(it.key);
-      extra = '${it.name} for $days day${days > 1 ? 's' : ''}';
-    } else if (kWaves.isNotEmpty) {
-      final it = kWaves[rnd.nextInt(kWaves.length)];
-      give(it.key);
-      extra = '${it.name} mic wave for $days day${days > 1 ? 's' : ''}';
-    } else {
-      gold = base[box.clamp(0, 3)] * kCoinX;
-      Me.gold += gold;
-    }
-    final what = gold > 0 ? '${fmt(gold)} gold' : extra;
+  /// my share of an opened rocket box: one of the things in it, everybody another one, now and then coins. Everyone in the
+  /// room sees that rocket fly first (Menu > Animation off: only the box).
+  Future<void> _rocketShare(int box, String by) async {
+    final got = drawRain(box);
+    got.give();
     Me.save();
-    Ledger.log('Reward', 'Rocket box: $what', coins: gold);
+    Ledger.log('Reward', 'Rocket box: ${got.text}', coins: got.slot == 'coins' ? got.n : 0);
+    if (showFx && !appHidden) await RocketFlight.play(context, box);
     if (!mounted) return;
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (c) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1030),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: kGold)),
-        title: const Text('Rocket rain!', textAlign: TextAlign.center, style: TextStyle(color: kGold, fontWeight: FontWeight.w900)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.rocket_launch_rounded, color: kGold, size: 54),
-          const SizedBox(height: 8),
-          Text('$by opened Rocket ${box + 1} in this room.\nYou got $what!',
-              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-        ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Collect', style: TextStyle(color: kGold)))],
-      ),
-    );
+    showBoxPrizes(context, box, [got], title: '$by opened Rocket ${box + 1} - your gift');
   }
 
   // Chat lines carry a SMALL picture (owner 21 Dec: rooms opened empty on slow internet - every line had the full
@@ -5114,7 +5069,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
                     boxShadow: const [BoxShadow(color: Color(0x66FFB300), blurRadius: 10)],
                   ),
-                  child: rocketLaunch(3, 70),
+                  child: rocketLaunch(kVibe ? 3 : rocketStage(roomWeekGifts(info)), 70), // the rocket the room is filling now
                 ),
                 const SizedBox(height: 2),
                 const Text('Rocket', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),

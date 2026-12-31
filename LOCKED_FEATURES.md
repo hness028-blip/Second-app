@@ -58,7 +58,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Shiny level line on top of the gift panel; every progress bar shines (ShinyLevelBar)
 - Chat badges: sending level bigger than receiving, family badge visible
 - CP card = request: love card on everyone's screen, other person Accept / Reject anywhere in the app, card back on Reject; only ONE love (Couple) CP, other CP types unlimited
-- Rocket box opened = rocket rain for everyone in the room; mic blinks while that person plays music; bubble corner medal per VIP/SVIP level
+- Rocket box opened = rocket flight and rocket rain for everyone in the room; mic blinks while that person plays music; bubble corner medal per VIP/SVIP level
 - Swipe a message = reply (room chat + PM, quoted); emoji panel stays open; emoji tabs Faces/New/Love/3D/More (Live tab removed on his order 23 Dec)
 - Music: wave runs while playing (soft ring if none), music mode while music plays, call mode when only talking; no audio restart on screenshot / minimize / return
 - Room video volume slider; Music button home low on the right next to Rocket
@@ -167,3 +167,6 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Firebase daily limit (lib/saver.dart): gift combos are added up for 3 s (first tap at once), one board write for all receivers, mic time goes up 5 minutes at a time (kept on the phone), "still here" marks are never queued on top of each other. Do not go back to one write for each tap / minute.
 - Search finds a person also without a saved public card (ids -> users). A private message and its chat card are saved in ONE step; a message that has not left the phone says "Not sent yet".
 - Mic seats are safe (owner 29 Dec, lib/seatsafe.dart): sitting down, moving and leaving are done on the server in one step, never as a write that waits on the phone (after a day over the Firebase limit such old writes put old IDs over people sitting there). A room and the Home cards show people only after the server has answered, never the phone's old copy. A mic that cannot be taken says why.
+
+## 31 Dec 2026
+- Treasure Rocket (owner 31 Dec, lib/rocketbox.dart): four AFFI rockets of our own, each bigger than the one before: blue, red, purple, golden king with a crown (tools/boxrockets; films boxrkt1-4 in the pack, small moving pictures room_rkt1-4 in the app). Opening a box lets ITS rocket fly over the whole screen with its own sound, for the opener (Skip) and for everyone in the room, then the box opens. Every box holds at least 8 different things (VIP / SVIP frame, frame, coloured name, ride, mic seat, badge, nameplate, mic wave); the opener gets 3 of them by luck, everybody else in the room one, or coins. The tile in the room shows the rocket the room is filling now. Won VIP / SVIP frames stand in the Bag and go off when their days are over.
