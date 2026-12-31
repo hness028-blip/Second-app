@@ -103,10 +103,16 @@ class MainActivity : FlutterActivity() {
                 val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                 var rec = 0
                 val src = ArrayList<Int>() // what each recorder is for: 7 = a call, 1 = a voice message ...
+                var off = 0 // recorders that Android gives only silence: an app behind the others, not a call
                 try {
-                    if (Build.VERSION.SDK_INT >= 24) for (c in am.activeRecordingConfigurations) { rec++; src.add(c.clientAudioSource) }
+                    if (Build.VERSION.SDK_INT >= 24) for (c in am.activeRecordingConfigurations) {
+                        if (c.clientAudioSource in 1997..1999) continue; // the phone itself ("Hey Google", radio): nobody talks there
+                        rec++
+                        src.add(c.clientAudioSource)
+                        if (Build.VERSION.SDK_INT >= 29 && c.isClientSilenced) off++
+                    }
                 } catch (e: Exception) { }
-                result.success(mapOf("mode" to am.mode, "rec" to rec, "src" to src))
+                result.success(mapOf("mode" to am.mode, "rec" to rec, "src" to src, "off" to off, "sdk" to Build.VERSION.SDK_INT))
                 return@setMethodCallHandler
             }
             if (call.method == "snd") {
