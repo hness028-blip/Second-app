@@ -11,6 +11,7 @@ import 'sheetfx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'state.dart';
+import 'lvkeep.dart' show LvSeen;
 import 'giftanim.dart';
 import 'ui.dart';
 import 'flowfx.dart';
@@ -344,7 +345,7 @@ int _n(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
 Widget tagsOf(Map<String, dynamic> d) {
   final vip = _n(d['vip']);
   final sv = _n(d['sv']);
-  final wl = _n(d['wl'], 1);
+  final wl = LvSeen.of(d, 'wl');
   return Wrap(spacing: 3, runSpacing: 2, children: [
     if (sv > 0) svipBadge(sv),
     if (vip > 0) vipBadge(vip),
@@ -357,11 +358,11 @@ Map<String, dynamic> myTags() => {
       // the owner can hide any of these from others (-1 level = hidden)
       'vip': Me.isOwner && Me.ownerHide.contains('vip') ? 0 : Me.vipNow,
       'sv': (Me.isOwner && Me.ownerHide.contains('sv')) || Me.opts['hideSvip'] == true ? 0 : Me.svipNow, // 'Hide SVIP badge in room'
-      'wl': Me.isOwner && Me.ownerHide.contains('wl') ? -1 : levelOf(Me.sent),
-      'cl': Me.isOwner && Me.ownerHide.contains('cl') ? -1 : levelOf(Me.received),
+      'wl': Me.isOwner && Me.ownerHide.contains('wl') ? -1 : levelOf(Me.wealth),
+      'cl': Me.isOwner && Me.ownerHide.contains('cl') ? -1 : levelOf(Me.charm),
       'nf': Me.nameFontPub, // my name font (+ colour name)
-      'sent': Me.sent, // total gold sent / received (shown on the full profile)
-      'recv': Me.received,
+      'sent': Me.wealth, // total gold sent / received (shown on the full profile)
+      'recv': Me.charm,
       'fam': Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.family,
       'wave': Me.wave,
       'fr': _myFramePic(),
@@ -1228,7 +1229,7 @@ class MyLevelLine extends StatefulWidget {
 }
 
 class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStateMixin {
-  late final int lv = levelOf(Me.sent);
+  late final int lv = levelOf(Me.wealth);
   // shine tier like the entry strip: 0 plain (under 18) .. 9
   late final int t = entryTierFor(lv);
   late final AnimationController a =
@@ -1243,8 +1244,8 @@ class _MyLevelLineState extends State<MyLevelLine> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final lo = needFor(lv) * kCoinX, hi = needFor(lv >= 100 ? 100 : lv + 1) * kCoinX;
-    final v = lv >= 100 ? 1.0 : ((Me.sent - lo) / (hi - lo)).clamp(0.0, 1.0);
-    final left = hi - Me.sent;
+    final v = lv >= 100 ? 1.0 : ((Me.wealth - lo) / (hi - lo)).clamp(0.0, 1.0);
+    final left = hi - Me.wealth;
     // colours: calm at low levels, hotter higher up
     const cols = [
       [Color(0xFF9AA4B8), Color(0xFFCBD3E1)], // plain

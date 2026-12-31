@@ -875,7 +875,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.chat_bubble_outline_rounded, 'Feedback & Help', const _HelpPage()],
       [Icons.settings_outlined, 'Settings', const SettingsPage()], // stays here too, next to the wheel on top (owner 25 Dec)
     ];
-    final wl = levelOf(Me.sent), cl = levelOf(Me.received);
+    final wl = levelOf(Me.wealth), cl = levelOf(Me.charm);
     const teal = kVibe ? Color(0xFFFFB38A) : Color(0xFF8FC8FF); // Mehfil: rose-gold
     // Wallet / Badges / Store / VIP: each its own small premium badge-card (like the SVIP / VIP cards above),
     // not plain settings icons
@@ -2468,7 +2468,7 @@ class _LevelsPageState extends State<LevelsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final x = tab == 0 ? Me.sent : Me.received;
+    final x = tab == 0 ? Me.wealth : Me.charm;
     final lv = levelOf(x);
     final lo = needFor(lv), hi = needFor(lv >= 100 ? 100 : lv + 1);
     final double prog = lv >= 100 ? 1.0 : ((x - lo) / (hi - lo <= 0 ? 1 : hi - lo)).clamp(0.0, 1.0).toDouble();
