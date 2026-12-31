@@ -280,6 +280,28 @@ class _PulseRingState extends State<PulseRing> with SingleTickerProviderStateMix
   }
 }
 
+/// Only the running light of a badge picture, exactly in the shape of that picture: lies on top of the picture itself.
+class GleamPic extends StatelessWidget {
+  final String asset;
+  final Animation<double> a;
+  final double strength;
+  const GleamPic(this.asset, this.a, {super.key, this.strength = 0.6});
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, child) => ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment(-2.2 + a.value * 4.4, -0.4),
+            end: Alignment(-1.6 + a.value * 4.4, 0.4),
+            colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: strength), Colors.white.withValues(alpha: 0)],
+          ).createShader(r),
+          child: child,
+        ),
+        child: Image.asset(asset, fit: BoxFit.fill, gaplessPlayback: true),
+      );
+}
+
 // ------------------------------------------------------------------ VIP / SVIP / level badges
 const kVipPrice = [0 * kCoinX, 3000 * kCoinX, 8000 * kCoinX, 15000 * kCoinX, 30000 * kCoinX, 60000 * kCoinX, 120000 * kCoinX, 250000 * kCoinX, 500000 * kCoinX];
 
