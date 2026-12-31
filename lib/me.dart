@@ -708,39 +708,29 @@ class _LvBadgeState extends State<LvBadge> with SingleTickerProviderStateMixin {
     return SizedBox(
       width: w,
       height: h,
-      child: AnimatedBuilder(
-        animation: a,
-        builder: (_, child) => ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (r) => LinearGradient(
-            begin: Alignment(-2.2 + a.value * 4.4, -0.4),
-            end: Alignment(-1.6 + a.value * 4.4, 0.4),
-            colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: strength), Colors.white.withValues(alpha: 0)],
-          ).createShader(r),
-          child: child,
-        ),
-        child: Stack(children: [
-          Positioned.fill(child: fxOver(Image.asset('assets/${widget.set}_$t.png', fit: BoxFit.fill), kind: t >= 5 ? 'fx_embers' : 'fx_sparkle')),
-          Positioned(
-            left: w * (send ? 0.42 : 0.40),
-            right: w * (send ? 0.12 : 0.10),
-            top: h * ((send ? 0.48 : _kLvY[t]) - 0.30),
-            height: h * 0.60,
-            child: FittedBox(
-              child: Text('${widget.lv}',
-                  style: TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      color: Colors.white,
-                      shadows: const [
-                        Shadow(color: Color(0xCC000000), blurRadius: 3, offset: Offset(1, 2)),
-                        Shadow(color: Color(0x88000000), blurRadius: 1),
-                      ])),
-            ),
+      child: Stack(children: [
+        Positioned.fill(child: fxOver(Image.asset('assets/${widget.set}_$t.png', fit: BoxFit.fill), kind: t >= 5 ? 'fx_embers' : 'fx_sparkle')),
+        // the light is cut out of the badge's own shape (srcIn), never a box around it
+        Positioned.fill(child: GleamPic('assets/${widget.set}_$t.png', a, strength: strength)),
+        Positioned(
+          left: w * (send ? 0.42 : 0.40),
+          right: w * (send ? 0.12 : 0.10),
+          top: h * ((send ? 0.48 : _kLvY[t]) - 0.30),
+          height: h * 0.60,
+          child: FittedBox(
+            child: Text('${widget.lv}',
+                style: TextStyle(
+                    fontSize: 40,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    color: Colors.white,
+                    shadows: const [
+                      Shadow(color: Color(0xCC000000), blurRadius: 3, offset: Offset(1, 2)),
+                      Shadow(color: Color(0x88000000), blurRadius: 1),
+                    ])),
           ),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
 }

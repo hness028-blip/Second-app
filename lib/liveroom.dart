@@ -4530,16 +4530,18 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           alignment: Alignment.centerLeft,
           child: Container(
             margin: const EdgeInsets.only(bottom: 4),
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74), // as wide as a text line
             child: VipBubble(
               skin: (m['bb'] ?? '').toString(),
               tier: tierOf(m),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 GestureDetector(
                     onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
-                    child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 30, ring: false)),
+                    child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 28, ring: false)),
                 const SizedBox(width: 6),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  badgeName(m, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
+                // Flexible: the badges go on in a second line (they ran out of the bubble on the right, owner 31 Dec)
+                Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  badgeName(m, size: 14, scale: 0.72, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
                   const SizedBox(height: 4),
                   // the picture pops in with a little bounce; tap to see it big
                   TweenAnimationBuilder<double>(
@@ -4566,7 +4568,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       ),
                     ),
                   ),
-                ]),
+                ])),
               ]),
             ),
           ),
@@ -4880,7 +4882,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 Positioned(
                   left: 0,
                   bottom: 0,
-                  top: _chatTab == 'Chat' ? -MediaQuery.of(context).size.height * 0.17 : 0,
+                  // under the All / Chat / Gifts tabs, never behind them (owner 31 Dec: the date slid under "All")
+                  top: _chatTab == 'Chat' ? -MediaQuery.of(context).size.height * 0.17 : 27,
                   child: SizedBox(
                     width: MediaQuery.of(context).size.width * (_chatTab == 'Chat' ? 0.86 : 0.80),
                     child: Opacity(opacity: _chatTab == 'Chat' ? 0.8 : 1, child: ShaderMask(
@@ -4905,7 +4908,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         final cnt = shown.length > cap ? cap : shown.length;
                         return ListView.builder(
                           reverse: true,
-                          padding: const EdgeInsets.fromLTRB(8, 30, 4, 4),
+                          padding: const EdgeInsets.fromLTRB(8, 14, 4, 4),
                           itemCount: cnt + (hasNote ? 1 : 0),
                           itemBuilder: (_, i) {
                             if (i == cnt) return _noticeLine(note);
@@ -4941,9 +4944,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 ),
                 // All / Chat / Gifts (like his reference): pick what the chat shows
                 Positioned(
-                  left: 12,
+                  left: 4,
                   top: 0,
-                  child: Row(children: [
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 6, 1),
+                    // Chat tab: the messages rise up behind the tabs, so the tabs stand on dark glass there
+                    decoration: _chatTab == 'Chat' ? BoxDecoration(color: const Color(0xD9101018), borderRadius: BorderRadius.circular(12)) : null,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                     for (final t in const ['All', 'Chat', 'Gifts'])
                       GestureDetector(
                         onTap: () => setState(() => _chatTab = t),
@@ -4966,7 +4973,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         onTap: _searchChat,
                         child: const Icon(Icons.manage_search_rounded, size: 22, color: kGold),
                       ),
-                  ]),
+                  ])),
                 ),
                 // entry strips sit just under the All / Chat / Gifts tabs (they used to cover the tabs)
                 Positioned(
