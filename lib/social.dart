@@ -35,7 +35,7 @@ import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
 import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
-import 'roomplus.dart' show sortRoles, shinyRoleBadge, tapBig;
+import 'roomplus.dart' show kRole3d, sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
 import 'lightloop.dart';
 import 'track.dart' show trackUser;
@@ -453,10 +453,10 @@ class _ShinyIdState extends State<ShinyId> with SingleTickerProviderStateMixin {
 /// chat-line height of a role badge: Owner biggest, CEO a bit smaller, Official small
 double _roleH(String r) {
   final k = r.toLowerCase();
-  if (k.contains('owner')) return 26;
-  if (k.contains('ceo')) return 23;
-  if (k.contains('official')) return 16;
-  return 19;
+  if (k == 'owner') return 30;
+  if (k.contains('ceo')) return 27;
+  if (k.contains('official')) return 25;
+  return kRole3d.containsKey(r) ? 25 : 23; // the 3D ones have a round sign that stands out above and below
 }
 
 Widget badgeName(Map<String, dynamic> d, {double size = 16, Widget? after, double scale = 1}) {

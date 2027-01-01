@@ -707,7 +707,8 @@ class _NotSentYetState extends State<NotSentYet> {
 /// Room bottom bar: private messages button with a red count of unread messages; tap = inbox.
 class PmBell extends StatelessWidget {
   final double size;
-  const PmBell({super.key, this.size = 44});
+  final bool art; // the pink envelope button of the room bar instead of the plain round one
+  const PmBell({super.key, this.size = 44, this.art = false});
   @override
   Widget build(BuildContext context) => StreamBuilder<int>(
         stream: dmUnread(),
@@ -716,6 +717,9 @@ class PmBell extends StatelessWidget {
           return GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InboxPage())),
             child: Stack(clipBehavior: Clip.none, children: [
+              if (art)
+                Image.asset('assets/rbtn_msg.png', width: size, height: size, gaplessPlayback: true)
+              else
               Container(
                 width: size,
                 height: size,

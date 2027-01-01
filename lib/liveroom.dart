@@ -48,6 +48,7 @@ import 'luckystream.dart' show LuckyStreamLayer, LuckyStreamLayerState, LuckyTo;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
+import 'roombar.dart';
 import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
 import 'chess.dart' show openChess;
@@ -5000,52 +5001,30 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
             // bottom bar (Second): his black-gold bar art, his gold buttons, big gift box in the middle hump
             if (!kVibe)
-              SizedBox(
-                height: 62, // a little smaller (owner 23 Dec)
-                child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
-                  Positioned.fill(top: 8, child: Image.asset('assets/room_bar.png', fit: BoxFit.fill, gaplessPlayback: true)),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 13, 6, 4),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      // three buttons on each side, all with the same space, the gift box exactly in the middle
-                      Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      _imgBtn('rbtn_chat', () {
-                        setState(() => typing = true);
-                        WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
-                      }),
-                      const PmBell(size: 32),
-                      _imgBtn('rbtn_emoji', _openEmojis),
-                      ])),
-                      // big gift box in the middle (sits up in the bar's hump)
-                      Transform.translate(
-                        offset: const Offset(0, -10),
-                        child: GestureDetector(
-                          onTap: () => _openGifts(),
-                          child: Image.asset('assets/room_gift_btn.png', width: 54, height: 54, gaplessPlayback: true),
-                        ),
-                      ),
-                      Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                      // game remote (owner 23 Dec): every game of the app, friends' games first, then the ones with coins
-                      _imgBtn('rbtn_games', () => openAllGames(context, room, roomOwner: iOwn)),
-                      _imgBtn('rbtn_menu', _openMenu),
-                      // mic: mute / unmute while on a seat; off the seat a tap takes a free seat
-                      _imgBtn(on && !muted ? 'rbtn_mic' : 'rbtn_micoff', () {
-                        if (!on) {
-                          final free = List.generate(nSeats, (i) => i)
-                              .where((i) => seats[i] == null || (seats[i]!['uid'] == null && seats[i]!['locked'] != true));
-                          if (free.isEmpty) {
-                            toast(context, 'All seats are taken');
-                          } else {
-                            _takeSeat(free.first);
-                          }
-                        } else {
-                          _toggleMute();
-                        }
-                      }),
-                      ])),
-                    ]),
-                  ),
-                ]),
+              RoomBar(
+                onChat: () {
+                  setState(() => typing = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
+                },
+                pm: const PmBell(size: 34, art: true),
+                onEmoji: _openEmojis,
+                onGift: () => _openGifts(),
+                onMenu: _openMenu,
+                micOn: on && !muted,
+                // mic: mute / unmute while on a seat; off the seat a tap takes a free seat
+                onMic: () {
+                  if (!on) {
+                    final free = List.generate(nSeats, (i) => i)
+                        .where((i) => seats[i] == null || (seats[i]!['uid'] == null && seats[i]!['locked'] != true));
+                    if (free.isEmpty) {
+                      toast(context, 'All seats are taken');
+                    } else {
+                      _takeSeat(free.first);
+                    }
+                  } else {
+                    _toggleMute();
+                  }
+                },
               )
             else
             Padding(
@@ -5105,38 +5084,31 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           // someone sent me a private message: a small box pops up above the bar (tap = open that chat)
           // PmPopup now lives app-wide (main.dart builder), shown on every screen
           // Games box right under the rocket, same size: Ludo, Carrom, Chess, Snake, Domino, Colour Cards
-          // Second (owner 20 Dec): games are already in the bottom bar + menu, so this spot is the Music
-          // button now - and it floats: anyone can drag it anywhere on the screen
+          // Second: Rocket, under it the game remote (owner 31 Dec), under that the Music button,
+          // which floats: anyone can drag it anywhere on the screen
           if (kVibe)
             Positioned(
               left: 8, // Mehfil: rocket + games on the left side
               bottom: 68, // low, just above the chat bar
               child: GamesTile(onTap: () => openAllGames(context, room, roomOwner: iOwn)),
             ),
+          if (!kVibe)
+            Positioned(
+              right: 8,
+              bottom: kSideGames,
+              child: RoomGamesButton(onTap: () => openAllGames(context, room, roomOwner: iOwn)),
+            ),
           DragFloat(
+              startRight: kVibe ? 8 : 11, // its middle under the middle of the game button
+              startBottom: kSideMusic,
               child: MusicTile(onTap: () => openRoomMusic(context, onMic: mySeat != null, onYouTube: _boss ? _shareVideo : null)),
             ),
           Positioned(
             right: kVibe ? null : 8,
             left: kVibe ? 8 : null,
-            bottom: 162,
-            child: GestureDetector(
-              onTap: () => showRocket(context, room),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                // the moving rocket (his rocket effect), not a plain icon
-                // his real launching rocket (from his GIF) in a small glowing tile
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFFFD36A), width: 1.4),
-                    boxShadow: const [BoxShadow(color: Color(0x66FFB300), blurRadius: 10)],
-                  ),
-                  child: rocketLaunch(3, 70), // always the last one, the golden king (owner 31 Dec)
-                ),
-                const SizedBox(height: 2),
-                const Text('Rocket', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-              ]),
-            ),
+            bottom: kVibe ? 162 : kSideRocket,
+            // the moving rocket, always the last one, the golden king (owner 31 Dec)
+            child: RoomRocketTile(onTap: () => showRocket(context, room), child: rocketLaunch(3, 70)),
           ),
           // typing panel: sits right on top of the keyboard, shows the newest chat and what you type
           if (typing)
@@ -5270,11 +5242,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   /// one of his gold room buttons (black glass + gold rim)
-  Widget _imgBtn(String name, VoidCallback f) => GestureDetector(
-        onTap: f,
-        child: Image.asset('assets/$name.png', width: 34, height: 34, gaplessPlayback: true),
-      );
-
   Widget _round(IconData i, Color c, VoidCallback f) {
     final base = kVibe ? const Color(0xFF103A2D) : const Color(0xFF172443);
     final hot = c == kPink; // gift
