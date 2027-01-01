@@ -65,38 +65,6 @@ Widget giftPic(Gift g, double size, {bool moving = false}) {
 }
 
 /// The big show, then the flight to the seats.
-/// The small plate "name → name  x1" with the gift's picture. Long names get dots, the number always stays readable.
-class GiftLabel extends StatelessWidget {
-  static const height = 28.0;
-  final Gift gift;
-  final String label;
-  const GiftLabel({super.key, required this.gift, required this.label});
-  @override
-  Widget build(BuildContext context) {
-    const st = TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 13);
-    final cut = label.lastIndexOf(RegExp(r'  x\d'));
-    return Align(
-      alignment: Alignment.centerLeft,
-      heightFactor: 1,
-      child: Container(
-        height: height,
-        padding: const EdgeInsets.fromLTRB(5, 2, 12, 2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          gradient: const LinearGradient(colors: [Color(0xF2B9770E), Color(0xE65B2A86)]),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          giftPic(gift, 24),
-          const SizedBox(width: 5),
-          Flexible(child: Text(cut < 0 ? label : label.substring(0, cut), maxLines: 1, overflow: TextOverflow.ellipsis, style: st)),
-          if (cut >= 0) Text(label.substring(cut), maxLines: 1, style: st),
-        ]),
-      ),
-    );
-  }
-}
-
 class GiftFly extends StatefulWidget {
   final Gift gift;
   final String label;
@@ -105,7 +73,6 @@ class GiftFly extends StatefulWidget {
   final VoidCallback onDone;
   final double scale; // lucky line: each next gift in the line a little smaller
   final double top; // the shows play below this line (under the mics)
-  final Offset? line; // who sent what: starts here, in the free place right of the All / Chat / Gifts tabs (middle of that row)
   final bool quick; // boost / fast plays: no big show again, the gift flies straight away (many make a line)
   const GiftFly(
       {super.key,
@@ -116,7 +83,6 @@ class GiftFly extends StatefulWidget {
       required this.onDone,
       this.scale = 1,
       this.top = 0,
-      this.line,
       this.quick = false});
   @override
   State<GiftFly> createState() => _GiftFlyState();
@@ -211,15 +177,32 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
                       placeholder: Center(child: pic(widget.gift.path, showW * 0.55))),
             ),
           if (!flying)
-            // who sent it to whom: on the row of All / Chat / Gifts, in the free place right of them (owner 1 Jan: it covered
-            // seats 1 and 2), so neither a seat nor a message is covered
+            // who sent it to whom: small, at the left side of the mics (where the lucky gifts write it too), never below
+            // over the gift box and the buttons, never across the gift (owner 28 Dec)
             Positioned(
-              left: widget.line?.dx ?? 6,
-              right: 6,
-              top: widget.line != null ? widget.line!.dy - GiftLabel.height / 2 : (box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height) * .15,
+              left: 6,
+              top: (box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height) * .15,
               child: SlideTransition(
-                position: Tween(begin: const Offset(1.1, 0), end: Offset.zero).animate(CurvedAnimation(parent: label, curve: Curves.easeOutCubic)),
-                child: GiftLabel(gift: widget.gift, label: widget.label),
+                position: Tween(begin: const Offset(-1.1, 0), end: Offset.zero).animate(CurvedAnimation(parent: label, curve: Curves.easeOutCubic)),
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: w * .62),
+                  padding: const EdgeInsets.fromLTRB(5, 3, 14, 3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: const LinearGradient(colors: [Color(0xF2B9770E), Color(0xE65B2A86)]),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    giftPic(widget.gift, 26),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 13)),
+                    ),
+                  ]),
+                ),
               ),
             ),
           if (flying)
