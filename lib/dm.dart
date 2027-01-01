@@ -20,13 +20,13 @@ import 'me.dart' show toast;
 import 'worldgift.dart' show WorldGifts;
 import 'bubbles.dart' show VipBubble;
 import 'roomplus.dart' show navKey;
-import 'official.dart' show OfficialRow, iAmOfficial, isOfficial;
+import 'notes.dart';
+import 'official.dart' show iAmOfficial, isOfficial;
+import 'officialhub.dart';
 import 'ownerpro.dart' show reportUser;
 import 'feed.dart' show PostPage;
 import 'picclip.dart';
 import 'words.dart';
-import 'ledger.dart' show ReceiptsRow;
-import 'receipts.dart' show kReceiptId;
 import 'track.dart' show ChatTopCard;
 
 String _pair(String a, String b) => (a.compareTo(b) < 0) ? '${a}_$b' : '${b}_$a';
@@ -59,12 +59,12 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
   }
 }
 
-/// A message written by the app itself (coin receipts): from / to are IDs, one of them may be an app name like COINS.
-Future<void> sendPmAs(String from, String fromName, String to, String toName, String body) async {
+/// A message written by the app itself: from / to are IDs, one of them is an app name like COINS (the sections of Official, notes.dart).
+Future<void> sendPmAs(String from, String fromName, String to, String toName, String body, [Map<String, dynamic> extra = const {}]) async {
   if (Cloud.user == null || from.isEmpty || to.isEmpty || from == to) return;
   final chat = _chats.doc(_pair(from, to));
   final w = Cloud.db.batch();
-  w.set(chat.collection('msgs').doc(), {'from': from, 'type': 'text', 'text': body, 'at': FieldValue.serverTimestamp()});
+  w.set(chat.collection('msgs').doc(), {'from': from, 'type': 'text', 'text': body, ...extra, 'at': FieldValue.serverTimestamp()});
   w.set(chat, {
     'ids': [from, to],
     'names': {if (fromName.isNotEmpty) from: fromName, if (toName.isNotEmpty) to: toName},
@@ -97,6 +97,11 @@ Future<void> addChatFor(String id, String name, String pic) async {
 
 void openDm(BuildContext context, {required String id, required String name, String pic = ''}) {
   if (id.isEmpty || id == Me.shownId) return;
+  final sec = Sec.byId(id);
+  if (sec != null) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => NotesPage(sec)));
+    return;
+  }
   Navigator.push(context, MaterialPageRoute(builder: (_) => DmPage(id: id, name: name, pic: pic)));
 }
 
@@ -112,108 +117,48 @@ Stream<int> dmUnread() {
 class InboxPage extends StatelessWidget {
   const InboxPage({super.key});
   @override
-  Widget build(BuildContext context) {
-    if (NewYear.on) {
-      return Scaffold(
-        body: NyPage(
-          child: SafeArea(
-            bottom: false,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const NyGap(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 14, 10),
-                child: Row(children: [
-                  if (Navigator.canPop(context)) const BackButton(color: NewYear.ink) else const SizedBox(width: 10),
-                  const Text('Messages',
-                      style: TextStyle(color: NewYear.ink, fontSize: 22, fontWeight: FontWeight.w900, shadows: NewYear.glow)),
-                ]),
-              ),
-              Expanded(child: _list(context)),
-            ]),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => MsgPage('Messages',
+      child: Cloud.user == null
+          ? Center(child: Text('Log in to chat', style: TextStyle(color: nySub)))
+          : InboxBuilder((context, box, err) => Column(children: [
+                msgCard(3, OfficialRow(box)),
+                if (!NewYear.on) const Divider(height: 1, color: Colors.white10),
+                Expanded(child: _people(box, err)),
+              ])));
+
+  Widget _people(Inbox? box, Object? err) {
+    if (err != null) return Center(child: Text('Could not load: $err', style: TextStyle(color: nySub)));
+    if (box == null) return const Center(child: CircularProgressIndicator());
+    final list = box.people;
+    if (list.isEmpty) {
+      return Center(child: Text('No messages yet.\nOpen someone\'s card and tap Message.', textAlign: TextAlign.center, style: TextStyle(color: nySub)));
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Messages', style: TextStyle(fontWeight: FontWeight.w900))),
-      body: _list(context),
+    return ListView.separated(
+      itemCount: list.length,
+      separatorBuilder: (_, __) => NewYear.on ? const SizedBox.shrink() : const Divider(height: 1, color: Colors.white10),
+      itemBuilder: (context, i) {
+        final c = list[i];
+        return msgCard(i, ListTile(
+          leading: Avatar(c.name, pic: c.pic, size: 48),
+          // name + the person's ID, so you always know who it is
+          title: Row(children: [
+            Flexible(child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+            const SizedBox(width: 6),
+            Text('ID ${c.id}', style: TextStyle(color: nySub, fontSize: 11, fontWeight: FontWeight.w700)),
+          ]),
+          subtitle: Text(c.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: nySub)),
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(msgTime(c.ms), style: TextStyle(color: nySub, fontSize: 11)),
+            if (c.unread > 0) Padding(padding: const EdgeInsets.only(top: 4), child: UnreadPill(c.unread)),
+          ]),
+          onTap: () => openDm(context, id: c.id, name: c.name, pic: c.pic),
+        ));
+      },
     );
   }
-
-  /// New Year: every line on its own glossy card
-  static Widget nyLine(int i, Widget child) => NewYear.on
-      ? Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: NyCard(NyTint.at(i), light: true, radius: 17, line: 2, child: Material(type: MaterialType.transparency, child: child)))
-      : child;
-
-  Widget _list(BuildContext context) {
-    return Cloud.user == null
-          ? Center(child: Text('Log in to chat', style: TextStyle(color: nySub)))
-          : Column(children: [
-              nyLine(3, const OfficialRow()),
-              if (Me.isOwner) nyLine(1, const ReceiptsRow()),
-              if (!NewYear.on) const Divider(height: 1, color: Colors.white10),
-              Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: _chats.where('ids', arrayContains: Me.shownId).snapshots(),
-              builder: (c, s) {
-                if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: TextStyle(color: nySub)));
-                if (!s.hasData) return const Center(child: CircularProgressIndicator());
-                final docs = [...s.data!.docs]..sort((a, b) {
-                    final x = a.data()['at'], y = b.data()['at'];
-                    if (x is! Timestamp) return 1;
-                    if (y is! Timestamp) return -1;
-                    return y.compareTo(x);
-                  });
-                if (docs.isEmpty) {
-                  return Center(
-                      child: Text('No messages yet.\nOpen someone\'s card and tap Message.', textAlign: TextAlign.center, style: TextStyle(color: nySub)));
-                }
-                return ListView.separated(
-                  itemCount: docs.length,
-                  separatorBuilder: (_, __) => NewYear.on ? const SizedBox.shrink() : const Divider(height: 1, color: Colors.white10),
-                  itemBuilder: (_, i) {
-                    final d = docs[i].data();
-                    final other = ((d['ids'] as List?) ?? const []).map((e) => e.toString()).firstWhere((e) => e != Me.shownId, orElse: () => '');
-                    final name = ((d['names'] as Map?)?[other] ?? other).toString();
-                    final pic = ((d['pics'] as Map?)?[other] ?? '').toString();
-                    final unread = (d['unread'] as Map?)?[Me.shownId];
-                    final at = d['at'];
-                    return nyLine(i, ListTile(
-                      leading: Avatar(name, pic: pic, size: 48),
-                      // name + the person's ID, so you always know who it is
-                      title: Row(children: [
-                        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
-                        const SizedBox(width: 6),
-                        Text('ID $other', style: TextStyle(color: nySub, fontSize: 11, fontWeight: FontWeight.w700)),
-                      ]),
-                      subtitle: Text((d['last'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: nySub)),
-                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        if (at is Timestamp) Text(_when(at.toDate()), style: TextStyle(color: nySub, fontSize: 11)),
-                        if (unread is int && unread > 0)
-                          Container(
-                            margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(color: kPink, borderRadius: BorderRadius.circular(10)),
-                            child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
-                          ),
-                      ]),
-                      onTap: () => openDm(context, id: other, name: name, pic: pic),
-                    ));
-                  },
-                );
-              },
-            )),
-            ]);
-  }
 }
 
-String _when(DateTime t) {
-  final n = DateTime.now();
-  String two(int x) => x.toString().padLeft(2, '0');
-  if (n.year == t.year && n.month == t.month && n.day == t.day) return '${two(t.hour)}:${two(t.minute)}';
-  return '${t.day}/${t.month}';
-}
+String _when(DateTime t) => msgTime(t.millisecondsSinceEpoch);
 
 class DmPage extends StatefulWidget {
   const DmPage({super.key, required this.id, required this.name, this.pic = ''});
@@ -226,8 +171,6 @@ class _DmPageState extends State<DmPage> {
   final text = TextEditingController();
   String err = '';
 
-  /// a real person, not a chat of the app itself (COINS, ALERTS)
-  bool get _person => widget.id != kReceiptId && widget.id != 'ALERTS';
   late final String pair = _pair(Me.shownId, widget.id);
   DocumentReference<Map<String, dynamic>> get chat => _chats.doc(pair);
 
@@ -248,7 +191,9 @@ class _DmPageState extends State<DmPage> {
   /// when the other person last had this chat open: my messages up to then show "Seen"
   Timestamp? _seen;
   StreamSubscription? _seenSub;
-  late final _msgs = chat.collection('msgs').orderBy('at', descending: true).limit(150).snapshots();
+  int _max = 150;
+  late var _msgs = _load();
+  Stream<QuerySnapshot<Map<String, dynamic>>> _load() => chat.collection('msgs').orderBy('at', descending: true).limit(_max).snapshots();
   String _readTo = '';
 
   /// Sent / Seen under my own messages
@@ -393,22 +338,11 @@ class _DmPageState extends State<DmPage> {
       appBar: AppBar(
         titleSpacing: 0,
         // a person: photo, badges, ID and Track are on the card under this bar (owner 28 Dec)
-        centerTitle: _person,
-        title: _person
-            ? Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18))
-            : Row(children: [
-          Avatar(widget.name, pic: widget.pic, size: 36, ring: false),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-              Text('ID ${widget.id}', style: const TextStyle(fontSize: 11, color: kSub)),
-            ]),
-          ),
-        ]),
+        centerTitle: true,
+        title: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
       ),
       body: Column(children: [
-        if (_person) ChatTopCard(id: widget.id, name: widget.name, pic: widget.pic),
+        ChatTopCard(id: widget.id, name: widget.name, pic: widget.pic),
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _msgs,
@@ -428,13 +362,35 @@ class _DmPageState extends State<DmPage> {
                 final t = his.data()['at'];
                 if (t is Timestamp && (_seen == null || t.compareTo(_seen!) > 0)) _seen = t;
               }
-              if (docs.isEmpty) return const Center(child: Text('Say hi 👋', style: TextStyle(color: kSub, fontSize: 18)));
-              return ListView.builder(
+              // lines the app wrote here in older versions are shown in Official, not between the words of two people
+              final real = <Map<String, dynamic>>[], notes = <Note>[];
+              for (final d in docs) {
+                final m = d.data(), sec = secOf(m), at = m['at'];
+                if (sec == null) {
+                  real.add(m);
+                } else {
+                  notes.add(Note(d.id, sec, '${m['text']}', at is Timestamp ? at.millisecondsSinceEpoch : 0, who: widget.id, name: widget.name, mine: m['from'] == Me.shownId));
+                }
+              }
+              if (notes.isNotEmpty) scheduleMicrotask(() => NoteStore.i.add(pair, notes));
+              if (real.length < 20 && docs.length >= _max && _max < 1200) {
+                scheduleMicrotask(() {
+                  if (!mounted || docs.length < _max) return;
+                  setState(() {
+                    _max *= 2;
+                    _msgs = _load();
+                  });
+                });
+              }
+              return Column(children: [
+                if (notes.isNotEmpty) _official(notes),
+                Expanded(child: real.isEmpty ? const Center(child: Text('Say hi 👋', style: TextStyle(color: kSub, fontSize: 18))) : ListView.builder(
                 reverse: true,
                 padding: const EdgeInsets.all(12),
-                itemCount: docs.length,
-                itemBuilder: (_, i) => _bubble(docs[i].data()),
-              );
+                itemCount: real.length,
+                itemBuilder: (_, i) => _bubble(real[i]),
+              )),
+              ]);
             },
           ),
         ),
@@ -482,6 +438,16 @@ class _DmPageState extends State<DmPage> {
       ]),
     );
   }
+
+  /// one line on top of the chat: the official messages that were written here
+  Widget _official(List<Note> notes) => ListTile(
+        dense: true,
+        tileColor: kCard2,
+        leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF4FA3FF)),
+        title: Text(notes.length == 1 ? '1 official message' : '${notes.length} official messages', style: const TextStyle(fontWeight: FontWeight.w800)),
+        trailing: const Icon(Icons.chevron_right_rounded, color: kSub),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MsgPage('Official: ${widget.name}', child: NotesList(notes)))),
+      );
 
   /// swipe a message left or right = reply to it (it is quoted above my answer)
   Map<String, String>? _replyTo;
@@ -796,9 +762,11 @@ class _PmPopupState extends State<PmPopup> {
         if (from == Me.shownId || !(unread is int && unread > 0)) continue;
         final other = ((v['ids'] as List?) ?? const []).map((e) => e.toString()).firstWhere((e) => e != Me.shownId, orElse: () => '');
         if (other.isEmpty || other == openChatId) continue; // already reading that chat
+        final sec = other == Sec.alerts.id ? secOfText('${v['last']}') ?? Sec.alerts : Sec.byId(other);
+        if (sec != null && sec.id == openChatId) continue;
         _show({
-          'id': other,
-          'name': ((v['names'] as Map?)?[other] ?? other).toString(),
+          'id': sec?.id ?? other,
+          'name': sec != null ? 'Official: ${sec.title}' : ((v['names'] as Map?)?[other] ?? other).toString(),
           'pic': ((v['pics'] as Map?)?[other] ?? '').toString(),
           'text': (v['last'] ?? '').toString(),
         });

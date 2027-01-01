@@ -8,7 +8,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
-import 'dm.dart' show openDm, sendPmTo;
+import 'dm.dart' show openDm;
+import 'notes.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show Owner;
 import 'ledger.dart' show Ledger;
@@ -92,7 +93,7 @@ class _SalarySendPageState extends State<SalarySendPage> {
         }
       }).timeout(const Duration(seconds: 20));
       final no = Ledger.log('Salary', 'Salary of ${usdtOf(sum)} sent to $name (ID $to), ${weeks.length} week(s). Waiting for the payment', who: [to]);
-      unawaited(sendPmTo(to, to == '143' ? '' : name, '', 'text',
+      unawaited(sendNote(Sec.salary, to, to == '143' ? '' : name,
           '💵 I sent you my salary: ${usdtOf(sum)}\nID ${Me.shownId}\nReceipt: $no\n${to == '143' ? 'Me > All staff > Salary to pay' : 'Me > Salaries sent to me: pay, then tap I paid'}'));
       if (mounted) toast(context, 'Sent. Receipt $no');
     } catch (e) {
@@ -166,7 +167,7 @@ class _SalarySendPageState extends State<SalarySendPage> {
         t.set(ref, {'st': '', 'to': '', 'toName': '', 'owe': false}, SetOptions(merge: true));
       });
       Ledger.log('Salary', 'Salary of week ${d['week']} (${usdtOf((d['rs'] as num?) ?? 0)}) taken back from ${d['toName']} (ID ${d['to']})', who: ['${d['to']}']);
-      unawaited(sendPmTo('${d['to']}', '${d['toName']}', '', 'text', 'I took back my salary of week ${d['week']} (${usdtOf((d['rs'] as num?) ?? 0)}). Do not pay it.'));
+      unawaited(sendNote(Sec.salary, '${d['to']}', '${d['toName']}', 'I took back my salary of week ${d['week']} (${usdtOf((d['rs'] as num?) ?? 0)}). Do not pay it.'));
     } catch (e) {
       if (mounted) toast(context, e is String ? e : 'Not done - try again');
     }
@@ -206,7 +207,7 @@ class SalaryInPage extends StatelessWidget {
         t.set(ref, {'paid': true, 'st': 'done', 'method': 'by ${Me.name}', 'paidBy': Me.shownId, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       });
       final no = Ledger.log('Salary', 'SALARY PAID: ${usdtOf(rs)} to ${d['name']} (ID ${d['id']}), week ${d['week']}, paid by ${Me.name} (ID ${Me.shownId})', who: ['${d['id']}']);
-      unawaited(sendPmTo('${d['id']}', '${d['name']}', '', 'text', '✅ I paid your salary: ${usdtOf(rs)}, week ${d['week']}\nReceipt: $no\nIf you did not get it, write a complaint in Official.'));
+      unawaited(sendNote(Sec.salary, '${d['id']}', '${d['name']}', '✅ I paid your salary: ${usdtOf(rs)}, week ${d['week']}\nReceipt: $no\nIf you did not get it, write a complaint in Official.'));
     } catch (e) {
       if (context.mounted) toast(context, e is String ? e : 'Not saved - try again');
     }
@@ -305,7 +306,7 @@ class SellerOwedPage extends StatelessWidget {
       return;
     }
     final no = Ledger.log('Salary', 'SETTLED: $n coins into the stock of reseller $name (ID $id) for ${l.length} salaries, ${usdtOf(rs)}', who: [id]);
-    unawaited(sendPmTo(id, name, '', 'text', '✅ Settled: $n coins are in your selling stock for ${l.length} salaries you paid (${usdtOf(rs)}).\nReceipt: $no'));
+    unawaited(sendNote(Sec.salary, id, name, '✅ Settled: $n coins are in your selling stock for ${l.length} salaries you paid (${usdtOf(rs)}).\nReceipt: $no'));
     if (context.mounted) toast(context, 'Done: $n coins given');
   }
 

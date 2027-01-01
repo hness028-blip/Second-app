@@ -8,7 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
-import 'dm.dart' show sendPmTo;
+import 'notes.dart';
 import 'ledger.dart' show Ledger;
 import 'me.dart' show toast;
 import 'posts.dart' show Posts;
@@ -294,7 +294,7 @@ Future<void> giveBack(BuildContext context, QueryDocumentSnapshot<Map<String, dy
   try {
     await d.reference.set({'back': true, 'backAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
     final no = Ledger.log('Salary', '${_money(rs)} given back to ${m['name']} (ID ${m['id']}), ${m['label']}', who: ['${m['id']}']);
-    sendPmTo('${m['id']}', '${m['name']}', '', 'text', '✅ ${_money(rs)} of your salary was given back (${m['label']}).\nReceipt: $no');
+    sendNote(Sec.salary, '${m['id']}', '${m['name']}', '✅ ${_money(rs)} of your salary was given back (${m['label']}).\nReceipt: $no');
     if (context.mounted) toast(context, 'Given back - open the page again to see the new sum');
   } catch (_) {
     if (context.mounted) toast(context, 'Not saved - try again');
@@ -397,7 +397,7 @@ class _TakeOffPageState extends State<TakeOffPage> {
         'id': id, 'name': p!.name, 'key': x.$1, 'label': x.$2, 'rs': rs, 'why': text, 'at': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 12));
       final no = Ledger.log('Salary', '${_money(rs)} taken off ${p!.name} (ID $id), ${x.$2}. Reason: $text', who: [id]);
-      sendPmTo(id, p!.name, '', 'text', '⚠️ ${_money(rs)} was taken off your salary.\n${x.$2}\nReason: $text\nReceipt: $no');
+      sendNote(Sec.salary, id, p!.name, '⚠️ ${_money(rs)} was taken off your salary.\n${x.$2}\nReason: $text\nReceipt: $no');
       if (mounted) toast(context, 'Taken off. Receipt $no');
       await _load();
     } catch (_) {
@@ -487,7 +487,7 @@ class _TeamSharesPageState extends State<TeamSharesPage> {
         'id': s.who.id, 'name': s.who.name, 'post': s.title, 'key': per.key, 'rs': rs, 'method': paid ? how : '', 'paid': paid, 'at': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
       final no = Ledger.log('Salary', '${paid ? 'PAID by $how' : 'Paid mark taken off'}: ${_money(rs)}, ${s.who.name} (ID ${s.who.id}), ${s.title}, ${per.label}', who: [s.who.id]);
-      if (paid) sendPmTo(s.who.id, s.who.name, '', 'text', '✅ Your part as ${s.title} was paid: ${_money(rs)} by $how\n${per.label}\nReceipt: $no');
+      if (paid) sendNote(Sec.salary, s.who.id, s.who.name, '✅ Your part as ${s.title} was paid: ${_money(rs)} by $how\n${per.label}\nReceipt: $no');
     } catch (_) {
       if (mounted) toast(context, 'Not saved - try again');
     }
