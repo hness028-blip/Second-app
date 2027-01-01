@@ -20,11 +20,12 @@ import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'errlog.dart' show explainError;
 import 'owner.dart' show Owner;
-import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate, coinMoney;
+import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, coinMoney;
 import 'resellers.dart' show ResellerTab, pinOf;
 import 'pinbox.dart' show ResellerPinBox;
 import 'picguard.dart' show PicReportsPage;
 import 'official.dart' show ComplaintsPage;
+import 'rates.dart' show RatesPage;
 import 'ownerpro.dart' show BlockFinderPage, AllBlocksPage, RoomPowersPage, ReportsPage, ModLogPage, LiveDashboardPage;
 import 'ui.dart';
 
@@ -214,160 +215,6 @@ class _GateState extends State<_Gate> {
           ),
         ),
       );
-}
-
-// ------------------------------------------------------------------ salary + coin rates (his plan, 19 Dec 2026)
-const _posterBase = 'https://raw.githubusercontent.com/hness028-blip/Second-app/main/posters/';
-
-class _RatesPage extends StatefulWidget {
-  const _RatesPage();
-  @override
-  State<_RatesPage> createState() => _RatesPageState();
-}
-
-class _RatesPageState extends State<_RatesPage> {
-  static const coinsPerUsd = 1400;
-  double pkr = 285; // his rupee rate for US$1 (owner 21 Dec: Rs 285, was 185); saved, Coins page uses it too
-  final ctl = TextEditingController(text: '285');
-
-  @override
-  void initState() {
-    super.initState();
-    pkrRate().then((v) {
-      if (!mounted) return;
-      setState(() {
-        pkr = v;
-        ctl.text = v.toStringAsFixed(0);
-      });
-    });
-  }
-  // level: gift target (coins), salary US$ ; every level = 4 hours a day on mic, every day
-  // AYOME-style small targets: coins -> salary in Rs (28% of the coins' worth at Rs 285 = US\$1, owner 21 Dec)
-  static const second = [[20000, 1150], [50000, 2850], [100000, 5700], [200000, 11400], [500000, 28500], [1000000, 57000], [2000000, 114000], [5000000, 285000], [10000000, 570000], [20000000, 1140000]];
-  static const mehfil = [[10000, 550], [30000, 1700], [60000, 3400], [120000, 6800], [300000, 17100], [600000, 34200], [1200000, 68000], [3000000, 171000], [6000000, 342000], [12000000, 684000]];
-  static const packs = [[1, 1400], [5, 7000], [10, 14000], [25, 35000], [50, 70000], [100, 140000]];
-  static const resell = [[100, 10], [300, 15], [500, 20], [1000, 25]];
-
-  String n(num v) {
-    final s = v.round().toString();
-    final b = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-      b.write(s[i]);
-    }
-    return b.toString();
-  }
-
-  String usd(num v) => '\$${v % 1 == 0 ? n(v) : v.toStringAsFixed(2)}';
-  String rs(num usdV) => 'Rs ${n(usdV * pkr)}';
-
-  Widget head(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-      child: Text(t, style: TextStyle(color: hkTitle, fontWeight: FontWeight.w900, fontSize: 16)));
-
-  Widget table(List<String> cols, List<List<String>> rows) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingTextStyle: const TextStyle(color: hkGreen, fontWeight: FontWeight.w800, fontSize: 12),
-          dataTextStyle: const TextStyle(color: hkText, fontSize: 13),
-          columnSpacing: 18,
-          headingRowHeight: 36,
-          dataRowMinHeight: 34,
-          dataRowMaxHeight: 40,
-          columns: [for (final c in cols) DataColumn(label: Text(c))],
-          rows: [for (final r in rows) DataRow(cells: [for (final c in r) DataCell(Text(c))])],
-        ),
-      );
-
-  Widget salary(String app, List<List<int>> l) {
-    final rows = <List<String>>[];
-    for (var i = 0; i < l.length; i++) {
-      final rev = l[i][0] / coinsPerUsd; // US$ the gifts are worth
-      final salRs = l[i][1].toDouble(); // salary as fixed in Rs
-      final keepRs = rev * pkr - salRs - rev * 0.05 * pkr;
-      rows.add(['LV ${i + 1}', n(l[i][0]), 'Rs ${n(salRs)}', usd(salRs / pkr), 'Rs ${n(keepRs)}']);
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      head('$app - WEEKLY host target (roz 4 ghante mic, salary har hafte)'),
-      table(['Level', 'Target coins', 'Salary', 'Salary \$', 'Aapko bachta'], rows),
-    ]);
-  }
-
-  @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
-        Row(children: [
-          const Expanded(child: Text('US\$1 = kitne Rupay', style: TextStyle(color: hkText, fontWeight: FontWeight.w700))),
-          SizedBox(
-            width: 110,
-            child: TextField(
-              controller: ctl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900),
-              onChanged: (v) {
-                final r = double.tryParse(v);
-                if (r == null || r <= 0) return;
-                setState(() => pkr = r);
-                setPkrRate(r); // saved: the Coins page shows money with the same rate
-              },
-            ),
-          ),
-        ]),
-        const Text('1,400 coins = US\$1. Host ko kamai ka 28%, agency 5%, aapko baaki. Server ka kharcha alag.',
-            style: TextStyle(color: hkDim, fontSize: 12)),
-        salary('Second', second),
-        salary('Mehfil', mehfil),
-        head('Coins - users ke liye (dono apps)'),
-        table(['US\$', 'Rupay', 'Coins'], [for (final p in packs) [usd(p[0]), rs(p[0]), n(p[1])]]),
-        const Text('Pehli recharge pe +20% extra gold.', style: TextStyle(color: hkDim, fontSize: 12)),
-        head('Chain: Owner -> Super Reseller -> Reseller -> User  (US\$1,000 pe)'),
-        table(['Kaun', 'Coins / \$1', 'Coins / \$1,000', 'Pehli kharid', 'Security'], [
-          ['User', '1,400', '14,00,000', '-', '-'],
-          ['Reseller', '1,610', '16,10,000', '\$300', 'nahi (abhi)'],
-          ['Super reseller', '1,750', '17,50,000', '\$500', 'nahi (abhi)'],
-        ]),
-        const Text('Super reseller aapse \$1,000 mein 17.5 lakh leta hai, resellers ko 1,610 pe bechta hai (~9%). Reseller users ko 1,400 pe (15%). Aapko har \$1,000 pe \$1,000 pehle milte hain.',
-            style: TextStyle(color: hkDim, fontSize: 12)),
-        head('Rs 1,000 mein kitne coins (aapke rate se: US\$1 = Rs ${pkr.toStringAsFixed(0)})'),
-        table(['Kaun', 'Coins / \$1', 'Rs 1,000 = coins'], [
-          ['Super reseller', '1,750', n(1000 / pkr * 1750)],
-          ['Reseller', '1,610', n(1000 / pkr * 1610)],
-          ['User', '1,400', n(1000 / pkr * 1400)],
-        ]),
-        Text('Host: LV1 pe 20,000 coins ke gifts = Rs 700. Rs 1,000 kamane ke liye host ko lagbhag ${n(1000 / 700 * 20000)} coins ke gifts chahiye.',
-            style: const TextStyle(color: hkDim, fontSize: 12)),
-        head('Reseller rates (bonus)'),
-        table(['Reseller deta', 'Rupay', 'Bonus', 'Kul coins', 'Aapko (sab hosts ko)', 'Aapko (koi host nahi)'], [
-          for (final r in resell)
-            () {
-              final coins = r[0] * coinsPerUsd * (100 + r[1]) / 100;
-              final cost = coins / coinsPerUsd * 0.33; // 28% host + 5% agency when all go to hosts
-              return [usd(r[0]), rs(r[0]), '${r[1]}%', n(coins), '${usd(r[0] - cost)} / ${rs(r[0] - cost)}', '${usd(r[0])} / ${rs(r[0])}'];
-            }(),
-        ]),
-        const SizedBox(height: 10),
-        const Text('Asal bachat dono ke beech: kuch gifts hosts ko jaate hain, kuch aam users ko.', style: TextStyle(color: hkDim, fontSize: 12)),
-        // the pictures he sends to hosts / buyers (kept in the public repo, not inside the app)
-        head('Logon ko bhejne wali tasveerein'),
-        for (final f in const ['Second-targets', 'Mehfil-targets', 'Second-coin-rates', 'Mehfil-coin-rates', 'Second-coins-simple', 'Mehfil-coins-simple', 'Second-salary-simple', 'Mehfil-salary-simple'])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text(f.replaceAll('-', ' '), style: const TextStyle(color: hkText, fontWeight: FontWeight.w700))),
-                IconButton(
-                  tooltip: 'Kholo / share / save',
-                  icon: const Icon(Icons.open_in_new_rounded, color: hkGreen),
-                  onPressed: () => launchUrl(Uri.parse('$_posterBase$f.png'), mode: LaunchMode.externalApplication),
-                ),
-              ]),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.network('$_posterBase$f.png',
-                    errorBuilder: (_, __, ___) => const Text('Tasveer load nahi hui (internet?)', style: TextStyle(color: hkDim))),
-              ),
-            ]),
-          ),
-      ]);
 }
 
 // ------------------------------------------------------------------ coin sellers shown in the apps' Wallet
@@ -618,8 +465,8 @@ class ControlHome extends StatelessWidget {
                   () => open('Coin sellers', _SellersPage(pass: pass))),
               tile(Icons.account_balance_rounded, const Color(0xFF3B82F6), 'Salary accounts (hosts)', 'Har host ne salary ke liye kaunsa JazzCash / Easypaisa / bank / USDT diya',
                   () => open('Salary accounts', _PayoutsPage(pass: pass))),
-              tile(Icons.request_quote_rounded, const Color(0xFFE0A100), 'Salary & coin rates', 'Host targets, salary, coin prices, reseller bonus - US\$ aur Rupay, aapka munafa',
-                  () => open('Salary & coin rates', const _RatesPage())),
+              tile(Icons.request_quote_rounded, const Color(0xFFE0A100), 'Salary & coin rates', '\$ se coins, coins se \$, har reseller ka rate, coins lagana, salary aur har post ka hissa',
+                  () => open('Salary & coin rates', RatesPage(pass: pass))),
               tile(Icons.receipt_long_rounded, const Color(0xFF2E9E6B), 'Hisaab / History', 'Kis ne kitne coins diye / liye, resellers ka poora log, totals',
                   () => open('Hisaab', _HisaabPage(pass: pass))),
               Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('SECURITY: BLOCKS, ID CHECK', style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900, letterSpacing: 1))),

@@ -30,6 +30,8 @@ jobs:
         run: |
           flutter create --org com.shutup --project-name control --platforms android .
           rm -rf test
+          # saving rate pictures into the gallery (lib/rates.dart)
+          cp ci/control/MainActivity.kt android/app/src/main/kotlin/com/shutup/control/MainActivity.kt
           sed -i 's/android:label="control"/android:label="SHUT UP Control"/' android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           f=$(ls android/app/build.gradle* | head -1)
