@@ -6,6 +6,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:second/liveroom.dart' show deafUntil;
 import 'package:second/rtc.dart';
 
 /// A pretend voice engine: remembers whether it holds the phone's mic.
@@ -330,6 +331,64 @@ void main() {
     expect(e.silent, isTrue);
     await Rtc.roomSound(true);
     expect(e.silent, isFalse);
+  });
+
+  // ---- muted by the app owner = the room is not heard either (owner 1 Jan)
+  test('muted by the owner: no room sound, not through the Sound button, a call or a new join; back when opened', () async {
+    final ch = Rtc.channel!;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await Rtc.setDeaf(ch, now + 600000);
+    expect(e.silent, isTrue);
+    await Rtc.roomSound(true);
+    await Rtc.fixAudio();
+    expect(e.silent, isTrue);
+    mode = 2;
+    await secs(4.5);
+    mode = 0;
+    await secs(4.5);
+    expect(Rtc.inPhoneCall, isFalse);
+    expect(e.silent, isTrue);
+    await Rtc.setDeaf('room_other', null); // another room says nothing about this one
+    expect(e.silent, isTrue);
+    e.silent = false;
+    await Rtc.joinVoice(ch, onSeat: false, again: true);
+    expect(e.silent, isTrue);
+    await Rtc.setDeaf(ch, null);
+    expect(e.silent, isFalse);
+    // Sound OFF by the person himself stays his own choice
+    await Rtc.roomSound(false);
+    await Rtc.setDeaf(ch, 0);
+    await Rtc.setDeaf(ch, null);
+    expect(e.silent, isTrue);
+    await Rtc.roomSound(true);
+  });
+
+  test('muted by the owner for some time: the sound comes back by itself; another room is heard', () async {
+    final ch = Rtc.channel!;
+    await Rtc.setDeaf(ch, DateTime.now().millisecondsSinceEpoch + 1200);
+    expect(e.silent, isTrue);
+    await secs(1.6);
+    expect(e.silent, isFalse);
+    await Rtc.setDeaf(ch, 0);
+    await Rtc.leave();
+    await Rtc.joinVoice('room_other', onSeat: false);
+    expect(e.silent, isFalse);
+    await Rtc.leave();
+    await Rtc.joinVoice(ch, onSeat: false); // left and came back: still silent
+    expect(e.silent, isTrue);
+    await Rtc.setDeaf(ch, null);
+    expect(e.silent, isFalse);
+  });
+
+  test('only a mute of the app owner himself makes silent, and only until its end', () {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    Map<String, dynamic> r(Map m) => {'mutes': {'a': m}};
+    expect(deafUntil(r({'until': 0, 'by': 3, 'deaf': true}), 'a'), 0);
+    expect(deafUntil(r({'until': now + 9000, 'by': 3, 'deaf': true}), 'a'), now + 9000);
+    expect(deafUntil(r({'until': now - 1, 'by': 3, 'deaf': true}), 'a'), isNull);
+    expect(deafUntil(r({'until': 0, 'by': 3}), 'a'), isNull); // a room admin's mute, or one from before
+    expect(deafUntil(r({'until': 0, 'deaf': true}), 'b'), isNull);
+    expect(deafUntil({}, 'a'), isNull);
   });
 
   // ---- "You are on a call" without a call

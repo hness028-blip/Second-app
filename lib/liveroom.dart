@@ -147,6 +147,14 @@ int? kickedUntil(Map<String, dynamic> room, String? uid) {
   return null;
 }
 
+/// muted by the app owner himself: this person does not hear the room either. Until when (0 = until opened) or null
+int? deafUntil(Map<String, dynamic> room, String? uid) {
+  final m = (room['mutes'] as Map?)?[uid];
+  if (m is! Map || m['deaf'] != true) return null;
+  final u = ((m['until'] as num?) ?? 0).toInt();
+  return u == 0 || u > DateTime.now().millisecondsSinceEpoch ? u : null;
+}
+
 String _dt(int ms) => DateTime.fromMillisecondsSinceEpoch(ms).toString().substring(0, 16);
 
 String kickText(int until) =>
@@ -799,6 +807,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             });
           }
         });
+        _hearCheck();
       }
       unawaited(NetFix.renew());
       if (info.isNotEmpty) {
@@ -812,6 +821,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             info = LvSeen.room(widget.roomId, s.data()!);
             _dropCleared();
           });
+          _hearCheck();
         }
       } catch (e) {
         // say WHY the room stays empty (login refused / no answer), so it can be told apart from a kick
@@ -909,6 +919,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         info = LvSeen.room(widget.roomId, s.data() ?? {});
         _dropCleared(); // chat cleared by the owner / an admin: away at once on this phone too, newer lines stay
       });
+      _hearCheck();
       RoomRoles.admins = ((info['admins'] as List?) ?? const []).map((e) => e.toString()).toSet();
       RoomRoles.sups = ((info['sups'] as List?) ?? const []).map((e) => e.toString()).toSet();
       if (!Me.isOwner && ((info['black'] as List?) ?? const []).contains(myUid)) {
@@ -1257,6 +1268,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.wentAway.addListener(_away);
     Rtc.cameBack.addListener(_back);
     Rtc.joinedLater.addListener(_voiceOn);
+    _wasDeaf = Rtc.deafIn('room_${widget.roomId}');
+    Rtc.deafTick.addListener(_deafNews);
   }
 
   /// Minimize: the room becomes a small round bubble; you stay on the mic and can go
@@ -1336,6 +1349,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             if (d == null || MiniRoom.roomId != id) return;
             ChatRule.note(id, d['chatClear']); // cleared while I am in the bubble: gone when I come back
             if (Me.isOwner) return;
+            unawaited(Rtc.setDeaf('room_$id', deafUntil(d, me))); // muted / opened by the owner while I am in the bubble
             final ka = d['kickAll'];
             final out = kickedUntil(d, me) != null || ((d['black'] as List?) ?? const []).contains(me) || d['ownerLock'] == true ||
                 (ka is Timestamp && ka.toDate().isAfter(since));
@@ -1756,6 +1770,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final manage = <MenuItem>[
       MenuItem('On-mic list', Icons.mic_external_on_rounded, g4, _onMicList, dot: _onMic.isNotEmpty, pic: 'onmic'),
       MenuItem(roomSound ? 'Sound: ON' : 'Sound: OFF', roomSound ? Icons.volume_up_rounded : Icons.volume_off_rounded, g5, () {
+        if (Rtc.deaf) {
+          toast(context, 'The app owner muted you: no room sound until it is opened again');
+          return;
+        }
         setState(() => roomSound = !roomSound);
         GiftSound.on = roomSound;
         Rtc.roomSound(roomSound);
@@ -2593,6 +2611,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (mounted) setState(() {});
     }
     if (Rtc.channel != 'room_${widget.roomId}' && mounted) _voice(onSeat: mySeat != null);
+  }
+
+  /// the app owner muted me: I do not hear this room either, until he opens it again or the time is over (owner 1 Jan)
+  void _hearCheck() => unawaited(Rtc.setDeaf('room_${widget.roomId}', Me.isOwner ? null : deafUntil(info, myUid)));
+
+  bool _wasDeaf = false;
+  void _deafNews() {
+    if (!mounted || _left) return;
+    final d = Rtc.deafIn('room_${widget.roomId}');
+    if (d != _wasDeaf) toast(context, d ? 'The app owner muted you: no mic and no room sound' : 'You can hear the room again');
+    setState(() => _wasDeaf = d);
   }
 
   /// the call ended and the room's voice connected by itself
@@ -3686,6 +3715,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 builder: (c) => SafeArea(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Padding(padding: const EdgeInsets.all(12), child: Text('Mic off for ${d['name']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                    if (Me.isOwner) const Text('They will not hear the room either', style: TextStyle(color: kSub, fontSize: 12)),
                     for (final o in const [['10 minutes', 10], ['1 hour', 60], ['1 day', 1440], ['1 week', 10080], ['1 month', 43200], ['Permanent', 0]])
                       ListTile(
                         leading: const Icon(Icons.mic_off_rounded, color: Color(0xFFFF6B6B)),
@@ -3695,7 +3725,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                           final mins = o[1] as int;
                           final until = mins == 0 ? 0 : DateTime.now().millisecondsSinceEpoch + mins * 60000;
                           seatsCol.doc('$i').update({'lockMute': true, 'muted': true, 'lockBy': _micRank, 'muteUntil': until}).catchError((_) {});
-                          room.update({'mutes.$u': {'until': until, 'by': _micRank, 'name': (d['name'] ?? '').toString()}}).catchError((_) {});
+                          room.update({'mutes.$u': {'until': until, 'by': _micRank, 'name': (d['name'] ?? '').toString(), if (Me.isOwner) 'deaf': true}}).catchError((_) {});
                           _say('text', 'turned ${d['name']}\'s mic off ${mins == 0 ? 'permanently' : 'for ${o[0]}'}');
                           logMod('mic off (${o[0]})', d, room: widget.roomId);
                         },
@@ -4295,6 +4325,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Rtc.wentAway.removeListener(_away);
     Rtc.cameBack.removeListener(_back);
     Rtc.joinedLater.removeListener(_voiceOn);
+    Rtc.deafTick.removeListener(_deafNews);
     HomeRooms.hold(false);
     _roomGold.close();
     if (!minimizing) flushMicTime();
@@ -4871,7 +4902,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ValueListenableBuilder<bool>(
               valueListenable: Rtc.phoneCall,
               builder: (_, call, __) {
-                final note = call ? Rtc.waitNote : voiceNote;
+                final note = call ? Rtc.waitNote : (Rtc.deafIn('room_${widget.roomId}') ? 'The app owner muted you: no room sound' : voiceNote);
                 if (note.isEmpty) return const SizedBox.shrink();
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -4892,6 +4923,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 pos: (_videoSt['pos'] as num?)?.toDouble() ?? 0,
                 stop: _videoSt['stop'] == true,
                 vol: (_videoSt['vol'] as num?)?.toInt() ?? 70,
+                quiet: Rtc.deafIn('room_${widget.roomId}'),
                 onSet: _videoSet,
                 onNext: _shareVideo,
                 canClose: _boss,
