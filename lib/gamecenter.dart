@@ -90,7 +90,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
         child: Container(
           margin: const EdgeInsets.only(right: 10),
           padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: NewYear.on ? Border.all(color: Colors.white, width: 1.4) : null, color: NewYear.on ? const Color(0xCC30105A) : kVibe ? const Color(0x99062A20) : const Color(0x99402A10)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: NewYear.on ? Border.all(color: Colors.white, width: 1.4) : null, color: NewYear.on ? const Color(0xD928304A) : kVibe ? const Color(0x99062A20) : const Color(0x99402A10)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             BeanCoin(beans: beans, size: 23),
             const SizedBox(width: 5),
@@ -165,11 +165,11 @@ class _GameCenterTabState extends State<GameCenterTab> {
                             child: const Text('Beans shop', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)))),
                   ]),
                   const SizedBox(height: 12),
-                  const Text('Play daily, claim rich rewards', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 6)])),
+                  Text('Play daily, claim rich rewards', style: TextStyle(color: NewYear.on ? NewYear.ink : Colors.white, fontSize: 21, fontWeight: FontWeight.w900, shadows: NewYear.on ? NewYear.glow : const [Shadow(color: Colors.black87, blurRadius: 6)])),
                   const SizedBox(height: 12),
                   Container(
                       padding: const EdgeInsets.fromLTRB(4, 5, 10, 5),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xE6FFFFFF), border: NewYear.on ? Border.all(color: const Color(0xFFC79AFF), width: 1.6) : null),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xE6FFFFFF), border: NewYear.on ? Border.all(color: const Color(0xFFB9C4D6), width: 1.6) : null),
                       child: WinChests(key: ValueKey(Me.beans), light: true)),
                 ]),
               ),
@@ -187,7 +187,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                     margin: NewYear.on ? const EdgeInsets.symmetric(horizontal: 6) : null,
                     alignment: Alignment.center,
                     decoration: NewYear.on
-                        ? (tab == e.key ? nyButton(24) : BoxDecoration(borderRadius: BorderRadius.circular(24), color: const Color(0xE6FFFFFF), border: Border.all(color: const Color(0xFFC79AFF), width: 1.4)))
+                        ? (tab == e.key ? nyButton(24) : BoxDecoration(borderRadius: BorderRadius.circular(24), color: const Color(0xE6FFFFFF), border: Border.all(color: const Color(0xFFB9C4D6), width: 1.4)))
                         : tab == e.key
                         ? const BoxDecoration(
                             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -201,7 +201,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                         child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(e.value,
-                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: NewYear.on ? (tab == e.key ? Colors.white : const Color(0xFF6A4A80)) : tab == e.key ? (kVibe ? Colors.white : const Color(0xFF241A10)) : const Color(0xFF9AA0AA)))),
+                                style: TextStyle(fontSize: tab == e.key ? 20 : 18, fontWeight: FontWeight.w900, color: NewYear.on ? (tab == e.key ? Colors.white : const Color(0xFF3A4460)) : tab == e.key ? (kVibe ? Colors.white : const Color(0xFF241A10)) : const Color(0xFF9AA0AA)))),
                       ),
                     ]),
                   ),

@@ -1,0 +1,45 @@
+import 'dart:convert'; import 'dart:io'; import 'dart:ui' as ui;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart'; import 'package:flutter/rendering.dart'; import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:second/fakes.dart'; import 'package:second/cloud.dart'; import 'package:second/main.dart'; import 'package:second/newyear.dart'; import 'package:second/state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+Future<void> font(String n, String f) async { final l = FontLoader(n)..addFont(Future.value(ByteData.sublistView(File(f).readAsBytesSync()))); await l.load(); }
+void main() {
+  for (final cfg in (Platform.environment['CFG'] ?? 'on').split(',')) {
+  debugDisableShadows = false;
+  testWidgets('pages $cfg', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final w = cfg == 'small' ? 320.0 : 412.0, h = cfg == 'small' ? 640.0 : 892.0;
+    t.view.physicalSize = Size(w * 2, h * 2); t.view.devicePixelRatio = 2; t.view.padding = const FakeViewPadding(top: 56, bottom: 28); t.view.viewPadding = const FakeViewPadding(top: 56, bottom: 28);
+    final key = GlobalKey(); final old = FlutterError.onError; final errs = <String>{};
+    FlutterError.onError = (d) { final m = d.exceptionAsString().split('\n').first; if (errs.add(m)) print('ERR $m ${d.library} ${d.stack.toString().split('\n').where((l) => l.contains('package:second')).take(2)}'); };
+    await t.runAsync(() async {
+      await font('Roboto', '/tmp/w/f/Roboto.ttf'); await font('MaterialIcons', '/tmp/fl/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      await font('Emoji', '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf');
+      Cloud.ready = true; Me.uid = cfg == 'own' ? '143' : '143777'; Me.name = 'Affi Test'; NewYear.apply({'newYearOff': cfg == 'off'});
+      String pic(String f) => base64Encode(File('assets/$f').readAsBytesSync());
+      final u = 50000 * 10;
+      final rooms = [['Mehfil-e-Lahore', 'PK', 16, 'rose', 'home_header_day.jpg'], ['Chill Vibes', 'PK', 8, 'crystal', 'bg_galaxy2.jpg'], ['Dhaka Adda', 'BD', 5, 'emerald', 'bg_desert.jpg'], ['City Point', 'AE', 3, 'amethyst', 'bg_stage.jpg'], ['Fifth room', 'PK', 1, 'gold', 'bg_silk.jpg']];
+      for (final (i, r) in rooms.indexed) {
+        await kFakeDb.collection('rooms').doc('r$i').set({'title': r[0], 'country': r[1], 'giftsAll': (r[2] as int) * u + 90000, 'frame': r[3], 'rpic': pic(r[4] as String), 'sid': '10024${i}7', 'notice': 'Khush aamdeed, sab ko salam', 'createdAt': Timestamp.fromDate(DateTime.now().subtract(Duration(days: i))), 'ownerId': 'x$i'});
+        for (var k = 0; k < 4 - i ~/ 2; k++) { await kFakeDb.collection('rooms').doc('r$i').collection('seats').doc('$k').set({'name': 'RZHKN'[k], 'uid': 'p$k', 'at': Timestamp.now(), 'ts': Timestamp.now(), 'seen': Timestamp.now(), 'ms': DateTime.now().millisecondsSinceEpoch}); }
+      }
+      for (final b in ['charm', 'cp2', 'family']) { await kFakeDb.collection('tops').doc(b).set({'u': {for (var k = 0; k < 3; k++) 'k$k': {'v': 100 - k, 'name': b == 'cp2' ? 'Ayesha & Saad' : ['Zara', 'Kamran', 'Hina'][k], 'pic': k == 0 ? pic('bg_couple_blue.jpg') : '', 'pic2': ''}}}); }
+      for (final (i, n) in ['Ayesha', 'Hamza', 'Noor', 'Bilal', 'Zara', 'Usman', 'Maryam', 'Saad', 'Hina'].indexed) { await kFakeDb.collection('chats').doc('c$i').set({'ids': [Me.shownId, '10024$i'], 'names': {'10024$i': n}, 'last': 'Happy New Year!', 'unread': {Me.shownId: i < 2 ? i + 1 : 0}, 'at': Timestamp.fromDate(DateTime.now().subtract(Duration(minutes: 40 * i)))}); }
+    });
+    await t.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(debugShowCheckedModeBanner: false, theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: const Color(0xFF0B0F1E), useMaterial3: true, fontFamily: 'Roboto', fontFamilyFallback: const ['Emoji']), home: const HomePage())));
+    Future<void> shot(String n) async {
+      for (var i = 0; i < 6; i++) { await t.runAsync(() => Future.delayed(const Duration(milliseconds: 120))); await t.pump(const Duration(milliseconds: 90)); }
+      await t.runAsync(() async { for (final e in find.byType(Image).evaluate()) { try { await precacheImage((e.widget as Image).image, e).timeout(const Duration(seconds: 2)); } catch (_) {} } });
+      await t.pump(const Duration(milliseconds: 50));
+      await t.runAsync(() async { final im = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 2); File('/tmp/w/s_${cfg}_$n.png').writeAsBytesSync((await im.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List()); });
+    }
+    await shot('0home');
+    for (final (i, n) in ['Live', 'Games', 'Chat', 'Me'].indexed) { await t.tap(find.bySemanticsLabel(n).last, warnIfMissed: false); await t.pump(); await shot('${i + 1}$n'); }
+    if (cfg == 'on') { await t.drag(find.text('Me').first, const Offset(0, -560), warnIfMissed: false); await shot('5Me2'); }
+    await t.pumpWidget(const SizedBox()); await t.pump(const Duration(minutes: 1));
+    FlutterError.onError = old; debugDisableShadows = true;
+  }, timeout: const Timeout(Duration(seconds: 100)));
+  }
+}

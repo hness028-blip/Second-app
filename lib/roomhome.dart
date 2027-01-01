@@ -204,13 +204,13 @@ class _RoomsHomeState extends State<RoomsHome> {
                           style: TextStyle(
                               fontSize: tab == i ? 24 : 17,
                               fontWeight: tab == i ? FontWeight.w900 : FontWeight.w600,
-                              color: NewYear.on ? (tab == i ? Colors.white : Colors.white) : tab == i ? _ink : _ink.withValues(alpha: kVibe ? 0.7 : 0.85),
-                              shadows: NewYear.on ? const [Shadow(color: Color(0xCC400000), blurRadius: 5, offset: Offset(0, 1))] : kVibe ? null : const [Shadow(color: Color(0x99FFE6B0), blurRadius: 6)])),
+                              color: NewYear.on ? NewYear.ink : tab == i ? _ink : _ink.withValues(alpha: kVibe ? 0.7 : 0.85),
+                              shadows: NewYear.on ? NewYear.glow : kVibe ? null : const [Shadow(color: Color(0x99FFE6B0), blurRadius: 6)])),
                       Container(
                           width: kVibe ? 22 : 54,
                           height: 4,
                           decoration: BoxDecoration(
-                              gradient: !kVibe && tab == i ? LinearGradient(colors: NewYear.on ? const [Colors.white, Colors.white] : const [Color(0xFF5AA8FF), Color(0xFF1C62E0)]) : null,
+                              gradient: !kVibe && tab == i ? LinearGradient(colors: NewYear.on ? const [Color(0xFFE8486C), Color(0xFFB4123C)] : const [Color(0xFF5AA8FF), Color(0xFF1C62E0)]) : null,
                               color: tab == i ? (kVibe ? _teal : null) : Colors.transparent, borderRadius: BorderRadius.circular(2))),
                     ]),
                   ),
@@ -332,8 +332,8 @@ class _RoomsHomeState extends State<RoomsHome> {
                               ),
                           ]),
                         if (tab == 0 && myTab == 0 && followSub == 1) _FriendsInRooms(onOpen: _open, row: _row),
-                        if (tab != 0) const _GiftBanner(),
-                        if (tab != 0) const SizedBox(height: kVibe ? 8 : 5),
+                        if (tab != 0) NewYear.on ? const HomeSlides([_GiftBanner()]) : const _GiftBanner(),
+                        if (tab != 0) const SizedBox(height: kVibe ? 8 : 0),
                         if (tab != 0) kVibe ? const Top3Banners() : const HomeTops(),
                         const SizedBox(height: 10),
                         if (tab != 0)
@@ -391,7 +391,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                             skip: {for (final d in docs) d.id, if (mine != null) mine.id},
                             row: _row,
                           ),
-                        if (!(tab == 0 && myTab == 0 && followSub == 1)) for (final d in docs) _row(d.id, d.data()),
+                        if (!(tab == 0 && myTab == 0 && followSub == 1)) for (final (i, d) in docs.indexed) _row(d.id, d.data(), rank: tab == 1 && i < 3 ? i + 1 : 0),
                         if (tab != 0 && HomeRooms.canMore) Center(child: TextButton(onPressed: HomeRooms.more, child: const Text('More rooms'))),
                       ]));
                     },
@@ -406,7 +406,7 @@ class _RoomsHomeState extends State<RoomsHome> {
   /// New Year: a country, the chosen one like a button, the others each in its colour
   Widget _chip(int i, Widget child) => country == i ? DecoratedBox(decoration: nyButton(20), child: child) : NyCard(NyTint.at(i), light: true, radius: 20, child: child);
 
-  Widget _row(String id, Map<String, dynamic> d) {
+  Widget _row(String id, Map<String, dynamic> d, {int rank = 0}) {
     final lv = roomLevel(d);
     final notice = (d['notice'] ?? d['announcement'] ?? 'Welcome everyone!').toString();
     final fr = roomFrame(d);
@@ -421,7 +421,7 @@ class _RoomsHomeState extends State<RoomsHome> {
     final rowB = kVibe ? Color.lerp(const Color(0xFF060F16), tint, 0.06)! : tint;
     return GestureDetector(
       onTap: () => _open(id, d),
-      child: _card(id, fr, Container(
+      child: _card(id, fr, rank, Container(
         margin: const EdgeInsets.only(bottom: kVibe ? 6 : 0),
         padding: kVibe ? const EdgeInsets.fromLTRB(4, 6, 10, 6) : const EdgeInsets.fromLTRB(0, 4, 10, 4),
         decoration: !kVibe ? null : BoxDecoration(
@@ -438,7 +438,7 @@ class _RoomsHomeState extends State<RoomsHome> {
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ShinyRoomName((d['title'] ?? 'Room').toString(), size: 16, dark: !kVibe, shine: roomShine(d)),
+              Padding(padding: EdgeInsets.only(right: rank > 0 && !kVibe ? 44 : 0), child: ShinyRoomName((d['title'] ?? 'Room').toString(), size: 16, dark: !kVibe, shine: roomShine(d))),
               const SizedBox(height: 2),
               Row(children: [
                 Text(flagOf((d['country'] ?? 'PK').toString()), style: const TextStyle(fontSize: 17)),
@@ -488,7 +488,7 @@ class _RoomsHomeState extends State<RoomsHome> {
     );
   }
 
-  Widget _card(String id, String frame, Widget child) => kVibe ? child : HomeRoomCard(id: id, frame: frame, child: child);
+  Widget _card(String id, String frame, int rank, Widget child) => kVibe ? child : HomeRoomCard(id: id, frame: frame, rank: rank, child: child);
 }
 
 /// owner's three-dot menu on a Home room card (owner 21 Dec: delete any room right from the list)
@@ -619,6 +619,12 @@ class _GiftBanner extends StatelessWidget {
   }
 
   Widget _banner() {
+    if (NewYear.on) {
+      return AspectRatio(
+        aspectRatio: 390 / 100,
+        child: ClipRRect(borderRadius: BorderRadius.circular(10.5), child: _pic()),
+      );
+    }
     if (!kVibe) return HomeBannerFrame(child: _pic());
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),

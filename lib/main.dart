@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
 import 'roomhome.dart';
-import 'homelook.dart' show HomeBubble, HomeNavIcon;
+import 'homelook.dart' show HomeBar;
 import 'dart:async';
 import 'dm.dart' show InboxPage, PmPopup;
 import 'search.dart';
@@ -628,20 +628,10 @@ class _HomePageState extends State<HomePage> {
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
       bottomNavigationBar: !kVibe
-          // Second: no bar at all, the page shows through; only 3D water bubbles with the golden icons (homelook.dart)
-          ? SizedBox(
-              height: 60 + MediaQuery.of(context).padding.bottom,
-              child: Padding(padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom), child: _navRow()),
-            )
-          : _lightBar
-          ? Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF6EA), Color(0xFFFFE6CC)]),
-                border: const Border(top: BorderSide(color: Color(0x33E07A2E), width: 0.8)),
-                boxShadow: const [BoxShadow(color: Color(0x22E07A2E), blurRadius: 12, offset: Offset(0, -2))],
-              ),
-              child: SafeArea(top: false, child: SizedBox(height: 62, child: _navRow())),
+          // Second: the golden bar (homelook.dart); the page runs on behind it
+          ? Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 3),
+              child: HomeBar(tab, (i) => setState(() => tab = i)),
             )
           // Mehfil: a floating rounded bar
           : Container(
@@ -670,43 +660,26 @@ class _HomePageState extends State<HomePage> {
     ));
   }
 
-  bool get _lightBar => !kVibe && tab == 0;
-
   Widget _navRow() => Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               _nav(0, Icons.home_rounded, 'Home'),
-              // Mehfil is a voice-chat app only (live video is Second's): no Live tab, no go-live button
-              // and its places are its own: Home, Chat, Games, Me
-              if (!kVibe) _nav(1, Icons.live_tv_rounded, 'Live'),
-              if (!kVibe)
-                // go-live button sits inside the bar (small), never floating over the page
-                GestureDetector(
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoLivePage())),
-                  child: Semantics(label: 'Go live', button: true, child: const HomeBubble('cam')),
-                ),
-              if (!kVibe) _nav(2, Icons.sports_esports_rounded, 'Games'),
+              // Mehfil only (Second has HomeBar): a voice-chat app, no Live tab, no go-live button; its places are its own
               _nav(3, Icons.chat_bubble_rounded, 'Chat'),
-              if (kVibe) _nav(2, Icons.sports_esports_rounded, 'Games'),
+              _nav(2, Icons.sports_esports_rounded, 'Games'),
               _nav(4, Icons.person_rounded, 'Me'),
             ]);
 
   Widget _nav(int i, IconData ic, String label) {
     final on = tab == i;
     // the chosen tab sits in a glowing pill in the app's own colours
-    final light = _lightBar;
-    final pill = kVibe
-        ? const [Color(0xFFF3D3A4), Color(0xFF86D9C2)]
-        : (light ? const [Color(0xFFFF8A3D), Color(0xFFE0602A)] : const [Color(0xFFFFE08A), Color(0xFFE0A93A)]);
-    final off = light ? const Color(0xFF9C7A5E) : kSub;
+    const pill = [Color(0xFFF3D3A4), Color(0xFF86D9C2)];
     return InkWell(
-      borderRadius: BorderRadius.circular(kVibe ? 20 : 27),
+      borderRadius: BorderRadius.circular(20),
       onTap: () => setState(() => tab = i),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
-        width: kVibe ? 68 : HomeBubble.size, // Second has five places + the camera button
-        padding: EdgeInsets.symmetric(vertical: kVibe ? 5 : 0),
-        decoration: on && !kVibe
-            ? null // the icon has its own golden bubble (homelook.dart)
-            : on
+        width: 68,
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        decoration: on
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 gradient: LinearGradient(colors: [pill[0].withValues(alpha: 0.22), pill[1].withValues(alpha: 0.10)]),
@@ -714,17 +687,14 @@ class _HomePageState extends State<HomePage> {
               )
             : null,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!kVibe)
-            Semantics(label: label, button: true, selected: on, child: HomeNavIcon(i, on))
-          else
           on
               ? ShaderMask(
-                  shaderCallback: (r) => LinearGradient(colors: pill).createShader(r),
+                  shaderCallback: (r) => const LinearGradient(colors: pill).createShader(r),
                   child: Icon(ic, color: Colors.white, size: 25),
                 )
-              : Icon(ic, color: off.withValues(alpha: 0.85), size: 23),
-          if (kVibe) const SizedBox(height: 1),
-          if (kVibe) Text(label, style: TextStyle(fontSize: 11, color: on ? pill[light ? 1 : 0] : off, fontWeight: on ? FontWeight.w900 : FontWeight.w600)),
+              : Icon(ic, color: kSub.withValues(alpha: 0.85), size: 23),
+          const SizedBox(height: 1),
+          Text(label, style: TextStyle(fontSize: 11, color: on ? pill[0] : kSub, fontWeight: on ? FontWeight.w900 : FontWeight.w600)),
         ]),
       ),
     );
@@ -764,17 +734,33 @@ class _LiveTabState extends State<LiveTab> {
   Widget build(BuildContext context) => NewYear.on ? NyPage(child: _page(context)) : _page(context);
 
   Widget _page(BuildContext context) {
+    final ny = NewYear.on;
     return SafeArea(
+      bottom: false,
       child: Column(children: [
-        if (NewYear.on) const NyGap(),
+        if (ny) const NyGap(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
           child: Row(children: [
-            Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: GoldText(kAppName.toUpperCase(), size: 24)))),
-            IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())), icon: const Icon(Icons.search, color: kText)),
+            Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: ny ? const Text('Live', style: TextStyle(color: NewYear.ink, fontSize: 24, fontWeight: FontWeight.w900, shadows: NewYear.glow)) : GoldText(kAppName.toUpperCase(), size: 24)))),
+            // go live starts here, next to the list of the lives (owner 31 Dec: Live and Go live side by side in the bar confused him)
+            if (!kVibe)
+              GestureDetector(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoLivePage())),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(11, 7, 14, 7),
+                  decoration: nyButton(20),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.videocam_rounded, color: Colors.white, size: 20),
+                    SizedBox(width: 5),
+                    Text('Go live', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              ),
+            IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())), icon: Icon(Icons.search, color: ny ? NewYear.ink : kText)),
             IconButton(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardPage())),
-                icon: const Icon(Icons.emoji_events_rounded, color: kGold)),
+                icon: Icon(Icons.emoji_events_rounded, color: ny ? const Color(0xFFB87400) : kGold)),
           ]),
         ),
         SizedBox(
@@ -788,9 +774,9 @@ class _LiveTabState extends State<LiveTab> {
               label: Text(cats[i]),
               selected: sel == i,
               onSelected: (_) => setState(() => sel = i),
-              selectedColor: kGold,
-              labelStyle: TextStyle(color: sel == i ? Colors.black : kText, fontWeight: FontWeight.w700),
-              backgroundColor: kCard2,
+              selectedColor: ny ? const Color(0xFFCB2850) : kGold,
+              labelStyle: TextStyle(color: ny ? (sel == i ? Colors.white : NewYear.ink) : sel == i ? Colors.black : kText, fontWeight: FontWeight.w700),
+              backgroundColor: ny ? Colors.white : kCard2,
               showCheckmark: false,
               shape: const StadiumBorder(),
             ),
@@ -805,10 +791,10 @@ class _LiveTabState extends State<LiveTab> {
             builder: (_, snap) {
               final real = [...?snap.data?.docs].where((d) => liveFresh(d.data())).toList();
               if (real.isEmpty) {
-                return const Center(child: Text('No one is live right now', style: TextStyle(color: kSub)));
+                return Center(child: Text('No one is live right now', style: TextStyle(color: NewYear.on ? NewYear.soft : kSub)));
               }
               return GridView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+                padding: EdgeInsets.fromLTRB(12, 4, 12, MediaQuery.of(context).padding.bottom + 20),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.78),
                 // only real lives (the made-up demo lives were removed before users come)

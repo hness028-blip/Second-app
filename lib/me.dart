@@ -888,7 +888,7 @@ class _MeTabState extends State<MeTab> {
               borderRadius: BorderRadius.circular(kVibe ? 20 : 16),
               // light, soft theme (he wants it subtle like the page): see-through colour, thin gold edge
               gradient: LinearGradient(
-                  colors: [cols.first.withValues(alpha: 0.38), cols.last.withValues(alpha: 0.30)],
+                  colors: NewYear.on ? [Color.lerp(cols.first, Colors.white, .12)!, Color.lerp(cols.first, cols.last, .55)!] : [cols.first.withValues(alpha: 0.38), cols.last.withValues(alpha: 0.30)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight),
               border: Border.all(color: NewYear.on ? edge : edge.withValues(alpha: 0.45), width: NewYear.on ? 1.5 : 1),
@@ -945,7 +945,7 @@ class _MeTabState extends State<MeTab> {
   }
 
   Widget _meList(List<List<Object>> items, Widget Function(IconData, String, Widget) shortcut, int wl, int cl, Color teal) =>
-      ListView(padding: EdgeInsets.fromLTRB(14, 8, 14, NewYear.on ? 130 : 90), children: [
+      ListView(padding: EdgeInsets.fromLTRB(14, 8, 14, MediaQuery.of(context).padding.bottom + 20), children: [
           // AYOME style: big background picture(s) on top (as many as he likes, they slide), the profile lower down
           Stack(children: [
           Positioned(
@@ -959,7 +959,7 @@ class _MeTabState extends State<MeTab> {
                 Container(
                     decoration: BoxDecoration(
                         gradient: LinearGradient(
-                            colors: kVibe ? const [Color(0xFF0D6E52), Color(0xFF0A1924)] : const [Color(0xFF2A4C8F), Color(0xFF0D1B33)],
+                            colors: kVibe ? const [Color(0xFF0D6E52), Color(0xFF0A1924)] : NewYear.on ? const [Color(0xFFB4C0D2), Color(0xFF55637C)] : const [Color(0xFF2A4C8F), Color(0xFF0D1B33)],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter))),
                 if (myCovers().isNotEmpty) CoverSlider(myCovers()),
@@ -1026,7 +1026,7 @@ class _MeTabState extends State<MeTab> {
                   child: Me.isOwner
                       ? ShinyName(Me.name, font: Me.nameFont, tier: 0, size: 22)
                       : ShaderMask(
-                          shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFF7D9A8), Color(0xFFA3E9D6), Color(0xFFFFE9C4)] : const [Color(0xFF7FE3FF), Color(0xFFB79CFF), Color(0xFFFFE08A)]).createShader(r),
+                          shaderCallback: (r) => LinearGradient(colors: kVibe ? const [Color(0xFFF7D9A8), Color(0xFFA3E9D6), Color(0xFFFFE9C4)] : NewYear.on ? const [Color(0xFF0A6CC0), Color(0xFF7A2AD8), Color(0xFFC21543)] : const [Color(0xFF7FE3FF), Color(0xFFB79CFF), Color(0xFFFFE08A)]).createShader(r),
                           child: Text(Me.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: Me.nameFont.isEmpty ? 'serif' : Me.nameFont)),
                         ),
@@ -1036,12 +1036,12 @@ class _MeTabState extends State<MeTab> {
                 GestureDetector(
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage()))
                         .then((_) => setState(() {})),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 7), // easy to hit
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7), // easy to hit
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.edit_rounded, size: 17, color: kGold),
-                        SizedBox(width: 5),
-                        Text('Edit profile', style: TextStyle(fontSize: 15, color: kGold, fontWeight: FontWeight.w700)),
+                        Icon(Icons.edit_rounded, size: 17, color: NewYear.on ? const Color(0xFFB4123C) : kGold),
+                        const SizedBox(width: 5),
+                        Text('Edit profile', style: TextStyle(fontSize: 15, color: NewYear.on ? const Color(0xFFB4123C) : kGold, fontWeight: FontWeight.w700)),
                       ]),
                     ),
                   ),
@@ -1054,9 +1054,14 @@ class _MeTabState extends State<MeTab> {
                   },
                   onLongPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerPage())),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    SpecialIdPill(Me.shownId, special: Me.isOwner || Me.prettyId.isNotEmpty, level: Me.isOwner ? 99 : wl),
+                    Container(
+                      // the shining colours of an ordinary ID are made for a dark ground
+                      padding: NewYear.on && !Me.isOwner && Me.prettyId.isEmpty ? const EdgeInsets.symmetric(horizontal: 10, vertical: 3) : EdgeInsets.zero,
+                      decoration: NewYear.on && !Me.isOwner && Me.prettyId.isEmpty ? BoxDecoration(borderRadius: BorderRadius.circular(14), color: NewYear.ink) : null,
+                      child: SpecialIdPill(Me.shownId, special: Me.isOwner || Me.prettyId.isNotEmpty, level: Me.isOwner ? 99 : wl),
+                    ),
                     const SizedBox(width: 6),
-                    const Icon(Icons.copy_rounded, size: 16, color: Colors.white54),
+                    Icon(Icons.copy_rounded, size: 16, color: NewYear.on ? NewYear.soft : Colors.white54),
                   ]),
                 ),
                 if (kVibe) ...[const SizedBox(height: 8), FollowCounts(id: Me.shownId)],
@@ -1070,7 +1075,7 @@ class _MeTabState extends State<MeTab> {
                 Expanded(child: info),
               ]),
               // Friends / Following / Followers / Visitors across the full width (they were squeezed together)
-              FollowCounts(id: Me.shownId),
+              FollowCounts(id: Me.shownId, color: NewYear.on ? NewYear.ink : Colors.white),
               // my CP, gifts received and honor - right on my profile (they open my full profile)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -1084,7 +1089,7 @@ class _MeTabState extends State<MeTab> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
-                            color: Colors.white.withValues(alpha: 0.08),
+                            color: NewYear.on ? Colors.white : Colors.white.withValues(alpha: 0.08),
                             border: Border.all(color: (t[2] as Color).withValues(alpha: 0.6)),
                           ),
                           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1207,13 +1212,13 @@ class _MeTabState extends State<MeTab> {
               onTap: () => go(it[2] as Widget),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x22FFFFFF)))),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: NewYear.on ? const Color(0x3328304A) : const Color(0x22FFFFFF)))),
                 child: Row(children: [
-                  Icon(it[0] as IconData, color: teal, size: 28),
+                  Icon(it[0] as IconData, color: NewYear.on ? NyTint.at(items.indexOf(it)).edge : teal, size: 28),
                   const SizedBox(width: 18),
-                  Expanded(child: Text(it[1] as String, style: const TextStyle(fontSize: 18, color: Colors.white))),
+                  Expanded(child: Text(it[1] as String, style: TextStyle(fontSize: 18, color: NewYear.on ? NewYear.ink : Colors.white))),
                   if (it[1] == 'Level') ...[levelPill(wl), const SizedBox(width: 4), levelPill(cl, charm: true)],
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                  Icon(Icons.chevron_right_rounded, color: NewYear.on ? NewYear.soft : Colors.white54),
                 ]),
               ),
             ),

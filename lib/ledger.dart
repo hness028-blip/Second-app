@@ -6,6 +6,8 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import 'newyear.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -280,9 +282,9 @@ class _ReceiptsRowState extends State<ReceiptsRow> {
             leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF1F6F4A), child: Icon(Icons.receipt_long_rounded, color: Colors.white)),
             title: const Text('Receipts of everyone', style: TextStyle(fontWeight: FontWeight.w900)),
             subtitle: Text(docs.isEmpty ? 'Coins, gifts, buying, salary, complaints' : '${docs.first.data()['name']}: ${docs.first.data()['text']}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kSub)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: nySub)),
             trailing: fresh == 0
-                ? const Icon(Icons.chevron_right_rounded, color: kSub)
+                ? Icon(Icons.chevron_right_rounded, color: nySub)
                 : CircleAvatar(radius: 13, backgroundColor: Colors.red, child: Text(fresh >= 20 ? '20+' : '$fresh', style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w900))),
             onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReceiptsPage()));

@@ -122,9 +122,9 @@ class InboxPage extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(6, 8, 14, 10),
                 child: Row(children: [
-                  if (Navigator.canPop(context)) const BackButton(color: Colors.white) else const SizedBox(width: 10),
+                  if (Navigator.canPop(context)) const BackButton(color: NewYear.ink) else const SizedBox(width: 10),
                   const Text('Messages',
-                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0xCC300000), blurRadius: 6, offset: Offset(0, 1))])),
+                      style: TextStyle(color: NewYear.ink, fontSize: 22, fontWeight: FontWeight.w900, shadows: NewYear.glow)),
                 ]),
               ),
               Expanded(child: _list(context)),
@@ -143,12 +143,12 @@ class InboxPage extends StatelessWidget {
   static Widget nyLine(int i, Widget child) => NewYear.on
       ? Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: NyCard(NyTint.at(i), child: Material(type: MaterialType.transparency, child: child)))
+          child: NyCard(NyTint.at(i), light: true, radius: 17, line: 2, child: Material(type: MaterialType.transparency, child: child)))
       : child;
 
   Widget _list(BuildContext context) {
     return Cloud.user == null
-          ? const Center(child: Text('Log in to chat', style: TextStyle(color: kSub)))
+          ? Center(child: Text('Log in to chat', style: TextStyle(color: nySub)))
           : Column(children: [
               nyLine(3, const OfficialRow()),
               if (Me.isOwner) nyLine(1, const ReceiptsRow()),
@@ -156,7 +156,7 @@ class InboxPage extends StatelessWidget {
               Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _chats.where('ids', arrayContains: Me.shownId).snapshots(),
               builder: (c, s) {
-                if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: const TextStyle(color: kSub)));
+                if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: TextStyle(color: nySub)));
                 if (!s.hasData) return const Center(child: CircularProgressIndicator());
                 final docs = [...s.data!.docs]..sort((a, b) {
                     final x = a.data()['at'], y = b.data()['at'];
@@ -165,8 +165,8 @@ class InboxPage extends StatelessWidget {
                     return y.compareTo(x);
                   });
                 if (docs.isEmpty) {
-                  return const Center(
-                      child: Text('No messages yet.\nOpen someone\'s card and tap Message.', textAlign: TextAlign.center, style: TextStyle(color: kSub)));
+                  return Center(
+                      child: Text('No messages yet.\nOpen someone\'s card and tap Message.', textAlign: TextAlign.center, style: TextStyle(color: nySub)));
                 }
                 return ListView.separated(
                   itemCount: docs.length,
@@ -184,17 +184,17 @@ class InboxPage extends StatelessWidget {
                       title: Row(children: [
                         Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
                         const SizedBox(width: 6),
-                        Text('ID $other', style: const TextStyle(color: kSub, fontSize: 11, fontWeight: FontWeight.w700)),
+                        Text('ID $other', style: TextStyle(color: nySub, fontSize: 11, fontWeight: FontWeight.w700)),
                       ]),
-                      subtitle: Text((d['last'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kSub)),
+                      subtitle: Text((d['last'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: nySub)),
                       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        if (at is Timestamp) Text(_when(at.toDate()), style: const TextStyle(color: kSub, fontSize: 11)),
+                        if (at is Timestamp) Text(_when(at.toDate()), style: TextStyle(color: nySub, fontSize: 11)),
                         if (unread is int && unread > 0)
                           Container(
                             margin: const EdgeInsets.only(top: 4),
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(color: kPink, borderRadius: BorderRadius.circular(10)),
-                            child: Text('$unread', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                            child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
                           ),
                       ]),
                       onTap: () => openDm(context, id: other, name: name, pic: pic),

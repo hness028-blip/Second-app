@@ -1,0 +1,11 @@
+# test copy only: Firebase is replaced by a pretend one
+. /tmp/w/sync.sh
+sed -i 's/FirebaseFirestore\.instance/kFakeDb/g; s/static FirebaseAuth get auth => FirebaseAuth.instance;/static FirebaseAuth get auth => kFakeAuth;/' lib/*.dart
+grep -l kFakeDb lib/*.dart | while read f; do sed -i "0,/^import /s//import 'fakes.dart';\nimport /" $f; done
+cat > lib/fakes.dart <<'D'
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+final kFakeDb = FakeFirebaseFirestore();
+final kFakeAuth = MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'me', email: 'a@b.c'));
+D
+export PATH=/tmp/fl/flutter/bin:$PATH; cd /tmp/app; rm -rf lib; cp -r /home/user/second-app/lib lib; cp -r /home/user/second-app/assets/. assets/

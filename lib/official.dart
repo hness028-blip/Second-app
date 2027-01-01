@@ -3,6 +3,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'newyear.dart';
+
 import 'cloud.dart';
 import 'dm.dart' show openDm, sendPmAs, sendPmTo;
 import 'flavor.dart';
@@ -271,8 +273,8 @@ class OfficialRow extends StatelessWidget {
   Widget build(BuildContext context) => Me.isOwner && !kVibe ? const _OwnerComplaints() : ListTile(
         leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF2476E0), child: Icon(Icons.verified_user_rounded, color: Colors.white)),
         title: const Text('Official', style: TextStyle(fontWeight: FontWeight.w900)),
-        subtitle: const Text('Complaints, or talk to an official', style: TextStyle(color: kSub)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: kSub),
+        subtitle: Text('Complaints, or talk to an official', style: TextStyle(color: nySub)),
+        trailing: Icon(Icons.chevron_right_rounded, color: nySub),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialPage())),
       );
 }
@@ -294,9 +296,9 @@ class _OwnerComplaintsState extends State<_OwnerComplaints> {
           return ListTile(
             leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF2476E0), child: Icon(Icons.inbox_rounded, color: Colors.white)),
             title: const Text('Complaints and reports', style: TextStyle(fontWeight: FontWeight.w900)),
-            subtitle: Text(s.hasError ? 'Not loaded: ${s.error}' : n == 0 ? 'No open complaint' : '$n open', style: TextStyle(color: n == 0 ? kSub : kGold)),
+            subtitle: Text(s.hasError ? 'Not loaded: ${s.error}' : n == 0 ? 'No open complaint' : '$n open', style: TextStyle(color: n == 0 ? nySub : NewYear.on ? const Color(0xFFB4123C) : kGold)),
             trailing: n == 0
-                ? const Icon(Icons.chevron_right_rounded, color: kSub)
+                ? Icon(Icons.chevron_right_rounded, color: nySub)
                 : CircleAvatar(radius: 13, backgroundColor: Colors.red, child: Text('$n', style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w900))),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
           );

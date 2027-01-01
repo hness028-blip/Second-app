@@ -66,6 +66,79 @@ class HomeBannerFrame extends StatelessWidget {
       );
 }
 
+/// New Year: "Hello 2027" and the banner of every day take turns, every 6 s; a finger can slide them too
+class HomeSlides extends StatefulWidget {
+  final List<Widget> more;
+  const HomeSlides(this.more, {super.key});
+  @override
+  State<HomeSlides> createState() => _HomeSlidesState();
+}
+
+class _HomeSlidesState extends State<HomeSlides> {
+  final _c = PageController();
+  Timer? _t;
+  int _at = 0;
+  bool _awake = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted || !_awake || !_c.hasClients || _c.position.isScrollingNotifier.value) return;
+      _c.animateToPage((_at + 1) % (widget.more.length + 1), duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _awake = TickerMode.of(context);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+        aspectRatio: 390 / 100,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              gradient: NewYear.metal(1),
+              boxShadow: const [BoxShadow(color: Color(0x50000000), blurRadius: 8, offset: Offset(0, 4))]),
+          child: Padding(
+            padding: const EdgeInsets.all(2.5),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10.5),
+              child: Stack(children: [
+                PageView(controller: _c, onPageChanged: (i) => setState(() => _at = i), children: [
+                  Image.asset('assets/ny_ban2027.webp', fit: BoxFit.cover, gaplessPlayback: true),
+                  ...widget.more,
+                ]),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 5,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    for (var i = 0; i <= widget.more.length; i++)
+                      Container(
+                          width: i == _at ? 12 : 5,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: i == _at ? Colors.white : const Color(0x99FFFFFF))),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
 /// the small silver button with the flame (room heat)
 class HomeFirePill extends StatelessWidget {
   final int n;
@@ -100,27 +173,29 @@ class HomeFirePill extends StatelessWidget {
 class HomeRoomCard extends StatelessWidget {
   final Widget child;
   final String id, frame;
-  const HomeRoomCard({super.key, required this.child, required this.id, required this.frame});
+  final int rank; // 1, 2, 3 on Popular: metal edge and crest
+  const HomeRoomCard({super.key, required this.child, required this.id, required this.frame, this.rank = 0});
   @override
   Widget build(BuildContext context) {
     final blue = frame == 'crystal';
-    final deco = id.hashCode % 5; // the same room always looks the same
+    final deco = rank > 0 ? 0 : id.hashCode % 5; // the same room always looks the same
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
+      padding: EdgeInsets.only(bottom: rank > 0 ? 12 : 9),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
           left: 22, // the picture frame stands out on the left
-          child: NewYear.on ? NyCard(NyTint.frame(frame), light: true) : DecoratedBox(
+          child: NewYear.on ? NyCard(NyTint.frame(frame), light: true, rank: rank, line: rank > 0 ? 3 : 1.6) : DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               gradient: LinearGradient(
                   colors: blue ? const [Color(0xFFE4F2FF), Color(0xFFC3DFFF)] : const [Color(0xFFFFFBF4), Color(0xFFFFF1DC)]),
-              border: Border.all(color: blue ? const Color(0xFFD8ECFF) : const Color(0xFFFFE9C6)),
+              border: Border.all(width: rank > 0 ? 2.5 : 1, color: rank > 0 ? const [Color(0xFFE2A32A), Color(0xFFA3B0C2), Color(0xFFBE7A54)][rank - 1] : blue ? const Color(0xFFD8ECFF) : const Color(0xFFFFE9C6)),
               boxShadow: const [BoxShadow(color: Color(0x26C07020), blurRadius: 7, offset: Offset(0, 3))],
             ),
           ),
         ),
         child,
+        if (rank > 0) Positioned(right: -7, top: -12, child: IgnorePointer(child: Image.asset('assets/home_crest$rank.webp', width: 56, gaplessPlayback: true))),
         if (deco == 1 || deco == 3)
           Positioned(right: deco == 1 ? 92 : 44, top: -15, child: IgnorePointer(child: Image.asset('assets/home_popper.png', width: 30))),
         if (deco == 2) Positioned(right: 30, top: -14, child: IgnorePointer(child: Image.asset('assets/home_balloons.png', width: 32))),
@@ -129,29 +204,59 @@ class HomeRoomCard extends StatelessWidget {
   }
 }
 
-/// a clear 3D water bubble with a golden thing inside (owner 28 Dec: no bar, only the buttons, like water bubbles)
-class HomeBubble extends StatelessWidget {
-  static const size = 52.0; // six of them fit on a phone 320 wide
-  final String art;
-  final bool on; // the chosen one is a golden bubble
-  const HomeBubble(this.art, {super.key, this.on = false});
+/// the bottom bar: thick golden rim with a gem over a silver inside (owner 31 Dec: no more water bubbles, a bar)
+class HomeBar extends StatelessWidget {
+  final int tab;
+  final ValueChanged<int> onTap;
+  const HomeBar(this.tab, this.onTap, {super.key});
+  static const names = ['Home', 'Live', 'Games', 'Chat', 'Me'];
+
+  /// drawn 406 x 90, as wide as the phone; not wider on a tablet
+  static double width(BuildContext c) => (MediaQuery.of(c).size.width - 6).clamp(0, 460).toDouble();
+  static double height(BuildContext c) => width(c) * 90 / 406;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size,
-        child: Stack(alignment: Alignment.center, children: [
-          Image.asset(on ? 'assets/home_bubble_on.webp' : 'assets/home_bubble.webp', width: size, height: size, gaplessPlayback: true),
-          Image.asset(NewYear.on ? 'assets/ny_nav_$art.png' : 'assets/home_nav_$art.png', width: on ? 32 : 29, height: on ? 32 : 29, gaplessPlayback: true),
-          Image.asset('assets/home_bubble_shine.webp', width: size, height: size, gaplessPlayback: true),
+  Widget build(BuildContext context) {
+    final w = width(context), u = w / 406;
+    Widget fw(int i, double x, double y, double s) => Positioned(left: x * u, top: y * u, width: s * u, child: Image.asset('assets/ny_fw$i.webp', gaplessPlayback: true));
+    return Center(
+      heightFactor: 1,
+      child: SizedBox(
+        width: w,
+        height: w * 90 / 406,
+        child: Stack(children: [
+          Positioned.fill(child: Image.asset('assets/home_bar.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+          if (NewYear.on) ...[fw(1, 62, 28, 34), fw(2, 143, 42, 30), fw(3, 308, 28, 34)],
+          Positioned(
+            left: 24 * u,
+            right: 24 * u,
+            top: 17 * u,
+            bottom: 9 * u,
+            child: Row(children: [
+              for (var i = 0; i < 5; i++)
+                Expanded(
+                  child: Semantics(
+                    label: names[i],
+                    button: true,
+                    selected: tab == i,
+                    excludeSemantics: true,
+                    child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onTap(i), child: Center(child: HomeNavIcon(i, tab == i, u))),
+                  ),
+                ),
+            ]),
+          ),
         ]),
-      );
+      ),
+    );
+  }
 }
 
 /// one place of the bottom row; Chat carries the number of unread messages
 class HomeNavIcon extends StatefulWidget {
   final int i;
   final bool on;
-  const HomeNavIcon(this.i, this.on, {super.key});
+  final double u; // size of one unit of the bar
+  const HomeNavIcon(this.i, this.on, this.u, {super.key});
   @override
   State<HomeNavIcon> createState() => _HomeNavIconState();
 }
@@ -173,7 +278,17 @@ class _HomeNavIconState extends State<HomeNavIcon> {
 
   @override
   Widget build(BuildContext context) {
-    final icon = HomeBubble(const ['home', 'live', 'games', 'msg', 'me'][i], on: on);
+    final u = widget.u;
+    final icon = Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        height: 32 * u,
+        child: Center(widthFactor: 1, child: Image.asset('assets/home_ic_${const ['home', 'live', 'games', 'msg', 'me'][i]}.webp', height: (on ? 32 : 28) * u, gaplessPlayback: true)),
+      ),
+      Text(HomeBar.names[i],
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(fontSize: 11.5 * u, height: 1.2, fontWeight: on ? FontWeight.w900 : FontWeight.w700, color: on ? const Color(0xFFC21543) : const Color(0xFF3A4460))),
+    ]);
     if (i != 3) return icon;
     return StreamBuilder<int>(
       stream: _unread(),
@@ -181,8 +296,8 @@ class _HomeNavIconState extends State<HomeNavIcon> {
         icon,
         if ((s.data ?? 0) > 0)
           Positioned(
-            right: -1,
-            top: -1,
+            right: -7,
+            top: -3,
             child: Container(
               constraints: const BoxConstraints(minWidth: 18),
               height: 18,
@@ -201,16 +316,16 @@ class _HomeNavIconState extends State<HomeNavIcon> {
 
 class _Look {
   final String board, art, title;
-  final List<List<double>> holes; // x, y (parts of width, height), diameter (part of width)
-  final double ribbon; // y of the ribbon
-  final Color shade; // behind the letters
-  const _Look(this.board, this.art, this.title, this.holes, this.ribbon, this.shade);
+  final List<List<double>> spots; // left, top, size of the photo frames, in units of the card (129 x 124)
+  final Color shade; // behind the pictures
+  const _Look(this.board, this.art, this.title, this.spots, this.shade);
 }
 
+const _three = [[31.0, 56.0, 67.0], [-1.0, 71.0, 50.0], [80.0, 71.0, 50.0]]; // the middle, left, right
 const _looks = [
-  _Look('charm', 'charm', 'Charm', [[.504, .561, .40]], .843, Color(0xFF7A24D8)),
-  _Look('cp2', 'cp', 'CP', [[.304, .514, .285], [.722, .514, .285]], .80, Color(0xFFD81C60)),
-  _Look('family', 'family', 'Family', [[.50, .525, .35]], .812, Color(0xFF1C62E0)),
+  _Look('charm', 'charm', 'Charm', _three, Color(0xFF7A24D8)),
+  _Look('cp2', 'cp', 'CP', [[2, 57, 65], [62, 57, 65]], Color(0xFFD81C60)),
+  _Look('family', 'family', 'Family', _three, Color(0xFF1C62E0)),
 ];
 
 /// the first three of a board, biggest first
@@ -235,6 +350,7 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
+    _a; // made now, not first while the page closes
     _listen();
     // one card at a time: each of the three turns every 6 s
     _t = Timer.periodic(const Duration(seconds: 2), (_) => _next());
@@ -298,10 +414,7 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TopListPage(k))),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null),
-                Text(_looks[k].title, textScaler: TextScaler.noScaling, style: TextStyle(color: _looks[k].shade, fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w900)),
-              ]),
+              child: HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null),
             ),
           ),
         ],
@@ -324,8 +437,8 @@ class HomeTopCard extends StatelessWidget {
         height: d,
         alignment: Alignment.center,
         decoration: const BoxDecoration(
-            shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0xFF9A2418), Color(0xFF4A0A08)])),
-        child: Icon(kind == 2 ? Icons.shield_outlined : Icons.person_outline, size: d * .56, color: const Color(0xFFFFDC70)),
+            shape: BoxShape.circle, gradient: RadialGradient(center: Alignment(-.4, -.5), colors: [Color(0x99FFFFFF), Color(0x22FFFFFF)])),
+        child: Icon(kind == 2 ? Icons.shield_outlined : Icons.person_outline, size: d * .6, color: Colors.white),
       );
 
   Widget _face(int rank, int side, double d) {
@@ -361,58 +474,63 @@ class HomeTopCard extends StatelessWidget {
     final l = _looks[kind];
     return RepaintBoundary(
       child: AspectRatio(
-        aspectRatio: 372 / 334,
+        aspectRatio: 129 / 124,
         child: LayoutBuilder(builder: (_, b) {
-          final w = b.maxWidth, h = b.maxHeight;
+          final u = b.maxWidth / 129;
           final n = places(kind, top.length);
           final at = n == 0 ? 0 : this.at % n; // the board can get shorter
           final was = n == 0 ? 0 : this.was % n;
-          final small = w * .2;
-          return Stack(children: [
-            Positioned.fill(child: Image.asset('assets/home_card_${l.art}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
-            for (var i = 0; i < l.holes.length; i++)
-              Positioned(
-                left: w * l.holes[i][0] - w * l.holes[i][2] / 2,
-                top: h * l.holes[i][1] - w * l.holes[i][2] / 2,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: goldGrad, boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 3)]),
-                  child: Padding(
-                      padding: const EdgeInsets.all(1.8),
-                      child: DecoratedBox(
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: l.shade), // behind the turning picture
-                          child: _turn(_face(at, i, w * l.holes[i][2] - 3.6), _face(was, i, w * l.holes[i][2] - 3.6)))),
-                ),
-              ),
-            // the two others wait at the sides (a couple has no room for them)
-            if (kind != 1)
-              for (var i = 1; i < n; i++)
-                Positioned(
-                  left: (i == 1 ? w * .195 : w * .805) - small / 2,
-                  top: h * .7 - small / 2,
-                  child: Container(
-                    padding: const EdgeInsets.all(1.6),
-                    decoration: const BoxDecoration(
-                        shape: BoxShape.circle, gradient: goldGrad, boxShadow: [BoxShadow(color: Color(0x88000000), blurRadius: 3)]),
-                    child: _turn(_face((at + i) % n, 0, small - 3.2), _face((was + i) % n, 0, small - 3.2)),
-                  ),
-                ),
+          return Stack(clipBehavior: Clip.none, children: [
+            // the jewel stands out of the card at the top right
+            Positioned(left: 0, top: 0, width: 138 * u, height: 124 * u, child: Image.asset('assets/home_card_${l.art}.webp', fit: BoxFit.fill, gaplessPlayback: true)),
             Positioned(
-              left: w * .3,
-              right: w * .3,
-              top: h * l.ribbon - w * .055,
-              child: Text('TOP ${at + 1}',
-                  textAlign: TextAlign.center,
+              left: 11 * u,
+              top: 35 * u,
+              child: Text.rich(
+                  TextSpan(text: l.title, children: [
+                    if (kind == 1 && n > 0) TextSpan(text: '\nTop${at + 1}', style: TextStyle(fontSize: 9 * u, color: const Color(0xFFFFEDB0))),
+                  ]),
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                      color: const Color(0xFFFFF8DC),
-                      fontSize: w * .09,
-                      height: 1.2,
-                      fontWeight: FontWeight.w900,
-                      shadows: [for (final o in const [Offset(1, 0), Offset(-1, 0), Offset(0, 1), Offset(0, -1)]) Shadow(color: l.shade, offset: o, blurRadius: 1.5)])),
+                  style: TextStyle(color: Colors.white, fontSize: 15.5 * u, height: 1.1, fontWeight: FontWeight.w900, shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 3, offset: Offset(0, 1))])),
             ),
+            // Charm and Family: the one of this turn large in the middle, the two others at the sides; CP: the two of a couple
+            for (final i in kind == 1 ? const [0, 1] : const [1, 2, 0])
+              Positioned(
+                left: l.spots[i][0] * u,
+                top: l.spots[i][1] * u,
+                width: l.spots[i][2] * u,
+                height: l.spots[i][2] * u,
+                child: _spot(l, i, l.spots[i][2] * u, kind == 1 ? at : (at + i) % n, kind == 1 ? was : (was + i) % n),
+              ),
           ]);
         }),
       ),
     );
+  }
+
+  /// a person in the ornate frame, with the place on its ribbon
+  Widget _spot(_Look l, int i, double s, int now, int old) {
+    final d = s * .52, side = kind == 1 ? i : 0;
+    return Stack(children: [
+      Positioned(
+        left: s * .5 - d / 2,
+        top: s * .477 - d / 2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(shape: BoxShape.circle, color: l.shade), // behind the turning picture
+          child: _turn(_face(now, side, d), _face(old, side, d)),
+        ),
+      ),
+      Positioned.fill(child: Image.asset('assets/home_ph_${l.art}.webp', gaplessPlayback: true)),
+      if (kind != 1)
+        Positioned(
+          left: 0,
+          right: 0,
+          top: s * .725,
+          height: s * .17,
+          child: Center(
+              child: Text('Top${now + 1}',
+                  textScaler: TextScaler.noScaling, style: TextStyle(color: const Color(0xFF4A1A00), fontSize: s * .12, height: 1, fontWeight: FontWeight.w900))),
+        ),
+    ]);
   }
 }

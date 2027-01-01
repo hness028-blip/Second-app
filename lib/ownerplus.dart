@@ -158,7 +158,7 @@ class _AppControlTabState extends State<AppControlTab> {
       if (!kVibe)
         SwitchListTile(
           value: c['newYearOff'] != true,
-          title: const Text('New Year look (OFF = the look from before; ends by itself on 15 January)'),
+          title: const Text('New Year look: pearl white, fireworks (OFF = the warm look; ends by itself on 15 January)'),
           onChanged: (v) => _save({'newYearOff': !v}),
         ),
       // how many IDs one phone may make (0 = no limit); per phone the owner can allow more in Users
