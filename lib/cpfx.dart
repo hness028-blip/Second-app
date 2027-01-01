@@ -184,7 +184,7 @@ Widget cpTag(String partner, String type, {double size = 11}) {
 /// The owner's moving CP designs between two mics (28 Dec). They are light animated pictures: no clock of our own,
 /// a picture that is not on the screen does not move. tools/make_cp_seats.py makes them from his GIF, videos and picture.
 const kCpSeatArt = <String, String>{
-  'Couple': 'cpseat_love', // arrow heart on top, red heart with the heartbeat line below: his GIF, whole
+  'Couple': 'cpseat_couple', // neon heart line with the couple hugging inside, from his two videos (owner 1 Jan)
   'Brother': 'cpseat_brother', // green handshake with wings
   'Best Friend': 'cpseat_friend', // handshake badge with the shield
   'Cousin': 'cpseat_ruby', // ruby heart with the arrow
@@ -216,6 +216,9 @@ const kCpSeatArt = <String, String>{
   return null;
 }
 
+/// cpseat_couple: width / height of the picture, and width of the picture / width of the heart in its middle
+const kCpCoupleShape = 404 / 195, kCpCoupleHeart = 490 / 167;
+
 /// The moving design of a CP type, [w] wide: on the mics and on the CP card of a profile the very same one.
 class CpArt extends StatelessWidget {
   final String type;
@@ -226,7 +229,7 @@ class CpArt extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
         child: RepaintBoundary(
           child: Image.asset('assets/${kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
-              width: w, height: w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+              width: w, height: kCpSeatArt[type] == 'cpseat_couple' ? w / kCpCoupleShape : w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => const SizedBox()),
         ),
       );
@@ -242,8 +245,8 @@ class CpSeatArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CpArt(
       type: type,
-      // his Love design has air around it, so it is shown a little larger than the round ones
-      w: seat * (0.76 + 0.02 * level.clamp(1, 10)) * (kCpSeatArt[type] == 'cpseat_love' ? 1.18 : 1));
+      // Love is a wide picture: the heart sits between the two mics, its heartbeat line runs low over both of them, under the faces
+      w: kCpSeatArt[type] == 'cpseat_couple' ? seat * (0.74 + 0.008 * level.clamp(1, 10)) * kCpCoupleHeart : seat * (0.76 + 0.02 * level.clamp(1, 10)));
 }
 
 /// CP level from the couple's CP points (gifts they send each other).

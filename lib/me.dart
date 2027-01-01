@@ -415,7 +415,7 @@ String badgeSvga(String key) {
 
 // [key, name, picture (his moving CP emblem), price, what it does, CP type for the colours]
 const kCards = [
-  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - an arrow heart and a beating red heart move when you sit on mics side by side', 'Couple'],
+  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - a neon heart with a hugging couple moves when you sit on mics side by side', 'Couple'],
   ['card_bro', 'Brother Card', 'assets/cp_brother.webp', 12999 * kCoinX, 'Make a Brother CP - a green handshake with wings moves when you sit on mics side by side', 'Brother'],
   ['card_sis', 'Sister Card', 'assets/cp_sister.webp', 10999 * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
   ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', 8888 * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
