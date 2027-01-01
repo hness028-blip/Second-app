@@ -1,4 +1,4 @@
-// Balloons, stars and poppers over Home: fall once in 2 s, leave nothing behind, never catch a finger, stop on another tab
+// Balloons, stars and poppers over Home: fall once, slowly (5.5 s), leave nothing behind, never catch a finger, stop on another tab
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second/homefall.dart';
@@ -20,12 +20,12 @@ void main() {
     await open(t, true, () => taps++);
     await load(t);
     expect(find.byType(Image), findsNWidgets(18));
-    await t.pump(const Duration(milliseconds: 900));
+    await t.pump(const Duration(milliseconds: 2600));
     for (final e in find.byType(Image).evaluate().toList()) {
       await t.tapAt(t.getCenter(find.byWidget(e.widget)).translate(0, 0));
     }
     expect(taps, greaterThan(5));
-    await t.pump(const Duration(milliseconds: 1200));
+    await t.pump(const Duration(milliseconds: 3000));
     await t.pump();
     expect(find.byType(Image), findsNothing);
     // a short look at another app: no new rain

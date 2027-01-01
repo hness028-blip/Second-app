@@ -1,5 +1,5 @@
-// Small balloons, gold stars and party poppers fall once over Home when the app opens (owner 1 Jan 2027: "1-2 seconds
-// from top to bottom, and then it is over"). Second only. Our own 3D art: tools/homefall/art.py, assets/home_fall_*.webp.
+// Small balloons, gold stars and party poppers fall once over Home when the app opens (owner 1 Jan 2027: once from
+// top to bottom and then it is over; 2 seconds in all was "very fast, they should come slowly"). Second only. Our own 3D art: tools/homefall/art.py, assets/home_fall_*.webp.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,7 +12,7 @@ class HomeFall extends StatefulWidget {
   const HomeFall({super.key, required this.on});
 
   /// from the first one at the top until the last one is gone
-  static const time = Duration(milliseconds: 2000);
+  static const time = Duration(milliseconds: 5500);
 
   /// Back only hides the app; away longer than this counts as opening it again (a photo picker or a call does not)
   static const away = Duration(minutes: 5);
@@ -87,8 +87,8 @@ class _HomeFallState extends State<HomeFall> with SingleTickerProviderStateMixin
                   animation: _c,
                   builder: (_, child) {
                     final t = ((_c.value - b.from) / b.span).clamp(0.0, 1.0);
-                    // a little faster towards the bottom, swinging softly
-                    final y = -b.size + (box.maxHeight + b.size * 2) * (t * .75 + t * t * .25);
+                    // one even, slow speed, swinging softly
+                    final y = -b.size + (box.maxHeight + b.size * 2) * t;
                     final swing = math.sin(t * math.pi * 2 * b.swings + b.phase);
                     return Positioned(
                       left: b.x * box.maxWidth - b.size / 2 + swing * 12,
@@ -120,7 +120,7 @@ class _Bit {
     return [
       for (var i = 0; i < n; i++)
         () {
-          final pic = i % 3, span = .6 + r.nextDouble() * .12;
+          final pic = i % 3, span = .68 + r.nextDouble() * .08;
           return _Bit(
             pic,
             (cols[i] + .2 + r.nextDouble() * .6) / n,
