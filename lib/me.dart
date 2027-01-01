@@ -1,5 +1,6 @@
 import 'newyear.dart';
 import 'pack.dart' show PackPic;
+import 'postframe.dart';
 import 'words.dart';
 import 'ledger.dart' show Ledger, ReceiptsPage;
 import 'salarysend.dart' show SalaryInPage, kSellerPosts;
@@ -2355,6 +2356,7 @@ class _BagPageState extends State<BagPage> {
         mine.insertAll(0, [
           if (sv > 0) Item('frame_pulse_svip$sv', 'SVIP$sv Frame (free)', 'frame_pulse_svip$sv', 0),
           if (v > 0) Item('frame_pulse_vipx$v', 'VIP$v Frame (free)', 'frame_pulse_vipx$v', 0),
+          for (final (r, k) in postFramesOf(myRoles())) Item(k, '$r Frame (my post)', k, 0),
           // won ones (Treasure Rocket) stand here too, as long as their days last
           for (final k in Me.bag.keys)
             if ((Me.bag[k] ?? 0) > nowSec() && k != 'frame_pulse_svip$sv' && k != 'frame_pulse_vipx$v' && pulseFrameItem(k) != null) pulseFrameItem(k)!,
@@ -3343,7 +3345,38 @@ Widget vipFramesGallery(BuildContext context) {
     ]);
   }
 
-  return Column(children: [sec('VIP frames (moving)', false), sec('SVIP frames (moving)', true)]);
+  final posts = postFramesOf(myRoles());
+  return Column(children: [
+    if (posts.isNotEmpty)
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 4),
+          child: Text('My post frames (moving)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+        ),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.78,
+          children: [
+            for (final (r, fr) in posts)
+              InkWell(
+                onTap: () => showFramePreview(context, fr, r, true),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xFF1C1726), border: Border.all(color: kTeal)),
+                  child: cell(fr, r, true),
+                ),
+              ),
+          ],
+        ),
+      ]),
+    sec('VIP frames (moving)', false),
+    sec('SVIP frames (moving)', true),
+  ]);
 }
 
 
@@ -3368,12 +3401,12 @@ class _MyFramePageState extends State<MyFramePage> {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: none ? kTeal : const Color(0xFFE04848)),
               onPressed: () {
-                setState(() => Me.frame = none ? '' : 'none');
+                setState(() => Me.frame = none ? frameAgain(myRoles()) : 'none');
                 Me.save();
-                toast(context, none ? 'Your level frame is back' : 'Frame removed - everyone sees you without a frame');
+                toast(context, none ? 'Your frame is back' : 'Frame removed - everyone sees you without a frame');
               },
               icon: Icon(none ? Icons.check_rounded : Icons.block_rounded, color: none ? Colors.black : Colors.white),
-              label: Text(none ? 'Wear my level frame again' : 'Remove frame',
+              label: Text(none ? 'Wear my frame again' : 'Remove frame',
                   style: TextStyle(fontWeight: FontWeight.w900, color: none ? Colors.black : Colors.white)),
             ),
           ),

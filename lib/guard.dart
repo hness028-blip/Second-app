@@ -16,6 +16,8 @@ import 'lightloop.dart';
 
 import 'roomplus.dart' show navKey;
 import 'rtc.dart';
+import 'me.dart' show myRoles;
+import 'postframe.dart' show postFrameCheck;
 import 'social.dart' show loadBlocked, showUserCard, publishNow;
 import 'ownerplus.dart';
 import 'resellers.dart' show ResellerTab;
@@ -253,6 +255,11 @@ class Guard {
           await Me.save();
           unawaited(publishNow()); // everyone sees the new badges right away
         }
+      }
+      // the frame that comes with a post: on with a new post, gone when the post is taken away
+      if (postFrameCheck(myRoles())) {
+        await Me.save();
+        unawaited(publishNow());
       }
       if (r['blocked'] == true && !blocked) {
         blocked = true;
