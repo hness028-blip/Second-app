@@ -194,51 +194,95 @@ class HomeRoomCard extends StatelessWidget {
   }
 }
 
-/// the bottom bar: thick golden rim with a gem over a silver inside (owner 31 Dec: no more water bubbles, a bar)
+/// the bottom bar, "Yaqoot" (picked by the owner, 1 Jan 2027): pearl white with a hair-thin silver edge, the open page in a
+/// long ruby button that slides along; no thick rim, no gem, no fireworks, no water bubbles
 class HomeBar extends StatelessWidget {
   final int tab;
   final ValueChanged<int> onTap;
   const HomeBar(this.tab, this.onTap, {super.key});
   static const names = ['Home', 'Live', 'Games', 'Chat', 'Me'];
 
-  /// drawn 406 x 90, as wide as the phone; not wider on a tablet
+  /// drawn 406 x 80, as wide as the phone; not wider on a tablet
   static double width(BuildContext c) => (MediaQuery.of(c).size.width - 6).clamp(0, 460).toDouble();
-  static double height(BuildContext c) => width(c) * 90 / 406;
+  static double height(BuildContext c) => width(c) * 80 / 406;
 
   @override
   Widget build(BuildContext context) {
     final w = width(context), u = w / 406;
-    Widget fw(int i, double x, double y, double s) => Positioned(left: x * u, top: y * u, width: s * u, child: Image.asset('assets/ny_fw$i.webp', gaplessPlayback: true));
+    final one = 378 * u / 5.75, wide = one * 1.75; // the open page gets more room, for its name
+    double at(int i) => 7 * u + i * one + (i > tab ? wide - one : 0);
+    const t = Duration(milliseconds: 240), c = Curves.easeOutCubic;
     return Center(
       heightFactor: 1,
       child: SizedBox(
         width: w,
-        height: w * 90 / 406,
-        child: Stack(children: [
-          Positioned.fill(child: Image.asset('assets/home_bar.webp', fit: BoxFit.fill, gaplessPlayback: true)),
-          if (NewYear.on) ...[fw(1, 62, 28, 34), fw(2, 143, 42, 30), fw(3, 308, 28, 34)],
-          Positioned(
-            left: 24 * u,
-            right: 24 * u,
-            top: 17 * u,
-            bottom: 9 * u,
-            child: Row(children: [
-              for (var i = 0; i < 5; i++)
-                Expanded(
-                  child: Semantics(
-                    label: names[i],
-                    button: true,
-                    selected: tab == i,
-                    excludeSemantics: true,
-                    child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onTap(i), child: Center(child: HomeNavIcon(i, tab == i, u))),
+        height: w * 80 / 406,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(7 * u, 4 * u, 7 * u, 10 * u),
+          child: Container(
+            padding: EdgeInsets.all(1.3 * u),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(33 * u),
+              gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Color(0xFFC6CDD9), Color(0xFFA4AEC0), Color(0xFFF7F9FC), Color(0xFFA4AEC0)],
+                  stops: [0, .30, .62, .84, 1]),
+              boxShadow: [
+                BoxShadow(color: const Color(0x572D3A60), blurRadius: 14 * u, spreadRadius: -4 * u, offset: Offset(0, 8 * u)),
+                BoxShadow(color: const Color(0x262D3A60), blurRadius: 4 * u, offset: Offset(0, 1.5 * u)),
+              ],
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32 * u),
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Color(0xFFF5F7FA), Color(0xFFE6EAF1)], stops: [0, .55, 1]),
+              ),
+              child: Stack(clipBehavior: Clip.none, children: [
+                AnimatedPositioned(duration: t, curve: c, left: at(tab) - 1.3 * u, width: wide, top: 5.7 * u, bottom: 5.7 * u, child: _ruby(u)),
+                for (var i = 0; i < 5; i++)
+                  AnimatedPositioned(
+                    duration: t,
+                    curve: c,
+                    left: at(i) - 1.3 * u,
+                    width: i == tab ? wide : one,
+                    top: 0,
+                    bottom: 0,
+                    child: Semantics(
+                      label: names[i],
+                      button: true,
+                      selected: tab == i,
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onTap(i),
+                          // while the button slides, its place is still narrow
+                          child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: HomeNavIcon(i, tab == i, u)))),
+                    ),
                   ),
-                ),
-            ]),
+              ]),
+            ),
           ),
-        ]),
+        ),
       ),
     );
   }
+
+  Widget _ruby(double u) => Container(
+        padding: EdgeInsets.fromLTRB(1.2 * u, 1.4 * u, 1.2 * u, 1.2 * u),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26 * u),
+          // light on the upper edge, deep below
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFF9DB0), Color(0xFFDD2A52), Color(0xFF86052A)], stops: [0, .45, 1]),
+          boxShadow: [BoxShadow(color: const Color(0x8CA0082E), blurRadius: 10 * u, spreadRadius: -3 * u, offset: Offset(0, 5 * u))],
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(25 * u),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF2486A), Color(0xFFCF1540), Color(0xFFA30A33)], stops: [0, .5, 1]),
+          ),
+        ),
+      );
 }
 
 /// one place of the bottom row; Chat carries the number of unread messages
@@ -269,16 +313,12 @@ class _HomeNavIconState extends State<HomeNavIcon> {
   @override
   Widget build(BuildContext context) {
     final u = widget.u;
-    final icon = Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(
-        height: 32 * u,
-        child: Center(widthFactor: 1, child: Image.asset('assets/home_ic_${const ['home', 'live', 'games', 'msg', 'me'][i]}.webp', height: (on ? 32 : 28) * u, gaplessPlayback: true)),
-      ),
-      Text(HomeBar.names[i],
-          maxLines: 1,
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(fontSize: 11.5 * u, height: 1.2, fontWeight: on ? FontWeight.w900 : FontWeight.w700, color: on ? const Color(0xFFC21543) : const Color(0xFF3A4460))),
-    ]);
+    final pic = Image.asset('assets/home_ic_${const ['home', 'live', 'games', 'msg', 'me'][i]}_${on ? 'on' : 'off'}.webp', height: (on ? 41 : 33) * u, gaplessPlayback: true);
+    final name = Text(HomeBar.names[i],
+        maxLines: 1,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(fontSize: (on ? 15.5 : 11.5) * u, height: 1.2, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? Colors.white : const Color(0xFF4A546E)));
+    final icon = on ? Row(mainAxisSize: MainAxisSize.min, children: [pic, SizedBox(width: 5 * u), name]) : Column(mainAxisSize: MainAxisSize.min, children: [pic, name]);
     if (i != 3) return icon;
     return StreamBuilder<int>(
       stream: _unread(),
@@ -286,16 +326,16 @@ class _HomeNavIconState extends State<HomeNavIcon> {
         icon,
         if ((s.data ?? 0) > 0)
           Positioned(
-            right: -7,
-            top: -3,
-            child: Container(
+            left: (on ? 25 : 21) * u,
+            top: -1,
+            child: Transform.scale(scale: u.clamp(.7, 1.1).toDouble(), alignment: Alignment.topLeft, child: Container(
               constraints: const BoxConstraints(minWidth: 18),
               height: 18,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: const Color(0xFFFF2F62), borderRadius: BorderRadius.circular(9)),
+              decoration: BoxDecoration(color: const Color(0xFFE8153F), borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 1.2)),
               child: Text(s.data! > 99 ? '99+' : '${s.data}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, height: 1.1)),
-            ),
+            )),
           ),
       ]),
     );

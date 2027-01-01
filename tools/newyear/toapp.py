@@ -24,9 +24,6 @@ K=1080/406; S=(1080,240); q=Image.new('L',S); ImageDraw.Draw(q).rounded_rectangl
 f=Image.new('RGB',S); d=ImageDraw.Draw(f)
 for y in range(240):
     t=min(1,max(0,(y/K-21)/60)); c0,c1,c2=(255,255,255),(236,241,248),(196,207,224); c=[(c0[i]+(c1[i]-c0[i])*t/.55 if t<.55 else c1[i]+(c2[i]-c1[i])*(t-.55)/.45) for i in range(3)]; d.line([(0,y),(1080,y)],fill=tuple(int(v) for v in c))
-bar=Image.new('RGBA',S); bar.paste(f,(0,0),q); bar.alpha_composite(op(g+'nbar.png').resize(S,Image.LANCZOS)); save(shadow(bar,5,6,.45),'home_bar.webp',88)
-for n in ('home','live','games','msg','me'): save(op(g+f'ic_{n}.png').resize((132,132),Image.LANCZOS),f'home_ic_{n}.webp',90)
-for i in (1,2,3): save(op(w+f'fws{i}.png').resize((110,110),Image.LANCZOS),f'ny_fw{i}.webp',80)
 for n in ('gold','amethyst','emerald','rose','crystal'):
     m=op(g+f'rf_{n}.png').resize((320,320),Image.LANCZOS).quantize(255,method=Image.Quantize.FASTOCTREE); m.save(A+f'home_rf_{n}.png',optimize=True)
 c=op(g+'crown.png'); c=c.crop(c.getbbox()); c.thumbnail((110,110),Image.LANCZOS); al=c.getchannel('A'); c=ImageEnhance.Brightness(c).enhance(1.25); c.putalpha(al); c.save(A+'home_crown.png',optimize=True)

@@ -630,7 +630,7 @@ class _HomePageState extends State<HomePage> {
       // premium bottom bar in each app's own colours (Second: night blue + gold, Mehfil: royal wine + champagne)
       // on Second's warm light Home the bar turns warm cream + orange so it matches the page
       bottomNavigationBar: !kVibe
-          // Second: the golden bar (homelook.dart); the page runs on behind it
+          // Second: the pearl bar (homelook.dart); the page runs on behind it
           ? Padding(
               padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 3),
               child: HomeBar(tab, (i) => setState(() => tab = i)),

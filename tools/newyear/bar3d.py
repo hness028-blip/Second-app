@@ -169,7 +169,7 @@ def icons(k,n):
         M,A=(sat('E0244A','8A0526',.20,.55),sat('E0244A','8A0526',.20,.55)) if k=='LR' else (sat('FFFFFF','D9DEE8',.2,.25),sat('FFFFFF','D9DEE8',.2,.25))
         rx,ry,wd,(cx,cy)=line(M,n,A)
     elif k=='W':
-        q=[sat('FFFFFF','C3CAD8',.22,.15),sat('E8284C','A00A30',.24)]; q=q[::-1] if n=='me' else q
+        q=[sat('FFFFFF','C3CAD8',.22,.15),sat('E8284C','A00A30',.24)]; q=[q[0],q[0]] if n=='me' else [q[1],q[0]] if n=='home' else q  # white bodies: they stand on ruby
         rx,ry,wd,(cx,cy)=globals()['cl_'+n](*q,mat('8B95A8',.9,.15))
     elif k in 'DSR':
         cols=dict(home=('F0324E','A80A2E'),live=('1FC4A4','04705F'),games=('5B6476','20263A'),msg=('35CF72','0A7C3E'),me=('E9BE62','A5731C'))[n]
