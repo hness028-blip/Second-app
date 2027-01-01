@@ -16,7 +16,7 @@ import 'vipentry.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'cpfx.dart' show CpSeatArt, cpBetween, cpLevel, cpLook, showCpCelebration;
+import 'cpfx.dart' show CpSeatArt, cpBetween, cpCoupleOn, cpLevel, cpLook, showCpCelebration;
 import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
@@ -651,7 +651,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return Transform.translate(
       key: ValueKey('cp${cp.$1}'),
       offset: Offset(-colW / 2, 0),
-      child: CpSeatArt(type: cp.$1, level: lv, seat: sz),
+      child: CpSeatArt(type: cp.$1, level: lv, seat: sz, couple: cpCoupleOn(cp.$2, cp.$3)),
     );
   }
 

@@ -14,6 +14,7 @@ import 'dm.dart' show InboxPage;
 import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
+import 'cpcouple.dart' show CoupleHeart, CoupleHeartCard;
 import 'cpfx.dart' show CpDemo, cpLook, showCpDemo;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
@@ -415,7 +416,7 @@ String badgeSvga(String key) {
 
 // [key, name, picture (his moving CP emblem), price, what it does, CP type for the colours]
 const kCards = [
-  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - a neon heart with a hugging couple moves when you sit on mics side by side', 'Couple'],
+  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - crystal hearts with an arrow and butterflies move when you sit on mics side by side', 'Couple'],
   ['card_bro', 'Brother Card', 'assets/cp_brother.webp', 12999 * kCoinX, 'Make a Brother CP - a green handshake with wings moves when you sit on mics side by side', 'Brother'],
   ['card_sis', 'Sister Card', 'assets/cp_sister.webp', 10999 * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
   ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', 8888 * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
@@ -1164,6 +1165,7 @@ class _MeTabState extends State<MeTab> {
                 myName: Me.name,
                 myPic: Me.thumb,
                 cp: love.isEmpty ? '' : '${love.first.key}|Couple',
+                couple: CoupleHeart.on,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
               ),
             );
@@ -2259,7 +2261,7 @@ class _StorePageState extends State<StorePage> {
         body = grid(kPlates, 'plate');
         break;
       case 6:
-        body = cards();
+        body = Column(children: [const Padding(padding: EdgeInsets.fromLTRB(12, 10, 12, 0), child: CoupleHeartCard()), cards()]);
         break;
       case 8:
         body = bubbles();

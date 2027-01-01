@@ -13,6 +13,7 @@ import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
+import 'cpcouple.dart' show CoupleHeartCard;
 import 'cpfx.dart';
 import 'cpreq.dart' show CpReq;
 import 'famcontrol.dart' show FamCut;
@@ -561,7 +562,9 @@ class _CpPageState extends State<CpPage> {
             ),
         ],
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 10),
+      const CoupleHeartCard(),
+      const SizedBox(height: 12),
       const Text('My CPs', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
       if (Me.cps.isEmpty)
         const Padding(padding: EdgeInsets.all(16), child: Text('No CP yet', style: TextStyle(color: kSub))),

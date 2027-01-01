@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:second/cpcouple.dart';
 import 'package:second/cpfx.dart';
+import 'package:second/fx.dart' show myTags;
 import 'package:second/state.dart';
 import 'package:second/vibe.dart';
 
@@ -47,7 +49,7 @@ void main() {
       }
     }
 
-    expect(find.byType(CpDemo), findsNWidgets(6));
+    expect(find.byType(CpDemo), findsNWidgets(7));
     expect(t.takeException(), null);
     await film(dir == null ? 6 : 60);
     expect(seen.length, greaterThan(3)); // they move
@@ -56,7 +58,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('$type CP'), findsOneWidget);
-      expect(find.byType(CpDemo), findsNWidgets(7));
+      expect(find.byType(CpDemo), findsNWidgets(8));
       expect(t.takeException(), null);
       await film(dir == null ? 2 : type == 'Couple' ? 75 : 25);
       await t.tap(find.text(type == 'Couple' ? 'Close' : 'Make CP'));
@@ -65,5 +67,50 @@ void main() {
     }
     expect(find.text('Make a Brother CP'), findsOneWidget);
     expect(Me.cps, isEmpty); // looking costs nothing and makes nothing
+  });
+
+  testWidgets('the Couple Heart is bought once for 50,000, then put on and taken off', (t) async {
+    t.view.physicalSize = const Size(1080, 1920);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    Me.name = 'Sana';
+    Me.bag = {};
+    Me.gold = kCoupleHeartPrice - 1;
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: CoupleHeartCard())));
+    Future<void> tap(Finder f) async {
+      await t.tap(f);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+    }
+
+    final button = find.descendant(of: find.byType(CoupleHeartCard), matching: find.byType(FilledButton));
+    await tap(button);
+    await tap(find.text('Buy')); // one coin short
+    expect(CoupleHeart.mine, false);
+    expect(Me.gold, kCoupleHeartPrice - 1);
+    expect(myTags()['cpArt'], '');
+    Me.gold = kCoupleHeartPrice + 7;
+    await tap(button);
+    await tap(find.text('Cancel'));
+    expect(Me.gold, kCoupleHeartPrice + 7);
+    await tap(button);
+    await tap(find.text('Buy'));
+    expect(Me.gold, 7);
+    expect(CoupleHeart.on, true);
+    expect(myTags()['cpArt'], 'couple');
+    await tap(button); // off: free
+    expect(CoupleHeart.on, false);
+    expect(myTags()['cpArt'], '');
+    await tap(button); // on again: free
+    expect(CoupleHeart.on, true);
+    expect(Me.gold, 7);
+    expect(kCoupleHeartPrice, 50000);
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  test('one partner with the Couple Heart is enough, and only for a Love CP', () {
+    expect(cpCoupleOn({'cpArt': 'couple'}, {}), true);
+    expect(cpCoupleOn({'cpArt': ''}, {'cpArt': 'couple'}), true);
+    expect(cpCoupleOn({}, {'cpArt': ''}), false);
   });
 }
