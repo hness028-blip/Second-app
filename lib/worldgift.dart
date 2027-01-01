@@ -10,6 +10,7 @@ import 'cloud.dart';
 import 'fx.dart' show giftByName;
 import 'guard.dart' show Guard;
 import 'state.dart';
+import 'roomfx.dart' show RoomFx;
 import 'roomplus.dart' show navKey;
 import 'swirlshow.dart' show VideoGiftShow, kWorldGifts;
 import 'ui.dart';
@@ -26,9 +27,6 @@ class WorldGifts {
   // set by the open room: worldwide gifts go into its one strip above the mics (no second banner on top)
   static bool Function(Map<String, dynamic> d)? toStrip;
 
-  /// Menu > Animation of the open room
-  static bool Function()? showFx;
-
   /// owner 28 Dec: the kWorldGifts play over the whole screen of everybody who has the app open, in every room,
   /// wherever they are sent. Touches go through. The room it was sent in plays it by itself. Several = one after another.
   static bool _bigOn = false;
@@ -43,7 +41,7 @@ class WorldGifts {
   static void _nextBig() {
     if (_bigOn || _big.isEmpty) return;
     final ov = navKey.currentState?.overlay;
-    if (ov == null || appHidden || !(showFx?.call() ?? true)) return _big.clear();
+    if (ov == null || appHidden || !RoomFx.on('aWorld')) return _big.clear();
     final (g, at) = _big.removeAt(0);
     // behind others for so long: not a minute after it was played (its banner has told it already)
     if (DateTime.now().difference(at).inSeconds > 20) return _nextBig();
@@ -103,6 +101,7 @@ class WorldGifts {
       _next();
       return;
     }
+    if (!RoomFx.on('fWorld')) return _queue.clear();
     _showing = true;
     // worldwide = only the banner at the top (the full-screen rocket plays inside the room)
     late OverlayEntry e;
