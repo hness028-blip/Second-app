@@ -2699,6 +2699,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   final _winKey = GlobalKey<WinStripState>();
+  final _tabsKey = GlobalKey();
+
+  /// the free place right of the All / Chat / Gifts tabs: its left end, in the middle of that row
+  Offset? _besideTabs() {
+    final ob = overlayKey.currentContext?.findRenderObject() as RenderBox?;
+    final rb = _tabsKey.currentContext?.findRenderObject() as RenderBox?;
+    if (ob == null || rb == null || !rb.attached) return null;
+    return ob.globalToLocal(rb.localToGlobal(Offset(rb.size.width + 6, rb.size.height / 2)));
+  }
+
   final _streamKey = GlobalKey<LuckyStreamLayerState>();
 
   /// owner 28 Dec: every gift plays under the mics, also under 15 of them. The line below the last row.
@@ -2796,6 +2806,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _lastGift = gname;
     _lastGiftAt = now;
     // one tap = one gift, quick taps = a line of big gifts, in the middle it parts to every chosen mic (as in AFFI Ludo)
+    final beside = _besideTabs();
     if (lucky || line || (!kVibe && isSmallGift(gg))) {
       _streamKey.currentState?.play(
         gift: gg,
@@ -2806,7 +2817,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         combo: combo,
         won: ii(m['won'], 0),
         times: ii(m['wx'], 0),
-        under: _underMics(size.height, 9), // right under the names, where the glowing dots were (owner 28 Dec)
+        // right under the names (owner 28 Dec), but below the row of the tabs: there stands who sent it (owner 1 Jan)
+        under: max(_underMics(size.height, 9), beside == null ? 0 : beside.dy + 16),
+        line: beside,
       );
       return;
     }
@@ -2818,6 +2831,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       quick: quick,
       scale: lineScale,
       top: _underMics(size.height, -36), // the big gifts touch the last mics a little (owner 28 Dec)
+      line: beside,
       gift: giftByName(gname),
       label: '${m['name'] ?? ''} → ${to.isEmpty ? 'room' : to}  x${ii(m['count'], 1)}${combo > 1 ? '  combo x$combo' : ''}',
       show: lucky
@@ -4967,6 +4981,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   left: 4,
                   top: 0,
                   child: Container(
+                    key: _tabsKey,
                     padding: const EdgeInsets.fromLTRB(8, 0, 6, 1),
                     // Chat tab: the messages rise up behind the tabs, so the tabs stand on dark glass there
                     decoration: _chatTab == 'Chat' ? BoxDecoration(color: const Color(0xD9101018), borderRadius: BorderRadius.circular(12)) : null,
