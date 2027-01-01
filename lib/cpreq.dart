@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
+import 'notes.dart' show Sec, sendNote;
 import 'state.dart';
 import 'roomplus.dart' show navKey;
 import 'ui.dart' show Avatar;
@@ -17,14 +18,19 @@ class CpReq {
   static String _for = '';
   static final Set<String> _shown = {};
 
-  static Future<void> send({required String toUid, required String toName, required String type, required String card}) async {
+  static Future<void> send({required String toUid, required String toName, required String type, required String card, String toId = ''}) async {
     final me = Cloud.user?.uid ?? '';
     if (me.isEmpty || toUid.isEmpty) return;
     await Cloud.db.collection('cpreq').add({
       'from': me, 'fromName': Me.name, 'fromPic': Me.pic, 'to': toUid, 'toName': toName,
       'type': type, 'card': card, 'st': 'wait', 'seen': false, 'at': FieldValue.serverTimestamp(),
     });
+    unawaited(tellOwner(toName, toId, type, '$toName says yes or no'));
   }
+
+  /// the owner sees every CP (1 Jan: who applied for what, with whom)
+  static Future<void> tellOwner(String toName, String toId, String type, String more) =>
+      sendNote(Sec.cp, '143', '', '${Me.name} (ID ${Me.shownId}) wants a $type CP with $toName${toId.isEmpty ? '' : ' (ID $toId)'}\n$more', quiet: true);
 
   /// start listening (safe to call again and again; it only starts once per signed-in user)
   static void start() {

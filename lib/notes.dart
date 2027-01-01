@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
-import 'dm.dart' show sendPmAs;
+import 'dm.dart' show putPmAs, sendPmAs;
 import 'state.dart';
 
 enum Sec {
@@ -20,6 +20,8 @@ enum Sec {
   coins('COINS', 'Coin receipts', 'Coins given, taken back, arrived', Icons.monetization_on_rounded, Color(0xFFD9780E)),
   salary('SALARY', 'Salary', 'Salary sent, paid, taken off', Icons.payments_rounded, Color(0xFF1F8A5B)),
   posts('POSTS', 'Posts and team', 'Requests for a post, joining and leaving a team', Icons.groups_rounded, Color(0xFF7B3CFF)),
+  family('FAMILY', 'Families', 'Who wants to join which family, and the answers', Icons.diversity_3_rounded, Color(0xFF0F8A8A)),
+  cp('CP', 'CP requests', 'Who sent a CP card to whom', Icons.favorite_rounded, Color(0xFFD8337A)),
   alerts('ALERTS', 'Alerts', 'Somebody used your name, ID or "official"', Icons.warning_amber_rounded, Color(0xFFC8324A));
 
   final String id, title, about;
@@ -58,11 +60,37 @@ Sec? secOf(Map<String, dynamic> m) =>
     m['type'] != 'text' || m.containsKey('tier') || m.containsKey('rq') ? null : secOfText('${m['text'] ?? ''}');
 
 /// the app writes to [to], into the section [s] of that person
-Future<void> sendNote(Sec s, String to, String toName, String text) async {
+/// [quiet]: everyday things the owner only looks at (owner 1 Jan), no alert, so what waits for his yes is not buried
+Future<void> sendNote(Sec s, String to, String toName, String text, {bool quiet = false}) async {
   if (to.isEmpty || to == Me.shownId) return;
   try {
-    await sendPmAs(s.id, s.title, to, toName, text, {'by': Me.shownId, 'byName': Me.name});
+    await sendPmAs(s.id, s.title, to, toName, text, {'by': Me.shownId, 'byName': Me.name}, quiet);
   } catch (_) {}
+}
+
+/// the same as a part of a bigger step (a request and its message): never the one without the other
+void putNote(WriteBatch w, Sec s, String to, String toName, String text, {bool quiet = false}) {
+  if (to.isEmpty || to == Me.shownId) return;
+  putPmAs(w, s.id, s.title, to, toName, text, {'by': Me.shownId, 'byName': Me.name}, quiet);
+}
+
+/// what a line of Official asks for, when it can be answered right there
+enum Ask { post, leave, family }
+
+final _post = RegExp(r'^.*\(ID (\d+)\) wants to be ([A-Za-z -]+)$'), _leave = RegExp(r'^.*\(ID (\d+)\) (?:wants to|should) leave the team of ID (\d+)$');
+final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
+
+/// (kind, name of its document). Lines of older versions say it in the same words. The last ID of the line counts: a person
+/// can write "(ID 5) wants to be" into his own name, never after it.
+(Ask, String)? askOf(Sec sec, String text, String me) {
+  final line = text.split('\n').first;
+  if (sec == Sec.posts) {
+    final p = _post.firstMatch(line), l = _leave.firstMatch(line);
+    if (p != null) return (Ask.post, '${p[1]}_${p[2]!.replaceAll(' ', '')}');
+    if (l != null) return (Ask.leave, '${l[1]}_${l[2]}');
+  }
+  final f = sec == Sec.family ? _fam.firstMatch(line) : null;
+  return f == null ? null : (Ask.family, '${f[1]}_$me');
 }
 
 int _ms(Object? at) => at is Timestamp ? at.millisecondsSinceEpoch : 0;

@@ -60,10 +60,17 @@ Future<bool> sendPmTo(String id, String name, String pic, String type, String bo
 }
 
 /// A message written by the app itself: from / to are IDs, one of them is an app name like COINS (the sections of Official, notes.dart).
-Future<void> sendPmAs(String from, String fromName, String to, String toName, String body, [Map<String, dynamic> extra = const {}]) async {
+Future<void> sendPmAs(String from, String fromName, String to, String toName, String body, [Map<String, dynamic> extra = const {}, bool quiet = false]) async {
   if (Cloud.user == null || from.isEmpty || to.isEmpty || from == to) return;
-  final chat = _chats.doc(_pair(from, to));
   final w = Cloud.db.batch();
+  putPmAs(w, from, fromName, to, toName, body, extra, quiet);
+  await w.commit();
+}
+
+/// [quiet]: only to look at, no alert and no unread mark.
+/// the same as a part of a bigger step: what it tells about and the message arrive together, or both do not
+void putPmAs(WriteBatch w, String from, String fromName, String to, String toName, String body, [Map<String, dynamic> extra = const {}, bool quiet = false]) {
+  final chat = _chats.doc(_pair(from, to));
   w.set(chat.collection('msgs').doc(), {'from': from, 'type': 'text', 'text': body, ...extra, 'at': FieldValue.serverTimestamp()});
   w.set(chat, {
     'ids': [from, to],
@@ -71,9 +78,8 @@ Future<void> sendPmAs(String from, String fromName, String to, String toName, St
     'last': body.split('\n').first,
     'lastFrom': from,
     'at': FieldValue.serverTimestamp(),
-    'unread': {to: FieldValue.increment(1)},
+    'unread': {to: FieldValue.increment(quiet ? 0 : 1)},
   }, SetOptions(merge: true));
-  await w.commit();
 }
 
 /// Following someone puts their chat in my Chats list right away (no message needed, nothing unread).

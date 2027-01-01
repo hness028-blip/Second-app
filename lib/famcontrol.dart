@@ -149,7 +149,7 @@ class FamCut {
     // in force already, and whatever fails here is hidden by the phones
     await _clean(f, act, to);
     if (f.maker.isNotEmpty) {
-      sendNote(Sec.alerts, f.maker, '', {
+      sendNote(Sec.family, f.maker, '', {
         'gone': '⚠️ Your family "${f.name}" was removed by the app owner. Your coins, diamonds and levels are not changed.',
         'name': '⚠️ The name of your family was changed by the app owner. It is "$to" now. Please use a clean name.',
         'pic': '⚠️ The picture of your family "${f.name}" was removed by the app owner. Please use a clean picture.',

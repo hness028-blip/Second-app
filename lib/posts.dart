@@ -40,8 +40,8 @@ class Posts {
     }
   }
 
-  // ---- leave (owner 25 Dec): a host asks to leave; the agency owner or the app owner lets him go AT ONCE. The ID stays a
-  // host and can apply under somebody else. Both can also let somebody go without a request.
+  // ---- leave (owner 25 Dec): a host asks to leave. The ID stays a host and can apply under somebody else.
+  // Owner 1 Jan: only he lets somebody go. An agency that wants somebody out asks him too (askLeave with an ID).
   static CollectionReference<Map<String, dynamic>> get leaves => Cloud.db.collection('leaves');
 
   /// in whose teams this ID is
@@ -109,14 +109,18 @@ class Posts {
   /// at app start: my own leave that is due
   static Future<void> myDue() async => Me.shownId.isEmpty ? null : await _due('id', Me.shownId);
 
-  static Future<String> askLeave(String up, String why) async {
+  /// I want to leave the team of [up]; with [id]: I am that agency and want this person out. '' = sent
+  static Future<String> askLeave(String up, String why, {String id = '', String name = ''}) async {
+    final other = id.isNotEmpty && id != Me.shownId, who = other ? id : Me.shownId, whoName = other ? name : Me.name;
     try {
-      await leaves.doc('${Me.shownId}_$up').set({
-        'id': Me.shownId, 'name': Me.name, 'up': up, 'why': why, 'st': 'wait', 'at': FieldValue.serverTimestamp(),
-      }).timeout(const Duration(seconds: 12));
-      final t = '${Me.name} (ID ${Me.shownId}) wants to leave the team of ID $up${why.isEmpty ? '' : '\n"$why"'}';
-      unawaited(sendNote(Sec.posts, up, '', '$t\nMe > My team: Let go. Without an answer it happens by itself after $leaveDays days'));
-      if (up != '143') unawaited(sendNote(Sec.posts, '143', '', '$t\nMe > All staff > Requests for posts'));
+      final w = Cloud.db.batch();
+      w.set(leaves.doc('${who}_$up'), {
+        'id': who, 'name': whoName, 'by': Me.shownId, 'up': up, 'why': why, 'st': 'wait', 'at': FieldValue.serverTimestamp(),
+      });
+      final t = '$whoName (ID $who) ${other ? 'should' : 'wants to'} leave the team of ID $up${other ? '\nAsked by: ${Me.name} (ID ${Me.shownId}), not by the person' : ''}${why.isEmpty ? '' : '\n"$why"'}';
+      putNote(w, Sec.posts, up, '', '$t\nThe app owner decides. Without an answer it happens by itself after $leaveDays days');
+      if (up != '143') putNote(w, Sec.posts, '143', '', t);
+      await w.commit().timeout(const Duration(seconds: 12));
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -167,6 +171,12 @@ class Posts {
     return known ? out : null;
   }
 
+  /// what the owner reads: who, which post, under whom, and who asked for it (notes.dart askOf knows the first line)
+  static String askText({required String name, required String id, required String role, required String up, required String upName, required List<String> upRoles,
+          required String by, required String byName, String note = ''}) =>
+      '$name (ID $id) wants to be $role\nUnder: $upName (ID $up, ${upRoles.join(', ')})\n'
+      '${by == id ? 'Asked by himself / herself' : 'Asked by: $byName (ID $by), not by the person'}${note.isEmpty ? '' : '\n"$note"'}';
+
   /// '' = sent, else the reason in clear words. [id] = who gets the post, [up] = the ID above.
   static Future<String> ask({required String id, required String role, required String up, String note = '', bool byUp = false}) async {
     if (Cloud.user == null) return 'Log in first';
@@ -204,15 +214,15 @@ class Posts {
       final ref = all.doc('${id}_${role.replaceAll(' ', '')}');
       final old = (await ref.get()).data();
       if (old?['st'] == 'wait') return 'This request is already waiting for the owner';
-      await ref.set({
+      // the request and the owner's message are one step: he never misses one (owner 1 Jan: everything anybody applies for comes to me)
+      final w = Cloud.db.batch();
+      w.set(ref, {
         'id': id, 'name': (who['name'] ?? '').toString(), 'role': role, 'up': up, 'upName': (u['name'] ?? '').toString(), 'upRoles': ur,
-        'note': note, 'by': Me.shownId, 'byUp': byUp, 'st': 'wait', 'at': FieldValue.serverTimestamp(),
-      }).timeout(const Duration(seconds: 12));
+        'note': note, 'by': Me.shownId, 'byName': Me.name, 'byUp': byUp, 'st': 'wait', 'at': FieldValue.serverTimestamp(),
+      });
+      putNote(w, Sec.posts, '143', '', askText(name: '${who['name'] ?? ''}', id: id, role: role, up: up, upName: '${u['name'] ?? ''}', upRoles: ur, by: Me.shownId, byName: Me.name, note: note));
+      await w.commit().timeout(const Duration(seconds: 12));
       Ledger.log('Post', '${who['name'] ?? ''} (ID $id) asked to be $role under ${u['name'] ?? ''} (ID $up)', who: [id, up]);
-      if (!Me.isOwner) {
-        unawaited(sendNote(Sec.posts, '143', '',
-                '${who['name'] ?? ''} (ID $id) wants to be $role\nUnder: ${u['name'] ?? ''} (ID $up, ${ur.join(', ')})\nOpen Me > All staff > Requests for posts to approve or refuse'));
-      }
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -278,6 +288,11 @@ class Posts {
       Ledger.log('Post', '${d['name'] ?? ''} (ID $id): $role ${yes ? 'APPROVED' : 'refused'}, under ID $up', who: [id, up]);
       unawaited(sendNote(Sec.posts, id, '${d['name'] ?? ''}',
           yes ? '✅ Your request is approved: you are $role now${role == 'Host' ? '' : ', and your ID is on hosting too'}.' : 'Your request to be $role was not approved.'));
+      // who asked for somebody else hears it too
+      if (d['by'] != null && '${d['by']}' != id) {
+        unawaited(sendNote(Sec.posts, '${d['by']}', '${d['byName'] ?? ''}',
+            yes ? '✅ Approved: ${d['name'] ?? ''} (ID $id) is $role now, as you asked.' : 'Not approved: ${d['name'] ?? ''} (ID $id) as $role.'));
+      }
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -557,7 +572,7 @@ class _LeaveBoxState extends State<LeaveBox> {
         backgroundColor: kCard,
         title: const Text('Ask for leave?'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('You leave the team of ID $u as soon as your agency or the owner says yes - and by yourself after ${Posts.leaveDays} days. You stay a host.'),
+          Text('You leave the team of ID $u as soon as the app owner says yes - and by yourself after ${Posts.leaveDays} days. You stay a host.'),
           TextField(controller: why, maxLength: 150, decoration: const InputDecoration(hintText: 'Why (if you want)')),
         ]),
         actions: [
@@ -585,7 +600,7 @@ class _LeaveBoxState extends State<LeaveBox> {
       ]);
 }
 
-/// people who asked for leave: Let go works at once. The agency owner sees his own team, the app owner everybody
+/// people who asked for leave. The app owner sees everybody and decides, the agency owner sees his own team
 class LeaveList extends StatefulWidget {
   const LeaveList({super.key});
   @override
@@ -624,9 +639,8 @@ class _LeaveListState extends State<LeaveList> {
                         final t = (d.data()['at'] as Timestamp).toDate().add(const Duration(days: Posts.leaveDays));
                         return 'Without an answer: leaves by itself on ${t.day}/${t.month}/${t.year}';
                       }(), style: const TextStyle(color: kSub, fontSize: 12)),
-                    Row(children: [
-                      // only the app owner can refuse; an agency that does not answer can not hold anybody
-                      if (Me.isOwner) ...[
+                    if (!Me.isOwner) const Text('The app owner decides', style: TextStyle(color: kSub, fontSize: 12)) else Row(children: [
+                      ...[
                         Expanded(child: OutlinedButton(onPressed: busy.contains(d.id) ? null : () => _do(d.id, d.data(), false), child: const Text('Refuse'))),
                         const SizedBox(width: 10),
                       ],
@@ -639,14 +653,14 @@ class _LeaveListState extends State<LeaveList> {
       );
 }
 
-/// asks once, then lets this ID go right away. true = gone
+/// asks once. The app owner lets this ID go right away, everybody else sends him the request. true = done
 Future<bool> letGo(BuildContext context, String id, String name, {String up = ''}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       backgroundColor: kCard,
       title: const Text('Give leave?'),
-      content: Text('$name (ID $id) is out of the team at once. The ID stays a host and can apply under somebody else.'),
+      content: Text('$name (ID $id) is out of the team ${Me.isOwner ? 'at once' : 'when the app owner says yes'}. The ID stays a host and can apply under somebody else.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Give leave')),
@@ -659,13 +673,13 @@ Future<bool> letGo(BuildContext context, String id, String name, {String up = ''
     final from = up.isNotEmpty ? [up] : await Posts.above(id);
     if (from.isEmpty) e = 'This ID is in nobody\'s team';
     for (final u in from) {
-      final x = await Posts.release(id, u, name: name);
+      final x = Me.isOwner ? await Posts.release(id, u, name: name) : await Posts.askLeave(u, '', id: id, name: name);
       if (x.isNotEmpty) e = x;
     }
   } catch (_) {
     e = 'No answer from the server - try again';
   }
-  if (context.mounted) toast(context, e.isEmpty ? '$name left the team' : e);
+  if (context.mounted) toast(context, e.isNotEmpty ? e : (Me.isOwner ? '$name left the team' : 'Sent. The app owner decides'));
   return e.isEmpty;
 }
 

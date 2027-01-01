@@ -2,6 +2,7 @@
 // 2 minutes; a blocked phone (or blocked ID) gets a lock screen. A blocked phone
 // can't be used with ANY other ID either. Owner page: Owner > Devices & bans.
 import 'cpreq.dart' show CpReq;
+import 'famjoin.dart' show FamJoin;
 import 'dart:async';
 import 'errlog.dart';
 import 'powers.dart' show PowerPicker;
@@ -165,6 +166,7 @@ class Guard {
   static Future<void> check() async {
     _listenPing();
     CpReq.start(); // CP card requests reach me anywhere in the app
+    FamJoin.start(); // a yes of a family's owner too
     if (_checking) return;
     _checking = true;
     try {
