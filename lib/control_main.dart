@@ -22,6 +22,7 @@ import 'errlog.dart' show explainError;
 import 'owner.dart' show Owner;
 import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate, coinMoney;
 import 'ownerplus.dart' show ResellerTab;
+import 'pinbox.dart' show ResellerPinBox;
 import 'picguard.dart' show PicReportsPage;
 import 'official.dart' show ComplaintsPage;
 import 'ownerpro.dart' show BlockFinderPage, AllBlocksPage, RoomPowersPage, ReportsPage, ModLogPage, LiveDashboardPage;
@@ -1432,11 +1433,30 @@ class VipResellerPage extends StatefulWidget {
 }
 
 class _VipResellerPageState extends State<VipResellerPage> {
-  final rid = TextEditingController(), count = TextEditingController(text: '1'), pin = TextEditingController();
+  final rid = TextEditingController(), count = TextEditingController(text: '1');
   String kind = 'vip';
   int lv = 1;
   String note = '';
   Map<String, dynamic> vst = {};
+  final pins = <String, bool>{}; // who has a PIN
+
+  @override
+  void initState() {
+    super.initState();
+    _pins();
+  }
+
+  Future<void> _pins() async {
+    try {
+      final r = await Guard.post('/ban/rall', {'pass': widget.pass});
+      if (!mounted || r['ok'] != true) return;
+      setState(() {
+        for (final x in (r['resellers'] as List?) ?? const []) {
+          pins['${x['rid']}'] = x['hasPin'] == true;
+        }
+      });
+    } catch (_) {}
+  }
 
   Future<void> _go(int sign) async {
     final n = int.tryParse(count.text.trim()) ?? 0;
@@ -1450,12 +1470,12 @@ class _VipResellerPageState extends State<VipResellerPage> {
       'kind': kind,
       'lv': lv,
       'add': n * sign,
-      if (pin.text.trim().isNotEmpty) 'pin': pin.text.trim(),
     });
     if (!mounted) return;
     setState(() {
       if (r['ok'] == true) {
         vst = Map<String, dynamic>.from((r['vst'] as Map?) ?? {});
+        pins[rid.text.trim()] = r['hasPin'] == true;
         note = sign > 0
             ? '$n x ${kind.toUpperCase()}$lv reseller ${rid.text.trim()} ko de diye${r['hasPin'] == true ? '' : ' - PIN bhi set karo!'}'
             : '$n x ${kind.toUpperCase()}$lv wapas le liye';
@@ -1473,8 +1493,12 @@ class _VipResellerPageState extends State<VipResellerPage> {
         TextField(controller: rid, keyboardType: TextInputType.number, style: const TextStyle(color: hkText),
             decoration: const InputDecoration(hintText: 'Reseller ki ID', filled: true, fillColor: hkPanel)),
         const SizedBox(height: 8),
-        TextField(controller: pin, style: const TextStyle(color: hkText),
-            decoration: const InputDecoration(hintText: 'PIN (naye reseller ke liye, warna khali)', filled: true, fillColor: hkPanel)),
+        ResellerPinBox(
+          rid: rid,
+          hasPin: (id) => pins[id],
+          save: (id, pin) => Guard.post('/ban/rstock', {'pass': widget.pass, 'rid': id, 'pin': pin}),
+          onSaved: (id) => setState(() => pins[id] = true),
+        ),
         const SizedBox(height: 10),
         SegmentedButton<String>(
           segments: const [ButtonSegment(value: 'vip', label: Text('VIP')), ButtonSegment(value: 'svip', label: Text('SVIP'))],

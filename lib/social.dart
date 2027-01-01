@@ -2227,7 +2227,7 @@ Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) as
       if (context.mounted) toast(context, 'Only the owner can take coins back');
       return;
     }
-    r = await Guard.post('/ban/rsend', {'rid': Me.uid, 'pin': pin.text.trim(), 'to': id, 'gold': n, 'note': 'from card'});
+    r = await Guard.post('/ban/rsend', {'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'to': id, 'gold': n, 'note': 'from card'});
   }
   if (context.mounted) {
     toast(context, r['ok'] == true ? (n > 0 ? '${fmt(n)} coins sent to $name' : '${fmt(-n)} coins taken back') : 'Not sent: ${r['error'] ?? 'error'}');
