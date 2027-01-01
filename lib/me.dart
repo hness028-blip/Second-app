@@ -14,7 +14,7 @@ import 'dm.dart' show InboxPage;
 import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
-import 'cpfx.dart' show cpLook;
+import 'cpfx.dart' show CpDemo, cpLook, showCpDemo;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
 import 'package:flutter/material.dart';
@@ -2051,7 +2051,7 @@ class _StorePageState extends State<StorePage> {
                                     child: Image.asset(c[2] as String, width: 90, gaplessPlayback: true)),
                                 const Icon(Icons.heart_broken_rounded, color: Color(0xFFFF6B6B), size: 34),
                               ])
-                            : Image.asset(c[2] as String, width: 100, gaplessPlayback: true),
+                            : FittedBox(child: CpDemo(type: c[5] as String, name: Me.name, pic: Me.thumb)), // what it really looks like on the mics
                       ),
                     ),
                     Text(c[1] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2084,7 +2084,7 @@ class _StorePageState extends State<StorePage> {
                     left: 0,
                     top: 0,
                     child: GestureDetector(
-                      onTap: () => showDialog(
+                      onTap: () => !sep ? showCpDemo(context, type: c[5] as String, name: Me.name, pic: Me.thumb) : showDialog(
                         context: context,
                         barrierColor: Colors.black87,
                         builder: (d) => GestureDetector(

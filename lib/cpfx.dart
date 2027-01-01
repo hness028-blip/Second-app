@@ -249,6 +249,84 @@ class CpSeatArt extends StatelessWidget {
       w: kCpSeatArt[type] == 'cpseat_couple' ? seat * (0.74 + 0.008 * level.clamp(1, 10)) * kCpCoupleHeart : seat * (0.76 + 0.02 * level.clamp(1, 10)));
 }
 
+/// What a CP looks like in a room, for the CP page and the Store (owner 1 Jan: people must see which animation is in
+/// a CP before they take it): my picture and an empty one on two mics, the real moving design between them.
+class CpDemo extends StatelessWidget {
+  final String type, name, pic;
+  final double seat;
+  const CpDemo({super.key, required this.type, required this.name, this.pic = '', this.seat = 60});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = cpLook(type)[1] as Color;
+    final col = seat / 0.84; // the same distance as between the mics of a room
+    Widget mic(Widget child) => SizedBox(
+        width: col,
+        child: Center(
+            child: Container(
+                width: seat,
+                height: seat,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2A1840), border: Border.all(color: c.withValues(alpha: 0.9), width: 1.5)),
+                child: ClipOval(child: child))));
+    return IgnorePointer(
+      child: SizedBox(
+        width: col * 2,
+        height: seat * 1.25,
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          Row(children: [
+            mic(Avatar(name, pic: pic, size: seat, ring: false)),
+            mic(Icon(Icons.person_rounded, size: seat * 0.72, color: Colors.white54)),
+          ]),
+          CpSeatArt(type: type, level: 1, seat: seat),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The same, big: opens from the CP page and from a card in the Store. [make] = the button under it (none = only look).
+void showCpDemo(BuildContext context, {required String type, required String name, String pic = '', String? button, VoidCallback? make}) {
+  final c1 = cpLook(type)[0] as Color, c2 = cpLook(type)[1] as Color;
+  showDialog(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (d) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(colors: [Color.lerp(c1, const Color(0xFF120A18), 0.55)!, const Color(0xFF120A18)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+          border: Border.all(color: c2, width: 1.4),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('$type CP', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+          const SizedBox(height: 18),
+          FittedBox(child: CpDemo(type: type, name: name, pic: pic, seat: 124)),
+          const SizedBox(height: 14),
+          const Text('Moves between you two while you sit on mics side by side', textAlign: TextAlign.center, style: TextStyle(color: kSub, fontSize: 13)),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: TextButton(onPressed: () => Navigator.pop(d), child: const Text('Close', style: TextStyle(color: Colors.white)))),
+            if (make != null)
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kGold),
+                  onPressed: () {
+                    Navigator.pop(d);
+                    make();
+                  },
+                  child: Text(button ?? 'Make CP', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    ),
+  );
+}
+
 /// CP level from the couple's CP points (gifts they send each other).
 const kCpLevelAt = [0, 1000, 20000, 60000, 150000, 400000, 1000000, 3000000, 8000000, 20000000, 50000000];
 int cpLevel(int points0) {
