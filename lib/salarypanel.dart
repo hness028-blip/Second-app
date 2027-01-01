@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'posts.dart' show LeaveList, PostRequestsPage, Posts, letGo;
 import 'staffpage.dart' show StaffPowersPage;
 import 'salarysend.dart' show SalarySendPage, SellerOwedPage;
-import 'dm.dart' show sendPmTo;
+import 'notes.dart';
 import 'ledger.dart' show Ledger;
 import 'cloud.dart';
 import 'fx.dart' show ShinyLevelBar;
@@ -990,7 +990,7 @@ Future<void> payMark(BuildContext context, PersonWeek p, String key, double rs) 
       await ref.set({'id': p.id, 'name': p.name, 'week': key, 'rs': rs, 'usdt': rs / _rate, 'dia': dia, 'method': how, 'paid': true, 'st': 'done', 'owe': false, 'at': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       final text = 'SALARY PAID: ${_usdt(rs)} (${_rs(rs)}) by $how\nTo: ${p.name} (ID ${p.id})\nWeek from Monday $key, target $dia gifts';
       final no = Ledger.log('Salary', text, who: [p.id]);
-      sendPmTo(p.id, p.name, '', 'text', '✅ $text\nReceipt: $no');
+      sendNote(Sec.salary, p.id, p.name, '✅ $text\nReceipt: $no');
     }
   } catch (_) {
     if (context.mounted) toast(context, 'Not saved - try again');

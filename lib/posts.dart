@@ -9,7 +9,7 @@ import 'package:flutter/services.dart' show Clipboard;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
-import 'dm.dart' show sendPmAs, sendPmTo;
+import 'notes.dart';
 import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
 import 'me.dart' show myRoles, toast;
@@ -115,8 +115,8 @@ class Posts {
         'id': Me.shownId, 'name': Me.name, 'up': up, 'why': why, 'st': 'wait', 'at': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 12));
       final t = '${Me.name} (ID ${Me.shownId}) wants to leave the team of ID $up${why.isEmpty ? '' : '\n"$why"'}';
-      unawaited(sendPmTo(up, '', '', 'text', '$t\nMe > My team: Let go. Without an answer it happens by itself after $leaveDays days'));
-      unawaited(sendPmAs('ALERTS', 'Alerts', '143', '', '$t\nMe > All staff > Requests for posts').catchError((_) {}));
+      unawaited(sendNote(Sec.posts, up, '', '$t\nMe > My team: Let go. Without an answer it happens by itself after $leaveDays days'));
+      if (up != '143') unawaited(sendNote(Sec.posts, '143', '', '$t\nMe > All staff > Requests for posts'));
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -131,7 +131,7 @@ class Posts {
       w.set(leaves.doc('${id}_$up'), {'id': id, 'name': name, 'up': up, 'st': 'ok', 'doneBy': Me.shownId, 'doneAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       await w.commit().timeout(const Duration(seconds: 12));
       Ledger.log('Post', '$name (ID $id) left the team of ID $up', who: [id, up]);
-      unawaited(sendPmTo(id, name, '', 'text', '✅ You left the team of ID $up. You can apply under somebody else now (Me > Host, Agency, BD: apply).'));
+      unawaited(sendNote(Sec.posts, id, name, '✅ You left the team of ID $up. You can apply under somebody else now (Me > Host, Agency, BD: apply).'));
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -141,7 +141,7 @@ class Posts {
   static Future<String> refuseLeave(Map<String, dynamic> d) async {
     try {
       await leaves.doc('${d['id']}_${d['up']}').set({'st': 'no', 'doneBy': Me.shownId, 'doneAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
-      unawaited(sendPmTo('${d['id']}', '${d['name'] ?? ''}', '', 'text', 'Your request to leave the team of ID ${d['up']} was not approved.'));
+      unawaited(sendNote(Sec.posts, '${d['id']}', '${d['name'] ?? ''}', 'Your request to leave the team of ID ${d['up']} was not approved.'));
       return '';
     } catch (_) {
       return 'No answer from the server - try again';
@@ -210,9 +210,8 @@ class Posts {
       }).timeout(const Duration(seconds: 12));
       Ledger.log('Post', '${who['name'] ?? ''} (ID $id) asked to be $role under ${u['name'] ?? ''} (ID $up)', who: [id, up]);
       if (!Me.isOwner) {
-        unawaited(sendPmAs('ALERTS', 'Alerts', '143', '',
-                '${who['name'] ?? ''} (ID $id) wants to be $role\nUnder: ${u['name'] ?? ''} (ID $up, ${ur.join(', ')})\nOpen Me > All staff > Requests for posts to approve or refuse')
-            .catchError((_) {}));
+        unawaited(sendNote(Sec.posts, '143', '',
+                '${who['name'] ?? ''} (ID $id) wants to be $role\nUnder: ${u['name'] ?? ''} (ID $up, ${ur.join(', ')})\nOpen Me > All staff > Requests for posts to approve or refuse'));
       }
       return '';
     } catch (_) {
@@ -277,7 +276,7 @@ class Posts {
       }
       await ref.set({'st': yes ? 'ok' : 'no', 'doneAt': FieldValue.serverTimestamp()}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
       Ledger.log('Post', '${d['name'] ?? ''} (ID $id): $role ${yes ? 'APPROVED' : 'refused'}, under ID $up', who: [id, up]);
-      unawaited(sendPmTo(id, '${d['name'] ?? ''}', '', 'text',
+      unawaited(sendNote(Sec.posts, id, '${d['name'] ?? ''}',
           yes ? '✅ Your request is approved: you are $role now${role == 'Host' ? '' : ', and your ID is on hosting too'}.' : 'Your request to be $role was not approved.'));
       return '';
     } catch (_) {

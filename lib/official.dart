@@ -3,11 +3,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'newyear.dart';
-
 import 'cloud.dart';
-import 'dm.dart' show openDm, sendPmAs, sendPmTo;
-import 'flavor.dart';
+import 'dm.dart' show openDm;
+import 'notes.dart';
+import 'officialhub.dart' show NotesTab;
 import 'ledger.dart' show Ledger;
 import 'ownerpro.dart' show ReportsBody;
 import 'me.dart' show toast;
@@ -112,7 +111,7 @@ class _OfficialPageState extends State<OfficialPage> {
       final a = about.text.trim(), body = t.length > 1500 ? t.substring(0, 1500) : t;
       final no = Ledger.log('Complaint', '$kind${a.isEmpty ? '' : '\nAbout ID $a'}\n$body');
       // the owner gets it as a message at once (owner 25 Dec: his test complaints were only in a list he had to open)
-      sendPmAs('COMPLAINTS', 'Complaints', '143', '', '📩 COMPLAINT: $kind\nFrom: ${Me.name} (ID ${Me.shownId})\nTeam: ${my.$2}${a.isEmpty ? '' : '\nAbout ID: $a${its.$2.isEmpty ? '' : '\nIts team: ${its.$2}'}'}\nReceipt: $no\n\n$body').catchError((_) {});
+      sendNote(Sec.complaints, '143', '', '📩 COMPLAINT: $kind\nFrom: ${Me.name} (ID ${Me.shownId})\nTeam: ${my.$2}${a.isEmpty ? '' : '\nAbout ID: $a${its.$2.isEmpty ? '' : '\nIts team: ${its.$2}'}'}\nReceipt: $no\n\n$body');
       text.clear();
       about.clear();
       if (mounted) toast(context, 'Sent to the officials. Receipt $no');
@@ -217,7 +216,7 @@ class _ComplaintCard extends StatelessWidget {
                     onPressed: () async {
                       try {
                         await ref.update({'status': 'solved', 'by': Me.name});
-                        await sendPmTo(sid, from, '', 'text', '✅ Your complaint (${d['kind']}) is solved. If not, write to us again in Official.');
+                        await sendNote(Sec.complaints, sid, from, '✅ Your complaint (${d['kind']}) is solved. If not, write to us again in Official.');
                       } catch (_) {
                         if (context.mounted) toast(context, 'Not done - try again');
                       }
@@ -241,10 +240,10 @@ class ComplaintsPage extends StatefulWidget {
 class _ComplaintsPageState extends State<ComplaintsPage> {
   final all = Cloud.db.collection('complaints').orderBy('at', descending: true).limit(200).snapshots();
   @override
-  Widget build(BuildContext context) => DefaultTabController(length: Me.isOwner ? 2 : 1, child: Scaffold(
+  Widget build(BuildContext context) => DefaultTabController(length: Me.isOwner ? 3 : 2, child: Scaffold(
         appBar: AppBar(
             title: Text(Me.isOwner ? 'Complaints and reports' : 'Complaints'),
-            bottom: Me.isOwner ? const TabBar(tabs: [Tab(text: 'Complaints'), Tab(text: 'Reports')]) : null),
+            bottom: TabBar(tabs: [const Tab(text: 'Complaints'), if (Me.isOwner) const Tab(text: 'Reports'), const Tab(text: 'Messages')])),
         body: TabBarView(children: [StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: all,
           builder: (_, s) {
@@ -262,46 +261,6 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
               for (final d in [...open, ...done]) _ComplaintCard(d.reference, d.data(), team: true),
             ]);
           },
-        ), if (Me.isOwner) const ReportsBody()]),
+        ), if (Me.isOwner) const ReportsBody(), const NotesTab(Sec.complaints)]),
       ));
-}
-
-/// the row on top of Messages that opens the Official page
-class OfficialRow extends StatelessWidget {
-  const OfficialRow({super.key});
-  @override
-  Widget build(BuildContext context) => Me.isOwner && !kVibe ? const _OwnerComplaints() : ListTile(
-        leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF2476E0), child: Icon(Icons.verified_user_rounded, color: Colors.white)),
-        title: const Text('Official', style: TextStyle(fontWeight: FontWeight.w900)),
-        subtitle: Text('Complaints, or talk to an official', style: TextStyle(color: nySub)),
-        trailing: Icon(Icons.chevron_right_rounded, color: nySub),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialPage())),
-      );
-}
-
-/// owner, on top of Messages: complaints and how many are open
-class _OwnerComplaints extends StatefulWidget {
-  const _OwnerComplaints();
-  @override
-  State<_OwnerComplaints> createState() => _OwnerComplaintsState();
-}
-
-class _OwnerComplaintsState extends State<_OwnerComplaints> {
-  final open = Cloud.db.collection('complaints').where('status', isEqualTo: 'open').limit(50).snapshots();
-  @override
-  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: open,
-        builder: (_, s) {
-          final n = s.data?.docs.length ?? 0;
-          return ListTile(
-            leading: const CircleAvatar(radius: 24, backgroundColor: Color(0xFF2476E0), child: Icon(Icons.inbox_rounded, color: Colors.white)),
-            title: const Text('Complaints and reports', style: TextStyle(fontWeight: FontWeight.w900)),
-            subtitle: Text(s.hasError ? 'Not loaded: ${s.error}' : n == 0 ? 'No open complaint' : '$n open', style: TextStyle(color: n == 0 ? nySub : NewYear.on ? const Color(0xFFB4123C) : kGold)),
-            trailing: n == 0
-                ? Icon(Icons.chevron_right_rounded, color: nySub)
-                : CircleAvatar(radius: 13, backgroundColor: Colors.red, child: Text('$n', style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w900))),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintsPage())),
-          );
-        },
-      );
 }
