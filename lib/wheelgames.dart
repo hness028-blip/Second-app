@@ -244,6 +244,12 @@ class _Pend {
   static Future<void> save() async => (await SharedPreferences.getInstance()).setString('wheelPend_${Me.uid}', jsonEncode(l));
 }
 
+@visibleForTesting
+void wheelPendForTest(List<Map<String, dynamic>> l) {
+  _Pend.l = l;
+  _Pend._read = true;
+}
+
 Future<void> openWheel(BuildContext context, WheelGame g) async {
   if (!AppCfg.gameOn(_nameOf(g))) {
     toast(context, 'This game is closed right now');
@@ -310,6 +316,26 @@ class WheelSign extends StatelessWidget {
   }
 }
 
+/// a round without a winning sign: it was played like every other one and paid nothing, so it shows as X0 in the game's own
+/// colours (owner 1 Jan: the crossed circle looked as if the round had not been played at all)
+class NoWinSign extends StatelessWidget {
+  final WheelGame g;
+  final double size;
+  const NoWinSign(this.g, {super.key, required this.size});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size * 0.88,
+        height: size * 0.88,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [Color.lerp(g.board, Colors.black, 0.35)!, Color.lerp(g.ringCol, Colors.black, 0.55)!]),
+          border: Border.all(color: g.rim, width: max(1, size * 0.055)),
+        ),
+        child: Text('X0', textScaler: TextScaler.noScaling, style: TextStyle(color: Colors.white, fontSize: size * 0.36, height: 1, fontWeight: FontWeight.w900)),
+      );
+}
+
 class WheelSheet extends StatefulWidget {
   final WheelGame g;
   const WheelSheet(this.g, {super.key});
@@ -335,7 +361,7 @@ int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt() * kCoinX
 final _lastOf = <String, Map<int, int>>{};
 bool? _beansOf;
 
-/// my win of a round, paid already; the game can be closed and opened again before its lights stop
+/// my round, settled already (won = 0: lost); the game can be closed and opened again before its lights stop
 class _Win {
   final int round, won, wonB;
   final Map<int, int> mine;
@@ -482,10 +508,13 @@ class _WheelSheetState extends State<WheelSheet> {
         won = all;
         wonB = kVibe ? 0 : all - cw;
         face = all;
+        final my = {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+        // a lost round is kept too: opened again, the game must not say "You did not play this round"
+        if (all <= 0) _lastWin[g.key] = _Win(r, 0, 0, my)..told = true;
         if (all > 0) {
           // saved now, seen when the lights have stopped
           Held.add(g.key, gold: cw, beans: all - cw + cw ~/ 100, day: all, wait: _till(r, _seen));
-          _lastWin[g.key] = _Win(r, won, wonB, {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()});
+          _lastWin[g.key] = _Win(r, won, wonB, my);
           if (!mounted) _tellLater(); // closed while the answer was on its way
         }
       } else {
@@ -726,7 +755,7 @@ class _WheelSheetState extends State<WheelSheet> {
                     Text('${(wheelChance(g, i, luck) * wins).toStringAsFixed(1)}%'),
                   ]),
                 ),
-              if (wins < 100) Row(children: [const Icon(Icons.block_rounded, size: 24), const SizedBox(width: 8), const Expanded(child: Text('No win in this round')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
+              if (wins < 100) Row(children: [NoWinSign(g, size: 26), const SizedBox(width: 8), const Expanded(child: Text('No winning sign: all chips of the round are lost')), Text('${(100 - wins).toStringAsFixed(0)}%')]),
               const SizedBox(height: 8),
               Text('Over a long time about ${(100 * back.reduce(min)).toStringAsFixed(0)}-${(100 * back.reduce(max)).toStringAsFixed(0)} of every 100 played are won${kVibe ? ' as Coins' : ' as shown above'}, by the sign you choose.\n\n'
                   'Beans can not be changed into gold, diamonds or money.${kVibe ? '' : ' Get frames, rides, mic waves and VIP days with them in the Beans shop.'} Only for 18 and older. Play for fun and stop when it is not fun.'),
@@ -878,7 +907,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Widget _record0(double s, int n) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         for (var i = 0; i < min(n, hist.length); i++)
           Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            if (hist[i] < 0) Icon(Icons.block_rounded, size: s * 0.8, color: Colors.white54) else WheelSign(g.items[hist[i]], size: s, shield: g.shield),
+            if (hist[i] < 0) NoWinSign(g, size: s) else WheelSign(g.items[hist[i]], size: s, shield: g.shield),
             if (i == 0)
               Positioned(
                 bottom: -5,
@@ -1353,7 +1382,7 @@ class _WheelSheetState extends State<WheelSheet> {
                   Padding(
                     padding: EdgeInsets.only(top: i == 0 ? 11 : 7),
                     child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                      if (hist[i] < 0) Icon(Icons.block_rounded, size: rec * 0.72, color: Colors.white54) else WheelSign(g.items[hist[i]], size: rec * 0.76),
+                      if (hist[i] < 0) NoWinSign(g, size: rec * 0.76) else WheelSign(g.items[hist[i]], size: rec * 0.76),
                       if (i == 0)
                         Positioned(
                           top: -8,
@@ -2451,17 +2480,17 @@ class _WheelSheetState extends State<WheelSheet> {
           width: 340,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              if (it == null) const Icon(Icons.block_rounded, size: 58, color: Colors.white54) else WheelSign(it, size: 64, shield: g.shield),
+              if (it == null) NoWinSign(g, size: 64) else WheelSign(it, size: 64, shield: g.shield),
               const SizedBox(width: 14),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(it?.name ?? 'This round', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                Text(it == null ? 'No win' : 'X${it.x}', style: const TextStyle(color: Color(0xFFFFE04A), fontSize: 30, fontWeight: FontWeight.w900)),
+                Text(it?.name ?? 'No winner', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(it == null ? 'X0' : 'X${it.x}', style: const TextStyle(color: Color(0xFFFFE04A), fontSize: 30, fontWeight: FontWeight.w900)),
               ]),
             ]),
             const SizedBox(height: 4),
             if (won > 0 && face != won)
               Text('Win ${fmt(face)}  ->  you get', style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w700)),
-            Text(won > 0 ? (face != won ? winText(won, wonB) : 'You won ${winText(won, wonB)}!') : (played ? 'Not this time' : 'You did not play this round'),
+            Text(won > 0 ? (face != won ? winText(won, wonB) : 'You won ${winText(won, wonB)}!') : (played ? 'You played ${fmt(mine.values.fold<int>(0, (a, b) => a + b))} - no win this time' : 'You did not play this round'),
                 style: TextStyle(color: won > 0 ? const Color(0xFF7CFF9A) : Colors.white70, fontSize: won > 0 ? 20 : 14, fontWeight: FontWeight.w900)),
             if (!kVibe && (won - wonB) ~/ 100 > 0) Text('+ ${fmt((won - wonB) ~/ 100)} Beans on top', style: const TextStyle(color: Color(0xFFFFE8A0), fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
