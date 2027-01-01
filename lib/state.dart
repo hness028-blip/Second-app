@@ -2,6 +2,7 @@ import 'flavor.dart';
 import 'ledger.dart' show Ledger;
 import 'lvkeep.dart' show LvKeep;
 // Everything the app remembers about me (saved on the phone).
+import 'dart:async' show Timer;
 import 'dart:convert';
 import 'dart:math' show max;
 
@@ -21,6 +22,40 @@ String seatNow(String key) {
   return key;
 }
 
+/// A win of a coin game that is saved already, while the wheel on the screen still turns (owner 31 Dec: the wallet must not
+/// give the result away). It counts in Me.gold / Me.beans at once, so closing the app loses nothing; the screens show
+/// Me.goldNow / Me.beansNow, and only what they show can be spent.
+class Held {
+  static int gold = 0, beans = 0;
+  static final day = <String, int>{}; // today's winnings, by game
+  static final tick = ValueNotifier<int>(0); // goes up when a held win comes into sight
+  static int _gen = 0;
+
+  static void add(String game, {required int gold, required int beans, required int day, required Duration wait}) {
+    if (wait <= Duration.zero) return;
+    final my = _gen;
+    void put(int x) {
+      Held.gold += x * gold;
+      Held.beans += x * beans;
+      Held.day[game] = (Held.day[game] ?? 0) + x * day;
+    }
+
+    put(1);
+    Timer(wait, () {
+      if (my != _gen) return;
+      put(-1);
+      tick.value++;
+    });
+  }
+
+  /// another account on this phone
+  static void clear() {
+    _gen++;
+    gold = beans = 0;
+    day.clear();
+  }
+}
+
 class Me {
   static String _name = '';
   // the app owner (ID 143) is always shown as SHUT UP everywhere: seats, chat, cards, rankings
@@ -38,6 +73,8 @@ class Me {
   static String country = '';
   static String birthday = ''; // yyyy-mm-dd
   static int gold = 0; // a new ID gets its first coins once for each phone: Cloud.startCoins
+  static int get goldNow => max(0, gold - Held.gold); // what the screens show and what can be spent
+  static int get beansNow => max(0, beans - Held.beans);
   static int received = 0; // gifts I got (charm + diamonds)
   static int sent = 0; // gold I spent (wealth)
   /// what levels are counted from: never less than this account already had (lvkeep.dart)
@@ -180,7 +217,7 @@ class Me {
       if (what.isNotEmpty) Ledger.log('Bought', '$what: $n (free, app owner)');
       return true;
     }
-    if (gold < n) return false;
+    if (goldNow < n) return false;
     gold -= n;
     LvKeep.sent = wealth + n;
     sent += n;
@@ -411,6 +448,7 @@ class Me {
     ownerTags = [];
     ownerHide = {};
     gold = 0;
+    Held.clear();
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = beanVip = beanVipUntil = 0;
     firstBonusUsed = false;
     prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';

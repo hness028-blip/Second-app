@@ -212,6 +212,8 @@ class _Day {
   }
 
   static Future<void> _save() async => (await SharedPreferences.getInstance()).setString('wheelDay_${Me.uid}', '$_d|$won|${got.join(',')}');
+  /// without a win whose wheel still turns
+  static int get seen => max(0, won - Held.day.values.fold(0, (a, b) => a + b));
   static void add(int n) {
     if (_d != _today) {
       _d = _today;
@@ -315,7 +317,7 @@ class WheelSheet extends StatefulWidget {
   State<WheelSheet> createState() => _WheelSheetState();
 }
 
-const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0; // seconds: play 0-30, lights 31-38, result 38-45
+const _cycle = 45.0, _play = 30.0, _open = 31.0, _stop = 38.0, _seen = _stop + 1.2; // seconds: play 0-30, lights 31-38, result 38-45, _seen = the win card comes up
 // the owner chooses in Games control: small or big chips, and the most one person can play in a round
 List<int> get _chips => AppCfg.c['wheelBig'] == true
     ? const [500 * kCoinX, 1000 * kCoinX, 5000 * kCoinX, 50000 * kCoinX, 100000 * kCoinX]
@@ -332,6 +334,16 @@ int get _maxRound => ((AppCfg.c['wheelMax'] as num?) ?? 100000).toInt() * kCoinX
 // remembered while the app is open, so a minimized game comes back as it was
 final _lastOf = <String, Map<int, int>>{};
 bool? _beansOf;
+
+/// my win of a round, paid already; the game can be closed and opened again before its lights stop
+class _Win {
+  final int round, won, wonB;
+  final Map<int, int> mine;
+  bool told = false; // the room knows it
+  _Win(this.round, this.won, this.wonB, this.mine);
+}
+
+final _lastWin = <String, _Win>{};
 
 class _WheelSheetState extends State<WheelSheet> {
   WheelGame get g => widget.g;
@@ -387,7 +399,7 @@ class _WheelSheetState extends State<WheelSheet> {
   @override
   void initState() {
     super.initState();
-    beans = _beansOf ?? (Me.beans >= _chips.first && !Me.isOwner);
+    beans = _beansOf ?? (Me.beansNow >= _chips.first && !Me.isOwner);
     last = Map.of(_lastOf[g.key] ?? const {});
     _Pend.load().then((_) => _ask());
     _Day.load();
@@ -399,7 +411,7 @@ class _WheelSheetState extends State<WheelSheet> {
   void dispose() {
     _t?.cancel();
     _flushT?.cancel();
-    _tellWin();
+    _tellLater();
     _flush();
     _sub?.cancel();
     super.dispose();
@@ -454,16 +466,28 @@ class _WheelSheetState extends State<WheelSheet> {
         left.add(p);
         continue;
       }
+      final r = (p['r'] as num).toInt();
+      // just opened while the lights of this round run: it is paid a moment later, as the round on the screen
+      if (r != round && _till(r, _seen) > Duration.zero) {
+        left.add(p);
+        continue;
+      }
       final i = w.toInt();
       final all = i < 0 ? 0 : (((p['b'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // -1 = no-win round
       final cw = i < 0 || p['c'] is! Map ? 0 : (((p['c'] as Map)['$i'] as num?) ?? 0).toInt() * g.items[i].x; // the part of the win played with coins ('c' in the record); the rest was played with Beans
       got += cw; // owner 26 Dec: a win is paid in the chips it was played with - the coins part in coins plus 1% of it in Beans, the Beans part in Beans (below)
       gotB += all - cw;
       day += all;
-      if (p['r'] == round) {
+      if (r == round) {
         won = all;
         wonB = kVibe ? 0 : all - cw;
         face = all;
+        if (all > 0) {
+          // saved now, seen when the lights have stopped
+          Held.add(g.key, gold: cw, beans: all - cw + cw ~/ 100, day: all, wait: _till(r, _seen));
+          _lastWin[g.key] = _Win(r, won, wonB, {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()});
+          if (!mounted) _tellLater(); // closed while the answer was on its way
+        }
       } else {
         late += all;
         lateB += kVibe ? 0 : all - cw;
@@ -496,22 +520,39 @@ class _WheelSheetState extends State<WheelSheet> {
     }
   }
 
-  int _told = -1; // the round whose win the room knows already
+  /// how long until second [at] of round [r]
+  Duration _till(int r, double at) => Duration(milliseconds: ((r * _cycle + at) * 1000).round() - DateTime.now().millisecondsSinceEpoch - (_off ?? 0));
+
+  String get _room => Updater.inRoom.isNotEmpty ? Updater.inRoom : MiniRoom.roomId;
 
   /// the room sees my win on the dragon banner (winstrip.dart)
-  void _news(int coins, int beans) =>
-      unawaited(WinNews.tell(Cloud.db.collection('rooms'), Updater.inRoom.isNotEmpty ? Updater.inRoom : MiniRoom.roomId, g.key, coins: coins, beans: beans));
+  void _news(int coins, int beans, [String? room]) =>
+      unawaited(WinNews.tell(Cloud.db.collection('rooms'), room ?? _room, g.key, coins: coins, beans: beans));
 
-  /// this round's win: only when the lights have stopped, so the room does not know it before me
-  void _tellWin() {
-    if (won <= 0 || _told == round) return;
-    _told = round;
-    _news(won - wonB, wonB);
+  /// the room hears of this round's win when I see it myself
+  double get _tellAt => g.kind == 'slots' ? _stop + 2.4 : _seen;
+
+  void _tellWin([String? room]) {
+    final w = _lastWin[g.key];
+    if (w == null || w.told) return;
+    w.told = true;
+    _news(w.won - w.wonB, w.wonB, room);
+  }
+
+  /// the game was closed before its lights stopped: the room still hears of the win only then
+  void _tellLater() {
+    final w = _lastWin[g.key];
+    if (w == null || w.told) return;
+    final wait = _till(w.round, _tellAt), room = _room;
+    if (wait <= Duration.zero) return _tellWin(room);
+    Timer(wait, () {
+      if (identical(_lastWin[g.key], w)) _tellWin(room);
+    });
   }
 
   void _tick() {
     if (!mounted) return;
-    if (won > 0 && t >= _stop + (g.kind == 'slots' ? 2.4 : 0.2)) _tellWin();
+    if (won > 0 && t >= _tellAt) _tellWin();
     // smooth only while the lights / wheel run; otherwise ten times a second is enough
     if (++_n % 3 != 0 && (t < _open - 0.2 || t > _stop + (g.kind == 'slots' ? 2.4 : 0.2))) return;
     if (_off == null) {
@@ -535,6 +576,12 @@ class _WheelSheetState extends State<WheelSheet> {
       if (first) {
         for (final p in _Pend.l) {
           if (p['g'] == g.key && p['r'] == r) mine = {for (final e in (p['b'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()};
+        }
+        final w = _lastWin[g.key];
+        if (w != null && w.round == r) {
+          mine = Map.of(w.mine);
+          won = face = w.won;
+          wonB = w.wonB;
         }
       }
       _others = first ? null : {};
@@ -579,7 +626,7 @@ class _WheelSheetState extends State<WheelSheet> {
       return false;
     }
     if (beans) {
-      if (Me.beans < n) {
+      if (Me.beansNow < n) {
         toast(context, 'Not enough beans - tap the balance to play with $kCoinName');
         return false;
       }
@@ -628,7 +675,7 @@ class _WheelSheetState extends State<WheelSheet> {
     }
     if (mine.isNotEmpty) return;
     final all = last.values.fold<int>(0, (a, b) => a + b);
-    if ((beans ? Me.beans : Me.gold) < all) {
+    if ((beans ? Me.beansNow : Me.goldNow) < all) {
       toast(context, 'Not enough ${beans ? 'beans' : kCoinName}');
       return;
     }
@@ -714,7 +761,7 @@ class _WheelSheetState extends State<WheelSheet> {
   Widget _money({double size = 15}) => Row(mainAxisSize: MainAxisSize.min, children: [
         BeanCoin(beans: beans, size: size + 7),
         const SizedBox(width: 3),
-        Text(fmt(beans ? Me.beans : Me.gold), style: TextStyle(fontSize: size, fontWeight: FontWeight.w900)),
+        Text(fmt(beans ? Me.beansNow : Me.goldNow), style: TextStyle(fontSize: size, fontWeight: FontWeight.w900)),
         Icon(Icons.swap_horiz_rounded, size: size + 2),
       ]);
 
@@ -1043,7 +1090,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 BeanCoin(beans: beans, size: 22),
                 Expanded(
                     child: FittedBox(
-                        fit: BoxFit.scaleDown, child: Text(fmt(beans ? Me.beans : Me.gold), style: const TextStyle(color: Color(0xFFFFF03A), fontSize: 17, fontWeight: FontWeight.w800)))),
+                        fit: BoxFit.scaleDown, child: Text(fmt(beans ? Me.beansNow : Me.goldNow), style: const TextStyle(color: Color(0xFFFFF03A), fontSize: 17, fontWeight: FontWeight.w800)))),
                 const Icon(Icons.swap_horiz_rounded, size: 21, color: Color(0xFFFFF03A)),
               ]),
             ),
@@ -1370,7 +1417,7 @@ class _WheelSheetState extends State<WheelSheet> {
               panel(
                   Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
                     Center(child: _white('Won today')),
-                    bar(Text(fmt(_Day.won), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900))),
+                    bar(Text(fmt(_Day.seen), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900))),
                   ]),
                   _ranking),
             ]),
@@ -1590,7 +1637,7 @@ class _WheelSheetState extends State<WheelSheet> {
           Row(children: [
             Avatar(Me.name, pic: Me.thumb, size: 38),
             pill('Balance', _money(size: 14), _swap),
-            pill('Won today', Text(fmt(_Day.won), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)), _ranking),
+            pill('Won today', Text(fmt(_Day.seen), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)), _ranking),
             GestureDetector(
               onTap: _canRepeat ? _repeat : null,
               child: Container(
@@ -1972,7 +2019,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 child: Row(children: [
                   BeanCoin(beans: beans, size: 22),
                   const SizedBox(width: 3),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(beans ? Me.beans : Me.gold), style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)))),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(beans ? Me.beansNow : Me.goldNow), style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)))),
                 ]),
               ),
             ),
@@ -2144,7 +2191,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 child: Row(children: [
                   BeanCoin(beans: beans, size: 18),
                   const SizedBox(width: 3),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _white(fmt(beans ? Me.beans : Me.gold), const Color(0xFFFFE8A0), 13))),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _white(fmt(beans ? Me.beansNow : Me.goldNow), const Color(0xFFFFE8A0), 13))),
                 ]),
               ),
             ),
@@ -2376,7 +2423,7 @@ class _WheelSheetState extends State<WheelSheet> {
                 child: Row(children: [
                   BeanCoin(beans: beans, size: 18),
                   const SizedBox(width: 3),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _white(fmt(beans ? Me.beans : Me.gold), const Color(0xFFFFE8A0), 13))),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _white(fmt(beans ? Me.beansNow : Me.goldNow), const Color(0xFFFFE8A0), 13))),
                 ]),
               ),
             ),
@@ -2517,7 +2564,7 @@ class _WheelSheetState extends State<WheelSheet> {
             // small phones scroll instead of cutting the bottom off
             SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [_topBar(), body])),
             Positioned.fill(child: IgnorePointer(child: _CoinThrow(key: _flyKey, size: sz.width * 0.062, chips: _chipsOf(g.kind)))),
-            if (result != null && t >= _stop + 1.2) _resultBox(sz.height * 0.3),
+            if (result != null && t >= _seen) _resultBox(sz.height * 0.3),
             // first moment: the name of the game + a loading bar, until the server has answered
             if (!_known)
               Positioned.fill(
@@ -3203,8 +3250,13 @@ class WheelRank extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: wheelDayDoc(game).snapshots(),
-        builder: (_, s) {
-          final u = ((s.data?.data()?['u'] as Map?) ?? const {}).values.whereType<Map>().toList()..sort((a, b) => ((b['x'] ?? 0) as num).compareTo((a['x'] ?? 0) as num));
+        builder: (_, s) => ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) {
+          final held = Held.day[game] ?? 0; // my own win whose wheel still turns
+          final u = [
+            for (final e in ((s.data?.data()?['u'] as Map?) ?? const {}).entries)
+              if (e.value is Map)
+                if (held == 0 || e.key != Cloud.user?.uid) e.value as Map else if (((e.value['x'] ?? 0) as num) > held) {...e.value as Map, 'x': (e.value['x'] as num) - held}
+          ]..sort((a, b) => ((b['x'] ?? 0) as num).compareTo((a['x'] ?? 0) as num));
           if (u.isEmpty) return const Center(child: Text('Nobody has won today yet', style: TextStyle(color: Colors.white70)));
           return ListView.builder(
             itemCount: min(u.length, 50),
@@ -3219,7 +3271,7 @@ class WheelRank extends StatelessWidget {
               trailing: Text(fmt(((u[i]['x'] ?? 0) as num).toInt()), style: const TextStyle(color: Color(0xFFFFE27A), fontWeight: FontWeight.w900, fontSize: 15)),
             ),
           );
-        },
+        }),
       );
 }
 
@@ -3237,9 +3289,18 @@ class WinChests extends StatefulWidget {
 }
 
 class _WinChestsState extends State<WinChests> {
+  void _again() => setState(() {});
+
+  @override
+  void dispose() {
+    Held.tick.removeListener(_again);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    Held.tick.addListener(_again);
     _Day.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -3256,7 +3317,7 @@ class _WinChestsState extends State<WinChests> {
                 top: 13,
                 width: 32,
                 height: 20,
-                child: FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(_Day.won), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)))),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(_Day.seen), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)))),
             const Positioned(
                 bottom: 5, child: Text('Win Golds', style: TextStyle(color: Color(0xFF7A3000), fontSize: 11, height: 1.2, fontWeight: FontWeight.w900))),
           ]),
@@ -3266,11 +3327,11 @@ class _WinChestsState extends State<WinChests> {
               child: Container(
                   height: 7,
                   margin: const EdgeInsets.only(top: 17),
-                  color: _Day.won >= _steps[i] ? const Color(0xFFFFB02E) : (widget.light ? Colors.black26 : Colors.white24))),
+                  color: _Day.seen >= _steps[i] ? const Color(0xFFFFB02E) : (widget.light ? Colors.black26 : Colors.white24))),
           GestureDetector(
             onTap: () {
               if (_Day.got.contains(i)) return;
-              if (_Day.won < _steps[i]) {
+              if (_Day.seen < _steps[i]) {
                 toast(context, 'Win ${fmt(_steps[i])} in one day: this chest gives ${fmt(_gift[i])} Beans');
                 return;
               }
@@ -3286,7 +3347,7 @@ class _WinChestsState extends State<WinChests> {
               Opacity(
                 opacity: _Day.got.contains(i) ? 0.4 : 1,
                 child: Container(
-                    decoration: BoxDecoration(boxShadow: _Day.won >= _steps[i] && !_Day.got.contains(i) ? const [BoxShadow(color: Color(0xFFFFE04A), blurRadius: 12, spreadRadius: 2)] : null),
+                    decoration: BoxDecoration(boxShadow: _Day.seen >= _steps[i] && !_Day.got.contains(i) ? const [BoxShadow(color: Color(0xFFFFE04A), blurRadius: 12, spreadRadius: 2)] : null),
                     child: Image.asset('assets/wg_chest.webp', width: 42, height: 38, fit: BoxFit.contain, gaplessPlayback: true)),
               ),
               const SizedBox(height: 2),
@@ -3337,7 +3398,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
       toast(context, 'You already have VIP${Me.vipNow}');
       return;
     }
-    if (Me.beans < cost) {
+    if (Me.beansNow < cost) {
       toast(context, 'Not enough Beans');
       return;
     }
@@ -3429,7 +3490,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
                         onPressed: () {
                           Navigator.pop(c);
                           final cost = it.perDay * d;
-                          if (Me.beans < cost) {
+                          if (Me.beansNow < cost) {
                             toast(context, 'Not enough Beans');
                             return;
                           }
@@ -3484,7 +3545,7 @@ class _BeansShopPageState extends State<BeansShopPage> {
       length: kVibe ? 3 : 8,
       child: Scaffold(
         appBar: AppBar(
-          title: Row(children: [const Text('Beans shop'), const SizedBox(width: 12), const BeanCoin(size: 24), const SizedBox(width: 5), Text(fmt(Me.beans))]),
+          title: Row(children: [const Text('Beans shop'), const SizedBox(width: 12), const BeanCoin(size: 24), const SizedBox(width: 5), ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => Text(fmt(Me.beansNow)))]),
           bottom: const TabBar(isScrollable: !kVibe, tabs: [
             if (!kVibe) Tab(text: 'VIP'),
             Tab(text: 'Frames'),
