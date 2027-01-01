@@ -11,6 +11,7 @@ import 'guard.dart';
 import 'me.dart' show fmt;
 import 'owner.dart' show Owner;
 import 'ownerplus.dart';
+import 'resellers.dart' show ResellerTab;
 import 'powers.dart' show PowerPicker;
 import 'staffpage.dart' show StaffPowersPage;
 import 'gamescontrol.dart' show GamesControlPage;

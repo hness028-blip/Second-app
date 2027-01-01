@@ -21,7 +21,7 @@ import 'guard.dart' show Guard;
 import 'errlog.dart' show explainError;
 import 'owner.dart' show Owner;
 import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, setPkrRate, coinMoney;
-import 'ownerplus.dart' show ResellerTab;
+import 'resellers.dart' show ResellerTab, pinOf;
 import 'pinbox.dart' show ResellerPinBox;
 import 'picguard.dart' show PicReportsPage;
 import 'official.dart' show ComplaintsPage;
@@ -1497,6 +1497,7 @@ class _VipResellerPageState extends State<VipResellerPage> {
           rid: rid,
           hasPin: (id) => pins[id],
           save: (id, pin) => Guard.post('/ban/rstock', {'pass': widget.pass, 'rid': id, 'pin': pin}),
+          fetch: (id) => pinOf(widget.pass, id),
           onSaved: (id) => setState(() => pins[id] = true),
         ),
         const SizedBox(height: 10),

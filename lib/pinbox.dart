@@ -1,8 +1,13 @@
 // The one place where a reseller's PIN is saved (owner 1 Jan 2027: "nothing shows if the PIN was set or not, there is no
-// button"). Saved shows only when the server answered with the same PIN; the PIN itself is never shown again.
+// button"). Saved shows only when the server answered with the same PIN. The owner can look at any reseller's PIN
+// behind an eye and change it there (owner 1 Jan 2027); nobody else sees a PIN.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'state.dart' show Me;
 import 'ui.dart';
 
 const _kOk = Color(0xFF3DDC97), _kBad = Color(0xFFFF6B6B);
@@ -16,6 +21,90 @@ String pinAnswer(Map r, String pin) {
   if (r['ok'] != true) return '${r['error'] ?? 'no answer from the server'}';
   final s = r['reseller'];
   return s is Map && '${s['pin']}' == pin ? '' : 'the server did not confirm this PIN';
+}
+
+/// the PINs this login saved from this phone: reseller ID -> PIN (for a server that cannot tell a PIN yet)
+class PinKeep {
+  static String get _key => 'myPins_${Me.authUid}';
+  static Map<String, dynamic> _all(SharedPreferences p) {
+    try {
+      return Map<String, dynamic>.from(jsonDecode(p.getString(_key) ?? '{}') as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<String> of(String id) async => '${_all(await SharedPreferences.getInstance())[id] ?? ''}';
+
+  static Future<void> put(String id, String pin) async {
+    if (id.isEmpty || pin.isEmpty) return;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_key, jsonEncode({..._all(p), id: pin}));
+  }
+}
+
+/// "PIN: dots + eye" of one reseller, only on the owner's pages (behind the owner password). The PIN is asked from the
+/// server when the eye is pressed, not before; a server that cannot tell it yet: the one saved from this phone.
+class PinLook extends StatefulWidget {
+  final String id;
+
+  /// asks the server: {ok: true, pin: ...}
+  final Future<Map> Function(String id) fetch;
+  const PinLook({super.key, required this.id, required this.fetch});
+  @override
+  State<PinLook> createState() => PinLookState();
+}
+
+class PinLookState extends State<PinLook> {
+  String pin = '', why = '';
+  bool busy = false;
+
+  @override
+  void didUpdateWidget(PinLook old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) close();
+  }
+
+  void close() => pin = why = '';
+
+  Future<void> _eye() async {
+    if (busy) return;
+    if (pin.isNotEmpty) return setState(close);
+    final id = widget.id;
+    setState(() {
+      busy = true;
+      why = '';
+    });
+    var p = '';
+    try {
+      final r = await widget.fetch(id);
+      if (r['ok'] == true) p = '${r['pin'] ?? ''}';
+    } catch (_) {}
+    if (p.isEmpty) p = await PinKeep.of(id);
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      if (id != widget.id) return;
+      pin = p;
+      if (p.isEmpty) why = 'This PIN cannot be shown now. Try again, or save a new PIN.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.lock_rounded, size: 16, color: _kOk),
+          const SizedBox(width: 6),
+          Text('PIN  ${pin.isEmpty ? '••••' : pin}', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
+          IconButton(
+              tooltip: pin.isEmpty ? 'Show PIN' : 'Hide PIN',
+              onPressed: _eye,
+              icon: busy
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(pin.isEmpty ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20, color: kGold)),
+        ]),
+        if (why.isNotEmpty) Text(why, style: const TextStyle(color: _kBad, fontSize: 12)),
+      ]);
 }
 
 /// what happened with the PIN: a clear green or red line
@@ -51,13 +140,17 @@ class ResellerPinBox extends StatefulWidget {
   /// sends it to the server and gives back its answer
   final Future<Map> Function(String id, String pin) save;
   final void Function(String id)? onSaved;
-  const ResellerPinBox({super.key, required this.rid, required this.hasPin, required this.save, this.onSaved});
+
+  /// the eye: asks the server for the PIN that is set now
+  final Future<Map> Function(String id) fetch;
+  const ResellerPinBox({super.key, required this.rid, required this.hasPin, required this.save, required this.fetch, this.onSaved});
   @override
-  State<ResellerPinBox> createState() => _ResellerPinBoxState();
+  State<ResellerPinBox> createState() => ResellerPinBoxState();
 }
 
-class _ResellerPinBoxState extends State<ResellerPinBox> {
+class ResellerPinBoxState extends State<ResellerPinBox> {
   final pin = TextEditingController();
+  final look = GlobalKey<PinLookState>();
   final done = <String>{}; // saved just now: the server's list can need a minute to show it
   bool busy = false, ok = false;
   String msg = '', msgFor = '';
@@ -91,11 +184,13 @@ class _ResellerPinBoxState extends State<ResellerPinBox> {
     } catch (_) {
       why = 'no answer from the server. Check the internet and press Save PIN again';
     }
+    if (why.isEmpty) await PinKeep.put(id, p);
     if (!mounted) return;
     busy = false;
     if (why.isEmpty) {
       done.add(id);
       pin.clear();
+      look.currentState?.close(); // the old PIN must not stay open
       _say(true, id, 'PIN saved for reseller $id. It can take 1 minute until it works on their phone.');
       widget.onSaved?.call(id);
     } else {
@@ -127,6 +222,7 @@ class _ResellerPinBoxState extends State<ResellerPinBox> {
                                     : 'ID $id: no PIN yet',
                         style: TextStyle(color: has == true ? _kOk : kSub, fontWeight: FontWeight.w800))),
               ]),
+              if (has == true) PinLook(key: look, id: id, fetch: widget.fetch),
               const SizedBox(height: 8),
               TextField(
                 controller: pin,
