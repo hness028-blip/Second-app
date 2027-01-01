@@ -172,8 +172,9 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ env.BN }}
-          name: Second build ${{ env.BN }}
+          # a held build is only for the owner: under test-N the server's download link and the update box never see it
+          tag_name: ${{ inputs.hold == 'true' && 'test' || 'build' }}-${{ env.BN }}
+          name: Second ${{ inputs.hold == 'true' && 'test' || 'build' }} ${{ env.BN }}
           files: |
             Second.apk
             Second-old-phones.apk
