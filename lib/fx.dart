@@ -18,7 +18,7 @@ import 'flowfx.dart';
 import 'roomplus.dart' show playBig;
 import 'social.dart' show ShinyName;
 import 'me.dart' show kFrames, kSeats, badgeSvga, platePic;
-import 'vibe.dart' show myFamLevel;
+import 'vibe.dart' show VStore, myFamLevel;
 import 'lightloop.dart';
 
 // ------------------------------------------------------------------ themes
@@ -386,6 +386,7 @@ Map<String, dynamic> myTags() => {
       'sent': Me.wealth, // total gold sent / received (shown on the full profile)
       'recv': Me.charm,
       'fam': Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.family,
+      'famUp': VStore.d['famUp'] ?? '', // I joined somebody's family: the ID of its maker
       'wave': Me.wave,
       'fr': _myFramePic(),
       'ss': _mySeatSkin(), // my bought seat frame (armchair / throne) shows on my mic seat

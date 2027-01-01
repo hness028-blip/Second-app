@@ -14,6 +14,8 @@ import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
 import 'cpfx.dart';
+import 'cpreq.dart' show CpReq;
+import 'famjoin.dart';
 import 'gifpic.dart' show photoJpeg;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -171,6 +173,9 @@ class _FamilyPageState extends State<FamilyPage> {
       toast(context, 'You can make a family from wealth level $need (you are Lv.${levelOf(Me.wealth)})');
       return;
     }
+    final e = await FamJoin.cancelMine();
+    if (!mounted) return;
+    if (e.isNotEmpty) return toast(context, e);
     if (!Me.spend(5000, what: 'Made a family')) {
       toast(context, 'Making a family costs 5,000 gold');
       return;
@@ -231,6 +236,7 @@ class _FamilyPageState extends State<FamilyPage> {
           final pts = exp;
           Me.family = Words.open(n, where: 'Family name');
           LvKeep.family(Me.family, pts);
+          unawaited(FamJoin.changed(Me.family).catchError((_) {}));
           VStore.d['famRenamed'] = DateTime.now().millisecondsSinceEpoch;
         }
       }
@@ -285,6 +291,7 @@ class _FamilyPageState extends State<FamilyPage> {
   Widget build(BuildContext context) {
     if (Me.family.isEmpty) {
       return VPage('Family', [
+        const FamWaiting(),
         vCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Make your own family', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
@@ -314,13 +321,14 @@ class _FamilyPageState extends State<FamilyPage> {
       ]);
     }
     final need = level * 1000;
+    final joined = FamJoin.up.isNotEmpty; // somebody else's family: only its maker changes it
     return VPage('Family', [
       vCard(
         child: Row(children: [
           famShield(level, size: 70),
           const SizedBox(width: 8),
           GestureDetector(
-            onTap: _edit,
+            onTap: joined ? null : _edit,
             child: Container(
               width: 64,
               height: 64,
@@ -338,7 +346,7 @@ class _FamilyPageState extends State<FamilyPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text(Me.family, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
-                IconButton(onPressed: _edit, tooltip: 'Edit family', visualDensity: VisualDensity.compact,
+                if (!joined) IconButton(onPressed: _edit, tooltip: 'Edit family', visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.edit_rounded, size: 18, color: kGold)),
               ]),
               if ((VStore.d['famNote'] ?? '').toString().isNotEmpty)
@@ -347,7 +355,7 @@ class _FamilyPageState extends State<FamilyPage> {
               Row(children: [
                 Pill('Family Lv.$level', const Color(0xFF7B3CFF)),
                 const SizedBox(width: 6),
-                Text('${members.length} members', style: const TextStyle(color: kSub, fontSize: 12)),
+                if (joined) Text('Family owner: ID ${FamJoin.up}', style: const TextStyle(color: kSub, fontSize: 12)),
               ]),
               const SizedBox(height: 8),
               ShinyLevelBar(value: ((exp % 1000) / 1000).toDouble(), level: 60, height: (6).toDouble()),
@@ -359,10 +367,12 @@ class _FamilyPageState extends State<FamilyPage> {
       ),
       Row(children: [
         Expanded(child: GoldButton('Daily check-in', onTap: _checkIn, height: 44)),
-        const SizedBox(width: 10),
-        Expanded(child: GoldButton('Invite', onTap: _invite, height: 44)),
-        const SizedBox(width: 10),
-        Expanded(child: GoldButton('Edit', onTap: _edit, height: 44)),
+        if (!joined) ...[
+          const SizedBox(width: 10),
+          Expanded(child: GoldButton('Invite', onTap: _invite, height: 44)),
+          const SizedBox(width: 10),
+          Expanded(child: GoldButton('Edit', onTap: _edit, height: 44)),
+        ],
       ]),
       const SizedBox(height: 8),
       // the owner's choice: show this family under the name of my room (off = not shown)
@@ -382,13 +392,14 @@ class _FamilyPageState extends State<FamilyPage> {
       const SizedBox(height: 8),
       vCard(
         child: Column(children: [
-          for (var i = 0; i < members.length; i++)
+          if (!joined) for (var i = 0; i < members.length; i++)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Avatar(members[i], size: 40, ring: i == 0),
               title: Text(members[i], style: const TextStyle(fontWeight: FontWeight.w800)),
               trailing: i == 0 ? const Pill('Leader', kPink) : const Pill('Member', kCard2),
             ),
+          const FamPeople(),
         ]),
       ),
       const Text('Perks', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
@@ -402,11 +413,36 @@ class _FamilyPageState extends State<FamilyPage> {
       const SizedBox(height: 10),
       TextButton(
         onPressed: () async {
-          Me.family = '';
-          await Me.save();
-          VStore.d.remove('famMembers');
-          await VStore.save();
-          if (mounted) setState(() {});
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (c) => AlertDialog(
+              backgroundColor: kCard,
+              title: const Text('Leave family?'),
+              content: Text(joined ? 'You are out of ${Me.family} at once.' : 'This is your own family: it ends for everybody who joined it.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Leave')),
+              ],
+            ),
+          );
+          if (ok != true) return;
+          var e = '';
+          if (joined) {
+            e = await FamJoin.out(Me.shownId, FamJoin.up);
+          } else {
+            try {
+              await FamJoin.changed('');
+              Me.family = '';
+              await Me.save();
+              VStore.d.remove('famMembers');
+              await VStore.save();
+            } catch (_) {
+              e = 'No answer from the server - try again';
+            }
+          }
+          if (!mounted) return;
+          if (e.isNotEmpty) toast(this.context, e);
+          setState(() {});
         },
         child: const Text('Leave family', style: TextStyle(color: Color(0xFFFF6B6B))),
       ),
@@ -464,6 +500,7 @@ class _CpPageState extends State<CpPage> {
     }
     Me.cps[who] = type;
     await Me.save();
+    unawaited(CpReq.tellOwner(who, '', type, 'Made on the CP page'));
     if (mounted) {
       setState(() {});
       showCpCelebration(context, Me.name, who, type); // big CP effect

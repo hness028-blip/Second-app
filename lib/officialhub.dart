@@ -13,6 +13,7 @@ import 'me.dart' show toast;
 import 'newyear.dart';
 import 'notes.dart';
 import 'official.dart';
+import 'requestbar.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -152,6 +153,8 @@ class OfficialHub extends StatelessWidget {
           sec(Sec.coins),
           sec(Sec.salary),
           sec(Sec.posts),
+          sec(Sec.family),
+          if (Me.isOwner) sec(Sec.cp),
           if (Me.isOwner) sec(Sec.alerts),
         ];
         return ListView(padding: const EdgeInsets.only(bottom: 24), children: [for (var i = 0; i < rows.length; i++) msgCard(i, rows[i])]);
@@ -271,7 +274,7 @@ class _NoteCard extends StatelessWidget {
   const _NoteCard(this.n);
   @override
   Widget build(BuildContext context) {
-    final lines = n.text.split('\n');
+    final lines = n.text.split('\n'), bar = RequestBar.of(n);
     final person = RegExp(r'^\d+$').hasMatch(n.who) && n.who != Me.shownId;
     final name = n.name.isEmpty ? 'ID ${n.who}' : n.name;
     return InkWell(
@@ -309,6 +312,7 @@ class _NoteCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(lines.first, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           if (lines.length > 1) Text(lines.skip(1).join('\n').trim(), style: TextStyle(color: nySub, fontSize: 13)),
+          if (bar != null) bar,
         ]),
       ),
     );

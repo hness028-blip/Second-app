@@ -61,7 +61,7 @@ void main() {
     final box = Inbox(list, scans, '143');
     expect(box.need, isEmpty);
     expect([for (final p in box.people) (p.id, p.last, p.unread)], [('3', 'han g', 4), ('1', 'ki a', 1)]);
-    expect({for (final s in Sec.values) s: box.secs[s]!.unread}, {Sec.complaints: 0, Sec.coins: 1 + 1 + 7, Sec.salary: 0, Sec.posts: 1 + 1, Sec.alerts: 1});
+    expect({for (final s in Sec.values) s: box.secs[s]!.unread}, {Sec.complaints: 0, Sec.coins: 1 + 1 + 7, Sec.salary: 0, Sec.posts: 1 + 1, Sec.family: 0, Sec.cp: 0, Sec.alerts: 1});
     expect(box.secs[Sec.alerts]!.last, 'x (ID 7) wrote the word "official"');
     expect(box.secs[Sec.posts]!.left, {'a': 2, 'd': 1}, reason: 'reading one section leaves the others unread');
   });

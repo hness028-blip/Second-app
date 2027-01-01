@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'famjoin.dart' show FamApply;
 import 'fx.dart';
 import 'svippage.dart' show SvipPage;
 import 'me.dart' show badgeArt, pickMyGif, myRoles, roleTag, toast, fmt, MyAvatar, levelPill, namePlate, platePic, HoleFrame, pickMyPhoto, MyFramePage;
@@ -1155,7 +1156,7 @@ class FullProfilePage extends StatelessWidget {
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
               tapBig(context, medal, idLevelMedal(wl, size: 30 + (wl / 10).clamp(0, 10).toDouble()), title: 'Level $wl'),
               if (mine && Me.family.isNotEmpty)
-                tapBig(context, 'nameplate_leader', familyBadge(Me.family, height: 32, lv: myFamLevel()), title: 'Family Leader'),
+                tapBig(context, 'nameplate_leader', familyBadge(Me.family, height: 32, lv: myFamLevel()), title: '${VStore.d['famUp'] ?? ''}'.isEmpty ? 'Family Leader' : 'Family'),
             ],
           ),
         ),
@@ -1685,7 +1686,8 @@ class _YumiProfileState extends State<YumiProfile> {
               'Family',
               fam.isEmpty
                   ? const Text('Not in a family yet', style: TextStyle(color: Colors.white54))
-                  : Container(
+                  : Column(children: [
+                    Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
@@ -1707,7 +1709,9 @@ class _YumiProfileState extends State<YumiProfile> {
                           ]),
                         ),
                       ]),
-                    )),
+                    ),
+                    if (!mine && id != Me.shownId && Me.family.isEmpty) FamApply(up: '${d['famUp'] ?? ''}'.isEmpty ? id : '${d['famUp']}', fam: fam),
+                  ])),
         ],
         if (tab == 1)
           _section(

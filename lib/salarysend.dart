@@ -95,6 +95,8 @@ class _SalarySendPageState extends State<SalarySendPage> {
       final no = Ledger.log('Salary', 'Salary of ${usdtOf(sum)} sent to $name (ID $to), ${weeks.length} week(s). Waiting for the payment', who: [to]);
       unawaited(sendNote(Sec.salary, to, to == '143' ? '' : name,
           '💵 I sent you my salary: ${usdtOf(sum)}\nID ${Me.shownId}\nReceipt: $no\n${to == '143' ? 'Me > All staff > Salary to pay' : 'Me > Salaries sent to me: pay, then tap I paid'}'));
+      // the owner sees who asked whom for his money (1 Jan)
+      if (to != '143') unawaited(sendNote(Sec.salary, '143', '', '${Me.name} (ID ${Me.shownId}) sent a salary of ${usdtOf(sum)} to $name (ID $to)\n$name pays it and taps I paid\nReceipt: $no', quiet: true));
       if (mounted) toast(context, 'Sent. Receipt $no');
     } catch (e) {
       if (mounted) toast(context, e is String ? e : 'Not sent - try again');

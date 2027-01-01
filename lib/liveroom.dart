@@ -79,7 +79,7 @@ import 'roomhome.dart' show RoomPic, editRoom, RoomLvBadge, roomLevel, ShinyRoom
 import 'state.dart';
 import 'lvkeep.dart' show LvSeen;
 import 'ui.dart';
-import 'vibe.dart' show missionStep, LuckyBoxPage, myFamLevel, famThumb;
+import 'vibe.dart' show missionStep, LuckyBoxPage, VStore, myFamLevel, famThumb;
 import 'ludo.dart' show openLudo;
 import 'carrom.dart' show openCarrom;
 import 'domino.dart' show openDomino;
@@ -2748,7 +2748,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     Me.bag[key] = Me.cards(key) - 1; // given back if they say no
     await Me.save();
-    await CpReq.send(toUid: (to['uid'] ?? '').toString(), toName: name, type: type, card: key);
+    await CpReq.send(toUid: (to['uid'] ?? '').toString(), toName: name, type: type, card: key, toId: '${to['sid'] ?? ''}');
     await _say('cpreq', '${Me.name} sent a $type CP card to $name', {
       'target': (to['uid'] ?? '').toString(), 'targetName': name, 'targetPic': (to['pic'] ?? '').toString(), 'cpType': type,
     });
@@ -4016,7 +4016,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (Me.family.isNotEmpty) {
       final fam = Me.family;
       // a family has no ID of its own: the list shows the one of its maker (not when the owner hides the family)
-      final sid = Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.shownId;
+      final sid = Me.isOwner && Me.ownerHide.contains('fam') ? '' : ('${VStore.d['famUp'] ?? ''}'.isEmpty ? Me.shownId : '${VStore.d['famUp']}');
       famThumb().then((p) => addTop('family', fam, fam, sid, spent, pic: p));
     }
     // charm board (Leaderboard > Charm): what each receiver got
