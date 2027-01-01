@@ -9,6 +9,7 @@ import 'guard.dart' show Guard;
 import 'fx.dart' show AppCfgLevels;
 import 'state.dart';
 import 'ui.dart';
+import 'pinbox.dart';
 import 'me.dart' show kTeal, fmt;
 
 // ------------------------------------------------------------------ power ladder
@@ -237,9 +238,10 @@ class ResellerTab extends StatefulWidget {
 }
 
 class _ResellerTabState extends State<ResellerTab> {
-  final rid = TextEditingController(), amt = TextEditingController(), pin = TextEditingController();
+  final rid = TextEditingController(), amt = TextEditingController();
   List rs = [], log = [], goldlog = [];
   String note = '', filter = '';
+  bool busy = false;
 
   @override
   void initState() {
@@ -248,7 +250,12 @@ class _ResellerTabState extends State<ResellerTab> {
   }
 
   Future<void> _load() async {
-    final r = await Guard.post('/ban/rall', {'pass': widget.pass});
+    Map<String, dynamic> r;
+    try {
+      r = await Guard.post('/ban/rall', {'pass': widget.pass});
+    } catch (_) {
+      r = {'error': 'List not loaded - pull down to try again'};
+    }
     if (!mounted) return;
     setState(() {
       if (r['ok'] == true) {
@@ -267,9 +274,21 @@ class _ResellerTabState extends State<ResellerTab> {
       setState(() => note = 'Type the reseller ID');
       return;
     }
-    final r = await Guard.post('/ban/rstock', {'pass': widget.pass, 'rid': id, ...what});
-    setState(() => note = r['ok'] == true ? 'Done for reseller $id' : (r['error'] ?? 'error').toString());
-    await _load();
+    if (what['add'] == 0) {
+      setState(() => note = 'Type how much gold');
+      return;
+    }
+    if (busy) return; // a second tap must not give the stock twice
+    busy = true;
+    try {
+      final r = await Guard.post('/ban/rstock', {'pass': widget.pass, 'rid': id, ...what});
+      if (mounted) setState(() => note = r['ok'] == true ? 'Done for reseller $id' : 'Not done: ${r['error'] ?? 'error'}');
+    } catch (_) {
+      if (mounted) setState(() => note = 'No answer from the server - look at the list below before you try again');
+    } finally {
+      busy = false;
+    }
+    if (mounted) await _load();
   }
 
   @override
@@ -289,11 +308,18 @@ class _ResellerTabState extends State<ResellerTab> {
           FilledButton(onPressed: () => _stock({'add': int.tryParse(amt.text.trim()) ?? 0}), child: const Text('Stock')),
         ]),
         const SizedBox(height: 6),
-        Row(children: [
-          Expanded(child: TextField(controller: pin, style: const TextStyle(color: kText), decoration: _dec('Reseller PIN (you set it)'))),
-          const SizedBox(width: 6),
-          FilledButton(onPressed: () => _stock({'pin': pin.text.trim()}), child: const Text('Set PIN')),
-        ]),
+        ResellerPinBox(
+          rid: rid,
+          hasPin: (id) {
+            for (final r in rs) {
+              if ('${r['rid']}' == id) return r['hasPin'] == true;
+            }
+            return null;
+          },
+          save: (id, pin) => Guard.post('/ban/rstock', {'pass': widget.pass, 'rid': id, 'pin': pin}),
+          onSaved: (_) => _load(),
+        ),
+        const SizedBox(height: 6),
         Wrap(spacing: 8, children: [
           ActionChip(label: const Text('Freeze reseller'), onPressed: () => _stock({'frozen': true})),
           ActionChip(label: const Text('Unfreeze'), onPressed: () => _stock({'frozen': false})),
@@ -315,7 +341,7 @@ class _ResellerTabState extends State<ResellerTab> {
               subtitle: Text('Stock ${r['stock']}  |  sent ${r['sent']}  |  given ${r['given']}'
                   '${r['super'] == true ? '  |  passed ${r['passed']} to ${r['subs']} resellers' : ''}'
                   '${(r['parent'] ?? '').toString().isNotEmpty ? '  |  under super ${r['parent']} (got ${r['got']})' : ''}'
-                  '${r['hasPin'] == true ? '' : '  |  no PIN yet'}',
+                  '${r['hasPin'] == true ? '  |  PIN is set' : '  |  no PIN yet'}',
                   style: const TextStyle(color: kSub, fontSize: 12)),
               onTap: () => setState(() => rid.text = r['rid'].toString()),
             ),
@@ -457,14 +483,63 @@ class _ResellerPageState extends State<ResellerPage> {
   List subs = [];
   final sub = TextEditingController(), subGold = TextEditingController(), subPin = TextEditingController();
 
+  bool pinBusy = false, pinOk = false;
+  String pinMsg = '';
+
+  /// a super reseller sets the PIN of a reseller under them, without giving stock
+  Future<void> _savePin() async {
+    if (pinBusy) return;
+    final id = sub.text.trim(), p = subPin.text.trim();
+    final bad = id.isEmpty ? 'type the reseller ID first' : pinProblem(p);
+    if (bad.isNotEmpty) {
+      setState(() {
+        pinOk = false;
+        pinMsg = 'PIN not saved: $bad';
+      });
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      pinBusy = true;
+      pinMsg = '';
+    });
+    String why;
+    try {
+      final r = await Guard.post('/ban/rgive', {'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'sub': id, 'gold': 0, 'subPin': p});
+      why = r['ok'] == true ? '' : '${r['error'] ?? 'error'}';
+    } catch (_) {
+      why = 'no answer from the server. Check the internet and press Save PIN again';
+    }
+    if (!mounted) return;
+    setState(() {
+      pinBusy = false;
+      pinOk = why.isEmpty;
+      pinMsg = pinOk ? 'PIN saved for reseller $id. It can take 1 minute until it works on their phone.' : 'PIN not saved for reseller $id: $why';
+      if (pinOk) subPin.clear();
+    });
+    if (pinOk) _me();
+  }
+
   Future<void> _give({bool? freeze}) async {
+    final newPin = freeze == null ? subPin.text.trim() : '';
+    if (newPin.isNotEmpty && pinProblem(newPin).isNotEmpty) {
+      setState(() {
+        pinOk = false;
+        pinMsg = 'Nothing sent: ${pinProblem(newPin)}';
+      });
+      return;
+    }
     final n = int.tryParse(subGold.text.trim()) ?? 0;
     final r = await Guard.post('/ban/rgive', {
       'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'sub': sub.text.trim(), 'gold': freeze == null ? n : 0,
-      if (subPin.text.trim().isNotEmpty) 'subPin': subPin.text.trim(),
+      if (newPin.isNotEmpty) 'subPin': newPin,
       if (freeze != null) 'frozen': freeze,
     });
     if (!mounted) return;
+    if (newPin.isNotEmpty) {
+      pinOk = r['ok'] == true;
+      pinMsg = pinOk ? 'PIN saved for reseller ${sub.text.trim()}' : 'PIN not saved: ${r['error'] ?? 'error'}';
+    }
     setState(() => msg = r['ok'] == true
         ? (freeze != null ? 'Reseller ${sub.text.trim()} ${freeze ? 'frozen' : 'unfrozen'}' : 'Gave $n gold stock to reseller ${sub.text.trim()}')
         : (r['error'] ?? 'error').toString());
@@ -543,14 +618,16 @@ class _ResellerPageState extends State<ResellerPage> {
               Row(children: [
                 Expanded(child: TextField(controller: subGold, keyboardType: TextInputType.number, style: const TextStyle(color: kText), decoration: _dec('Gold stock'))),
                 const SizedBox(width: 6),
-                Expanded(child: TextField(controller: subPin, style: const TextStyle(color: kText), decoration: _dec('PIN (new reseller)'))),
+                Expanded(child: TextField(controller: subPin, keyboardType: TextInputType.number, style: const TextStyle(color: kText), decoration: _dec('PIN (new reseller)'))),
               ]),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, children: [
                 FilledButton(onPressed: frozen ? null : () => _give(), child: const Text('Give stock')),
+                FilledButton.tonal(onPressed: frozen || pinBusy ? null : _savePin, child: Text(pinBusy ? 'Saving...' : 'Save PIN')),
                 ActionChip(label: const Text('Freeze'), onPressed: () => _give(freeze: true)),
                 ActionChip(label: const Text('Unfreeze'), onPressed: () => _give(freeze: false)),
               ]),
+              if (pinMsg.isNotEmpty) PinResult(ok: pinOk, text: pinMsg),
               _h('Your resellers (${subs.length})'),
               for (final x in subs)
                 ListTile(
