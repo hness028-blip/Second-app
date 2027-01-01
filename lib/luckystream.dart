@@ -46,6 +46,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _streams = <(ImageStream, ImageStreamListener)>[];
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
+  final _asked = <int>{};
   static double bigOf(double w, double room) => min(min(w * .44, 220.0), room * .55); // a gift where all gather; the win plate stands beside it
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
   ({String name, String pic, int won, int times, double born, double till})? win;
@@ -67,6 +68,16 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   int _picture(Gift g) {
     final path = giftStill(g), move = giftAnimPath(g);
     final n = _still(path);
+    // a moving one that is not on this phone yet: the gift's still picture flies until it is there
+    if (frames[n] == null && !path.contains('still_') && !path.endsWith('.png') && _asked.add(n)) {
+      final s = AssetImage('assets/still_g_${g.pic}.webp').resolve(createLocalImageConfiguration(context));
+      final l = ImageStreamListener((i, _) {
+        if (!mounted || frames[n] != null) return i.dispose();
+        frames[n] = i;
+      }, onError: (_, __) {});
+      s.addListener(l);
+      _streams.add((s, l));
+    }
     // the owner's new lucky gifts turn by themselves (real 3D videos); the first moment shows the still one
     if (move != null && !move.contains('still_') && (g.tab == 'Lucky' || move == path) && !_moving.containsKey(n)) {
       final s = AssetImage(move).resolve(createLocalImageConfiguration(context));

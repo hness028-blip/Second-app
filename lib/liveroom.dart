@@ -34,6 +34,7 @@ import 'roomthemes.dart';
 import 'roomlock.dart';
 import 'giftsound.dart';
 import 'swirlshow.dart' show kTallGift, kWorldGifts;
+import 'giftfilms.dart' show GiftFilms;
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
@@ -2932,6 +2933,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // Chat lines carry a SMALL picture (owner 21 Dec: rooms opened empty on slow internet - every line had the full
   // moving DP inside, 60 lines = many MB before the room showed). The full DP comes from the seat / members list.
   static String _miniOf = '', _mini = '';
+  /// the small picture when it is at hand, without waiting
+  static String? get _picNow => Me.pic.length < 4000 ? Me.pic : (_miniOf == Me.pic ? _mini : null);
   static Future<String> _smallPic() async {
     // every chat line carries this picture to every phone: very small (owner 26 Dec: slow on weak internet)
     if (Me.pic.length < 4000) return Me.pic;
@@ -2957,7 +2960,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     missionStep(type == 'text' ? 'chat' : type); // daily missions (join / gift / chat)
     final m = {
       ...myPublic(),
-      'pic': await _smallPic(),
+      'pic': _picNow ?? await _smallPic(),
       // owner's switch: his typed message also shows over his mic for 8 s
       if (type == 'text' && Me.isOwner && Me.opts['micBubble'] == true) 'bub': true,
       'type': type,
@@ -3942,6 +3945,24 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       comboCount = count;
       comboTick++;
     });
+    // lucky gift: maybe wins gold back (x2 ... x500 of one play), straight into the wallet
+    final luckyWon = g.tab == 'Lucky' ? luckyRoll(g.price * count) : 0;
+    if (luckyWon > 0) {
+      Me.gold += luckyWon;
+      Me.save();
+    }
+    // the play itself goes out first, before all the counting below: the writes leave this phone in their order
+    _say('gift', 'sent ${g.name} x$count', {
+      'gift': g.name,
+      if (g.tab == 'Custom') 'cg': true,
+      'price': g.price,
+      'count': count,
+      'to': label,
+      'toUids': [for (final e in to) (e['uid'] ?? '').toString()],
+      'combo': comboN,
+      if (luckyWon > 0) 'won': luckyWon,
+      if (luckyWon > 0) 'wx': luckyWon ~/ (g.price * count),
+    });
     final spent = total;
     // a new week (Monday): the weekly total starts again from this gift
     final newWeek = info['weekKey'] != roomWeekKey();
@@ -3986,12 +4007,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           from: Me.name, gift: g.name, pic: g.path, count: count, to: label,
           roomId: widget.roomId, roomTitle: (info['title'] ?? '').toString());
     }
-    // lucky gift: maybe wins gold back (x2 ... x500 of one play), straight into the wallet
-    final luckyWon = g.tab == 'Lucky' ? luckyRoll(g.price * count) : 0;
-    if (luckyWon > 0) {
-      Me.gold += luckyWon;
-      Me.save();
-    }
     {
       // receipt: who sent what to whom, in which room (a combo is one receipt that counts up)
       final ids = [for (final e in to) (e['sid'] ?? '').toString()];
@@ -4003,17 +4018,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     // every receiver gets the gift's gold in their exchange (diamonds), right away, even if they left the room
     Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
-    _say('gift', 'sent ${g.name} x$count', {
-      'gift': g.name,
-      if (g.tab == 'Custom') 'cg': true,
-      'price': g.price,
-      'count': count,
-      'to': label,
-      'toUids': [for (final e in to) (e['uid'] ?? '').toString()],
-      'combo': comboN,
-      if (luckyWon > 0) 'won': luckyWon,
-      if (luckyWon > 0) 'wx': luckyWon ~/ (g.price * count),
-    });
   }
 
   void _openGifts([Map<String, dynamic>? to]) {
@@ -4198,7 +4202,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     for (final g in kGifts.where((g) => g.tab == tab && AppCfg.giftOn(g.name)))
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => set(() => sel = g),
+                        onTap: () {
+                          GiftFilms.soon(g); // its film comes while the finger is still on the way to Send
+                          set(() => sel = g);
+                        },
                         child: _GiftCell(g, sel == g),
                       ),
                   ],

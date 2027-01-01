@@ -63,6 +63,13 @@ class GiftSound {
     return 'sparkle';
   }
 
+  /// the last sound stops: the same gift starts again together with its film (outside a room the phone does it by itself)
+  static void cut() {
+    try {
+      Rtc.engine?.stopEffect(7000 + _id).catchError((_) {});
+    } catch (_) {}
+  }
+
   /// [small]: lucky gifts and quick taps, softer; the same one again only after its time, another gift is heard at once
   static Future<void> play(Gift g, {bool small = false}) async {
     if (!on || Rtc.inPhoneCall || Rtc.liveHidden) return;

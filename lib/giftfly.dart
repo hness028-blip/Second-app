@@ -50,6 +50,15 @@ String giftStill(Gift g) => g.pic.startsWith('lk_') ? 'assets/still_${g.pic}.web
 
 bool _hasStill(Gift g) => (g.tab != 'Old' || kGoneGifts.contains(g.name)) && g.tab != 'Custom' && !g.pic.startsWith('f3d/');
 
+/// the moving picture; until it has arrived on this phone the gift's still one (never an empty place)
+Widget _orStill(Gift g, String path, double size) {
+  Widget still() => path == g.path || g.pic.startsWith('cp_')
+      ? Image.asset('assets/still_g_${g.pic}.webp', width: size, height: size, gaplessPlayback: true, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size))
+      : pic(g.path, size);
+  return Image.asset(path, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true,
+      frameBuilder: (_, child, n, sync) => sync || n != null ? child : still(), errorBuilder: (_, __, ___) => still());
+}
+
 /// The gift's picture: moving version when there is one.
 Widget giftPic(Gift g, double size, {bool moving = false}) {
   // small (lists, chat, strips): one bright picture with a golden light round it, large in its place, so everybody sees which
@@ -59,7 +68,7 @@ Widget giftPic(Gift g, double size, {bool moving = false}) {
   }
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
-  if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? 22 : 0);
+  if (a != null) return hueTint(_orStill(g, a, size), kVibe ? 22 : 0);
   if (g.tab == 'Lucky' && g.pic.startsWith('f3d/')) return goldenGift(pic(g.path, size));
   return pic(g.path, size);
 }
@@ -514,7 +523,7 @@ class _BigGiftShowState extends State<BigGiftShow> with SingleTickerProviderStat
   Widget _art(double size) {
     final p = giftAnimPath(widget.gift);
     final img = p != null
-        ? Image.asset(p, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true)
+        ? _orStill(widget.gift, p, size)
         : pic.isEmpty
             ? const SizedBox()
             : giftPic(widget.gift, size);
