@@ -288,6 +288,14 @@ class Feed {
     await _keep('feedHidden', hidden).catchError((_) {});
   }
 
+  /// the app owner changes what somebody wrote
+  static Future<void> edit(FeedPost p, String text) async {
+    await col.doc(p.id).update({'text': text}).timeout(const Duration(seconds: 15));
+    logMod('edited a post: "${p.text}" -> "$text"', p.d);
+    p.d['text'] = text;
+    tick.value++;
+  }
+
   static Future<void> remove(FeedPost p) async {
     await col.doc(p.id).delete().timeout(const Duration(seconds: 15));
     for (final t in tabs) {
@@ -629,6 +637,7 @@ class FeedCard extends StatelessWidget {
             if (!p.mine) row(Icons.flag_rounded, 'Report this post', 'report'),
             if (!p.mine) row(Icons.visibility_off_rounded, 'Hide this post', 'hide'),
             if (!p.mine && p.sid != '143') row(Icons.block_rounded, 'Block ${p.name}', 'block', col: const Color(0xFFD9443B)),
+            if (Me.isOwner && !p.mine && p.text.isNotEmpty) row(Icons.edit_rounded, 'Edit the text of this post', 'edit'),
             if (p.mine || Me.isOwner) row(Icons.delete_rounded, 'Delete this post', 'delete', col: const Color(0xFFD9443B)),
             const SizedBox(height: 8),
           ]),
@@ -653,6 +662,23 @@ class FeedCard extends StatelessWidget {
       Feed.tick.value++;
       if (context.mounted) toast(context, '${p.name} blocked');
       onGone?.call();
+    } else if (what == 'edit') {
+      final ctl = TextEditingController(text: p.text);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(title: Text('Post of ${p.name}'), content: TextField(controller: ctl, maxLines: 6, minLines: 2), actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
+        ]),
+      );
+      final t = ctl.text.trim();
+      if (ok != true || t == p.text) return;
+      try {
+        await Feed.edit(p, t);
+        if (context.mounted) toast(context, 'Saved - everybody sees it when the list loads again');
+      } catch (_) {
+        if (context.mounted) toast(context, 'Not saved. Check the internet and try again.');
+      }
     } else if (what == 'delete') {
       if (!await _sure(context, 'Delete this post?', 'It is gone for everybody.', 'Delete')) return;
       try {

@@ -39,6 +39,7 @@ import 'livefx.dart';
 import 'me.dart';
 import 'owner.dart' show refreshMyRole, Owner;
 import 'pk.dart';
+import 'ownerpro.dart' show logMod;
 import 'social.dart';
 import 'rtc.dart';
 import 'ownername.dart';
@@ -923,6 +924,7 @@ class LiveViewPage extends StatefulWidget {
 
 class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderStateMixin {
   final msgs = <String>[];
+  final _lineIds = <String, String>{}; // comment line -> its document, for the app owner to delete it
   final ctl = TextEditingController();
   late final AnimationController big =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
@@ -944,7 +946,8 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
 
   void _onLive(Map<String, dynamic>? d) {
     if (d == null) {
-      if (!widget.asHost) _end('The live has ended');
+      // the app owner closed it: the host's own phone stops too
+      if (!widget.asHost || (live.isNotEmpty && !ended)) _end(widget.asHost ? 'Your live was closed by the app owner' : 'The live has ended');
       return;
     }
     final me = Rtc.liveUid;
@@ -1219,6 +1222,40 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
     toast(context, micOff ? 'Mic off' : 'Mic on');
   }
 
+  /// app owner: this comment goes for everybody
+  Future<void> _ownerDelLine(String line) async {
+    final id = _lineIds[line], l = liveId;
+    if (id == null || l == null || !await _ownerSure('Delete this comment?', line)) return;
+    try {
+      await Cloud.db.collection('lives').doc(l).collection('comments').doc(id).delete().timeout(const Duration(seconds: 12));
+      logMod('deleted a live comment ("$line")', {'name': widget.host});
+    } catch (_) {
+      if (mounted) toast(context, 'Not deleted - check the internet and try again');
+    }
+  }
+
+  /// app owner: ends somebody's live. Host and viewers are sent out as soon as its entry is gone
+  Future<void> _ownerEndLive() async {
+    final l = liveId;
+    if (l == null || !await _ownerSure('End this live?', 'The live of ${widget.host} stops for everybody.')) return;
+    try {
+      await Cloud.db.collection('lives').doc(l).delete().timeout(const Duration(seconds: 12));
+      logMod('ended the live', {'name': widget.host, 'sid': '${live['shortId'] ?? ''}'});
+    } catch (_) {
+      if (mounted) toast(context, 'Not ended - check the internet and try again');
+    }
+  }
+
+  Future<bool> _ownerSure(String title, String text) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(title: Text(title), content: Text(text), actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes')),
+        ]),
+      ) ==
+      true;
+
   void _more() {
     final hostId = widget.asHost ? Me.shownId : (live['shortId'] ?? '').toString();
     showModalBottomSheet(
@@ -1258,6 +1295,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
                 _opt(Icons.power_settings_new_rounded, 'End live', Colors.red, () => go(() => Navigator.pop(context))),
               ]
             : <Widget>[
+                if (Me.isOwner) _opt(Icons.stop_circle_rounded, 'End this\nlive', const Color(0xFFB71C1C), () => go(_ownerEndLive)),
                 amGuest
                     ? _opt(Icons.logout_rounded, 'Leave\nguest seat', kPink, () => go(() => _upd({'guests': FieldValue.arrayRemove([me])})))
                     : _opt(Icons.front_hand_rounded, requests.containsKey('$me') ? 'Requested' : 'Request\nto join', const Color(0xFF43A047),
@@ -1420,7 +1458,9 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
           final m = d.data();
           if (m['type'] == 'join') joiners[(m['sid'] ?? m['name'] ?? '').toString()] = m;
           if (m['type'] == 'like') continue;
-          msgs.add('${m['name'] ?? ''}: ${m['text'] ?? ''}');
+          final line = '${m['name'] ?? ''}: ${m['text'] ?? ''}';
+          _lineIds[line] = d.id;
+          msgs.add(line);
         }
         score = 0;
         for (final d in q.docs) {
@@ -1691,12 +1731,12 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
                   final m = msgs[msgs.length - 1 - i];
                   return Align(
                     alignment: Alignment.centerLeft,
-                    child: Container(
+                    child: GestureDetector(onLongPress: Me.isOwner && _lineIds.containsKey(m) ? () => _ownerDelLine(m) : null, child: Container(
                       margin: const EdgeInsets.only(bottom: 5),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(14)),
                       child: Text(m, style: const TextStyle(fontSize: 13)),
-                    ),
+                    )),
                   );
                 },
               ),

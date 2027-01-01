@@ -51,6 +51,16 @@ class Restrict {
         } catch (_) {}
       }
     }
+    // the app owner gave me another name (once for each change)
+    final nm = (r['setName'] ?? '').toString().trim(), nAt = r['setNameAt'];
+    if (nm.isNotEmpty && nAt is num && nAt.toInt() > (p0.getInt('seen_setName') ?? 0)) {
+      p0.setInt('seen_setName', nAt.toInt());
+      Me.name = nm;
+      Cloud.saveProfile();
+      try {
+        await Me.save();
+      } catch (_) {}
+    }
     // DP banned: my picture is taken off (everyone sees the plain letter) until the ban ends
     if (on('dp') && (Me.thumb.isNotEmpty || Me.photo.isNotEmpty)) {
       Me.thumb = '';
@@ -120,6 +130,85 @@ Future<void> ownerWarn(BuildContext context, String uid, String name) async {
   }
 }
 
+/// Owner: gives this person another name. It is on their phone within 3 minutes of the app being open
+Future<void> ownerRename(BuildContext context, String uid, String name) async {
+  final ctl = TextEditingController(text: name);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('New name for $name'),
+      content: TextField(controller: ctl, maxLength: 20),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Change')),
+      ],
+    ),
+  );
+  final n = ctl.text.trim();
+  if (ok != true || !context.mounted || n == name) return;
+  void say(String t) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  if (n.length < 2) return say('Name must have at least 2 letters');
+  try {
+    // CPs and search go by the name: two people with one name would be mixed up
+    final q = await Cloud.db.collection('pub').where('name', isEqualTo: n).limit(2).get().timeout(const Duration(seconds: 10));
+    if (q.docs.any((d) => d.data()['uid'] != uid)) return say('Somebody already has the name "$n"');
+    await Cloud.db.collection('restrict').doc(uid).set({'setName': n, 'setNameAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
+    logMod('changed the name to "$n"', {'name': name, 'uid': uid});
+    say('$name is now $n (within 3 minutes on their phone)');
+  } catch (_) {
+    say('Not changed - check the internet and try again');
+  }
+}
+
+/// the two notes that end a CP: each phone looks for its own name (cpEnds in social.dart), also in older apps
+List<Map<String, String>> cpEndNotes(String a, String b) => [{'to': a, 'from': b}, {'to': b, 'from': a}];
+
+/// Owner: pick one of this person's CPs and end it on both sides
+Future<void> ownerEndCp(BuildContext context, String uid, String name) async {
+  void say(String t) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  try {
+    final q = await Cloud.db.collection('pub').where('uid', isEqualTo: uid).limit(1).get().timeout(const Duration(seconds: 10));
+    final d = q.docs.isEmpty ? const <String, dynamic>{} : q.docs.first.data();
+    final me = (d['name'] ?? name).toString(), cps = [for (final x in (d['cps'] as List?) ?? const []) if ('$x'.contains('|')) '$x'.split('|')];
+    if (!context.mounted) return;
+    if (cps.isEmpty) return say('$me has no CP');
+    final who = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: kCard,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.all(12), child: Text('End which CP of $me?', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+          for (final x in cps) ListTile(leading: const Icon(Icons.favorite_rounded, color: kGold), title: Text(x.first), subtitle: Text(x.last), onTap: () => Navigator.pop(c, x.first)),
+        ]),
+      ),
+    );
+    if (who == null || !context.mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(title: Text('End the CP of $me and $who?'), content: const Text('It ends on both sides.'), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('End CP')),
+      ]),
+    );
+    if (ok != true) return;
+    final b = Cloud.db.batch();
+    for (final n in cpEndNotes(me, who)) {
+      b.set(Cloud.db.collection('cpend').doc(), {...n, 'at': FieldValue.serverTimestamp()});
+    }
+    await b.commit().timeout(const Duration(seconds: 12));
+    logMod('ended the CP with $who', {'name': me, 'uid': uid});
+    say('CP ended - gone on both phones within 2 minutes');
+  } catch (_) {
+    say('Not done - check the internet and try again');
+  }
+}
+
 /// a warning from the owner that I have not seen yet (shown once)
 String? takeWarning() {
   final at = Restrict.r['warnAt'];
@@ -151,6 +240,22 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
     builder: (c) => SafeArea(
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(padding: const EdgeInsets.all(12), child: Text('Owner tools - $name', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+        ListTile(
+          leading: const Icon(Icons.edit_rounded, color: kGold),
+          title: const Text('Change their name'),
+          onTap: () {
+            Navigator.pop(c);
+            ownerRename(context, uid, name);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.heart_broken_rounded, color: kGold),
+          title: const Text('End a CP of this person'),
+          onTap: () {
+            Navigator.pop(c);
+            ownerEndCp(context, uid, name);
+          },
+        ),
         for (final rs in const [['resetName', 'Reset their name now', Icons.text_fields_rounded], ['resetDp', 'Remove their picture now', Icons.hide_image_rounded]])
           ListTile(
             leading: Icon(rs[2] as IconData, color: const Color(0xFFFF6B6B)),

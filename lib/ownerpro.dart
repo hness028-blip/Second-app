@@ -399,9 +399,30 @@ class _RoomPowersPageState extends State<RoomPowersPage> {
 
   String _d(dynamic v) => v is num && v > 0 ? DateTime.fromMillisecondsSinceEpoch(v.toInt()).toString().substring(0, 16) : '';
 
-  List<(String, String, String, String, String)> _rows(QuerySnapshot<Map<String, dynamic>> q, int tab) {
+  final _gone = <String>{}; // taken off just now
+
+  /// a supervisor or admin of any room loses that post (owner 1 Jan: room owners pick them, he sees and can remove)
+  Future<void> _takeOff(String name, String what, String title, String docId, String u) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(title: Text('Take $what away from $name?'), content: Text('Room: $title'), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
+      ]),
+    );
+    if (ok != true || !Me.isOwner) return;
+    try {
+      await Cloud.db.collection(kVibe ? 'v_rooms' : 'rooms').doc(docId).update({what == 'Supervisor' ? 'sups' : 'admins': FieldValue.arrayRemove([u])}).timeout(const Duration(seconds: 12));
+      logMod('removed $what', {'name': name, 'uid': u}, room: docId);
+      if (mounted) setState(() => _gone.add('$docId|$what|$u'));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not removed - check the internet and try again')));
+    }
+  }
+
+  List<(String, String, String, String, String, String, String)> _rows(QuerySnapshot<Map<String, dynamic>> q, int tab) {
     // (person, what, room title, room id, date)
-    final out = <(String, String, String, String, String)>[];
+    final out = <(String, String, String, String, String, String, String)>[]; // ..., room document, person
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final r in q.docs) {
       final m = r.data();
@@ -410,25 +431,25 @@ class _RoomPowersPageState extends State<RoomPowersPage> {
       Map nm(String k) => (m[k] as Map?) ?? const {};
       if (tab == 0) {
         for (final u in (m['sups'] as List?) ?? const []) {
-          out.add(((nm('supNames')[u] ?? u).toString(), 'Supervisor', title, rid, _d(nm('supsAt')[u])));
+          if (!_gone.contains('${r.id}|Supervisor|$u')) out.add(((nm('supNames')[u] ?? u).toString(), 'Supervisor', title, rid, _d(nm('supsAt')[u]), r.id, '$u'));
         }
         for (final u in (m['admins'] as List?) ?? const []) {
-          out.add(((nm('adminNames')[u] ?? u).toString(), 'Admin', title, rid, _d(nm('adminsAt')[u])));
+          if (!_gone.contains('${r.id}|Admin|$u')) out.add(((nm('adminNames')[u] ?? u).toString(), 'Admin', title, rid, _d(nm('adminsAt')[u]), r.id, '$u'));
         }
       } else {
         for (final u in (m['black'] as List?) ?? const []) {
-          out.add(((nm('blackNames')[u] ?? u).toString(), 'Blacklisted', title, rid, _d(nm('blackAt')[u])));
+          out.add(((nm('blackNames')[u] ?? u).toString(), 'Blacklisted', title, rid, _d(nm('blackAt')[u]), r.id, '$u'));
         }
         for (final e in nm('kicks').entries) {
           final v = e.value;
           if (v is! num || (v != 0 && v < now)) continue;
-          out.add(((nm('kickNames')[e.key] ?? e.key).toString(), v == 0 ? 'Kicked forever' : 'Kicked until ${_d(v)}', title, rid, ''));
+          out.add(((nm('kickNames')[e.key] ?? e.key).toString(), v == 0 ? 'Kicked forever' : 'Kicked until ${_d(v)}', title, rid, '', r.id, '${e.key}'));
         }
         for (final e in nm('mutes').entries) {
           final v = e.value;
           final un = v is Map ? (v['until'] as num?) ?? 0 : 0;
           if (un != 0 && un < now) continue;
-          out.add((((v is Map ? v['name'] : null) ?? e.key).toString(), un == 0 ? 'Mic off forever' : 'Mic off until ${_d(un)}', title, rid, ''));
+          out.add((((v is Map ? v['name'] : null) ?? e.key).toString(), un == 0 ? 'Mic off forever' : 'Mic off until ${_d(un)}', title, rid, '', r.id, '${e.key}'));
         }
       }
     }
@@ -473,6 +494,7 @@ class _RoomPowersPageState extends State<RoomPowersPage> {
                                   color: x.$2 == 'Supervisor' ? const Color(0xFF9C7BFF) : (x.$2 == 'Admin' ? kGold : const Color(0xFFFF6B6B))),
                               title: Text('${x.$1}  -  ${x.$2}', style: const TextStyle(fontWeight: FontWeight.w800)),
                               subtitle: Text('Room: ${x.$3} (ID ${x.$4})${x.$5.isEmpty ? '' : '\n${x.$5}'}', style: const TextStyle(color: kSub, fontSize: 12)),
+                              trailing: tab == 0 && Me.isOwner ? TextButton(onPressed: () => _takeOff(x.$1, x.$2, x.$3, x.$6, x.$7), child: const Text('Remove', style: TextStyle(color: Color(0xFFFF6B6B)))) : null,
                             ),
                         ]);
                       }),

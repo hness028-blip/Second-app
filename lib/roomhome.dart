@@ -20,6 +20,7 @@ import 'search.dart' show SearchPage;
 import 'liveroom.dart';
 import 'me.dart' show toast;
 import 'follow.dart' show Follow;
+import 'ownerpro.dart' show logMod;
 import 'social.dart' show showUserCard;
 import 'state.dart';
 import 'roomhub.dart';
@@ -515,6 +516,8 @@ class _OwnerRoomDots extends StatelessWidget {
       ) ==
       true;
 
+  void _log(String what) => logMod(what, {'name': '${d['title'] ?? 'Room'}', 'sid': '${d['sid'] ?? id}'}, room: id);
+
   Future<void> _delete(BuildContext c) async {
     if (!await _sure(c, 'Delete this room for ever?')) return;
     final room = roomsCol.doc(id);
@@ -538,12 +541,14 @@ class _OwnerRoomDots extends StatelessWidget {
         }
       }().catchError((_) {});
     }
+    _log('deleted the room');
     if (c.mounted) toast(c, 'Room deleted');
   }
 
   Future<void> _set(BuildContext c, Map<String, dynamic> v, String done) async {
     try {
       await roomsCol.doc(id).update(v).timeout(const Duration(seconds: 12));
+      _log(done);
       if (c.mounted) toast(c, done);
     } catch (e) {
       if (c.mounted) toast(c, 'Not saved: $e');
