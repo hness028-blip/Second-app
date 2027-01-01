@@ -12,8 +12,8 @@ import 'package:second/rocketbox.dart';
 import 'package:second/roombar.dart';
 
 void main() {
-  for (final w in const [320.0, 448.0]) {
-    testWidgets('bar and side buttons on a $w wide phone', (t) async {
+  for (final (w, seat) in const [(320.0, true), (448.0, true), (320.0, false), (448.0, false)]) {
+    testWidgets('bar and side buttons on a $w wide phone, ${seat ? 'on' : 'off'} the seat', (t) async {
       t.view.devicePixelRatio = 1080 / w;
       t.view.physicalSize = const Size(1080, 2342);
       addTearDown(t.view.reset);
@@ -43,7 +43,7 @@ void main() {
                   onEmoji: () => taps.add('emoji'),
                   onGift: () => taps.add('gift'),
                   onMenu: () => taps.add('menu'),
-                  onMic: () => taps.add('mic'),
+                  onMic: seat ? () => taps.add('mic') : null,
                   micOn: true,
                 ),
               ),
@@ -59,7 +59,7 @@ void main() {
         await t.runAsync(() => Future.delayed(const Duration(milliseconds: 80)));
         await t.pump(const Duration(milliseconds: 100));
       }
-      if (shot != null && w > 400) {
+      if (shot != null && w > 400 && !seat) {
         await t.runAsync(() async {
           final im = await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio: 1080 / w);
           File(shot).writeAsBytesSync((await im.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
@@ -73,9 +73,11 @@ void main() {
       expect(music.bottom, lessThan(bar.top));
       expect((music.center.dx - games.center.dx).abs(), lessThan(1));
       expect(find.descendant(of: find.byType(RoomBar), matching: pic(RoomIcon.games)), findsNothing);
-      // the same space between all six
-      final six = [pic(RoomIcon.chat), pic(RoomIcon.pm), pic(RoomIcon.emoji), find.byType(RoomGiftButton), pic(RoomIcon.menu), pic(RoomIcon.mic)];
-      final gaps = [for (var i = 0; i < 5; i++) t.getRect(six[i + 1]).left - t.getRect(six[i]).right];
+      expect(pic(RoomIcon.mic), seat ? findsOneWidget : findsNothing);
+      expect(pic(RoomIcon.micOff), findsNothing);
+      // the same space between all of them
+      final six = [pic(RoomIcon.chat), pic(RoomIcon.pm), pic(RoomIcon.emoji), find.byType(RoomGiftButton), pic(RoomIcon.menu), if (seat) pic(RoomIcon.mic)];
+      final gaps = [for (var i = 0; i < six.length - 1; i++) t.getRect(six[i + 1]).left - t.getRect(six[i]).right];
       expect(gaps.first, greaterThan(4));
       for (final g in gaps) {
         expect(g, closeTo(gaps.first, .1));
@@ -85,7 +87,7 @@ void main() {
       }
       await t.tap(find.byType(MusicTile));
       await t.tap(find.byType(RoomRocketTile));
-      expect(taps, ['chat', 'pm', 'emoji', 'gift', 'menu', 'mic', 'games', 'music', 'rocket']);
+      expect(taps, ['chat', 'pm', 'emoji', 'gift', 'menu', if (seat) 'mic', 'games', 'music', 'rocket']);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });
