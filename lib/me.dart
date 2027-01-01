@@ -1574,8 +1574,8 @@ class _WalletPageState extends State<WalletPage> {
           const SizedBox(height: 8),
           TabsBar(const ['Gold', 'Diamond'], tab, (i) => setState(() => tab = i)),
           if (tab == 0) ...[
-            head('Gold balance', fmt(Me.gold), 'assets/coin_big.png',
-                const [Color(0xFFF2A93B), Color(0xFFB8721E)]),
+            ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => head('Gold balance', fmt(Me.goldNow), 'assets/coin_big.png',
+                const [Color(0xFFF2A93B), Color(0xFFB8721E)])),
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 12),
               padding: const EdgeInsets.all(12),
@@ -2211,7 +2211,7 @@ class _StorePageState extends State<StorePage> {
                   toast(context, 'You are the owner - your ID stays 143');
                   return;
                 }
-                if (Me.gold < cost) {
+                if (Me.goldNow < cost) {
                   toast(context, 'Not enough gold - open Wallet');
                   return;
                 }
@@ -2277,7 +2277,7 @@ class _StorePageState extends State<StorePage> {
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
             child: Row(children: [
               pic('assets/coin.png', 20),
-              Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+              ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => Text(' ${fmt(Me.goldNow)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900))),
             ]),
           ),
           TabsBar(tabs, tab, (i) => setState(() => tab = i)),
@@ -3502,7 +3502,7 @@ class _RoomIdCardState extends State<RoomIdCard> {
                 final q = await Cloud.db.collection('rooms').where('sid', isEqualTo: t).limit(1).get();
                 if (!mounted) return;
                 if (q.docs.isNotEmpty) return toast(context, 'Someone just took $t - try another');
-                if (Me.gold < cost) return toast(context, 'Not enough $kCoinName - open Wallet');
+                if (Me.goldNow < cost) return toast(context, 'Not enough $kCoinName - open Wallet');
                 setState(() => price = 0); // one tap = one purchase
                 try {
                   await Cloud.db.collection('rooms').doc(roomId).update({'sid': t, 'prettySid': true}).timeout(const Duration(seconds: 12));

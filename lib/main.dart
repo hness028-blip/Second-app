@@ -1516,7 +1516,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
   }
 
   void sendGift(Gift g) {
-    if (Me.gold < g.price) {
+    if (Me.goldNow < g.price) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough gold')));
       return;
     }
@@ -1545,7 +1545,7 @@ class _LiveViewPageState extends State<LiveViewPage> with SingleTickerProviderSt
             const Text('Gifts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const Spacer(),
             const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-            Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+            ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => Text(' ${fmt(Me.goldNow)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 10),
           GridView.count(

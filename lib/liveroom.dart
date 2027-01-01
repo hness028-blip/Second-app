@@ -4239,7 +4239,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               const SizedBox(height: 6),
               Row(children: [
                 const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-                Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => Text(' ${fmt(Me.goldNow)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
                 const Spacer(),
                 for (final n in const [1, 10, 99])
                   GestureDetector(
@@ -4846,7 +4846,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(
-                      width: 22.0 + 14.0 * ((members.length.clamp(1, 2)) - 1), // only 1-2 pictures + the count; tap = full list
+                      width: 24.0 + 14.0 * ((members.length.clamp(1, 2)) - 1), // only 1-2 pictures + the count; tap = full list
                       height: 24,
                       child: Stack(children: [
                         for (var k = 0; k < members.length && k < 2; k++)
@@ -4854,7 +4854,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                             left: 14.0 * k,
                             child: Container(
                               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white70, width: 1)),
-                              child: Avatar((members[k]['name'] ?? '?').toString(), pic: (members[k]['pic'] ?? '').toString(), size: 22),
+                              child: Avatar((members[k]['name'] ?? '?').toString(), pic: (members[k]['pic'] ?? '').toString(), size: 22, ring: false), // with its gold ring it was cut off
                             ),
                           ),
                         if (members.isEmpty) const Icon(Icons.person_rounded, size: 20, color: Colors.white70),
@@ -5041,20 +5041,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 onGift: () => _openGifts(),
                 onMenu: _openMenu,
                 micOn: on && !muted,
-                // mic: mute / unmute while on a seat; off the seat a tap takes a free seat
-                onMic: () {
-                  if (!on) {
-                    final free = List.generate(nSeats, (i) => i)
-                        .where((i) => seats[i] == null || (seats[i]!['uid'] == null && seats[i]!['locked'] != true));
-                    if (free.isEmpty) {
-                      toast(context, 'All seats are taken');
-                    } else {
-                      _takeSeat(free.first);
-                    }
-                  } else {
-                    _toggleMute();
-                  }
-                },
+                // mic: mute / unmute, only there while I sit on a seat (owner 31 Dec)
+                onMic: on ? _toggleMute : null,
               )
             else
             Padding(

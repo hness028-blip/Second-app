@@ -1,5 +1,7 @@
 // The whole list behind the Charm / CP / Family cards of Home (owner 31 Dec: a tap showed nothing; "who is on 1, 2, 3,
 // 4, 5" with the IDs). Real people of the app only, the same boards as the cards.
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -19,8 +21,53 @@ List<Map<String, dynamic>> ranked(Map<String, dynamic>? doc) {
   if (u is! Map) return const [];
   final l = [for (final e in u.entries) if (e.value is Map) <String, dynamic>{...Map<String, dynamic>.from(e.value as Map), 'key': e.key.toString()}];
   num v(Map m) => m['v'] is num ? m['v'] as num : 0;
-  l.sort((a, b) => v(b).compareTo(v(a)));
+  // the same points: always the same order on every phone, or the two would swap places by themselves
+  l.sort((a, b) {
+    final c = v(b).compareTo(v(a));
+    return c != 0 ? c : (a['key'] as String).compareTo(b['key'] as String);
+  });
   return l;
+}
+
+/// A board as the server has it (owner 1 Jan: a place must not change by itself). The phone's own copy is old, or holds only
+/// the gift just sent from here: shown first, it put the wrong person on TOP 1 until the server answered.
+/// Without an answer for [wait] (no net) the old copy is shown, but never one with gifts that have not reached the server.
+Stream<DocumentSnapshot<Map<String, dynamic>>> boardNow(String board) =>
+    settled(Cloud.db.collection('tops').doc(board).snapshots(includeMetadataChanges: true));
+
+Stream<DocumentSnapshot<Map<String, dynamic>>> settled(Stream<DocumentSnapshot<Map<String, dynamic>>> from,
+    {Duration wait = const Duration(seconds: 4)}) {
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? sub;
+  Timer? late;
+  DocumentSnapshot<Map<String, dynamic>>? old;
+  var shown = false, waited = false;
+  late final StreamController<DocumentSnapshot<Map<String, dynamic>>> c;
+  void give(DocumentSnapshot<Map<String, dynamic>> s) {
+    shown = true;
+    c.add(s);
+  }
+
+  c = StreamController(
+    onListen: () {
+      late = Timer(wait, () {
+        waited = true;
+        if (!shown && old != null) give(old!);
+      });
+      sub = from.listen((s) {
+        if (!s.metadata.isFromCache) {
+          give(s);
+        } else if (!shown && !s.metadata.hasPendingWrites) {
+          old = s;
+          if (waited) give(s);
+        }
+      }, onError: c.addError, onDone: c.close);
+    },
+    onCancel: () {
+      late?.cancel();
+      return sub?.cancel();
+    },
+  );
+  return c.stream;
 }
 
 /// the one or two people of a row: uid, sid, name, pic. [ids] = user or family -> ID, for rows saved before their IDs were
@@ -65,7 +112,7 @@ class _TopListPageState extends State<TopListPage> {
   Stream<DocumentSnapshot<Map<String, dynamic>>>? _open() {
     if (kind == 1 && _ids.isEmpty) _loadIds();
     if (kind == 2 && _makers.isEmpty) _loadMakers();
-    return Cloud.user == null ? null : Cloud.db.collection('tops').doc(_boards[kind]).snapshots();
+    return Cloud.user == null ? null : boardNow(_boards[kind]);
   }
 
   Future<void> _loadIds() async {

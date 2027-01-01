@@ -7,6 +7,7 @@ import 'cloud.dart';
 import 'ledger.dart' show Ledger;
 import 'dm.dart' show sendPmAs;
 import 'me.dart' show fmt;
+import 'notes.dart';
 import 'state.dart';
 
 const kReceiptId = 'COINS';
@@ -59,7 +60,7 @@ class Receipts {
     final what = switch (path) {
       '/ban/vip' => '${body['vip']}' != '0' ? 'VIP${body['vip']} for ${body['days'] ?? 30} days' : '${body['svip']}' != '0' ? 'SVIP${body['svip']} for ${body['days'] ?? 30} days' : 'VIP / SVIP removed',
       '/ban/rvsend' => '${body['kind']}'.toUpperCase() + '${body['lv']} for 30 days',
-      '/ban/rgive' => body['frozen'] != null ? (body['frozen'] == true ? 'Reseller frozen' : 'Reseller opened again') : '${body['gold']} coins into the seller stock',
+      '/ban/rgive' => body['frozen'] != null ? (body['frozen'] == true ? 'Reseller frozen' : 'Reseller opened again') : '${body['gold']}' == '0' && body['subPin'] != null ? 'Reseller PIN set' : '${body['gold']} coins into the seller stock',
       '/ban/role' => 'Posts now: ${body['roles'] is List ? ((body['roles'] as List).isEmpty ? 'none (taken away)' : (body['roles'] as List).join(', ')) : body['role']}',
       '/ban/set' => body['on'] == true ? 'BLOCKED in the app' : 'Unblocked in the app',
       _ => '',
@@ -82,7 +83,7 @@ class Receipts {
         await _owner('${n > 0 ? '✅ GIVEN' : '➖ TAKEN BACK'}: $what\n${n > 0 ? 'To' : 'From'}: $who\nBy: $by\n${_now()}', to: to);
         if (to != '143') {
           final text = n > 0 ? '🪙 ${_n(n)} coins were added to your ${stock ? 'reseller stock' : 'account'}.' : '➖ ${_n(n)} coins were taken back from your ${stock ? 'reseller stock' : 'account'}.';
-          await sendPmAs(sell ? Me.shownId : '143', sell ? Me.name : '', to, name, '$text\nBy: $by\nYour ID: $to\n${_now()}');
+          await sendNote(Sec.coins, to, name, '$text\nBy: $by\nYour ID: $to\n${_now()}');
         }
       } else {
         await _owner('${r == null ? '❓ NO ANSWER FROM THE SERVER - check this ID' : '❌ NOT GIVEN'}: $what\nTo: $who\nBy: $by'

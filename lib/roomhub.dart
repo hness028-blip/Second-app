@@ -127,7 +127,7 @@ Future<bool> payJoinFee(BuildContext context, String roomId, Map<String, dynamic
     builder: (c) => AlertDialog(
       backgroundColor: kCard,
       title: const Text('Join fee'),
-      content: Text('This room costs ${fmt(fee)} gold to join (one time). You have ${fmt(Me.gold)}.'),
+      content: Text('This room costs ${fmt(fee)} gold to join (one time). You have ${fmt(Me.goldNow)}.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Pay ${fmt(fee)}')),

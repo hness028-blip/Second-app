@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'dm.dart' show sendPmAs;
+import 'notes.dart';
 import 'cloud.dart';
 import 'ledger.dart' show Ledger;
 import 'guard.dart' show Guard;
@@ -80,10 +80,10 @@ Future<bool> reportUser(BuildContext context, Map<String, dynamic> d,
     });
     Ledger.log('Report', 'Against ${d['name'] ?? ''} (ID ${d['sid'] ?? ''}): $pick${room.isEmpty ? '' : '\nWhere: $room'}${msg == null ? '' : '\nMessage: "${(msg['text'] ?? '').toString().isEmpty ? '[picture]' : msg['text']}"'}');
     if (msg == null) {
-      sendPmAs('ALERTS', 'Alerts', '143', '', '🚩 REPORT from ${Me.name} (ID ${Me.shownId})\nAgainst: ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick${room.isEmpty ? '' : '\nRoom: $room'}${post.isEmpty ? '' : '\nPost: "$postText"\nOpen it in Complaints and reports > Reports'}').catchError((_) {});
+      sendNote(Sec.complaints, '143', '', '🚩 REPORT from ${Me.name} (ID ${Me.shownId})\nAgainst: ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick${room.isEmpty ? '' : '\nRoom: $room'}${post.isEmpty ? '' : '\nPost: "$postText"\nOpen it in Complaints and reports > Reports'}');
     }
     if (msg != null) {
-      sendPmAs('ALERTS', 'Alerts', '143', '', '${Me.name} (ID ${Me.shownId}) reported a private message of ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick\n\n"${(msg['text'] ?? '').toString().isEmpty ? '[picture - see Reports inbox]' : msg['text']}"').catchError((_) {});
+      sendNote(Sec.complaints, '143', '', '${Me.name} (ID ${Me.shownId}) reported a private message of ${d['name'] ?? ''} (ID ${d['sid'] ?? ''})\n$pick\n\n"${(msg['text'] ?? '').toString().isEmpty ? '[picture - see Reports inbox]' : msg['text']}"');
     }
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report sent to the app owner')));
     return true;

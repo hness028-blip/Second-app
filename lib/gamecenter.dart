@@ -154,8 +154,8 @@ class _GameCenterTabState extends State<GameCenterTab> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (NewYear.on) const NyGap(),
                   Row(children: [
-                    _pill(false, Me.gold, null),
-                    _pill(true, Me.beans, _shop),
+                    ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => _pill(false, Me.goldNow, null)),
+                    ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => _pill(true, Me.beansNow, _shop)),
                     const Spacer(),
                     GestureDetector(
                         onTap: _shop,
@@ -170,7 +170,7 @@ class _GameCenterTabState extends State<GameCenterTab> {
                   Container(
                       padding: const EdgeInsets.fromLTRB(4, 5, 10, 5),
                       decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xE6FFFFFF), border: NewYear.on ? Border.all(color: const Color(0xFFB9C4D6), width: 1.6) : null),
-                      child: WinChests(key: ValueKey(Me.beans), light: true)),
+                      child: WinChests(key: ValueKey(Me.beansNow), light: true)),
                 ]),
               ),
             ),

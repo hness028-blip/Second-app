@@ -251,7 +251,7 @@ class _MakeGiftPageState extends State<MakeGiftPage> {
     if (!Me.isOwner && Words.hasMine(n)) return setState(() => note = 'This name belongs to the owner - choose another');
     if (Words.hasOfficial(n)) Words.tell(n, where: 'Name of an own gift', what: 'the word "official"');
     if (kGifts.any((g) => g.name.toLowerCase() == n.toLowerCase())) return setState(() => note = 'A gift with this name is already in the app');
-    if (!Me.isOwner && Me.gold < kCustomGiftCost) return setState(() => note = 'Not enough $kCoinName (needs ${fmt(kCustomGiftCost)})');
+    if (!Me.isOwner && Me.goldNow < kCustomGiftCost) return setState(() => note = 'Not enough $kCoinName (needs ${fmt(kCustomGiftCost)})');
     setState(() {
       busy = true;
       note = '';

@@ -149,7 +149,8 @@ class RoomGiftButton extends StatelessWidget {
 }
 
 class RoomBar extends StatelessWidget {
-  final VoidCallback onChat, onEmoji, onGift, onMenu, onMic;
+  final VoidCallback onChat, onEmoji, onGift, onMenu;
+  final VoidCallback? onMic; // null = not on a seat: no mic button
   final Widget pm; // private messages, with the red count
   final bool micOn;
   const RoomBar({
@@ -168,14 +169,14 @@ class RoomBar extends StatelessWidget {
         height: 62,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          // six buttons, the same space between all of them
+          // the same space between all of them, with and without the mic
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             roomBtn(RoomIcon.chat, onChat),
             pm,
             roomBtn(RoomIcon.emoji, onEmoji),
             RoomGiftButton(onTap: onGift),
             roomBtn(RoomIcon.menu, onMenu),
-            roomBtn(micOn ? RoomIcon.mic : RoomIcon.micOff, onMic),
+            if (onMic != null) roomBtn(micOn ? RoomIcon.mic : RoomIcon.micOff, onMic!),
           ]),
         ),
       );

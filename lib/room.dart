@@ -640,7 +640,7 @@ class _AudioRoomPageState extends State<AudioRoomPage> with TickerProviderStateM
               ),
               Row(children: [
                 pic('assets/coin.png', 20),
-                Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => Text(' ${fmt(Me.goldNow)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
                 const Spacer(),
                 for (final n in const [1, 10, 99, 520])
                   GestureDetector(
