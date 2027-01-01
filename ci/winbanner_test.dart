@@ -73,6 +73,7 @@ void main() {
         'win2': WinItem(name: 'Berlin Reseller', pic: dp[1], gift: kGifts.first, count: 1, won: 1250000, game: 'lk'),
         'ludo': WinItem(name: 'Ali', pic: dp[1], gift: kGifts.first, count: 1, won: 5000, beans: true, game: 'ludo'),
         'gift': WinItem(name: 'Affi', pic: dp[0], gift: gift, count: 5, to: 'Ali', toPic: dp[1]),
+        'long': WinItem(name: 'Maza', pic: dp[0], gift: kGifts.firstWhere((g) => g.name == 'Crescent Star'), count: 17, to: 'All mic', toPic: dp[1]),
         'world': WinItem(name: 'Affi Official', pic: dp[0], gift: gift, count: 1, note: 'sent Love Swans x1 to Ali'),
       };
       for (final e in items.entries) {
@@ -126,6 +127,12 @@ void main() {
         }
         expect(t.takeException(), null);
         expect(t.getSize(find.byKey(key)), before); // nothing jumps
+        if (e.key == 'long') {
+          // the whole name of the gift can be read: it does not run and is not cut
+          final n = find.text('Crescent Star');
+          expect(find.ancestor(of: n, matching: find.byType(SingleChildScrollView)), findsNothing);
+          expect(t.renderObject<RenderParagraph>(n).didExceedMaxLines, false);
+        }
         final b = t.getRect(find.byType(WinBanner));
         expect(b.left >= t.getRect(find.byKey(left)).right, true);
         expect(b.right <= t.getRect(find.byKey(right)).left, true);

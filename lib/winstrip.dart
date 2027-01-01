@@ -194,11 +194,11 @@ class WinBanner extends StatelessWidget {
     final two = it.to.isNotEmpty && it.note.isEmpty;
     return Row(children: [
       SizedBox(
-        width: two ? 35 : 22,
-        height: 22,
+        width: two ? 31 : 21,
+        height: 21,
         child: Stack(children: [
-          if (two) Positioned(left: 14, child: _dp(it.to, it.toPic, 21)),
-          _dp(it.name, it.pic, 21),
+          if (two) Positioned(left: 11, child: _dp(it.to, it.toPic, 20)),
+          _dp(it.name, it.pic, 20),
         ]),
       ),
       const SizedBox(width: 4),
@@ -213,14 +213,23 @@ class WinBanner extends StatelessWidget {
           ]),
           it.note.isNotEmpty
               ? _Run(child: _t(it.note, 9, const Color(0xFFFFE08A)))
-              : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Flexible(child: _Run(child: _t('sent ${it.gift.name}', 9, const Color(0xFFFFE08A)))),
-                  _t(' x${it.count}', 10.5, const Color(0xFFFFE08A), FontWeight.w900),
-                ]),
+              : _Whole(_t(it.gift.name, 9.5, const Color(0xFFFFE08A))),
         ]),
       ),
       const SizedBox(width: 2),
-      giftPic(it.gift, 24),
+      // how many: on the gift itself, so the gift's name has the whole line
+      SizedBox(
+        width: 25,
+        height: 27,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(left: 1, top: 0, child: giftPic(it.gift, 23)),
+          if (it.note.isEmpty)
+            Positioned(
+              left: 0, right: 0, bottom: -1,
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomRight, child: _t('x${it.count}', 11, Colors.white, FontWeight.w900)),
+            ),
+        ]),
+      ),
     ]);
   }
 
@@ -270,7 +279,20 @@ class WinBanner extends StatelessWidget {
   }
 }
 
-/// a text that is too long runs to its end once, soon after the banner came
+/// a name that has to be readable: a little smaller when it does not fit, and only a really long one runs
+class _Whole extends StatelessWidget {
+  final Text text;
+  const _Whole(this.text);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, b) {
+        final p = TextPainter(text: TextSpan(text: text.data, style: DefaultTextStyle.of(context).style.merge(text.style)), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+        final w = p.width;
+        p.dispose();
+        return w * .78 <= b.maxWidth ? FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: text) : _Run(child: text);
+      });
+}
+
+/// a text that is too long runs to its end and back, as long as the banner stands
 class _Run extends StatefulWidget {
   final Widget child;
   const _Run({required this.child});
@@ -285,12 +307,16 @@ class _RunState extends State<_Run> {
   @override
   void initState() {
     super.initState();
-    _t = Timer(const Duration(milliseconds: 800), () {
-      if (!mounted || !_sc.hasClients) return;
-      final m = _sc.position.maxScrollExtent;
-      if (m > 0) _sc.animateTo(m, duration: Duration(milliseconds: (m * 22).round().clamp(300, 1600)), curve: Curves.easeInOut);
-    });
+    _wait(true);
   }
+
+  void _wait(bool on) => _t = Timer(const Duration(milliseconds: 800), () async {
+        if (!mounted || !_sc.hasClients) return;
+        final m = _sc.position.maxScrollExtent;
+        if (m <= 0) return;
+        await _sc.animateTo(on ? m : 0, duration: Duration(milliseconds: (m * 22).round().clamp(300, 1600)), curve: Curves.easeInOut);
+        if (mounted) _wait(!on);
+      });
 
   @override
   void dispose() {

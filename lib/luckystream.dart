@@ -32,7 +32,11 @@ class _Line {
 }
 
 class LuckyStreamLayer extends StatefulWidget {
-  const LuckyStreamLayer({super.key});
+  const LuckyStreamLayer({super.key, this.keep = 0});
+
+  /// so much at the bottom belongs to the keyboard and the line one types in: nothing is drawn there (owner 1 Jan: the win
+  /// plate stood on the send button)
+  final double keep;
   @override
   State<LuckyStreamLayer> createState() => LuckyStreamLayerState();
 }
@@ -48,6 +52,10 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
   final _asked = <int>{};
+  static const _ink = [Shadow(color: Colors.black, blurRadius: 2), Shadow(color: Colors.black87, blurRadius: 5)]; // readable over any message
+  static const plateHigh = 26.0;
+  /// where the win plate stands: under the tabs, and above the typing line while the keyboard is open
+  static double plateTop(double under, double h, double keep) => keep <= 0 ? under + 12 : max(0.0, min(under + 12, h - keep - plateHigh - 6));
   static double bigOf(double w, double room) => min(min(w * .44, 220.0), room * .55); // a gift where all gather; the win plate stands beside it
   Offset? place; // where the line starts: right of the tabs, in the middle of their row
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
@@ -223,43 +231,43 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
         child: LayoutBuilder(builder: (_, box) {
           final w = box.maxWidth, h = box.maxHeight, g = win;
           return Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _StreamP(this)))),
+            Positioned(left: 0, right: 0, top: 0, bottom: widget.keep.clamp(0.0, h), child: ClipRect(clipper: _Above(w, h, widget.keep), child: OverflowBox(alignment: Alignment.topCenter, minHeight: h, maxHeight: h, child: RepaintBoundary(child: CustomPaint(size: Size(w, h), painter: _StreamP(this)))))),
             if (place != null && lines.isNotEmpty)
-              Positioned(left: place!.dx, right: 6, top: place!.dy - 14, height: 28, child: Align(alignment: Alignment.centerLeft, child: _small(w)))
+              Positioned(left: place!.dx, right: 6, top: widget.keep > 0 ? max(0, min(place!.dy - 14, h - widget.keep - 34)) : place!.dy - 14, height: 28, child: Align(alignment: Alignment.centerLeft, child: _small(w)))
             else
               Positioned(left: 6, top: h * .15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final l in lines) _line(l, w)])),
             if (g != null)
-              // the win: under the row of All / Chat / Gifts, right beside the gathering gifts, so neither hides the other (owner 28 Dec)
+              // the win: under the row of All / Chat / Gifts, on the left (owner 1 Jan), beside the gathering gifts, so neither hides the other
               Positioned(
-                left: w * .5 + bigOf(w, h * .93 - (under > 0 ? under : h * .4)) / 2 + 6,
-                right: 5,
-                top: (under > 0 ? under : h * .4) + 12,
+                left: 5,
+                right: w * .5 + bigOf(w, h * .93 - (under > 0 ? under : h * .4)) / 2 - 14,
+                top: plateTop(under > 0 ? under : h * .4, h, widget.keep),
                 child: Align(
-                  alignment: Alignment.topRight,
+                  alignment: Alignment.topLeft,
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey(g.born),
                     tween: Tween(begin: 0, end: 1),
                     duration: const Duration(milliseconds: 600),
                     curve: Curves.elasticOut,
-                    builder: (_, s, c) => Transform.scale(scale: s, alignment: Alignment.centerRight, child: c),
+                    builder: (_, s, c) => Transform.scale(scale: s, alignment: Alignment.centerLeft, child: c),
                     child: CustomPaint(
                       painter: _PlateP(now),
                       child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.fromLTRB(5, 6, 12, 2),
+                        height: plateHigh,
+                        padding: const EdgeInsets.fromLTRB(3, 3, 9, 3),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Container(
-                            padding: const EdgeInsets.all(1.5),
+                            padding: const EdgeInsets.all(1),
                             decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFD54F)),
-                            child: Avatar(g.name, pic: g.pic, size: 26, ring: false),
+                            child: Avatar(g.name, pic: g.pic, size: 18, ring: false),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 4),
                           Flexible(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                Text('GOT ${fmt(g.won)}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 17, height: 1.1, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
-                                Text('$kCoinName${g.times > 1 ? '  x${g.times}' : ''}', style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w900, fontSize: 13, height: 1.1)),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Text('GOT ${fmt(g.won)}', style: const TextStyle(color: Color(0xFFFFE34D), fontWeight: FontWeight.w900, fontSize: 15, height: 1.1, shadows: _ink)),
+                                if (g.times > 1) Text(' x${g.times}', style: const TextStyle(color: Color(0xFFFFF3C4), fontWeight: FontWeight.w900, fontSize: 12, height: 1.1, shadows: _ink)),
                               ]),
                             ),
                           ),
@@ -274,13 +282,13 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
       );
 }
 
-/// the win plate, our own drawing (owner 28 Dec: like the lucky plate in his video): green glass with a light running
+/// the win plate, our own drawing (owner 28 Dec: like the lucky plate in his video): see-through green glass (owner 1 Jan: slim, the messages behind it can be read) with a light running
 /// over it, a golden frame with leaves, a "LUCKY GIFT" ribbon on top and twinkling stars
 class _PlateP extends CustomPainter {
   _PlateP(this.t) : super(repaint: t);
   final ValueNotifier<double> t;
   static final _tag = TextPainter(
-      text: const TextSpan(text: 'LUCKY GIFT', style: TextStyle(fontFamily: 'Roboto', fontSize: 9, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white, shadows: [Shadow(color: Color(0xFF0B3D1A), blurRadius: 3)])),
+      text: const TextSpan(text: 'LUCKY GIFT', style: TextStyle(fontFamily: 'Roboto', fontSize: 7, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Colors.white, shadows: [Shadow(color: Color(0xFF0B3D1A), blurRadius: 3)])),
       textDirection: TextDirection.ltr)
     ..layout();
 
@@ -288,35 +296,45 @@ class _PlateP extends CustomPainter {
   void paint(Canvas c, Size z) {
     final box = RRect.fromRectAndRadius(Offset.zero & z, Radius.circular(z.height / 2)), v = t.value;
     const gold = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF3B0), Color(0xFFFFC22E), Color(0xFFA86100)]);
-    c.drawRRect(box.inflate(2), Paint()..color = const Color(0x99FFB300)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
+    c.drawRRect(box.inflate(2), Paint()..color = const Color(0x66FFB300)..maskFilter = const MaskFilter.blur(BlurStyle.outer, 5));
     // leaves on the upper edge, to both sides of the ribbon
     final leaf = Paint()..shader = gold.createShader(Rect.fromLTWH(0, -10, z.width, 16));
     for (final side in [-1, 1]) {
       for (var i = 0; i < 4; i++) {
-        final x = z.width / 2 + side * (z.width * .2 + i * z.width * .075), h = 11.0 - i * 1.9;
+        final x = z.width / 2 + side * (z.width * .2 + i * z.width * .075), h = 7.0 - i * 1.2;
         c.drawPath(Path()..moveTo(x - 4, 3)..quadraticBezierTo(x + side * 2, -h * .7, x + side * 10, -h)..quadraticBezierTo(x + side * 8, -h * .1, x + 5, 3)..close(), leaf);
       }
     }
-    c.drawRRect(box, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7ACB2B), Color(0xFF2B7D1E), Color(0xFF0C3F20)]).createShader(Offset.zero & z));
+    c.drawRRect(box, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x807ACB2B), Color(0x802B7D1E), Color(0x800C3F20)]).createShader(Offset.zero & z));
     c.save();
     c.clipRRect(box);
     final x = (v * .7 % 1.4 - .2) * z.width;
     c.drawPath(Path()..moveTo(x, 0)..lineTo(x + 20, 0)..lineTo(x + 6, z.height)..lineTo(x - 14, z.height)..close(), Paint()..color = const Color(0x66FFFFFF)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     c.restore();
-    c.drawRRect(box, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.6..shader = gold.createShader(Offset.zero & z));
+    c.drawRRect(box, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.8..shader = gold.createShader(Offset.zero & z));
     // the ribbon
-    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(z.width / 2, -1), width: _tag.width + 14, height: 14), const Radius.circular(7));
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(z.width / 2, -1), width: _tag.width + 10, height: 9), const Radius.circular(5));
     c.drawRRect(r, Paint()..shader = const LinearGradient(colors: [Color(0xFF1E7A2C), Color(0xFF46B530), Color(0xFF1E7A2C)]).createShader(r.outerRect));
-    c.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.3..color = const Color(0xFFFFD54F));
+    c.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = .9..color = const Color(0xFFFFD54F));
     _tag.paint(c, Offset(z.width / 2 - _tag.width / 2, -1 - _tag.height / 2));
     for (var i = 0; i < 5; i++) {
-      final s = sin((v * .9 + i * .37) % 1 * pi) * 4, o = Offset(z.width * (.06 + .22 * i), i.isEven ? 0 : z.height);
+      final s = sin((v * .9 + i * .37) % 1 * pi) * 3, o = Offset(z.width * (.06 + .22 * i), i.isEven ? 0 : z.height);
       c.drawPath(Path()..moveTo(o.dx, o.dy - s)..lineTo(o.dx + s * .2, o.dy - s * .2)..lineTo(o.dx + s, o.dy)..lineTo(o.dx + s * .2, o.dy + s * .2)..lineTo(o.dx, o.dy + s)..lineTo(o.dx - s * .2, o.dy + s * .2)..lineTo(o.dx - s, o.dy)..lineTo(o.dx - s * .2, o.dy - s * .2)..close(), Paint()..color = const Color(0xFFFFFDE7));
     }
   }
 
   @override
   bool shouldRepaint(_PlateP o) => false;
+}
+
+/// the flying gifts may leave the picture on the sides and on top as before, only the typing line stays free
+class _Above extends CustomClipper<Rect> {
+  const _Above(this.w, this.h, this.keep);
+  final double w, h, keep;
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-w, -h, 2 * w, keep > 0 ? size.height : 2 * h);
+  @override
+  bool shouldReclip(_Above o) => o.keep != keep || o.h != h || o.w != w;
 }
 
 class _StreamP extends CustomPainter {

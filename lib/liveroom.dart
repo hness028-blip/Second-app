@@ -5215,7 +5215,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           // gifts: big SVGA show, then flight to every chosen mic
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: flyFx))),
-          Positioned.fill(child: LuckyStreamLayer(key: _streamKey)), // lucky gifts: a stream of big gifts to the seat
+          Positioned.fill(child: LuckyStreamLayer(
+            key: _streamKey,
+            // typing: keyboard + the field (up to 3 lines) + the quoted line stay free
+            keep: typing ? (MediaQuery.of(context).viewInsets.bottom - MediaQuery.of(context).padding.bottom).clamp(0.0, 9999.0) + 92 + (_replyTo != null ? 48 : 0) : 0,
+          )), // lucky gifts: a stream of big gifts to the seat
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: luckyFx))),
           if (comboGift != null)
             Positioned(
