@@ -4239,7 +4239,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               const SizedBox(height: 6),
               Row(children: [
                 const Icon(Icons.monetization_on_rounded, color: kGold, size: 18),
-                Text(' ${fmt(Me.gold)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
+                ValueListenableBuilder<int>(valueListenable: Held.tick, builder: (_, __, ___) => Text(' ${fmt(Me.goldNow)}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
                 const Spacer(),
                 for (final n in const [1, 10, 99])
                   GestureDetector(
