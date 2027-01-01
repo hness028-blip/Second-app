@@ -47,6 +47,7 @@ import 'salarypanel.dart' show SalaryData;
 import 'room.dart';
 import 'state.dart';
 import 'gamecenter.dart' show GameCenterTab;
+import 'giftfilms.dart' show GiftFilms;
 import 'pack.dart' show PackScope;
 import 'vibe.dart';
 import 'ui.dart';
@@ -578,6 +579,7 @@ class _HomePageState extends State<HomePage> {
     // worldwide gift banners; tapping one opens that room
     WorldGifts.openRoom = (id) => navKey.currentState?.push(MaterialPageRoute(builder: (_) => LiveRoomPage(roomId: id)));
     WorldGifts.start();
+    GiftFilms.start();
   }
 
   // the owner switched the New Year look: draw the pages again

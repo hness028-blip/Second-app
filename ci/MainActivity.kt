@@ -115,6 +115,16 @@ class MainActivity : FlutterActivity() {
                 result.success(mapOf("mode" to am.mode, "rec" to rec, "src" to src, "off" to off, "sdk" to Build.VERSION.SDK_INT))
                 return@setMethodCallHandler
             }
+            if (call.method == "wifi") {
+                // is the internet free of charge (Wi-Fi)? lib/giftfilms.dart brings the gift films ahead of time only then
+                var free = false
+                try {
+                    val cm = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                    free = !cm.isActiveNetworkMetered
+                } catch (e: Exception) { }
+                result.success(free)
+                return@setMethodCallHandler
+            }
             if (call.method == "snd") {
                 // a gift sound outside a room (the worldwide lion): as media, once; never over a phone / WhatsApp call
                 var ok = false

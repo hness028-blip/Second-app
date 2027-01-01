@@ -34,6 +34,7 @@ import 'roomthemes.dart';
 import 'roomlock.dart';
 import 'giftsound.dart';
 import 'swirlshow.dart' show kTallGift, kWorldGifts;
+import 'giftfilms.dart' show GiftFilms;
 import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
@@ -1100,10 +1101,22 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
+    final news = WinNews(); // wins of the coin games (Football, Lucky 77 ...)
     var gFirst = true;
     subs.add(room.collection('game').snapshots().listen((q) {
       for (final d in q.docs) {
         final g = d.data();
+        if (d.id == 'wheel') {
+          for (final m in news.fresh(g, first: gFirst, now: Guard.justNow)) {
+            for (final beans in const [false, true]) {
+              final x = ii(m[beans ? 'b' : 'x'], 0);
+              if (x <= 0) continue;
+              _winKey.currentState?.add(WinItem(
+                  name: (m['n'] ?? '').toString(), pic: _picOf({'uid': m['u']}), gift: kGifts.first, count: 1, won: x, beans: beans, game: (m['g'] ?? '').toString()));
+            }
+          }
+          continue;
+        }
         final w = (g['winner'] ?? '').toString();
         final key = '$w|${g['at']}';
         if (g['state'] != 'done' || w.isEmpty) {
@@ -1118,9 +1131,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.pic);
         final ps = ((g['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map));
         final p = ps.firstWhere((e) => e['name'] == w, orElse: () => <String, dynamic>{});
-        final name = {'ludo': 'Ludo', 'carrom': 'Carrom', 'domino': 'Domino', 'cards': 'Colour Cards', 'chess': 'Chess'}[d.id] ?? d.id;
         _winKey.currentState?.add(WinItem(
-            name: w, pic: (p['pic'] ?? '').toString(), gift: kGifts.first, count: 1, won: ii(g['prize'], 0), game: name));
+            name: w, pic: (p['pic'] ?? '').toString(), gift: kGifts.first, count: 1, won: ii(g['prize'], 0), game: d.id));
       }
       gFirst = false;
     }));
@@ -2698,6 +2710,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
 
   final _winKey = GlobalKey<WinStripState>();
+  final _tabsKey = GlobalKey();
+
+  /// the free place right of the All / Chat / Gifts tabs: its left end, in the middle of that row
+  Offset? _besideTabs() {
+    final ob = overlayKey.currentContext?.findRenderObject() as RenderBox?;
+    final rb = _tabsKey.currentContext?.findRenderObject() as RenderBox?;
+    if (ob == null || rb == null || !rb.attached) return null;
+    return ob.globalToLocal(rb.localToGlobal(Offset(rb.size.width + 6, rb.size.height / 2)));
+  }
+
   final _streamKey = GlobalKey<LuckyStreamLayerState>();
 
   /// owner 28 Dec: every gift plays under the mics, also under 15 of them. The line below the last row.
@@ -2768,14 +2790,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     final to = (m['to'] ?? '').toString();
     final combo = ii(m['combo'], 1);
-    // every gift (and every lucky win) also shows in the winnings strip above the mics
+    // every gift also shows in the small banner of the trophy row
     _winKey.currentState?.add(WinItem(
       name: (m['name'] ?? '').toString(),
       pic: (m['pic'] ?? '').toString(),
       gift: giftByName((m['gift'] ?? '').toString()),
       count: ii(m['count'], 1),
-      won: ii(m['won'], 0),
-      game: (m['game'] ?? '').toString(),
+      to: to,
+      toPic: people.isEmpty ? '' : people.first.pic,
     ));
     final k = fxKey++;
     final gname = (m['gift'] ?? '').toString();
@@ -2795,6 +2817,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _lastGift = gname;
     _lastGiftAt = now;
     // one tap = one gift, quick taps = a line of big gifts, in the middle it parts to every chosen mic (as in AFFI Ludo)
+    final beside = _besideTabs();
     if (lucky || line || (!kVibe && isSmallGift(gg))) {
       _streamKey.currentState?.play(
         gift: gg,
@@ -2805,7 +2828,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         combo: combo,
         won: ii(m['won'], 0),
         times: ii(m['wx'], 0),
-        under: _underMics(size.height, 9), // right under the names, where the glowing dots were (owner 28 Dec)
+        // right under the names (owner 28 Dec), but below the row of the tabs: there stands who sent it (owner 1 Jan)
+        under: max(_underMics(size.height, 9), beside == null ? 0 : beside.dy + 16),
+        line: beside,
       );
       return;
     }
@@ -2817,6 +2842,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       quick: quick,
       scale: lineScale,
       top: _underMics(size.height, -36), // the big gifts touch the last mics a little (owner 28 Dec)
+      line: beside,
       gift: giftByName(gname),
       label: '${m['name'] ?? ''} → ${to.isEmpty ? 'room' : to}  x${ii(m['count'], 1)}${combo > 1 ? '  combo x$combo' : ''}',
       show: lucky
@@ -2932,6 +2958,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   // Chat lines carry a SMALL picture (owner 21 Dec: rooms opened empty on slow internet - every line had the full
   // moving DP inside, 60 lines = many MB before the room showed). The full DP comes from the seat / members list.
   static String _miniOf = '', _mini = '';
+  /// the small picture when it is at hand, without waiting
+  static String? get _picNow => Me.pic.length < 4000 ? Me.pic : (_miniOf == Me.pic ? _mini : null);
   static Future<String> _smallPic() async {
     // every chat line carries this picture to every phone: very small (owner 26 Dec: slow on weak internet)
     if (Me.pic.length < 4000) return Me.pic;
@@ -2957,7 +2985,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     missionStep(type == 'text' ? 'chat' : type); // daily missions (join / gift / chat)
     final m = {
       ...myPublic(),
-      'pic': await _smallPic(),
+      'pic': _picNow ?? await _smallPic(),
       // owner's switch: his typed message also shows over his mic for 8 s
       if (type == 'text' && Me.isOwner && Me.opts['micBubble'] == true) 'bub': true,
       'type': type,
@@ -3942,6 +3970,24 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       comboCount = count;
       comboTick++;
     });
+    // lucky gift: maybe wins gold back (x2 ... x500 of one play), straight into the wallet
+    final luckyWon = g.tab == 'Lucky' ? luckyRoll(g.price * count) : 0;
+    if (luckyWon > 0) {
+      Me.gold += luckyWon;
+      Me.save();
+    }
+    // the play itself goes out first, before all the counting below: the writes leave this phone in their order
+    _say('gift', 'sent ${g.name} x$count', {
+      'gift': g.name,
+      if (g.tab == 'Custom') 'cg': true,
+      'price': g.price,
+      'count': count,
+      'to': label,
+      'toUids': [for (final e in to) (e['uid'] ?? '').toString()],
+      'combo': comboN,
+      if (luckyWon > 0) 'won': luckyWon,
+      if (luckyWon > 0) 'wx': luckyWon ~/ (g.price * count),
+    });
     final spent = total;
     // a new week (Monday): the weekly total starts again from this gift
     final newWeek = info['weekKey'] != roomWeekKey();
@@ -3986,12 +4032,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           from: Me.name, gift: g.name, pic: g.path, count: count, to: label,
           roomId: widget.roomId, roomTitle: (info['title'] ?? '').toString());
     }
-    // lucky gift: maybe wins gold back (x2 ... x500 of one play), straight into the wallet
-    final luckyWon = g.tab == 'Lucky' ? luckyRoll(g.price * count) : 0;
-    if (luckyWon > 0) {
-      Me.gold += luckyWon;
-      Me.save();
-    }
     {
       // receipt: who sent what to whom, in which room (a combo is one receipt that counts up)
       final ids = [for (final e in to) (e['sid'] ?? '').toString()];
@@ -4003,17 +4043,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     // every receiver gets the gift's gold in their exchange (diamonds), right away, even if they left the room
     Cloud.addEarn([for (final e in to) (e['uid'] ?? '').toString()], g.price * count);
-    _say('gift', 'sent ${g.name} x$count', {
-      'gift': g.name,
-      if (g.tab == 'Custom') 'cg': true,
-      'price': g.price,
-      'count': count,
-      'to': label,
-      'toUids': [for (final e in to) (e['uid'] ?? '').toString()],
-      'combo': comboN,
-      if (luckyWon > 0) 'won': luckyWon,
-      if (luckyWon > 0) 'wx': luckyWon ~/ (g.price * count),
-    });
   }
 
   void _openGifts([Map<String, dynamic>? to]) {
@@ -4198,7 +4227,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     for (final g in kGifts.where((g) => g.tab == tab && AppCfg.giftOn(g.name)))
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => set(() => sel = g),
+                        onTap: () {
+                          GiftFilms.soon(g); // its film comes while the finger is still on the way to Send
+                          set(() => sel = g);
+                        },
                         child: _GiftCell(g, sel == g),
                       ),
                   ],
@@ -4786,10 +4818,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
             // trophy (left) and members in the room (right, under the close button) like AYOME
             Row(children: [
-              Expanded(child: // trophy with everything played in this room (shiny); tap = supporters ranking
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
+              // trophy with everything played in this room (shiny); tap = supporters ranking
+              Padding(
                 padding: const EdgeInsets.only(left: 12, top: 2),
                 child: GestureDetector(
                   onTap: _supporters,
@@ -4806,7 +4836,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   ),
                 ),
               ),
-            )),
+              // game wins and gifts: small banners in the free place between the two (winstrip.dart)
+              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: WinStrip(key: _winKey))),
               GestureDetector(
                 onTap: _showMembers,
                 child: Container(
@@ -4851,7 +4882,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 );
               },
             ),
-            // winnings / gift strip: its own space above the mics (the seats sit lower so it never covers them)
             // shared video plays right here as a screen above the mics (seats stay below)
             if ((info['video'] ?? '').toString().isNotEmpty)
               RoomVideoScreen(
@@ -4868,7 +4898,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             // the app owner's message on top of the room (shows for everyone for 12 seconds)
             if (_topMsgOn) _topMsgBar(),
-            WinStrip(key: _winKey, level: roomLevel(info)),
             // seats (effects never cover them)
             ValueListenableBuilder<Set<int>>(
               valueListenable: Rtc.talking,
@@ -4960,6 +4989,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   left: 4,
                   top: 0,
                   child: Container(
+                    key: _tabsKey,
                     padding: const EdgeInsets.fromLTRB(8, 0, 6, 1),
                     // Chat tab: the messages rise up behind the tabs, so the tabs stand on dark glass there
                     decoration: _chatTab == 'Chat' ? BoxDecoration(color: const Color(0xD9101018), borderRadius: BorderRadius.circular(12)) : null,

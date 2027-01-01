@@ -32,11 +32,11 @@ class WorldGifts {
   /// owner 28 Dec: the kWorldGifts play over the whole screen of everybody who has the app open, in every room,
   /// wherever they are sent. Touches go through. The room it was sent in plays it by itself. Several = one after another.
   static bool _bigOn = false;
-  static final _big = <Gift>[];
+  static final _big = <(Gift, DateTime)>[];
   static void _wholeScreen(Map<String, dynamic> d) {
     final g = giftByName((d['gift'] ?? '').toString());
     if (appHidden || !kWorldGifts.contains(g.pic) || _big.length >= 4 || (d['roomId'] ?? '').toString() == (Updater.inRoom)) return;
-    _big.add(g);
+    _big.add((g, DateTime.now()));
     _nextBig();
   }
 
@@ -44,7 +44,9 @@ class WorldGifts {
     if (_bigOn || _big.isEmpty) return;
     final ov = navKey.currentState?.overlay;
     if (ov == null || appHidden || !(showFx?.call() ?? true)) return _big.clear();
-    final g = _big.removeAt(0);
+    final (g, at) = _big.removeAt(0);
+    // behind others for so long: not a minute after it was played (its banner has told it already)
+    if (DateTime.now().difference(at).inSeconds > 20) return _nextBig();
     _bigOn = true;
     late OverlayEntry e;
     e = OverlayEntry(builder: (_) => Positioned.fill(child: VideoGiftShow(gift: g, onDone: () {

@@ -2,12 +2,14 @@
 //  * his own videos (rose that grows, heart that bursts) play over the whole room as they are
 //  * every other gift gets the SAME kind of show in code: it appears small, a golden light line
 //    spirals round it, it grows big over the whole room and shines to the end.
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import 'giftfly.dart' show giftPic, giftSvga, giftIsLuxury, giftAnimPath;
 import 'giftsound.dart';
+import 'pack.dart' show Pack;
 import 'svga.dart' show SvgaView;
 import 'ui.dart';
 
@@ -60,9 +62,12 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
   late final bool whole = kTallGift.containsKey(widget.gift.pic) || kBoxFilm.containsKey(widget.gift.pic);
   late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: kTallGift[widget.gift.pic] ?? kBoxFilm[widget.gift.pic] ?? 9800));
   late final AssetImage img = AssetImage('assets/${widget.gift.pic}.webp');
-  bool _asked = false, _ready = false;
+  bool _asked = false, _ready = false, _still = false, _over = false;
+  Timer? _end, _snd;
 
-  // the picture may still have to come from the internet: the show and its sound start together when it is there
+  // owner 1 Jan: a gift is on the screen the moment it is played. When its film is not on this phone yet, the gift's own picture
+  // plays its show at once and the film takes over as soon as it is there; when it does not come in time it is there the next time.
+  static const _wait = Duration(seconds: 8);
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -72,12 +77,25 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
   }
 
   Future<void> _start() async {
-    try {
-      await img.evict(); // from its first picture, not from where the last show stopped
+    unawaited(img.evict()); // from its first picture, not from where the last show stopped
+    final key = 'assets/${widget.gift.pic}.webp';
+    if (!await Pack.here(key)) {
       if (!mounted) return;
-      await precacheImage(img, context, onError: (_, __) {}).timeout(const Duration(seconds: 40)); // the jets are 7 and 12 MB, the first time from the internet
-    } catch (_) {}
-    if (!mounted) return;
+      _picture();
+      if (!await Pack.rush(key)) return; // the picture plays to its end
+    }
+    if (!mounted || _over) return;
+    var ok = true;
+    try {
+      await precacheImage(img, context, onError: (_, __) => ok = false).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted || _over) return;
+    if (!ok) return _picture();
+    _end?.cancel();
+    _snd?.cancel();
+    if (_still) GiftSound.cut(); // the sound starts again together with the film
     setState(() => _ready = true);
     GiftSound.play(widget.gift);
     a.forward().whenComplete(() {
@@ -85,15 +103,31 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
     });
   }
 
+  void _picture() {
+    if (_still) return;
+    setState(() => _still = true);
+    _snd = Timer(const Duration(milliseconds: 600), () => GiftSound.play(widget.gift)); // a film that is nearly there brings its sound itself
+    _end = Timer(_wait, () {
+      _over = true;
+      if (mounted) widget.onDone();
+    });
+  }
+
   @override
   void dispose() {
+    _end?.cancel();
+    _snd?.cancel();
     a.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
-        if (!_ready) return const SizedBox();
+        if (!_ready) {
+          return _still && !kBoxFilm.containsKey(widget.gift.pic)
+              ? SwirlBurstShow(gift: widget.gift, still: true, ms: _wait.inMilliseconds, onDone: () {})
+              : const SizedBox();
+        }
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.of(context).size.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
         var at = Rect.fromLTWH(0, 0, w, h);
@@ -110,7 +144,7 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
           animation: a,
           builder: (_, child) {
             final v = a.value;
-            final dim = ((v / 0.05).clamp(0.0, 1.0) * (v > 0.92 ? 1 - (v - 0.92) / 0.08 : 1.0)).clamp(0.0, 1.0);
+            final dim = ((_still ? 1.0 : (v / 0.05).clamp(0.0, 1.0)) * (v > 0.92 ? 1 - (v - 0.92) / 0.08 : 1.0)).clamp(0.0, 1.0);
             return IgnorePointer(
               child: Stack(children: [
                 Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: 0.6 * dim))),
@@ -127,13 +161,15 @@ class _VideoGiftShowState extends State<VideoGiftShow> with SingleTickerProvider
 class SwirlBurstShow extends StatefulWidget {
   final Gift gift;
   final VoidCallback onDone;
-  const SwirlBurstShow({super.key, required this.gift, required this.onDone});
+  final bool still; // only the gift's picture, its film is not here yet
+  final int ms;
+  const SwirlBurstShow({super.key, required this.gift, required this.onDone, this.still = false, this.ms = 5200});
   @override
   State<SwirlBurstShow> createState() => _SwirlBurstShowState();
 }
 
 class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProviderStateMixin {
-  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))
+  late final AnimationController a = AnimationController(vsync: this, duration: Duration(milliseconds: widget.ms))
     ..forward().whenComplete(() {
       if (mounted) widget.onDone();
     });
@@ -154,13 +190,13 @@ class _SwirlBurstShowState extends State<SwirlBurstShow> with SingleTickerProvid
         final h = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height;
         final free = h * .86, cx = w / 2, cy = h * .5; // the middle of the whole room, like the lion
         final moves = giftAnimPath(widget.gift) == null && giftIsLuxury(widget.gift); // yachts, hearts: their own film, not its picture
-        final art = moves ? SizedBox.square(dimension: w * 0.86, child: SvgaView(giftSvga(widget.gift), placeholder: giftPic(widget.gift, w * 0.86))) : giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
+        final art = widget.still ? pic(widget.gift.path, w * 0.86) : moves ? SizedBox.square(dimension: w * 0.86, child: SvgaView(giftSvga(widget.gift), placeholder: giftPic(widget.gift, w * 0.86))) : giftPic(widget.gift, w * 0.86); // made once, only moved / scaled below
         return AnimatedBuilder(
           animation: a,
           builder: (_, __) {
             final v = a.value;
             final dim = ((v / 0.06).clamp(0.0, 1.0) * (v > 0.9 ? 1 - (v - 0.9) / 0.1 : 1.0)).clamp(0.0, 1.0);
-            final grow = Curves.easeOutBack.transform(((v - 0.04) / 0.36).clamp(0.0, 1.0));
+            final grow = Curves.easeOutBack.transform(((v * widget.ms / 5200 - 0.04) / 0.36).clamp(0.0, 1.0));
             final size = min(w, free * 1.2) * (0.24 + 0.86 * grow) * (1 + 0.04 * sin(v * 40));
             // whole to the end: nothing breaks into small pieces (owner 28 Dec)
             final kids = <Widget>[

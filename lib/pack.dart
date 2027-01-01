@@ -20,12 +20,15 @@ String _url(int no) => '$packHome/second-pack-$no/pack.bin';
 class Pack {
   static String _dir = '';
   static Future<Map<String, (int, int, int)>>? _index;
+  @visibleForTesting
+  static set index(Map<String, (int, int, int)> m) => _index = Future.value(m);
   static final _coming = <String, Future<Uint8List?>>{};
-  static final _wait = <Completer<void>>[];
+  static final _wait = <(String, Completer<void>)>[];
+  static final _rush = <String>{}; // somebody is looking at these right now: they never stand in the queue
   static int _open = 0;
   static final _http = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
-    ..maxConnectionsPerHost = 6;
+    ..maxConnectionsPerHost = 10;
 
   static String get dir {
     if (_dir.isEmpty) {
@@ -48,16 +51,47 @@ class Pack {
     }
   }
 
-  /// null = this one is in the app itself
-  static Future<Uint8List?> get(String key) async {
+  static File _file(String key, int no) => File('$dir$no/${key.replaceAll('/', '_')}');
+
+  /// is it in the app or on the phone already (nothing to wait for)?
+  static Future<bool> here(String key) async {
+    final at = (await (_index ??= _list()))[key];
+    if (at == null) return true;
+    try {
+      final f = _file(key, at.$3);
+      return await f.exists() && await f.length() == at.$2;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// a gift that is being played (or just picked in the panel): before every other picture, never behind them in the queue
+  static Future<bool> rush(String key) async {
+    _rush.add(key);
+    for (final w in _wait.where((w) => w.$1 == key).toList()) {
+      _wait.remove(w);
+      w.$2.complete();
+    }
+    try {
+      await get(key);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _rush.remove(key);
+    }
+  }
+
+  /// null = this one is in the app itself. [calm]: fetched ahead of time, slowly, so the voice and everything else go first
+  static Future<Uint8List?> get(String key, {bool calm = false}) async {
     if (!key.startsWith('assets/')) return null;
     final at = (await (_index ??= _list()))[key];
     if (at == null) return null;
-    final f = File('$dir${at.$3}/${key.replaceAll('/', '_')}');
+    final f = _file(key, at.$3);
     try {
       if (await f.exists() && await f.length() == at.$2) return await f.readAsBytes();
     } catch (_) {}
-    final b = await (_coming[key] ??= _fetch(f, at.$1, at.$2, at.$3).whenComplete(() {
+    final b = await (_coming[key] ??= _fetch(key, f, at.$1, at.$2, at.$3, calm).whenComplete(() {
       // no '=>' here: it would give back the very same Future, and that one would wait for itself for ever
       _coming.remove(key);
     }));
@@ -65,29 +99,36 @@ class Pack {
     return b;
   }
 
-  static Future<Uint8List?> _fetch(File f, int from, int n, int no) async {
-    if (_open >= 6) {
+  static Future<Uint8List?> _fetch(String key, File f, int from, int n, int no, bool calm) async {
+    if (_open >= 6 && !_rush.contains(key)) {
       final c = Completer<void>();
-      _wait.add(c);
+      _wait.add((key, c));
       await c.future;
     }
     _open++;
+    final out = BytesBuilder(copy: false); // what came stays: after a broken line it goes on from there
     try {
       for (var t = 0; t < 3; t++) {
         try {
           final q = await _http.getUrl(Uri.parse(_url(no)));
-          q.headers.set('Range', 'bytes=$from-${from + n - 1}');
+          q.headers.set('Range', 'bytes=${from + out.length}-${from + n - 1}');
           final r = await q.close().timeout(const Duration(seconds: 25));
           if (r.statusCode != 206) {
             unawaited(r.listen((_) {}).cancel());
             throw 'HTTP ${r.statusCode}';
           }
-          final out = BytesBuilder(copy: false);
+          final clock = Stopwatch()..start();
+          var got = 0;
           await for (final x in r.timeout(const Duration(seconds: 25))) {
             out.add(x);
+            got += x.length;
+            // ahead of time: at most about 400 KB a second, and not at all while a gift is waiting for its film
+            while (calm && !_rush.contains(key) && (_rush.isNotEmpty || got > clock.elapsedMilliseconds * 400)) {
+              await Future.delayed(const Duration(milliseconds: 50));
+            }
           }
-          final b = Uint8List.fromList(out.takeBytes());
-          if (b.length != n) throw 'cut off';
+          if (out.length != n) throw 'cut off';
+          final b = out.takeBytes();
           try {
             await f.parent.create(recursive: true);
             final tmp = File('${f.path}.part');
@@ -96,13 +137,14 @@ class Pack {
           } catch (_) {}
           return b;
         } catch (_) {
+          if (out.length > n) out.clear();
           await Future.delayed(Duration(seconds: 1 + t * 2));
         }
       }
       return null;
     } finally {
       _open--;
-      if (_wait.isNotEmpty) _wait.removeAt(0).complete();
+      if (_wait.isNotEmpty) _wait.removeAt(0).$2.complete();
     }
   }
 }

@@ -23,8 +23,11 @@ import 'flowfx.dart' show FlowFrame, WaveRing;
 import 'me.dart' show Item, badgeArt, fmt, kBadges, kCars, kFrames, kNameColorItems, kPlates, kSeats, kWaves, namePlate, toast;
 import 'mega.dart' show NameColorPreview;
 import 'ownerplus.dart' show AppCfg;
+import 'roomplus.dart' show MiniRoom;
 import 'state.dart';
 import 'ui.dart' show Avatar;
+import 'updater.dart' show Updater;
+import 'winstrip.dart' show WinNews;
 
 class WheelItem {
   final String name, art, base; // art = 3D picture (assets/f3d, or wg_...); base = our own badge behind it
@@ -396,6 +399,7 @@ class _WheelSheetState extends State<WheelSheet> {
   void dispose() {
     _t?.cancel();
     _flushT?.cancel();
+    _tellWin();
     _flush();
     _sub?.cancel();
     super.dispose();
@@ -466,6 +470,7 @@ class _WheelSheetState extends State<WheelSheet> {
       }
     }
     if (left.length == _Pend.l.length) return;
+    if (late > 0) _news(late - lateB, lateB);
     _Pend.l = left;
     _Pend.save();
     if (got > 0 || gotB > 0) {
@@ -491,8 +496,22 @@ class _WheelSheetState extends State<WheelSheet> {
     }
   }
 
+  int _told = -1; // the round whose win the room knows already
+
+  /// the room sees my win on the dragon banner (winstrip.dart)
+  void _news(int coins, int beans) =>
+      unawaited(WinNews.tell(Cloud.db.collection('rooms'), Updater.inRoom.isNotEmpty ? Updater.inRoom : MiniRoom.roomId, g.key, coins: coins, beans: beans));
+
+  /// this round's win: only when the lights have stopped, so the room does not know it before me
+  void _tellWin() {
+    if (won <= 0 || _told == round) return;
+    _told = round;
+    _news(won - wonB, wonB);
+  }
+
   void _tick() {
     if (!mounted) return;
+    if (won > 0 && t >= _stop + (g.kind == 'slots' ? 2.4 : 0.2)) _tellWin();
     // smooth only while the lights / wheel run; otherwise ten times a second is enough
     if (++_n % 3 != 0 && (t < _open - 0.2 || t > _stop + (g.kind == 'slots' ? 2.4 : 0.2))) return;
     if (_off == null) {

@@ -50,6 +50,15 @@ String giftStill(Gift g) => g.pic.startsWith('lk_') ? 'assets/still_${g.pic}.web
 
 bool _hasStill(Gift g) => (g.tab != 'Old' || kGoneGifts.contains(g.name)) && g.tab != 'Custom' && !g.pic.startsWith('f3d/');
 
+/// the moving picture; until it has arrived on this phone the gift's still one (never an empty place)
+Widget _orStill(Gift g, String path, double size) {
+  Widget still() => path == g.path || g.pic.startsWith('cp_')
+      ? Image.asset('assets/still_g_${g.pic}.webp', width: size, height: size, gaplessPlayback: true, errorBuilder: (_, __, ___) => SizedBox(width: size, height: size))
+      : pic(g.path, size);
+  return Image.asset(path, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true,
+      frameBuilder: (_, child, n, sync) => sync || n != null ? child : still(), errorBuilder: (_, __, ___) => still());
+}
+
 /// The gift's picture: moving version when there is one.
 Widget giftPic(Gift g, double size, {bool moving = false}) {
   // small (lists, chat, strips): one bright picture with a golden light round it, large in its place, so everybody sees which
@@ -59,9 +68,45 @@ Widget giftPic(Gift g, double size, {bool moving = false}) {
   }
   final a = giftAnimPath(g);
   // Mehfil: same moving gifts with the colours turned a little, so the two apps look different
-  if (a != null) return hueTint(Image.asset(a, width: size, height: size, gaplessPlayback: true), kVibe ? 22 : 0);
+  if (a != null) return hueTint(_orStill(g, a, size), kVibe ? 22 : 0);
   if (g.tab == 'Lucky' && g.pic.startsWith('f3d/')) return goldenGift(pic(g.path, size));
   return pic(g.path, size);
+}
+
+/// The small plate "name → name  x1" with the gift's picture. Long names get dots, the number always stays readable.
+class GiftLabel extends StatelessWidget {
+  static const height = 28.0;
+  final Gift gift;
+  final String label;
+  const GiftLabel({super.key, required this.gift, required this.label});
+  @override
+  Widget build(BuildContext context) {
+    const st = TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 13);
+    final cut = label.lastIndexOf(RegExp(r'  x\d'));
+    return LayoutBuilder(builder: (_, box) => Align(
+      alignment: Alignment.centerLeft,
+      heightFactor: 1,
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.fromLTRB(5, 2, 12, 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: const LinearGradient(colors: [Color(0xF2B9770E), Color(0xE65B2A86)]),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          giftPic(gift, 24),
+          const SizedBox(width: 5),
+          Flexible(child: Text(cut < 0 ? label : label.substring(0, cut), maxLines: 1, overflow: TextOverflow.ellipsis, style: st)),
+          if (cut >= 0)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: max(40, box.maxWidth - 76)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label.substring(cut), maxLines: 1, style: st)),
+            ),
+        ]),
+      ),
+    ));
+  }
 }
 
 /// The big show, then the flight to the seats.
@@ -73,6 +118,8 @@ class GiftFly extends StatefulWidget {
   final VoidCallback onDone;
   final double scale; // lucky line: each next gift in the line a little smaller
   final double top; // the shows play below this line (under the mics)
+  final Offset? line; // who sent what: starts here, in the free place right of the All / Chat / Gifts tabs (middle of that row)
+  final bool showLabel; // false: something else already says who sent it
   final bool quick; // boost / fast plays: no big show again, the gift flies straight away (many make a line)
   const GiftFly(
       {super.key,
@@ -83,6 +130,8 @@ class GiftFly extends StatefulWidget {
       required this.onDone,
       this.scale = 1,
       this.top = 0,
+      this.line,
+      this.showLabel = true,
       this.quick = false});
   @override
   State<GiftFly> createState() => _GiftFlyState();
@@ -176,33 +225,16 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
                       onDone: _showDone,
                       placeholder: Center(child: pic(widget.gift.path, showW * 0.55))),
             ),
-          if (!flying)
-            // who sent it to whom: small, at the left side of the mics (where the lucky gifts write it too), never below
-            // over the gift box and the buttons, never across the gift (owner 28 Dec)
+          if (!flying && widget.showLabel)
+            // who sent it to whom: on the row of All / Chat / Gifts, in the free place right of them (owner 1 Jan: it covered
+            // seats 1 and 2), so neither a seat nor a message is covered
             Positioned(
-              left: 6,
-              top: (box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height) * .15,
+              left: widget.line?.dx ?? 6,
+              right: 6,
+              top: widget.line != null ? widget.line!.dy - GiftLabel.height / 2 : (box.maxHeight.isFinite ? box.maxHeight : MediaQuery.of(context).size.height) * .15,
               child: SlideTransition(
-                position: Tween(begin: const Offset(-1.1, 0), end: Offset.zero).animate(CurvedAnimation(parent: label, curve: Curves.easeOutCubic)),
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: w * .62),
-                  padding: const EdgeInsets.fromLTRB(5, 3, 14, 3),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: const LinearGradient(colors: [Color(0xF2B9770E), Color(0xE65B2A86)]),
-                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    giftPic(widget.gift, 26),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 13)),
-                    ),
-                  ]),
-                ),
+                position: Tween(begin: const Offset(1.1, 0), end: Offset.zero).animate(CurvedAnimation(parent: label, curve: Curves.easeOutCubic)),
+                child: GiftLabel(gift: widget.gift, label: widget.label),
               ),
             ),
           if (flying)
@@ -514,7 +546,7 @@ class _BigGiftShowState extends State<BigGiftShow> with SingleTickerProviderStat
   Widget _art(double size) {
     final p = giftAnimPath(widget.gift);
     final img = p != null
-        ? Image.asset(p, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true)
+        ? _orStill(widget.gift, p, size)
         : pic.isEmpty
             ? const SizedBox()
             : giftPic(widget.gift, size);
