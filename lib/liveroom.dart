@@ -4779,7 +4779,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 IconButton(
                     tooltip: 'Minimize / Exit',
                     onPressed: _powerMenu,
-                    icon: const Icon(Icons.power_settings_new_rounded, color: Color(0xFFFF6B6B))),
+                    icon: Icon(Icons.power_settings_new_rounded, color: kVibe ? const Color(0xFFFF6B6B) : Colors.white)),
                 IconButton(
                     tooltip: 'Minimize', onPressed: _minimize, icon: const Icon(Icons.close_fullscreen_rounded)),
               ]),
@@ -5006,7 +5006,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   setState(() => typing = true);
                   WidgetsBinding.instance.addPostFrameCallback((_) => typeFocus.requestFocus());
                 },
-                pm: const PmBell(size: 34, art: true),
+                pm: const PmBell(size: 42, art: true),
                 onEmoji: _openEmojis,
                 onGift: () => _openGifts(),
                 onMenu: _openMenu,

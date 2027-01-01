@@ -39,7 +39,7 @@ void main() {
                 alignment: Alignment.bottomCenter,
                 child: RoomBar(
                   onChat: () => taps.add('chat'),
-                  pm: roomBtn('rbtn_msg', () => taps.add('pm')),
+                  pm: roomBtn(RoomIcon.pm, () => taps.add('pm')),
                   onEmoji: () => taps.add('emoji'),
                   onGift: () => taps.add('gift'),
                   onMenu: () => taps.add('menu'),
@@ -48,13 +48,21 @@ void main() {
                 ),
               ),
               Positioned(right: 8, bottom: kSideGames, child: RoomGamesButton(onTap: () => taps.add('games'))),
+              if (Platform.environment['BAR_SEATS'] != null)
+                for (var i = 0; i < 15; i++)
+                  if (i != 7)
+                    Positioned(
+                      left: w * (i % 5 + .5) / 5 - 28,
+                      top: 430.0 / 899 * w / w * w + (i ~/ 5) * 110.5 - 245,
+                      child: SoftSeat(size: 56, locked: i == 13),
+                    ),
               DragFloat(startRight: 11, startBottom: kSideMusic, child: MusicTile(onTap: () => taps.add('music'))),
               Positioned(right: 8, bottom: kSideRocket, child: RoomRocketTile(onTap: () => taps.add('rocket'), child: rocketLaunch(3, 70))),
             ]),
           ),
         ),
       ));
-      Finder pic(String n) => find.byWidgetPredicate((x) => x is Image && x.image is AssetImage && (x.image as AssetImage).assetName == 'assets/$n.png');
+      Finder pic(RoomIcon n) => find.byWidgetPredicate((x) => x is SoftRound && x.icon == n);
       for (var i = 0; i < 6; i++) {
         await t.runAsync(() => Future.delayed(const Duration(milliseconds: 80)));
         await t.pump(const Duration(milliseconds: 100));
@@ -72,10 +80,16 @@ void main() {
       expect(games.bottom, lessThan(music.top));
       expect(music.bottom, lessThan(bar.top));
       expect((music.center.dx - games.center.dx).abs(), lessThan(1));
-      expect(find.descendant(of: find.byType(RoomBar), matching: pic('rbtn_games')), findsNothing);
-      expect(t.getCenter(pic('room_gift_btn')).dx, closeTo(w / 2, .5));
-      for (final n in ['rbtn_chat', 'rbtn_msg', 'rbtn_emoji', 'room_gift_btn', 'rbtn_menu', 'rbtn_mic', 'rbtn_games']) {
-        await t.tap(pic(n));
+      expect(find.descendant(of: find.byType(RoomBar), matching: pic(RoomIcon.games)), findsNothing);
+      // the same space between all six
+      final six = [pic(RoomIcon.chat), pic(RoomIcon.pm), pic(RoomIcon.emoji), find.byType(RoomGiftButton), pic(RoomIcon.menu), pic(RoomIcon.mic)];
+      final gaps = [for (var i = 0; i < 5; i++) t.getRect(six[i + 1]).left - t.getRect(six[i]).right];
+      expect(gaps.first, greaterThan(4));
+      for (final g in gaps) {
+        expect(g, closeTo(gaps.first, .1));
+      }
+      for (final f in [...six, pic(RoomIcon.games)]) {
+        await t.tap(f);
       }
       await t.tap(find.byType(MusicTile));
       await t.tap(find.byType(RoomRocketTile));
