@@ -20,7 +20,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
-import 'cpfx.dart' show cpLook;
+import 'cpfx.dart' show CpArt, cpLook;
 import 'follow.dart' show Follow;
 import 'invite.dart' show openPostShare;
 import 'liveroom.dart' show SeatFrame;
@@ -859,8 +859,10 @@ class CpPostCard extends StatelessWidget {
               // the owner's own moving 3D design of this CP, never a flat drawn sign (owner 28 Dec)
               SizedBox(
                 width: w * .36,
-                child: Image.asset('assets/${_kCpPostArt[type] ?? 'cpseat_ruby'}.webp', fit: BoxFit.contain, gaplessPlayback: true,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                child: type == 'Brother'
+                    ? Center(child: OverflowBox(maxWidth: w * .56, maxHeight: w * .56, child: CpArt(type: type, w: w * .56)))
+                    : Image.asset('assets/${_kCpPostArt[type] ?? 'cpseat_ruby'}.webp', fit: BoxFit.contain, gaplessPlayback: true,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
               one((cp['n2'] ?? '').toString(), (cp['p2'] ?? '').toString()),
             ]),
@@ -914,7 +916,7 @@ class CpPostCard extends StatelessWidget {
 }
 
 /// the CP designs of the mics (tools/make_cp_seats.py) on the post card; Love has its own card
-const _kCpPostArt = {'Brother': 'cpseat_brother', 'Best Friend': 'cpseat_friend', 'Sister': 'cpseat_wings', 'Relative': 'cpseat_wings', 'Cousin': 'cpseat_ruby'};
+const _kCpPostArt = {'Best Friend': 'cpseat_friend', 'Sister': 'cpseat_wings', 'Relative': 'cpseat_wings', 'Cousin': 'cpseat_ruby'};
 
 /// soft light and small sparks behind the design; stands still
 class _CpBack extends CustomPainter {

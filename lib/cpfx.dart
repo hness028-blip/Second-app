@@ -185,7 +185,7 @@ Widget cpTag(String partner, String type, {double size = 11}) {
 /// a picture that is not on the screen does not move. tools/make_cp_seats.py makes them from his GIF, videos and picture.
 const kCpSeatArt = <String, String>{
   'Couple': 'cpseat_crystal', // crystal hearts, arrow and butterflies (owner 1 Jan); the hugging couple is the bought Couple Heart
-  'Brother': 'cpseat_brother', // green handshake with wings
+  'Brother': 'cpseat_brothers', // his winged handshake, growing green stars, a flag with the CP level (owner 1 Jan)
   'Best Friend': 'cpseat_friend', // handshake badge with the shield
   'Cousin': 'cpseat_ruby', // ruby heart with the arrow
   'Sister': 'cpseat_wings', // pink heart with wings
@@ -222,22 +222,40 @@ const kCpCoupleShape = 404 / 195, kCpCoupleHeart = 490 / 167;
 /// one of the two on the mics (or on the profile) has the bought Couple Heart on (myTags 'cpArt', cpcouple.dart)
 bool cpCoupleOn(Map<String, dynamic>? a, Map<String, dynamic>? b) => a?['cpArt'] == 'couple' || b?['cpArt'] == 'couple';
 
+const kCpRoman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
 /// The moving design of a CP type, [w] wide: on the mics and on the CP card of a profile the very same one.
 /// [couple] = a Love CP with the Couple Heart; no other type has a second design.
 class CpArt extends StatelessWidget {
   final String type;
   final double w;
   final bool couple;
-  const CpArt({super.key, required this.type, required this.w, this.couple = false});
+  final int? level; // stands on the flag of a Brother CP; null = not known here, a star instead
+  const CpArt({super.key, required this.type, required this.w, this.couple = false, this.level});
 
   @override
   Widget build(BuildContext context) {
     final c = couple && type == 'Couple';
     return IgnorePointer(
       child: RepaintBoundary(
-        child: Image.asset('assets/${c ? 'cpseat_couple' : kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
-            width: w, height: c ? w / kCpCoupleShape : w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => const SizedBox()),
+        child: Stack(alignment: Alignment.center, children: [
+          Image.asset('assets/${c ? 'cpseat_couple' : kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
+              width: w, height: c ? w / kCpCoupleShape : w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => const SizedBox()),
+          if (type == 'Brother')
+            Transform.translate(
+              offset: Offset(0, w * 0.221), // the middle of the flag
+              child: level == null
+                  ? Icon(Icons.star_rounded, size: w * 0.1, color: const Color(0xFFEFFFF0))
+                  : SizedBox(
+                      width: w * 0.105,
+                      height: w * 0.085,
+                      child: FittedBox(
+                          child: Text(kCpRoman[level!.clamp(1, 10) - 1],
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(color: Color(0xFFEFFFF0), fontFamily: 'serif', fontWeight: FontWeight.w900, height: 1, shadows: [Shadow(color: Color(0xCC00320F), blurRadius: 2)])))),
+            ),
+        ]),
       ),
     );
   }
@@ -257,8 +275,9 @@ class CpSeatArt extends StatelessWidget {
     return CpArt(
         type: type,
         couple: couple,
+        level: lv,
         // both Love designs are wide: the hearts sit between the two mics, the heartbeat line runs low over both, under the faces
-        w: type != 'Couple' ? seat * (0.76 + 0.02 * lv) : couple ? seat * (0.74 + 0.008 * lv) * kCpCoupleHeart : seat * (1.34 + 0.012 * lv));
+        w: type == 'Brother' ? seat * (1.34 + 0.012 * lv) : type != 'Couple' ? seat * (0.76 + 0.02 * lv) : couple ? seat * (0.74 + 0.008 * lv) * kCpCoupleHeart : seat * (1.34 + 0.012 * lv));
   }
 }
 

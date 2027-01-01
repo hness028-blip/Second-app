@@ -180,7 +180,6 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(5) as ex:
         js = [ex.submit(love), ex.submit(video, 'heart', 'cpseat_ruby', (120, 60, 950, 920), False),
               ex.submit(video, 'hand', 'cpseat_friend', (0, 70, 1024, 990), True),
-              ex.submit(still, 'cpseat_brother', (356, 105, 698, 478), hands, 529, 280, 112, (1, 1, .8)),
               ex.submit(still, 'cpseat_wings', (2, 160, 350, 446), heart, 185, 315, 112, (1, .9, 1))]
         for j in js:
             j.result()

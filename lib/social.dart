@@ -2331,7 +2331,7 @@ class BigCpCard extends StatelessWidget {
               ]),
              ]),
              // the moving design of this very CP, the same one as between the mics (owner 28 Dec)
-             if (has) Transform.translate(offset: const Offset(0, -9), child: CpArt(type: type, couple: love2, w: love2 ? 146 : type == 'Couple' ? 128 : 78)),
+             if (has) Transform.translate(offset: const Offset(0, -9), child: CpArt(type: type, couple: love2, w: love2 ? 146 : type == 'Couple' || type == 'Brother' ? 128 : 78)),
             ]),
           ),
           // relation on the side

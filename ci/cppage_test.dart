@@ -21,6 +21,8 @@ void main() {
           final b = File('$fonts/${f.$2}').readAsBytesSync();
           await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(b)))).load();
         }
+        final serif = Platform.environment['CP_SERIF'];
+        if (serif != null) await (FontLoader('serif')..addFont(Future.value(ByteData.sublistView(File(serif).readAsBytesSync())))).load();
       });
     }
     t.view.devicePixelRatio = 2.75;
