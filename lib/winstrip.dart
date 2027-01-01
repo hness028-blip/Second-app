@@ -1,24 +1,71 @@
-// Winnings / gift strip above the mics: shows who played which gift (and lucky wins) one after another.
-// The banner glows brighter and softer like a light on a dimmer. When his own banner art arrives it goes
-// in assets/win_banner.webp and is used behind the text automatically.
-import 'me.dart' show fmt;
+// Small banners between the trophy and the members count of a room (owner 1 Jan): a game win on the red dragon (the game's
+// own logo on top, name, "Got" and what was won), a gift on the flowers (sender, receiver, gift, count).
+// They stay inside their own row: never over the room name, the trophy or the mics. Art: tools/make_win_banners.py.
+import 'dart:async';
 import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import 'cloud.dart';
 import 'giftfly.dart' show giftPic;
-import 'ui.dart';
 import 'lightloop.dart';
+import 'me.dart' show fmt;
+import 'state.dart';
+import 'ui.dart';
 
 class WinItem {
-  WinItem({required this.name, required this.pic, required this.gift, required this.count, this.won = 0, this.game = '', this.note = ''});
-  final String note; // own line instead of 'played gift' (worldwide gifts from other rooms)
-  final String name, pic, game; // game: which game it was won in (empty = a gift)
+  WinItem({required this.name, required this.pic, required this.gift, required this.count, this.won = 0, this.beans = false, this.game = '', this.note = '',
+      this.to = '', this.toPic = ''});
+  final String name, pic, game; // game: key of the game it was won in (empty = a gift)
+  final String note; // own line instead of 'sent ...' (worldwide gifts from other rooms)
+  final String to, toPic;
   final Gift gift;
-  final int count, won;
+  final bool beans; // won in Beans, not in Coins
+  final int won;
+  int count;
+  final DateTime at = DateTime.now();
+
+  bool same(WinItem o) => game.isEmpty && o.game.isEmpty && name == o.name && gift.name == o.gift.name && to == o.to && note == o.note;
+}
+
+/// the logo of a game: the coin games by their key, the room games by the name of their document
+String gameLogo(String k) => 'assets/wg_g_${const {'ludo': 'lu', 'carrom': 'ca', 'chess': 'ch', 'domino': 'do', 'cards': 'cc'}[k] ?? k}.webp';
+
+/// Wins of the coin games, told to the people in the same room. One small document per room (rooms/<id>/game/wheel, which every
+/// phone in the room already listens to) with six places, so wins of the same round do not wipe each other out.
+class WinNews {
+  static Map<String, dynamic> line({required String uid, required String name, required String game, required int coins, required int beans, required String id, Object? at}) =>
+      {'w': {'${uid.hashCode.abs() % 6}': {'u': uid, 'n': name, 'g': game, 'x': coins, 'b': beans, 'id': id, 'at': at}}};
+
+  static Future<void> tell(CollectionReference<Map<String, dynamic>> rooms, String roomId, String game, {int coins = 0, int beans = 0}) async {
+    final u = Cloud.user?.uid;
+    if (roomId.isEmpty || u == null || Me.hidden || coins + beans <= 0) return;
+    try {
+      await rooms.doc(roomId).collection('game').doc('wheel').set(
+          line(uid: u, name: Me.name, game: game, coins: coins, beans: beans, id: '${u}_${DateTime.now().millisecondsSinceEpoch}', at: FieldValue.serverTimestamp()),
+          SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  final _seen = <String>{};
+
+  /// the wins of this document that were not there before; [first] = the state when I came in, nothing of it is shown
+  List<Map<String, dynamic>> fresh(Map<String, dynamic>? d, {required bool first, required bool Function(Object? at) now}) {
+    final out = <Map<String, dynamic>>[];
+    for (final v in ((d?['w'] as Map?) ?? const {}).values) {
+      if (v is! Map) continue;
+      final m = Map<String, dynamic>.from(v);
+      if (!_seen.add('${m['id']}') || first || !now(m['at'])) continue;
+      out.add(m);
+    }
+    return out;
+  }
 }
 
 class WinStrip extends StatefulWidget {
-  final int level; // room level: the strip shines more as the room grows
-  const WinStrip({super.key, this.level = 0});
+  const WinStrip({super.key});
+  static const high = 50.0;
   @override
   State<WinStrip> createState() => WinStripState();
 }
@@ -26,39 +73,58 @@ class WinStrip extends StatefulWidget {
 class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
   final _queue = <WinItem>[];
   WinItem? cur;
-  int mode = 0; // how this item comes in: 0 blink, 1 grow, 2 from right, 3 from left, 4 from top
-  final _rnd = Random();
-  late final AnimationController dim = LightLoop(vsync: this, duration: const Duration(milliseconds: 2200))
-    ..repeat(reverse: true);
-  late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+  DateTime _since = DateTime(2000), _last = DateTime(2000);
+  late final AnimationController shine = LightLoop(vsync: this, duration: const Duration(milliseconds: 2600));
+  late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
 
   void add(WinItem it) {
-    if (it.name.isEmpty) return;
-    _queue.add(it);
-    if (_queue.length > 12) _queue.removeAt(0);
-    if (cur == null) _next();
-  }
-
-  Future<void> _next() async {
-    if (!mounted) return;
-    if (_queue.isEmpty) {
-      setState(() => cur = null);
+    if (it.name.isEmpty || !mounted) return;
+    // quick taps of the same gift: the number goes up, no second banner
+    final c = cur;
+    if (c != null && c.same(it) && slide.status != AnimationStatus.reverse) {
+      setState(() => c.count += it.count);
+      _last = DateTime.now();
       return;
     }
-    setState(() {
-      cur = _queue.removeAt(0);
-      mode = _rnd.nextInt(5);
-    });
-    await slide.forward(from: 0);
-    await Future.delayed(Duration(milliseconds: _queue.isEmpty ? 4000 : 2200));
+    for (final q in _queue) {
+      if (q.same(it)) {
+        q.count += it.count;
+        return;
+      }
+    }
+    _queue.add(it);
+    // never long behind what really happens: the newest three wait, a gift makes room before a win
+    if (_queue.length > 3) {
+      final i = _queue.indexWhere((e) => e.game.isEmpty);
+      _queue.removeAt(max(0, i));
+    }
+    if (c == null) _run();
+  }
+
+  Future<void> _run() async {
+    while (mounted) {
+      _queue.removeWhere((e) => DateTime.now().difference(e.at).inSeconds >= 10);
+      if (_queue.isEmpty) break;
+      setState(() => cur = _queue.removeAt(0));
+      _since = _last = DateTime.now();
+      shine.repeat();
+      await slide.forward(from: 0);
+      while (mounted) {
+        await Future.delayed(const Duration(milliseconds: 150));
+        final now = DateTime.now();
+        if (_queue.isEmpty ? now.difference(_last).inMilliseconds > 3500 : now.difference(_since).inMilliseconds > 2000) break;
+      }
+      if (!mounted) return;
+      await slide.reverse();
+    }
     if (!mounted) return;
-    await slide.reverse();
-    _next();
+    shine.stop();
+    setState(() => cur = null);
   }
 
   @override
   void dispose() {
-    dim.dispose();
+    shine.dispose();
     slide.dispose();
     super.dispose();
   }
@@ -66,119 +132,174 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final it = cur;
-    final w = MediaQuery.of(context).size.width;
-    // narrower strip: from under the end of the room name to the power button (not side to side)
-    // big gold WIN banner like his reference app: about 4/5 of the screen wide, over the top of the room
-    final sw0 = w * 0.6; // smaller strip (it was too big over the room top)
-    final h = sw0 / 3;
-    // no fixed banner: for every gift a strip comes with the sender's name and the gift; the strip
-    // itself breathes from see-through to dark and back (like a dimmer); the space stays so mics never jump
-    // only half its height is kept free; the strip grows up over the trophy row, never down onto the mics
+    // its place is always kept, so the mics never jump
     return SizedBox(
-      height: h * 0.12, // nearly all of it rises over the trophy row: no big gap above the mics
-      child: OverflowBox(
-        alignment: Alignment.bottomCenter,
-        maxHeight: h,
-        minHeight: h,
-        // no gift / game win right now: no strip at all (it only comes when someone plays)
-        child: it == null
-          ? const SizedBox.shrink()
-          : AnimatedBuilder(
-              animation: Listenable.merge([dim, slide]),
-              builder: (_, __) {
-                final k = Curves.easeInOut.transform(dim.value); // 0 = see-through, 1 = dark
-                final show = Curves.easeOut.transform(slide.value);
-                final sw = sw0;
-                final sh = sw / 3; // his dragon slide art is 3:1
-                // always ends in the same place; only the way it comes in changes each time
-                var x = 0.0, y = 0.0, sc = 1.0, op = show;
-                switch (mode) {
-                  case 0: // blink a few times, then stay
-                    op = show < 1 ? ((show * 6).floor().isEven ? show : 0.25 * show) : 1.0;
-                  case 1: // small to big
-                    sc = 0.4 + 0.6 * Curves.easeOutBack.transform(slide.value);
-                  case 2:
-                    x = (1 - show) * w;
-                  case 3:
-                    x = -(1 - show) * w;
-                  default:
-                    y = -(1 - show) * sh * 2.5;
-                }
-                // his blue-gold WIN strip art (wheel taken out); sender DP in the round hole, gift + name on the ribbon;
-                // the strip breathes softer/brighter like a dimmer
-                return Transform.translate(
-                  offset: Offset(x, y),
-                  child: Align(
-                    alignment: Alignment.center,
-                    child: SizedBox(
-                      width: sw,
-                      height: sh,
-                      child: Opacity(
-                        opacity: ((0.55 + 0.45 * k) * op).clamp(0.0, 1.0),
-                        child: Transform.scale(
-                          scale: sc,
-                          child: Builder(builder: (_) {
-                          // his dragon slide (same art as the entry slides), stronger as the room level grows
-                          final t = (widget.level / 11).ceil().clamp(1, 9);
-                          const holes = [
-                            [0.140, 0.342, 0.211, 0.820], [0.180, 0.358, 0.256, 0.782], [0.180, 0.358, 0.256, 0.789],
-                            [0.182, 0.358, 0.256, 0.782], [0.185, 0.358, 0.256, 0.782], [0.182, 0.358, 0.256, 0.782],
-                            [0.185, 0.358, 0.263, 0.789], [0.180, 0.352, 0.256, 0.789], [0.180, 0.358, 0.256, 0.782],
-                          ];
-                          final o = holes[t - 1];
-                          final d = (o[3] - o[2]) * sh * 1.02;
-                          final cx = (o[0] + o[1]) / 2 * sw, cy = (o[2] + o[3]) / 2 * sh;
-                          return Stack(clipBehavior: Clip.none, children: [
-                          Positioned(left: cx - d / 2, top: cy - d / 2, child: ClipOval(child: Avatar(it.name, pic: it.pic, size: d, ring: false))),
-                          Positioned.fill(child: Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true)),
-                          // name + what happened on the black panel
-                          Positioned(
-                            left: sw * 0.40,
-                            right: sw * 0.20,
-                            top: sh * 0.28,
-                            bottom: sh * 0.28,
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(it.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: sh * 0.15, color: Colors.white, fontWeight: FontWeight.w900,
-                                      shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
-                              it.won > 0 && it.game.isNotEmpty
-                                  ? Text('WIN ${fmtWin(it.won)}',
-                                      maxLines: 1,
-                                      style: TextStyle(fontSize: sh * 0.15, fontWeight: FontWeight.w900, color: const Color(0xFFFFE08A),
-                                          shadows: const [Shadow(color: Color(0xFFFF8A00), blurRadius: 8)]))
-                                  : Text(it.note.isNotEmpty ? it.note : 'played ${it.gift.name}${it.count > 1 ? ' x${it.count}' : ''}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: sh * 0.12, color: const Color(0xFFFFE08A), fontWeight: FontWeight.w800,
-                                          shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
-                            ]),
-                          ),
-                          // the gift (or a trophy for a game win) at the right end of the panel
-                          Positioned(
-                            right: sw * 0.10,
-                            top: sh * 0.5 - sh * 0.2,
-                            child: SizedBox(
-                              width: sh * 0.4,
-                              height: sh * 0.4,
-                              child: it.game.isNotEmpty
-                                  ? Icon(Icons.emoji_events_rounded, size: sh * 0.34, color: const Color(0xFFFFD45E))
-                                  : giftPic(it.gift, sh * 0.36),
-                            ),
-                          ),
-                          ]);
-                          }),
-                        ),
+      height: WinStrip.high,
+      child: it == null
+          ? null
+          : LayoutBuilder(builder: (_, box) {
+              // a narrow phone: the picture gets a little narrower first, then the whole banner smaller
+              final w = box.maxWidth.clamp(200.0, 260.0);
+              return IgnorePointer(
+                child: ClipRect(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AnimatedBuilder(
+                      animation: slide,
+                      builder: (_, child) => Opacity(
+                        opacity: slide.value,
+                        child: Transform.scale(scale: 0.5 + 0.5 * Curves.easeOutBack.transform(slide.value).clamp(0.0, 1.0), child: child),
                       ),
+                      child: SizedBox(width: w, height: WinStrip.high, child: WinBanner(it, key: ObjectKey(it), shine: shine)),
                     ),
                   ),
-                );
-              },
-            ),
-      )
+                ),
+              );
+            }),
     );
   }
 }
 
-String fmtWin(int n) => fmt(n); // 20K, 1.25M (owner 25 Dec)
+/// one banner: the art is 5 : 1, the texts sit in its dark field
+class WinBanner extends StatelessWidget {
+  final WinItem it;
+  final Animation<double> shine;
+  const WinBanner(this.it, {super.key, required this.shine});
+
+  static const _sh = [Shadow(color: Colors.black, blurRadius: 3)];
+  Text _t(String s, double size, Color c, [FontWeight w = FontWeight.w800]) => Text(s,
+      maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, textScaler: TextScaler.noScaling,
+      style: TextStyle(fontSize: size, height: 1.15, color: c, fontWeight: w, shadows: _sh));
+
+  Widget _dp(String name, String pic, double s) => Container(
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFD98A)),
+      padding: const EdgeInsets.all(1),
+      child: ClipOval(child: Avatar(name, pic: pic, size: s - 2, ring: false)));
+
+  Widget _win(bool wide) => Row(children: [
+        _dp(it.name, it.pic, 21),
+        const SizedBox(width: 4),
+        Expanded(child: _Run(child: _t(it.name, 11, Colors.white))),
+        const SizedBox(width: 3),
+        if (it.won > 0) ...[
+          if (wide) _t('Got ', 9.5, const Color(0xFFFFE9C4)),
+          Image.asset(it.beans ? 'assets/wg_bean.webp' : 'assets/coin.png', width: 13, height: 13, gaplessPlayback: true),
+          const SizedBox(width: 2),
+          _t(fmt(it.won), 12.5, const Color(0xFFFFD84A), FontWeight.w900),
+        ] else
+          _t('WIN', 12.5, const Color(0xFFFFD84A), FontWeight.w900),
+      ]);
+
+  Widget _gift() {
+    final two = it.to.isNotEmpty && it.note.isEmpty;
+    return Row(children: [
+      SizedBox(
+        width: two ? 35 : 22,
+        height: 22,
+        child: Stack(children: [
+          if (two) Positioned(left: 14, child: _dp(it.to, it.toPic, 21)),
+          _dp(it.name, it.pic, 21),
+        ]),
+      ),
+      const SizedBox(width: 4),
+      Expanded(
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Flexible(child: _t(it.name, 9.5, Colors.white)),
+            if (two) ...[
+              const Icon(Icons.arrow_right_rounded, size: 11, color: Color(0xFFFFB3C4)),
+              Flexible(child: _t(it.to, 9.5, const Color(0xFFFFC9D6))),
+            ],
+          ]),
+          it.note.isNotEmpty
+              ? _Run(child: _t(it.note, 9, const Color(0xFFFFE08A)))
+              : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Flexible(child: _Run(child: _t('sent ${it.gift.name}', 9, const Color(0xFFFFE08A)))),
+                  _t(' x${it.count}', 10.5, const Color(0xFFFFE08A), FontWeight.w900),
+                ]),
+        ]),
+      ),
+      const SizedBox(width: 2),
+      giftPic(it.gift, 24),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final win = it.game.isNotEmpty;
+    return LayoutBuilder(builder: (_, b) {
+      final w = b.maxWidth, h = b.maxHeight;
+      return Stack(children: [
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: shine,
+            // a light runs over the picture, only where the picture is
+            builder: (_, child) => ShaderMask(
+              blendMode: BlendMode.srcATop,
+              shaderCallback: (r) {
+                final x = -0.3 + 1.9 * shine.value;
+                return LinearGradient(
+                  begin: const Alignment(-1, -0.3),
+                  end: const Alignment(1, 0.3),
+                  colors: [const Color(0x00FFF3D0), Color.fromRGBO(255, 243, 208, 0.34 * sin(pi * x.clamp(0.0, 1.0))), const Color(0x00FFF3D0)],
+                  stops: [(x - 0.07).clamp(0.0, 1.0), x.clamp(0.0, 1.0), (x + 0.07).clamp(0.0, 1.0)],
+                ).createShader(r);
+              },
+              child: child,
+            ),
+            child: Image.asset('assets/win_${win ? 'dragon' : 'flowers'}.webp', fit: BoxFit.fill, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+          ),
+        ),
+        Positioned(
+          left: w * (win ? .268 : .238),
+          right: w * (win ? .195 : .212),
+          top: h * .385,
+          bottom: h * (win ? .155 : .09),
+          child: win ? _win(w >= 230) : _gift(),
+        ),
+        // the game's own logo, top middle
+        if (win)
+          Positioned(
+            left: w * .506 - 11,
+            top: 0,
+            child: Image.asset(gameLogo(it.game), width: 22, height: 22, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => const Icon(Icons.emoji_events_rounded, size: 20, color: Color(0xFFFFD45E))),
+          ),
+      ]);
+    });
+  }
+}
+
+/// a text that is too long runs to its end once, soon after the banner came
+class _Run extends StatefulWidget {
+  final Widget child;
+  const _Run({required this.child});
+  @override
+  State<_Run> createState() => _RunState();
+}
+
+class _RunState extends State<_Run> {
+  final _sc = ScrollController();
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(const Duration(milliseconds: 800), () {
+      if (!mounted || !_sc.hasClients) return;
+      final m = _sc.position.maxScrollExtent;
+      if (m > 0) _sc.animateTo(m, duration: Duration(milliseconds: (m * 22).round().clamp(300, 1600)), curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _sc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(controller: _sc, scrollDirection: Axis.horizontal, physics: const NeverScrollableScrollPhysics(), child: widget.child);
+}

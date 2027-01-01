@@ -1101,10 +1101,22 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     // game winners (Ludo, Carrom, Domino, Colour Cards) show in the WIN strip for everyone in the room
     final gSeen = <String, String>{};
+    final news = WinNews(); // wins of the coin games (Football, Lucky 77 ...)
     var gFirst = true;
     subs.add(room.collection('game').snapshots().listen((q) {
       for (final d in q.docs) {
         final g = d.data();
+        if (d.id == 'wheel') {
+          for (final m in news.fresh(g, first: gFirst, now: Guard.justNow)) {
+            for (final beans in const [false, true]) {
+              final x = ii(m[beans ? 'b' : 'x'], 0);
+              if (x <= 0) continue;
+              _winKey.currentState?.add(WinItem(
+                  name: (m['n'] ?? '').toString(), pic: _picOf({'uid': m['u']}), gift: kGifts.first, count: 1, won: x, beans: beans, game: (m['g'] ?? '').toString()));
+            }
+          }
+          continue;
+        }
         final w = (g['winner'] ?? '').toString();
         final key = '$w|${g['at']}';
         if (g['state'] != 'done' || w.isEmpty) {
@@ -1119,9 +1131,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.pic);
         final ps = ((g['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map));
         final p = ps.firstWhere((e) => e['name'] == w, orElse: () => <String, dynamic>{});
-        final name = {'ludo': 'Ludo', 'carrom': 'Carrom', 'domino': 'Domino', 'cards': 'Colour Cards', 'chess': 'Chess'}[d.id] ?? d.id;
         _winKey.currentState?.add(WinItem(
-            name: w, pic: (p['pic'] ?? '').toString(), gift: kGifts.first, count: 1, won: ii(g['prize'], 0), game: name));
+            name: w, pic: (p['pic'] ?? '').toString(), gift: kGifts.first, count: 1, won: ii(g['prize'], 0), game: d.id));
       }
       gFirst = false;
     }));
@@ -2779,14 +2790,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     final to = (m['to'] ?? '').toString();
     final combo = ii(m['combo'], 1);
-    // every gift (and every lucky win) also shows in the winnings strip above the mics
+    // every gift also shows in the small banner of the trophy row
     _winKey.currentState?.add(WinItem(
       name: (m['name'] ?? '').toString(),
       pic: (m['pic'] ?? '').toString(),
       gift: giftByName((m['gift'] ?? '').toString()),
       count: ii(m['count'], 1),
-      won: ii(m['won'], 0),
-      game: (m['game'] ?? '').toString(),
+      to: to,
+      toPic: people.isEmpty ? '' : people.first.pic,
     ));
     final k = fxKey++;
     final gname = (m['gift'] ?? '').toString();
@@ -4807,10 +4818,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
             // trophy (left) and members in the room (right, under the close button) like AYOME
             Row(children: [
-              Expanded(child: // trophy with everything played in this room (shiny); tap = supporters ranking
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
+              // trophy with everything played in this room (shiny); tap = supporters ranking
+              Padding(
                 padding: const EdgeInsets.only(left: 12, top: 2),
                 child: GestureDetector(
                   onTap: _supporters,
@@ -4827,7 +4836,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   ),
                 ),
               ),
-            )),
+              // game wins and gifts: small banners in the free place between the two (winstrip.dart)
+              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: WinStrip(key: _winKey))),
               GestureDetector(
                 onTap: _showMembers,
                 child: Container(
@@ -4872,7 +4882,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 );
               },
             ),
-            // winnings / gift strip: its own space above the mics (the seats sit lower so it never covers them)
             // shared video plays right here as a screen above the mics (seats stay below)
             if ((info['video'] ?? '').toString().isNotEmpty)
               RoomVideoScreen(
@@ -4889,7 +4898,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               ),
             // the app owner's message on top of the room (shows for everyone for 12 seconds)
             if (_topMsgOn) _topMsgBar(),
-            WinStrip(key: _winKey, level: roomLevel(info)),
             // seats (effects never cover them)
             ValueListenableBuilder<Set<int>>(
               valueListenable: Rtc.talking,
