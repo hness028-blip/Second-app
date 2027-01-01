@@ -65,6 +65,31 @@ class HomeRooms with WidgetsBindingObserver {
     return null;
   }
 
+  /// 1, 2, 3 = this room (its ID) is one of the three open rooms with the most gifts ever, 0 = it is not.
+  /// The list of the top rooms is kept while a room is open, so the place shows there too.
+  static int place(String sid) {
+    if (sid.isEmpty) return 0;
+    if (_topAt != tick.value || _topIds == null) {
+      _topAt = tick.value;
+      _topIds = topOf([for (final d in all) d.data()]);
+    }
+    return _topIds!.indexOf(sid) + 1;
+  }
+
+  /// IDs of the three open rooms with the most gifts ever; a room without any gift has no place
+  static List<String> topOf(List<Map<String, dynamic>> rooms) {
+    int g(Map<String, dynamic> d) {
+      int n(String k) => d[k] is num ? (d[k] as num).toInt() : 0;
+      return n('giftsAll') > n('weekGifts') ? n('giftsAll') : n('weekGifts');
+    }
+
+    final l = rooms.where((d) => d['closed'] != true && g(d) > 0).toList()..sort((a, b) => g(b).compareTo(g(a)));
+    return [for (final d in l.take(3)) (d['sid'] ?? '').toString()];
+  }
+
+  static List<String>? _topIds;
+  static int _topAt = -1;
+
   /// while a room is open nothing is loaded for the list (each gift anywhere sent a whole room again to every phone)
   static int _held = 0;
   static void hold(bool on) {
