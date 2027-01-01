@@ -1,7 +1,8 @@
 // Lucky gifts (owner 28 Dec): the gift appears small in the middle, right under the last row of mics, grows there on its
 // place, and from there the gift itself flies on to everybody who gets it, smaller and smaller (never dots of light).
-// It is never big over the mics, looks 3D and is as quick as the finger. Above, line under line: who sent what to whom,
-// how many. The win is a small plate on the row of All / Chat / Gifts, beside the gifts.
+// It is never big over the mics, looks 3D and is as quick as the finger. Who sent what to whom, how many, stands in one
+// small line right of the All / Chat / Gifts tabs (owner 1 Jan: over no seat and no message); the gift grows right under
+// that row and the win is a small plate beside it.
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -47,6 +48,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
   static double bigOf(double w, double room) => min(min(w * .44, 220.0), room * .55); // a gift where all gather; the win plate stands beside it
+  Offset? place; // where the line starts: right of the tabs, in the middle of their row
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
   ({String name, String pic, int won, int times, double born, double till})? win;
 
@@ -105,9 +107,10 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     });
   }
 
-  void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0, double under = 0}) {
+  void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0, double under = 0, Offset? line}) {
     if (!mounted) return;
     if (under > 0) this.under = under;
+    place = line;
     GiftSound.play(gift, small: true);
     final t = now.value, img = _picture(gift);
     // one tap = one gift; quick taps = one behind the other, a whole line
@@ -155,30 +158,37 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     }
   }
 
-  Widget _line(_Line l, double w) => TweenAnimationBuilder<double>(
+  /// the last play in one small line; played for several at once: the first one and "+3"
+  Widget _small(double w) {
+    final till = lines.map((l) => l.till).reduce(max), last = [for (final l in lines) if (l.till == till) l];
+    return FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _line(last.first, w, small: true, more: last.length - 1));
+  }
+
+  Widget _line(_Line l, double w, {bool small = false, int more = 0}) => TweenAnimationBuilder<double>(
         key: ValueKey(l.key),
         tween: Tween(begin: 0, end: 1),
         duration: const Duration(milliseconds: 380),
         curve: Curves.easeOutCubic,
-        builder: (_, v, c) => Transform.translate(offset: Offset(-(1 - v) * w * .8, 0), child: c),
+        builder: (_, v, c) => Transform.translate(offset: Offset((small ? 1 : -1) * (1 - v) * w * .8, 0), child: c),
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 5),
+          padding: EdgeInsets.only(bottom: small ? 0 : 5),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              height: 38,
-              padding: const EdgeInsets.fromLTRB(3, 3, 16, 3),
+              height: small ? 28 : 38,
+              padding: EdgeInsets.fromLTRB(3, small ? 2 : 3, small ? 12 : 16, small ? 2 : 3),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 gradient: const LinearGradient(colors: [Color(0xF2B9770E), Color(0xE67A2BD6), Color(0xB32F6BFF), Color(0x002F6BFF)], stops: [0, .45, .8, 1]),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Avatar(l.from, pic: l.fromPic, size: 32, ring: false),
-                const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFE68A), size: 22),
-                Avatar(l.to, pic: l.toPic, size: 28, ring: false),
+                Avatar(l.from, pic: l.fromPic, size: small ? 24 : 32, ring: false),
+                Icon(Icons.chevron_right_rounded, color: const Color(0xFFFFE68A), size: small ? 17 : 22),
+                Avatar(l.to, pic: l.toPic, size: small ? 22 : 28, ring: false),
+                if (more > 0) Text(' +$more', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Colors.white)),
                 const SizedBox(width: 5),
-                SizedBox(width: 32, height: 32, child: Image.asset(giftStill(l.gift), width: 32, height: 32, gaplessPlayback: true)),
+                SizedBox.square(dimension: small ? 24 : 32, child: Image.asset(giftStill(l.gift), gaplessPlayback: true)),
                 const SizedBox(width: 5),
-                Text('x ${l.count}', style: const TextStyle(fontSize: 24, height: 1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Color(0xFFFFEE58), shadows: [Shadow(color: Color(0xFF7A3E00), offset: Offset(1.5, 2)), Shadow(color: Colors.black54, blurRadius: 4)])),
+                Text('x ${l.count}', style: TextStyle(fontSize: small ? 18 : 24, height: 1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: const Color(0xFFFFEE58), shadows: const [Shadow(color: Color(0xFF7A3E00), offset: Offset(1.5, 2)), Shadow(color: Colors.black54, blurRadius: 4)])),
               ]),
             ),
             if (l.combo > 1)
@@ -189,8 +199,8 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
                 curve: Curves.easeOutBack,
                 builder: (_, s, c) => Transform.scale(scale: s, child: c),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('x${l.combo}', style: const TextStyle(fontSize: 21, height: 1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: Color(0xFFFF8A1F), shadows: [Shadow(color: Colors.white, blurRadius: 5), Shadow(color: Color(0xFF6A1B00), offset: Offset(1, 1.5))])),
-                  const Text('Combo', style: TextStyle(fontSize: 9, height: 1.1, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFFB23C00), blurRadius: 4), Shadow(color: Color(0xFFB23C00), blurRadius: 2)])),
+                  Text('x${l.combo}', style: TextStyle(fontSize: small ? 17 : 21, height: 1, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: const Color(0xFFFF8A1F), shadows: const [Shadow(color: Colors.white, blurRadius: 5), Shadow(color: Color(0xFF6A1B00), offset: Offset(1, 1.5))])),
+                  Text('Combo', style: TextStyle(fontSize: small ? 8 : 9, height: 1.1, fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Color(0xFFB23C00), blurRadius: 4), Shadow(color: Color(0xFFB23C00), blurRadius: 2)])),
                 ]),
               ),
           ]),
@@ -203,9 +213,12 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
           final w = box.maxWidth, h = box.maxHeight, g = win;
           return Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _StreamP(this)))),
-            Positioned(left: 6, top: h * .15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final l in lines) _line(l, w)])),
+            if (place != null && lines.isNotEmpty)
+              Positioned(left: place!.dx, right: 6, top: place!.dy - 14, height: 28, child: Align(alignment: Alignment.centerLeft, child: _small(w)))
+            else
+              Positioned(left: 6, top: h * .15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final l in lines) _line(l, w)])),
             if (g != null)
-              // the win: on the row of All / Chat / Gifts, right beside the gathering gifts, so neither hides the other (owner 28 Dec)
+              // the win: under the row of All / Chat / Gifts, right beside the gathering gifts, so neither hides the other (owner 28 Dec)
               Positioned(
                 left: w * .5 + bigOf(w, h * .93 - (under > 0 ? under : h * .4)) / 2 + 6,
                 right: 5,
