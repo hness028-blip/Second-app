@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'svga.dart';
 import 'package:flutter/material.dart';
+import 'famcontrol.dart' show FamCut;
 import 'flavor.dart';
 import 'svippage.dart' show SvipEntryStrip, SvipPage;
 import 'sheetfx.dart';
@@ -385,7 +386,7 @@ Map<String, dynamic> myTags() => {
       'nf': Me.nameFontPub, // my name font (+ colour name)
       'sent': Me.wealth, // total gold sent / received (shown on the full profile)
       'recv': Me.charm,
-      'fam': Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.family,
+      'fam': Me.isOwner && Me.ownerHide.contains('fam') ? '' : FamCut.shown(Me.family),
       'wave': Me.wave,
       'fr': _myFramePic(),
       'ss': _mySeatSkin(), // my bought seat frame (armchair / throne) shows on my mic seat

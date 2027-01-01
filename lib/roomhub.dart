@@ -3,6 +3,7 @@ import 'dart:async';
 // Treasure Rocket panel; and the Wealth / CP / Family TOP cards on the Rooms tab.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'famcontrol.dart' show FamCut;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'rocketbox.dart' show RocketTriggers;
 
@@ -763,8 +764,9 @@ class _Top3BannersState extends State<Top3Banners> {
       stream: Cloud.user == null ? null : Cloud.db.collection('tops').doc(board == 'cp' ? 'cp2' : board).snapshots(),
       builder: (_, snap) {
         final u = Map<String, dynamic>.from((snap.data?.data()?['u'] as Map?) ?? {});
-        final list = u.values.map((e) => Map<String, dynamic>.from(e as Map)).toList()
+        final all = u.values.map((e) => Map<String, dynamic>.from(e as Map)).toList()
           ..sort((a, c) => ((c['v'] as num?) ?? 0).compareTo((a['v'] as num?) ?? 0));
+        final list = board == 'family' ? FamCut.rows(all) : all;
         final kids = <Widget>[];
         for (var i = 0; i < holes.length; i++) {
           final hole = holes[i];
@@ -874,8 +876,9 @@ class _Card extends StatelessWidget {
             stream: stream,
             builder: (_, snap) {
               final m = (snap.data?.data()?['u'] ?? {}) as Map;
-              final list = [for (final e in m.values) Map<String, dynamic>.from(e as Map)]
+              final all = [for (final e in m.values) Map<String, dynamic>.from(e as Map)]
                 ..sort((a, b) => ((b['v'] ?? 0) as num).compareTo((a['v'] ?? 0) as num));
+              final list = board == 'family' ? FamCut.rows(all) : all;
               return Stack(children: [
                 for (var i = 0; i < holes.length; i++)
                   Positioned(

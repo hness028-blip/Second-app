@@ -1,6 +1,9 @@
 // Owner control center: app switches (games, gifts, notice, maintenance), gold + resellers
 // with full logs (fraud control), salaries, and the power ladder (a higher role gets
 // every feature of the roles below it automatically).
+import 'dart:async' show unawaited;
+
+import 'famcontrol.dart' show FamCut;
 import 'newyear.dart';
 import 'flavor.dart' show kVibe;
 import 'package:flutter/material.dart';
@@ -63,6 +66,7 @@ class AppCfg {
       if (r['ok'] == true && r['config'] is Map) {
         c = Map<String, dynamic>.from(r['config'] as Map);
         NewYear.apply(c);
+        unawaited(FamCut.applyMine()); // the owner removed my family, its name or its picture
       }
       final el = c['entryLevels'];
       if (el is List) AppCfgLevels.levels = [for (final x in el) if (x is num) x.toInt()];

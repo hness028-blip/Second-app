@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'famcontrol.dart' show FamCut;
 import 'flavor.dart';
 import 'fx.dart' show Shine;
 import 'lightloop.dart';
@@ -400,7 +401,11 @@ Widget famShield(int lv, {double size = 24}) =>
 
 /// Family badge: the family's level shield + the moving family plate + the family's name.
 /// (Second's own family plate will be the crown-and-wings Lv.100 design once its file arrives.)
-Widget familyBadge(String name, {double height = 24, int lv = 1, List<Color>? cols}) => Row(mainAxisSize: MainAxisSize.min, children: [
+/// A name the owner removed is shown nowhere, also in old chat lines and on cards of older apps.
+Widget familyBadge(String name, {double height = 24, int lv = 1, List<Color>? cols}) =>
+    FamCut.hidden(name) && FamCut.shown(name).isEmpty ? const SizedBox.shrink() : _familyBadge(FamCut.shown(name), height, lv, cols);
+
+Widget _familyBadge(String name, double height, int lv, List<Color>? cols) => Row(mainAxisSize: MainAxisSize.min, children: [
       famShield(lv, size: height * 1.15),
       const SizedBox(width: 2),
       familyPlate(false, height: height),

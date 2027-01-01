@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
+import 'famcontrol.dart' show FamCut, famNamed, ownerFamSheet;
 import 'me.dart' show fmt;
 import 'social.dart' show freshPublic, ii, showUserCard;
 import 'state.dart';
@@ -191,7 +192,7 @@ class _TopListPageState extends State<TopListPage> {
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFFB3261E)))
                   : s.hasError
                       ? const Center(child: Text('No answer from the server - try again', style: TextStyle(color: _soft)))
-                      : TopRows(kind, ranked(s.data?.data()), kind == 2 ? _makers : _ids),
+                      : TopRows(kind, kind == 2 ? FamCut.rows(ranked(s.data?.data())) : ranked(s.data?.data()), kind == 2 ? _makers : _ids),
             ),
           ),
         ]),
@@ -282,6 +283,17 @@ class TopRows extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(fmt(ii(list[i]['v'], 0)), style: const TextStyle(color: Color(0xFFB3261E), fontSize: 14, fontWeight: FontWeight.w900)),
+            // the owner: change the name, remove the picture or the family, right from the list
+            if (kind == 2 && Me.isOwner)
+              IconButton(
+                tooltip: 'Family control',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFFB3261E)),
+                onPressed: () async {
+                  final f = await famNamed('${list[i]['name'] ?? ''}', maker: people.first['sid'] as String);
+                  if (context.mounted) await ownerFamSheet(context, f);
+                },
+              ),
           ]),
         );
       },

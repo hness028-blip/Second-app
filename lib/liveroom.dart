@@ -59,6 +59,7 @@ import 'roomvideo.dart' show RoomVideoScreen, pickRoomVideo;
 import 'guard.dart' show Guard;
 import 'chatrule.dart';
 import 'roomplus.dart' show MiniRoom, MiniInfo, navKey;
+import 'famcontrol.dart' show FamCut;
 import 'svga.dart' show SvgaView, familyBadge;
 import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames;
 import 'me.dart' as shop show kSeats;
@@ -858,7 +859,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           if (d.data()?['prettySid'] != true && (d.data()?['sid'] ?? '').toString() != Me.shownId) 'sid': Me.shownId,
           'name': Me.name, if (Me.pic.isNotEmpty) 'pic': Me.pic, // owner's newest name + DP on the room
           // owner's family under the room name - only if he switched it on (Family page)
-          'ownerFam': Me.opts['famOnRoom'] == true ? Me.family : '', 'ownerFlv': myFamLevel(),
+          'ownerFam': Me.opts['famOnRoom'] == true ? FamCut.shown(Me.family) : '', 'ownerFlv': myFamLevel(),
         }).catchError((_) {});
         // a heavy (moving) room picture was downloaded again by everybody with every gift: made light once
         final rp = (d.data()?['rpic'] ?? '').toString();
@@ -4013,8 +4014,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }
       }
     }
-    if (Me.family.isNotEmpty) {
-      final fam = Me.family;
+    if (FamCut.shown(Me.family).isNotEmpty) {
+      final fam = FamCut.shown(Me.family);
       // a family has no ID of its own: the list shows the one of its maker (not when the owner hides the family)
       final sid = Me.isOwner && Me.ownerHide.contains('fam') ? '' : Me.shownId;
       famThumb().then((p) => addTop('family', fam, fam, sid, spent, pic: p));

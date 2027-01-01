@@ -25,6 +25,7 @@ import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart';
 import 'guard.dart' show Guard;
+import 'famcontrol.dart' show FamCut, famNamed, ownerFamSheet;
 import 'ownerpro.dart' show reportUser, logMod;
 import 'salary.dart' show MicTimePage, SendSalaryPage;
 import 'share.dart' show openShareSheet, kAppLink;
@@ -903,6 +904,25 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ),
                 ),
               ),
+            // owner: the family of this person - change its name, remove its picture or the whole family
+            if (id.isNotEmpty && Me.isOwner && FamCut.shown((d['fam'] ?? '').toString()).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E6B4E)),
+                    icon: const Icon(Icons.shield_rounded, color: Colors.white),
+                    label: Text('Family "${FamCut.shown((d['fam'] ?? '').toString())}": name, picture, remove',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () async {
+                      final up = (d['famUp'] ?? '').toString();
+                      final f = await famNamed(FamCut.shown((d['fam'] ?? '').toString()), maker: up.isNotEmpty ? up : id);
+                      if (c.mounted) await ownerFamSheet(c, f);
+                    },
+                  ),
+                ),
+              ),
             // owner: give / remove VIP or SVIP right here (any level, any number of days)
             if (id.isNotEmpty && id != Me.shownId && Me.isOwner)
               Padding(
@@ -1426,7 +1446,7 @@ class _YumiProfileState extends State<YumiProfile> {
     final vip = owner ? 8 : ii(d['vip']);
     final special = owner || (mine && Me.prettyId.isNotEmpty);
     final roles = sortRoles(rolesOf(d));
-    final fam = (d['fam'] ?? '').toString();
+    final fam = FamCut.shown((d['fam'] ?? '').toString());
     final cp = (d['cp'] ?? '').toString();
     final plate = nameplateFor(vip, sv, owner: owner);
     final myPlate = mine ? platePic(Me.plate) : (d['np'] ?? '').toString();

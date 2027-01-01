@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
 import 'cpfx.dart';
+import 'famcontrol.dart' show FamCut;
 import 'gifpic.dart' show photoJpeg;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,6 +76,12 @@ Future<String> famThumb() async {
       final j = await compute(photoJpeg, (base64Decode(p), 160, 12 * 1024));
       _famSmall = j == null ? '' : base64Encode(j);
       _famOf = p;
+    }
+    if (FamCut.noPic(Me.family, _famSmall)) {
+      // the owner took this picture off: it goes from this phone too
+      VStore.d.remove('famPic');
+      await VStore.save();
+      return '';
     }
     return _famSmall;
   } catch (_) {
@@ -165,6 +172,10 @@ class _FamilyPageState extends State<FamilyPage> {
       toast(context, 'Write a family name (2+ letters)');
       return;
     }
+    if (FamCut.hidden(n)) {
+      toast(context, 'The app owner does not allow this family name - choose another one');
+      return;
+    }
     // a family can be made only from this wealth level (owner can change it: config famLevel)
     final need = (AppCfg.c['famLevel'] as num?)?.toInt() ?? 20;
     if (!Me.isOwner && levelOf(Me.wealth) < need) {
@@ -225,7 +236,9 @@ class _FamilyPageState extends State<FamilyPage> {
         // the family name can change once a week
         final last = (VStore.d['famRenamed'] as num?)?.toInt() ?? 0;
         final left = last + 7 * 86400000 - DateTime.now().millisecondsSinceEpoch;
-        if (!Me.isOwner && left > 0) {
+        if (FamCut.hidden(n)) {
+          if (mounted) toast(context, 'The app owner does not allow this family name - choose another one');
+        } else if (!Me.isOwner && left > 0) {
           if (mounted) toast(context, 'Name can change once a week - wait ${(left / 86400000).ceil()} more day(s)');
         } else {
           final pts = exp;

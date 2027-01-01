@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'famcontrol.dart' show FamCut;
 import 'cloud.dart';
 import 'dm.dart' show dmUnread;
 import 'lightloop.dart';
@@ -359,7 +360,7 @@ const _looks = [
 ];
 
 /// the first three of a board, biggest first
-List<Map<String, dynamic>> topThree(Map<String, dynamic>? doc) => ranked(doc).take(3).toList();
+List<Map<String, dynamic>> topThree(Map<String, dynamic>? doc, {bool family = false}) => (family ? FamCut.rows(ranked(doc)) : ranked(doc)).take(3).toList();
 
 /// Charm, CP and Family side by side, with the real people of the app. Owner 1 Jan: in Charm (and Family) everybody stays on
 /// the own place, TOP 1 in the middle, 2 left, 3 right; only the CP card turns by itself: TOP 1, TOP 2, TOP 3.
@@ -391,7 +392,7 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
     for (final l in _looks) {
       _subs[l.board] ??= boardNow(l.board).listen((s) {
         if (!mounted) return;
-        setState(() => _top[l.board] = topThree(s.data()));
+        setState(() => _top[l.board] = topThree(s.data(), family: l.board == 'family'));
       }, onError: (_) {
         _subs.remove(l.board)?.cancel(); // tried again on a later beat
       });

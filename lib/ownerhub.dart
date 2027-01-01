@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'posts.dart' show PostRequestsPage;
 import 'cloud.dart';
+import 'famcontrol.dart' show FamControlPage;
 import 'flavor.dart';
 import 'guard.dart';
 import 'me.dart' show fmt;
@@ -132,6 +133,8 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
             () => _open('Send coins', _CoinsBox(pass: p))),
         section(Icons.sports_esports_rounded, const Color(0xFFE0602A), 'Games control', 'Luck, on/off, chips, played and won, leaderboard',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => GamesControlPage(pass: p)))),
+        section(Icons.shield_rounded, const Color(0xFF1E6B4E), 'Families', 'Change a dirty name, remove a picture or a whole family',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FamControlPage()))),
         section(Icons.workspace_premium_rounded, const Color(0xFF7B4DFF), 'Give power', 'Enter an ID, then pick Reseller, Admin, BD...',
             () => _open('Give power', _PowerBox(pass: p))),
         section(Icons.how_to_reg_rounded, const Color(0xFFB8860B), 'Requests for posts', 'Who wants to be Host, Agent, BD, Manager ... - approve or refuse',
