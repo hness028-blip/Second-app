@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 /// left the bar and stands right under the Rocket, the Rocket went up a little, the music disc is below).
 const double kSideMusic = 68, kSideGames = 116, kSideRocket = 170;
 
-enum RoomIcon { chat, pm, emoji, menu, mic, micOff, games, sofa, lock }
+enum RoomIcon { chat, pm, emoji, menu, mic, micOff, games }
 
 /// A thin line icon, drawn on a 24 x 24 field.
 class RoomLineIcon extends CustomPainter {
@@ -91,18 +91,6 @@ class RoomLineIcon extends CustomPainter {
         canvas.drawLine(const Offset(6.7, 10.7), const Offset(10.1, 10.7), line);
         canvas.drawCircle(const Offset(14.4, 11.7), 1.1, dot);
         canvas.drawCircle(const Offset(16.9, 9.6), 1.1, dot);
-      case RoomIcon.sofa:
-        canvas.drawRRect(box(5.6, 5.6, 18.4, 14, 3.4), dot);
-        final edge = Paint()..color = const Color(0xFF3C3C46);
-        canvas.drawRRect(box(1.9, 9.9, 7.3, 18, 2.7), edge);
-        canvas.drawRRect(box(16.7, 9.9, 22.1, 18, 2.7), edge);
-        canvas.drawRRect(box(2.6, 10.6, 6.6, 18, 2), dot);
-        canvas.drawRRect(box(17.4, 10.6, 21.4, 18, 2), dot);
-        canvas.drawRRect(box(4, 14.7, 20, 18.4, 1.6), dot);
-      case RoomIcon.lock:
-        canvas.drawArc(const Rect.fromLTRB(8, 3.6, 16, 12.4), pi, pi, false, line..strokeWidth = 2);
-        canvas.drawRRect(box(5.2, 9.4, 18.8, 19.6, 2.6), dot);
-        canvas.drawRRect(box(11.2, 12.8, 12.8, 16.2, .8), Paint()..color = const Color(0xFF3C3C46));
     }
   }
 
@@ -131,25 +119,6 @@ Widget roomBtn(RoomIcon icon, VoidCallback f, {double size = 42}) => GestureDete
       onTap: f,
       child: SoftRound(icon, size: size),
     );
-
-/// An empty mic seat in the same calm look.
-class SoftSeat extends StatelessWidget {
-  final double size;
-  final bool locked;
-  const SoftSeat({super.key, required this.size, this.locked = false});
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0x66202026),
-          border: Border.all(color: const Color(0x4DFFFFFF), width: 1.6),
-        ),
-        child: CustomPaint(size: Size.square(size * .54), painter: RoomLineIcon(locked ? RoomIcon.lock : RoomIcon.sofa)),
-      );
-}
 
 /// The game remote: every game of the app, friends' games first, then the ones with coins.
 class RoomGamesButton extends StatelessWidget {

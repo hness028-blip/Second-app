@@ -48,14 +48,6 @@ void main() {
                 ),
               ),
               Positioned(right: 8, bottom: kSideGames, child: RoomGamesButton(onTap: () => taps.add('games'))),
-              if (Platform.environment['BAR_SEATS'] != null)
-                for (var i = 0; i < 15; i++)
-                  if (i != 7)
-                    Positioned(
-                      left: w * (i % 5 + .5) / 5 - 28,
-                      top: 430.0 / 899 * w / w * w + (i ~/ 5) * 110.5 - 245,
-                      child: SoftSeat(size: 56, locked: i == 13),
-                    ),
               DragFloat(startRight: 11, startBottom: kSideMusic, child: MusicTile(onTap: () => taps.add('music'))),
               Positioned(right: 8, bottom: kSideRocket, child: RoomRocketTile(onTap: () => taps.add('rocket'), child: rocketLaunch(3, 70))),
             ]),
