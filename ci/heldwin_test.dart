@@ -93,10 +93,14 @@ Future<void> _setUp(WidgetTester w, double from, {bool beans = false}) async {
 var _last = 0;
 Future<void> _run(WidgetTester w, bool Function() stop) async {
   for (var i = 0; i < 400 && !stop(); i++) {
+    // a slow picture must not leave the test clock behind the real one: a timer started then would end too early
+    for (var k = 0; k < 9; k++) {
+      final a = _now;
+      await w.pump(Duration(milliseconds: a - _last));
+      _last = a;
+      if (_now - a < 60) break;
+    }
     await w.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
-    final a = _now;
-    await w.pump(Duration(milliseconds: a - _last));
-    _last = a;
     while (w.takeException() != null) {}
   }
 }
@@ -140,7 +144,7 @@ void main() {
       ok |= on(_had);
       if (seen == null && on(_had + win)) {
         seen = _sec;
-        early = _sec < 38.0; // the wheel stops at 38 (test time runs up to half a second behind the real one)
+        early = _sec < 38.0; // the wheel stops at 38
       }
       return card() && seen != null;
     });
