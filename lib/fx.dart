@@ -302,6 +302,20 @@ class GleamPic extends StatelessWidget {
       );
 }
 
+/// The owner's dragon slides 1..9. In 7 (top) and 9 (top, left, bottom) the dragon runs out of its own picture and ended
+/// in a hard straight edge (owner's screenshot, 1 Jan): there it fades out softly.
+Widget entrySlideArt(int t) {
+  Widget w = Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true);
+  Widget fade(Widget c, Alignment from, Alignment to, double a, double b) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => LinearGradient(begin: from, end: to, colors: const [Color(0x00FFFFFF), Colors.white, Colors.white, Color(0x00FFFFFF)], stops: [0, a, 1 - b, 1]).createShader(r),
+        child: c,
+      );
+  if (t == 7) w = fade(w, Alignment.topCenter, Alignment.bottomCenter, .12, .01);
+  if (t == 9) w = fade(fade(w, Alignment.topCenter, Alignment.bottomCenter, .12, .24), Alignment.centerLeft, Alignment.centerRight, .13, .005);
+  return w;
+}
+
 // ------------------------------------------------------------------ VIP / SVIP / level badges
 const kVipPrice = [0 * kCoinX, 3000 * kCoinX, 8000 * kCoinX, 15000 * kCoinX, 30000 * kCoinX, 60000 * kCoinX, 120000 * kCoinX, 250000 * kCoinX, 500000 * kCoinX];
 
@@ -1063,7 +1077,7 @@ class _EntryStripState extends State<EntryStrip> with TickerProviderStateMixin {
                 top: cy - d / 2,
                 child: ClipOval(child: SizedBox(width: d, height: d, child: Avatar(widget.name, pic: widget.pic, size: d, ring: false))),
               ),
-              Positioned.fill(child: vibeTurn(Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true))),
+              Positioned.fill(child: vibeTurn(entrySlideArt(t))),
               Positioned(
                 left: w * 0.40,
                 right: w * 0.09,

@@ -4,6 +4,7 @@
 import 'me.dart' show fmt;
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'fx.dart' show entrySlideArt;
 import 'giftfly.dart' show giftPic;
 import 'ui.dart';
 import 'lightloop.dart';
@@ -130,7 +131,7 @@ class WinStripState extends State<WinStrip> with TickerProviderStateMixin {
                           final cx = (o[0] + o[1]) / 2 * sw, cy = (o[2] + o[3]) / 2 * sh;
                           return Stack(clipBehavior: Clip.none, children: [
                           Positioned(left: cx - d / 2, top: cy - d / 2, child: ClipOval(child: Avatar(it.name, pic: it.pic, size: d, ring: false))),
-                          Positioned.fill(child: Image.asset('assets/entry_slide_$t.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+                          Positioned.fill(child: entrySlideArt(t)),
                           // name + what happened on the black panel
                           Positioned(
                             left: sw * 0.40,
