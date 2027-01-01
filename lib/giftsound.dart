@@ -72,7 +72,7 @@ class GiftSound {
 
   /// [small]: lucky gifts and quick taps, softer; the same one again only after its time, another gift is heard at once
   static Future<void> play(Gift g, {bool small = false}) async {
-    if (!on || Rtc.inPhoneCall || Rtc.liveHidden) return;
+    if (!on || Rtc.deaf || Rtc.inPhoneCall || Rtc.liveHidden) return;
     final st = WidgetsBinding.instance.lifecycleState;
     if (st != null && st != AppLifecycleState.resumed && st != AppLifecycleState.inactive) return;
     final f = of(g);

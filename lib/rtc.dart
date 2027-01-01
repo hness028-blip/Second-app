@@ -224,8 +224,40 @@ class Rtc {
     soundOn = on;
     if (inPhoneCall) return; // the end of the call looks at it
     try {
-      await _e?.muteAllRemoteAudioStreams(!on);
+      await _e?.muteAllRemoteAudioStreams(!hears);
     } catch (_) {}
+  }
+
+  // ---- muted by the app owner: no sound of that room on this phone either (owner 1 Jan)
+  static String _deafCh = '';
+  static int _deafUntil = 0; // ms, 0 = until he opens it again
+  static bool _deafOn = false; // what was told last
+  static Timer? _deafT;
+
+  /// goes up when it starts or ends
+  static final deafTick = ValueNotifier<int>(0);
+  static bool deafIn(String ch) => _deafCh.isNotEmpty && _deafCh == ch && (_deafUntil == 0 || _deafUntil > DateTime.now().millisecondsSinceEpoch);
+
+  /// the room I am connected to is silent for me, whatever my own Sound button says
+  static bool get deaf => !video && deafIn(channel ?? '');
+  static bool get hears => soundOn && !deaf;
+
+  /// what the room says about me: [until] null = I may hear it, 0 = silent until it is opened again, else the end (ms)
+  static Future<void> setDeaf(String ch, int? until) async {
+    if (until == null && _deafCh != ch) return; // another room's silence is not ended by this one
+    final was = _deafOn && _deafCh == ch;
+    _deafT?.cancel();
+    _deafCh = until == null ? '' : ch;
+    _deafUntil = until ?? 0;
+    if (until != null && until > 0) {
+      // the time is over: the sound comes back by itself (looked at once an hour when it is far away)
+      final left = until - DateTime.now().millisecondsSinceEpoch;
+      _deafT = Timer(Duration(milliseconds: left.clamp(0, 3600000) + 50), () => setDeaf(ch, deafIn(ch) ? until : null));
+    }
+    _deafOn = deafIn(ch);
+    if (_deafOn == was) return;
+    deafTick.value++;
+    if (channel == ch && !video) await roomSound(soundOn);
   }
 
   static bool _looking = false, _lookAgain = false;
@@ -415,7 +447,7 @@ class Rtc {
     phoneCall.value = false;
     final e = _e;
     try {
-      await e?.muteAllRemoteAudioStreams(!(video ? !_liveSoundOff && !liveHidden : soundOn));
+      await e?.muteAllRemoteAudioStreams(!(video ? !_liveSoundOff && !liveHidden : hears));
       if (mixing) await e?.resumeAudioMixing();
       if (!video) {
         await _openAgain();
@@ -805,7 +837,7 @@ class Rtc {
         } catch (_) {}
       }
       _ourSwitch();
-      if (!_preCall) await e.muteAllRemoteAudioStreams(false); // the room is heard right away
+      if (!_preCall) await e.muteAllRemoteAudioStreams(!hears); // the room is heard right away (not by whoever the owner muted)
       keepAlive(true, mic: onSeat && !micMuted); // the room keeps playing in the background
       return null;
     } catch (e) {

@@ -29,12 +29,13 @@ class RoomVideoScreen extends StatefulWidget {
   final double pos; // second of the video at that moment
   final bool stop; // paused for everyone
   final int vol; // 0-100, the same for everyone
+  final bool quiet; // silent on this phone only (muted by the app owner)
   final bool canClose; // owner / admin: only they have the buttons
   final VoidCallback onClose; // stop for everyone
   final VoidCallback? onNext; // choose the next video
   final void Function(double pos, bool stop, int vol)? onSet; // for everyone
   const RoomVideoScreen(
-      {super.key, required this.url, this.at, this.pos = 0, this.stop = false, this.vol = 70, this.canClose = false, required this.onClose, this.onNext, this.onSet});
+      {super.key, required this.url, this.at, this.pos = 0, this.stop = false, this.vol = 70, this.quiet = false, this.canClose = false, required this.onClose, this.onNext, this.onSet});
   @override
   State<RoomVideoScreen> createState() => _RoomVideoScreenState();
 }
@@ -99,7 +100,7 @@ class _RoomVideoScreenState extends State<RoomVideoScreen> {
       _err = '';
       _page = '';
       _load();
-    } else if (o.at != widget.at || o.pos != widget.pos || o.stop != widget.stop || o.vol != widget.vol) {
+    } else if (o.at != widget.at || o.pos != widget.pos || o.stop != widget.stop || o.vol != widget.vol || o.quiet != widget.quiet) {
       _ended = false;
       _sync();
     }
@@ -148,7 +149,7 @@ class _RoomVideoScreenState extends State<RoomVideoScreen> {
 
   /// puts this phone on the same second, paused or playing, as loud as everybody's
   void _sync() {
-    final t = _now.toStringAsFixed(2), v = _drag ?? widget.vol;
+    final t = _now.toStringAsFixed(2), v = widget.quiet ? 0 : (_drag ?? widget.vol);
     final n = '${widget.at?.millisecondsSinceEpoch ?? 0}_${widget.pos}_${widget.stop}'; // changes when somebody pressed something
     c.runJavaScript(_yt ? 'if(typeof roomSync==="function"){roomSync($t,${widget.stop},$v,"$n");}' : '$_otherSites($t,${widget.stop},$v,"$n");').catchError((_) {});
   }
@@ -180,7 +181,7 @@ class _RoomVideoScreenState extends State<RoomVideoScreen> {
 <body><div id="p"></div>
 <script>
 var player,ready=false,cool=0,volNow=-1;
-var want={t:${_now.toStringAsFixed(2)},p:${widget.stop},v:${widget.vol},n:'',at:Date.now()};
+var want={t:${_now.toStringAsFixed(2)},p:${widget.stop},v:${widget.quiet ? 0 : widget.vol},n:'',at:Date.now()};
 function say(o){try{RoomVid.postMessage(JSON.stringify(o));}catch(e){}}
 function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',videoId:'$safe',
 playerVars:{autoplay:want.p?0:1,controls:0,disablekb:1,fs:0,playsinline:1,start:Math.floor(want.t),rel:0,iv_load_policy:3},
