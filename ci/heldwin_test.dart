@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second/me.dart' show fmt;
 import 'package:second/state.dart';
@@ -72,6 +73,9 @@ Future<void> _setUp(WidgetTester w, double from, {bool beans = false}) async {
     'wheelPend_': jsonEncode([for (final g in kWheelGames) {'g': g.key, 'r': _r, 'b': {'1': _bet}, if (!beans) 'c': {'1': _bet}}])
   });
   HttpOverrides.global = _O();
+  // there is no database in a test: looking at a round finds nothing, without an error
+  w.binding.defaultBinaryMessenger.setMockMessageHandler('dev.flutter.pigeon.cloud_firestore_platform_interface.FirebaseFirestoreHostApi.documentReferenceSnapshot',
+      (_) async => const StandardMessageCodec().encodeMessage(['none']));
   w.view.physicalSize = const Size(400, 850);
   w.view.devicePixelRatio = 1;
   addTearDown(w.view.reset);
@@ -124,7 +128,7 @@ void main() {
     if (how == 'close') {
       await w.pumpWidget(const SizedBox());
       await w.pump();
-      while (w.takeException() != null) {} // the database is not there in a test
+      while (w.takeException() != null) {}
       expect(Me.goldNow, _had);
       await _run(w, () => _sec > 36);
       expect(Me.goldNow, _had);

@@ -331,7 +331,8 @@ const _looks = [
 /// the first three of a board, biggest first
 List<Map<String, dynamic>> topThree(Map<String, dynamic>? doc) => ranked(doc).take(3).toList();
 
-/// Charm, CP and Family side by side; each turns by itself: TOP 1, TOP 2, TOP 3 with the real people of the app.
+/// Charm, CP and Family side by side, with the real people of the app. Owner 1 Jan: in Charm (and Family) everybody stays on
+/// the own place, TOP 1 in the middle, 2 left, 3 right; only the CP card turns by itself: TOP 1, TOP 2, TOP 3.
 class HomeTops extends StatefulWidget {
   const HomeTops({super.key});
   @override
@@ -342,8 +343,8 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
   // stays when Home is built again, so the pictures are there at once
   static final _top = <String, List<Map<String, dynamic>>>{};
   final _subs = <String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>{};
-  final _at = [0, 0, 0], _was = [0, 0, 0];
-  int _beat = 0, _turning = -1; // the card that turns now
+  int _at = 0, _was = 0, _beat = 0; // the couple shown now, and before this turn
+  bool _turning = false;
   Timer? _t, _end;
   late final AnimationController _a = LightLoop(vsync: this, duration: const Duration(milliseconds: 480));
 
@@ -352,14 +353,13 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
     super.initState();
     _a; // made now, not first while the page closes
     _listen();
-    // one card at a time: each of the three turns every 6 s
-    _t = Timer.periodic(const Duration(seconds: 2), (_) => _next());
+    _t = Timer.periodic(const Duration(seconds: 4), (_) => _next());
   }
 
   void _listen() {
     if (Cloud.user == null) return;
     for (final l in _looks) {
-      _subs[l.board] ??= Cloud.db.collection('tops').doc(l.board).snapshots().listen((s) {
+      _subs[l.board] ??= boardNow(l.board).listen((s) {
         if (!mounted) return;
         setState(() => _top[l.board] = topThree(s.data()));
       }, onError: (_) {
@@ -371,20 +371,18 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
   void _next() {
     if (!mounted || !_awake) return; // another tab or a room is in front: stand still
     _beat++;
-    if (_subs.length < _looks.length && _beat % 6 == 0) _listen();
-    final k = _beat % 3;
-    final have = (_top[_looks[k].board] ?? const []).length;
-    final n = HomeTopCard.places(k, have);
-    if (have == 0 || n < 2) return;
+    if (_subs.length < _looks.length && _beat % 3 == 0) _listen();
+    final n = (_top['cp2'] ?? const []).length;
+    if (n < 2) return;
     setState(() {
-      _was[k] = _at[k];
-      _at[k] = (_at[k] + 1) % n;
-      _turning = k;
+      _was = _at % n; // the board can get shorter
+      _at = (_was + 1) % n;
+      _turning = true;
     });
     _a.repeat();
     _end = Timer(const Duration(milliseconds: 440), () {
       _a.stop();
-      if (mounted) setState(() => _turning = -1);
+      if (mounted) setState(() => _turning = false);
     });
   }
 
@@ -414,7 +412,7 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TopListPage(k))),
-              child: HomeTopCard(k, _top[_looks[k].board] ?? const [], _at[k], was: _was[k], turn: _turning == k ? _a : null),
+              child: HomeTopCard(k, _top[_looks[k].board] ?? const [], k == 1 ? _at : 0, was: k == 1 ? _was : 0, turn: k == 1 && _turning ? _a : null),
             ),
           ),
         ],
@@ -424,11 +422,12 @@ class _HomeTopsState extends State<HomeTops> with SingleTickerProviderStateMixin
 class HomeTopCard extends StatelessWidget {
   final int kind; // 0 Charm, 1 CP, 2 Family
   final List<Map<String, dynamic>> top;
-  final int at, was; // the place in the middle now, and before this turn
+  final int at, was; // CP: the couple shown now, and before this turn
   final Animation<double>? turn; // only while it turns
   const HomeTopCard(this.kind, this.top, this.at, {super.key, this.was = 0, this.turn});
 
-  /// Charm and Family always show TOP 1, 2 and 3, also while the board has fewer; a couple's card turns only through real couples
+  /// Charm and Family always show TOP 1, 2 and 3, each on its own place, also while the board has fewer; the CP card turns only
+  /// through real couples
   static int places(int kind, int have) => kind == 1 ? have : 3;
 
   /// a place nobody has won yet
@@ -458,16 +457,25 @@ class HomeTopCard extends StatelessWidget {
 
   /// while turning, the old picture closes and then the new one opens, like a coin: never two people in one frame
   /// (owner 31 Dec: the new one growing over the old one looked like two pictures on top of each other)
-  Widget _turn(Widget now, Widget old) => turn == null
+  /// [flat]: only changes at the same moment (the 'Top2' of a couple never stands over the couple before)
+  Widget _turn(Widget now, Widget old, {bool flat = false}) => turn == null
       ? now
       : AnimatedBuilder(
           animation: turn!,
           child: now,
           builder: (_, c) {
             final v = (turn!.value * 1.1).clamp(0.0, 1.0);
+            if (flat) return v < .5 ? old : c!;
             return Transform.scale(scaleX: v < .5 ? 1 - v * 2 : v * 2 - 1, scaleY: 1, child: v < .5 ? old : c);
           },
         );
+
+  Widget _title(_Look l, double u, int place) => Text.rich(
+      TextSpan(text: l.title, children: [
+        if (place >= 0) TextSpan(text: '\nTop${place + 1}', style: TextStyle(fontSize: 9 * u, color: const Color(0xFFFFEDB0))),
+      ]),
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(color: Colors.white, fontSize: 15.5 * u, height: 1.1, fontWeight: FontWeight.w900, shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 3, offset: Offset(0, 1))]));
 
   @override
   Widget build(BuildContext context) {
@@ -486,21 +494,16 @@ class HomeTopCard extends StatelessWidget {
             Positioned(
               left: 11 * u,
               top: 35 * u,
-              child: Text.rich(
-                  TextSpan(text: l.title, children: [
-                    if (kind == 1 && n > 0) TextSpan(text: '\nTop${at + 1}', style: TextStyle(fontSize: 9 * u, color: const Color(0xFFFFEDB0))),
-                  ]),
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(color: Colors.white, fontSize: 15.5 * u, height: 1.1, fontWeight: FontWeight.w900, shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 3, offset: Offset(0, 1))])),
+              child: _turn(_title(l, u, kind == 1 && n > 0 ? at : -1), _title(l, u, kind == 1 && n > 0 ? was : -1), flat: true),
             ),
-            // Charm and Family: the one of this turn large in the middle, the two others at the sides; CP: the two of a couple
+            // Charm and Family: TOP 1 large in the middle, 2 left, 3 right, always; CP: the two of a couple
             for (final i in kind == 1 ? const [0, 1] : const [1, 2, 0])
               Positioned(
                 left: l.spots[i][0] * u,
                 top: l.spots[i][1] * u,
                 width: l.spots[i][2] * u,
                 height: l.spots[i][2] * u,
-                child: _spot(l, i, l.spots[i][2] * u, kind == 1 ? at : (at + i) % n, kind == 1 ? was : (was + i) % n),
+                child: _spot(l, i, l.spots[i][2] * u, kind == 1 ? at : i, kind == 1 ? was : i),
               ),
           ]);
         }),

@@ -59,7 +59,7 @@ class Receipts {
     final what = switch (path) {
       '/ban/vip' => '${body['vip']}' != '0' ? 'VIP${body['vip']} for ${body['days'] ?? 30} days' : '${body['svip']}' != '0' ? 'SVIP${body['svip']} for ${body['days'] ?? 30} days' : 'VIP / SVIP removed',
       '/ban/rvsend' => '${body['kind']}'.toUpperCase() + '${body['lv']} for 30 days',
-      '/ban/rgive' => body['frozen'] != null ? (body['frozen'] == true ? 'Reseller frozen' : 'Reseller opened again') : '${body['gold']} coins into the seller stock',
+      '/ban/rgive' => body['frozen'] != null ? (body['frozen'] == true ? 'Reseller frozen' : 'Reseller opened again') : '${body['gold']}' == '0' && body['subPin'] != null ? 'Reseller PIN set' : '${body['gold']} coins into the seller stock',
       '/ban/role' => 'Posts now: ${body['roles'] is List ? ((body['roles'] as List).isEmpty ? 'none (taken away)' : (body['roles'] as List).join(', ')) : body['role']}',
       '/ban/set' => body['on'] == true ? 'BLOCKED in the app' : 'Unblocked in the app',
       _ => '',

@@ -22,6 +22,7 @@ import 'state.dart';
 import 'lvkeep.dart' show LvKeep;
 import 'cloud.dart';
 import 'svga.dart';
+import 'toplist.dart' show ranked;
 import 'ui.dart';
 
 // ------------------------------------------------------------------ small saved store
@@ -703,11 +704,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: Cloud.user == null ? null : Cloud.db.collection('tops').doc(tab == 0 ? 'wealth' : 'charm').snapshots(),
         builder: (context, snap) {
-    final m = (snap.data?.data()?['u'] ?? {}) as Map;
     final rows = <List<Object>>[
-      for (final e in m.values)
-        if (e is Map) [(e['name'] ?? '').toString(), ((e['v'] ?? 0) as num).toInt(), (e['pic'] ?? '').toString(), (e['sid'] ?? '').toString()],
-    ]..sort((a, b) => (b[1] as int).compareTo(a[1] as int));
+      for (final e in ranked(snap.data?.data())) // the same order as the cards of Home
+        [(e['name'] ?? '').toString(), e['v'] is num ? (e['v'] as num).toInt() : 0, (e['pic'] ?? '').toString(), (e['sid'] ?? '').toString()],
+    ];
     if (rows.length > 50) rows.removeRange(50, rows.length);
     return VPage('Leaderboard', [
       Row(children: [
