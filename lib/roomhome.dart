@@ -23,6 +23,7 @@ import 'follow.dart' show Follow;
 import 'social.dart' show showUserCard;
 import 'state.dart';
 import 'roomhub.dart';
+import 'track.dart' show trackedRoom;
 import 'ui.dart';
 import 'cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -279,6 +280,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                       return RefreshIndicator(
                         onRefresh: () async {
                           HomeRooms.restart();
+                          _FriendsInRoomsState.again.value++; // Follow > Users: ask again who sits where
                           await Future.delayed(const Duration(seconds: 1));
                         },
                         child: ListView(physics: const AlwaysScrollableScrollPhysics(), // Second: the list runs behind the bar, so the last room needs the bar's height below it
@@ -331,7 +333,7 @@ class _RoomsHomeState extends State<RoomsHome> {
                                 ),
                               ),
                           ]),
-                        if (tab == 0 && myTab == 0 && followSub == 1) _FriendsInRooms(onOpen: _open, row: _row),
+                        if (tab == 0 && myTab == 0 && followSub == 1) _FriendsInRooms(row: _row),
                         if (tab != 0) NewYear.on ? const HomeSlides([_GiftBanner()]) : const _GiftBanner(),
                         if (tab != 0) const SizedBox(height: kVibe ? 8 : 0),
                         if (tab != 0) kVibe ? const Top3Banners() : const HomeTops(),
@@ -406,7 +408,8 @@ class _RoomsHomeState extends State<RoomsHome> {
   /// New Year: a country, the chosen one like a button, the others each in its colour
   Widget _chip(int i, Widget child) => country == i ? DecoratedBox(decoration: nyButton(20), child: child) : NyCard(NyTint.at(i), light: true, radius: 20, child: child);
 
-  Widget _row(String id, Map<String, dynamic> d, {int rank = 0}) {
+  /// [friends] = people I follow who are in this room: they show in place of the notice
+  Widget _row(String id, Map<String, dynamic> d, {int rank = 0, List<Map<String, dynamic>> friends = const []}) {
     final lv = roomLevel(d);
     final notice = (d['notice'] ?? d['announcement'] ?? 'Welcome everyone!').toString();
     final fr = roomFrame(d);
@@ -472,12 +475,13 @@ class _RoomsHomeState extends State<RoomsHome> {
               }),
               const SizedBox(height: 3),
               if (kVibe) _InRoom(id),
-              Row(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
-                  child: Text(notice,
+                  child: friends.isNotEmpty ? Wrap(spacing: 5, runSpacing: 4, children: [for (final p in friends) _FriendTag(p)]) : Text(notice,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _soft, fontSize: 13)),
                 ),
-                _Fire(id, tint: NewYear.on ? tint2 : null),
+                const SizedBox(width: 6),
+                _Fire(id),
               ]),
             ]),
           ),
@@ -893,18 +897,57 @@ class _InRoom extends StatelessWidget {
 }
 
 
-/// Follow > Users: EVERY person I follow (added with me); if one is sitting in a room right now, that room shows too
+/// small picture and name of a person I follow, on the card of the room that person is in
+class _FriendTag extends StatelessWidget {
+  final Map<String, dynamic> p;
+  const _FriendTag(this.p);
+  @override
+  Widget build(BuildContext context) {
+    final name = (p['name'] ?? '').toString();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(2, 2, 10, 2),
+      decoration: BoxDecoration(color: _teal.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(14)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Avatar(name.isEmpty ? '?' : name, pic: (p['pic'] ?? '').toString(), size: 22, ring: false),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w800)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Follow > Users: the rooms my people are in right now, each a full room card with their names on it (owner 1 Jan);
+/// below them everybody I follow who is in no room
 class _FriendsInRooms extends StatefulWidget {
-  final Future<void> Function(String, Map<String, dynamic>) onOpen;
-  final Widget Function(String, Map<String, dynamic>) row;
-  const _FriendsInRooms({required this.onOpen, required this.row});
+  final Widget Function(String, Map<String, dynamic>, {List<Map<String, dynamic>> friends}) row;
+  const _FriendsInRooms({required this.row});
   @override
   State<_FriendsInRooms> createState() => _FriendsInRoomsState();
 }
 
 class _FriendsInRoomsState extends State<_FriendsInRooms> {
   static List<(Map<String, dynamic>, String, Map<String, dynamic>?)>? _cache; // shows at once next time
+  static final again = ValueNotifier<int>(0); // pulled down: load again
   late Future<List<(Map<String, dynamic>, String, Map<String, dynamic>?)>> _f = _load();
+
+  void _reload() {
+    _f = _load();
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    again.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    again.removeListener(_reload);
+    super.dispose();
+  }
 
   Future<List<(Map<String, dynamic>, String, Map<String, dynamic>?)>> _load() async {
     final people = await Follow.list(Me.shownId, 'following').timeout(const Duration(seconds: 12), onTimeout: () => []);
@@ -915,9 +958,13 @@ class _FriendsInRoomsState extends State<_FriendsInRooms> {
         final d = (await Cloud.db.collection('pub').doc(p['sid'].toString()).get().timeout(const Duration(seconds: 8))).data() ?? {};
         if (d['hid'] == true) return null; // hidden ID: shows nowhere
         final pp = {...p, if ((d['pic'] ?? '').toString().isNotEmpty) 'pic': d['pic'], if ((d['name'] ?? '').toString().isNotEmpty) 'name': d['name'], 'pub': d};
-        final rid = (d['room'] ?? '').toString();
-        final at = d['roomAt'];
-        if (rid.isEmpty || at is! Timestamp || DateTime.now().difference(at.toDate()).inMinutes > 3) return (pp, '', null);
+        // the mark inside the room tells who is really there (as Track does): the time on the public card is renewed only
+        // every 4 min and not at all while the room is minimized, so people dropped out of this list while they sat there
+        final last = (d['room'] ?? '').toString(), uid = (d['uid'] ?? '').toString();
+        if (last.isEmpty || uid.isEmpty) return (pp, '', null);
+        final here = (await roomsCol.doc(last).collection('here').doc(uid).get().timeout(const Duration(seconds: 8))).data();
+        final rid = trackedRoom(d, here, DateTime.now());
+        if (rid.isEmpty) return (pp, '', null);
         final r = await (rooms[rid] ??= roomsCol.doc(rid).get().then((x) => x.data()));
         if (r == null || r['closed'] == true) return (pp, '', null);
         return (pp, rid, r);
@@ -926,46 +973,26 @@ class _FriendsInRoomsState extends State<_FriendsInRooms> {
       }
     }));
     final out = [for (final x in all) if (x != null) x];
-    // people in a room first
-    out.sort((x, y) => (y.$3 != null ? 1 : 0).compareTo(x.$3 != null ? 1 : 0));
     _cache = out;
     return out;
   }
 
-  Widget _user((Map<String, dynamic>, String, Map<String, dynamic>?) e) {
-    final p = e.$1;
-    final inRoom = e.$3 != null;
-    return InkWell(
-      onTap: () => inRoom ? widget.onOpen(e.$2, e.$3!) : showUserCard(context, {...(p['pub'] as Map<String, dynamic>? ?? {}), 'sid': p['sid'], 'name': p['name'], 'pic': p['pic']}),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(children: [
-          Avatar((p['name'] ?? '?').toString(), pic: (p['pic'] ?? '').toString(), size: 50),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((p['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF2B1A10))),
-              Text('ID: ${p['sid']}', style: const TextStyle(color: _soft, fontSize: 12)),
-            ]),
-          ),
-          if (inRoom)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: _teal.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.graphic_eq_rounded, size: 14, color: _teal),
-                const SizedBox(width: 4),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 100),
-                  child: Text((e.$3!['name'] ?? 'In room').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _teal, fontSize: 12, fontWeight: FontWeight.w800)),
-                ),
+  Widget _user(Map<String, dynamic> p) => InkWell(
+        onTap: () => showUserCard(context, {...(p['pub'] as Map<String, dynamic>? ?? {}), 'sid': p['sid'], 'name': p['name'], 'pic': p['pic']}),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: [
+            Avatar((p['name'] ?? '?').toString(), pic: (p['pic'] ?? '').toString(), size: 50),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((p['name'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF2B1A10))),
+                Text('ID: ${p['sid']}', style: const TextStyle(color: _soft, fontSize: 12)),
               ]),
             ),
-        ]),
-      ),
-    );
-  }
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -983,7 +1010,16 @@ class _FriendsInRoomsState extends State<_FriendsInRooms> {
             child: Text('People you follow show here', textAlign: TextAlign.center, style: TextStyle(color: _soft)),
           );
         }
-        return Column(children: [for (final e in l) _user(e)]);
+        // one card per room; several of my people in the same room share it
+        final rooms = <String, (Map<String, dynamic>, List<Map<String, dynamic>>)>{};
+        for (final (p, rid, d) in l) {
+          if (d != null) (rooms[rid] ??= (d, [])).$2.add(p);
+        }
+        return Column(children: [
+          const SizedBox(height: 6),
+          for (final e in rooms.entries) widget.row(e.key, e.value.$1, friends: e.value.$2),
+          for (final (p, _, d) in l) if (d == null) _user(p),
+        ]);
       },
     );
   }
@@ -1002,8 +1038,7 @@ List<Map<String, dynamic>> _sitting(QuerySnapshot<Map<String, dynamic>>? q) {
 /// room heat: 40 for every person sitting in the room right now (like AYOME), with a flame badge
 class _Fire extends StatelessWidget {
   final String id;
-  final NyTint? tint;
-  const _Fire(this.id, {this.tint});
+  const _Fire(this.id);
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1011,7 +1046,7 @@ class _Fire extends StatelessWidget {
       stream: _seatsOf(id),
       builder: (_, snap) {
         final n = _sitting(snap.data).length * 40;
-        if (!kVibe) return HomeFirePill(n, tint: tint);
+        if (!kVibe) return HomeFirePill(n);
         return Container(
           padding: const EdgeInsets.fromLTRB(6, 2, 9, 2),
           decoration: BoxDecoration(color: kVibe ? const Color(0x22FFFFFF) : const Color(0x14000000), borderRadius: BorderRadius.circular(12)),

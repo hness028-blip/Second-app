@@ -139,32 +139,22 @@ class _HomeSlidesState extends State<HomeSlides> {
       );
 }
 
-/// the small silver button with the flame (room heat)
+/// the small grey pill with the flame (room heat)
 class HomeFirePill extends StatelessWidget {
   final int n;
-  final NyTint? tint; // New Year: the colour of the card
-  const HomeFirePill(this.n, {super.key, this.tint});
+  const HomeFirePill(this.n, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(7, 2, 10, 2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: tint?.edge,
-          gradient: tint != null ? null : const LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFD9D4D2), Color(0xFFA39C99), Color(0xFFBDB6B3)]),
-          border: Border.all(color: Colors.white, width: 1.4),
-          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1.5))],
-        ),
+        padding: const EdgeInsets.fromLTRB(4, 1, 6, 1),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), color: const Color(0x66605C6A)), // small and quiet (owner 1 Jan)
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           ShaderMask(
-            shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFE04A), Color(0xFFFF4A12)], begin: Alignment.topCenter, end: Alignment.bottomCenter)
+            shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFC23A), Color(0xFFFF4A12)], begin: Alignment.topCenter, end: Alignment.bottomCenter)
                 .createShader(r),
-            child: const Icon(Icons.local_fire_department_rounded, size: 17, color: Colors.white),
+            child: const Icon(Icons.local_fire_department_rounded, size: 12, color: Colors.white),
           ),
-          const SizedBox(width: 3),
-          Text('$n',
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800, shadows: [Shadow(color: Color(0x88000000), blurRadius: 2)])),
+          const SizedBox(width: 2),
+          Text('$n', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
         ]),
       );
 }

@@ -62,7 +62,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Swipe a message = reply (room chat + PM, quoted); emoji panel stays open; emoji tabs Faces/New/Love/3D/More (Live tab removed on his order 23 Dec)
 - Music: wave runs while playing (soft ring if none), music mode while music plays, call mode when only talking; no audio restart on screenshot / minimize / return
 - Room video volume slider; Music button home low on the right, under the Rocket and the game remote
-- Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows
+- Home > My: Follow (Rooms / Users) / Recently / Admin / Family, every followed and visited room shows. Users = the rooms my people are in right now, each a full room card with their small picture and name on it (one card per room), then the others as a plain list (1 Jan)
 
 - Owner-only "User info" on every user card (ID 143): name, shown + inner ID, Gmail, IDs on same Gmail and same phone, city/area (only if the user allowed location once), country, gender, birthday, phone, app build, first login, last seen, Send email button. Data in uinfo/<uid> (lib/userinfo.dart).
 
