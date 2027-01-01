@@ -138,8 +138,9 @@ void main() {
       expect(l.indexOf('assets/$p.webp'), inInclusiveRange(0, kWorldGifts.length - 1), reason: p);
     }
     expect(l, contains(_film));
+    final pack = File('assets/pack.txt').existsSync() ? File('assets/pack.txt').readAsStringSync() : ''; // after ci/pack.py they are there
     for (final f in l) {
-      expect(File(f).existsSync(), true, reason: f);
+      expect(File(f).existsSync() || pack.contains('$f '), true, reason: f);
     }
   });
 }
