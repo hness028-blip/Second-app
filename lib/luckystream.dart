@@ -1,9 +1,10 @@
-// Lucky gifts (owner 28 Dec): the gift appears small in the middle, right under the last row of mics, grows there on its
-// place, and from there the gift itself flies on to everybody who gets it, smaller and smaller (never dots of light).
-// It is never big over the mics, looks 3D and is as quick as the finger. Who sent what to whom, how many, stands in one
-// small line right of the All / Chat / Gifts tabs (owner 1 Jan: over no seat and no message); the gift grows right under
-// that row and the win is a small plate beside it.
+// Lucky gifts (owner 1 Jan, his video 6099, same motion and same speed): the gift jumps up big on its place under the mics in
+// a cloud of golden glitter, stands there for about a second, and then one gift after the other leaves it, a whole row at
+// once, one to every chosen mic in a straight line, quickly smaller and smaller. The last ones take the big one with them.
+// Who sent what to whom, how many, stands in one small line right of the All / Chat / Gifts tabs (over no seat and no
+// message); the gift is never over the mics and the win is a small plate under the tabs.
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -16,11 +17,12 @@ import 'ui.dart' show Avatar, Gift;
 
 typedef LuckyTo = ({String name, String pic, Offset? at});
 
+/// one row of gifts that leaves the big one: one to every chosen mic
 class _Bit {
-  _Bit(this.born, this.img, this.to);
-  final double born; // seconds
+  _Bit(this.leave, this.img, this.to);
+  final double leave; // seconds
   final int img;
-  final List<Offset> to; // from the gathering place one flies to every chosen mic
+  final List<Offset> to;
 }
 
 class _Line {
@@ -42,7 +44,12 @@ class LuckyStreamLayer extends StatefulWidget {
 }
 
 class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerProviderStateMixin {
-  static const life = 2.0; // a gift needs so long from its first moment to the seat (owner 28 Dec, after trying 3.9: quick, like the finger)
+// measured in the owner's video 6099, picture by picture
+  static const hold = .95; // so long the big one stands before the first row leaves it
+  static const gap = .13; // from one row to the next
+  static const fly = .42; // from the big one to the mic
+  static const maxRows = 14; // so many wait at most, so quick taps never pile up
+  double hubAt = -9, tapAt = -9; // when the big one came up; the last tap (fresh glitter)
   late final Ticker tick = createTicker(_go);
   final now = ValueNotifier<double>(0);
   final bits = <_Bit>[];
@@ -132,11 +139,17 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     place = line;
     GiftSound.play(gift, small: true);
     final t = now.value, img = _picture(gift);
-    // one tap = one gift; quick taps = one behind the other, a whole line
-    if (_next < t) _next = t;
-    if (bits.length < 60) {
-      bits.add(_Bit(_next, img, [for (final p in to) if (p.at != null) p.at!]));
-      _next += .13; // as quick as the finger taps
+    // x7 = seven rows, one behind the other; taps while the big one stands there add their rows behind them
+    final waiting = bits.where((b) => b.leave > t).length, at = [for (final p in to) if (p.at != null) p.at!];
+    if (waiting == 0) {
+      hubAt = t;
+      _next = t + hold;
+    }
+    tapAt = t;
+    final rows = at.isEmpty ? (waiting == 0 ? 1 : 0) : count.clamp(1, max(1, min(10, maxRows - waiting))).toInt();
+    for (var i = 0; i < rows && waiting + i < maxRows; i++) {
+      bits.add(_Bit(_next, img, at));
+      _next += gap;
     }
     for (final p in to.isEmpty ? const <LuckyTo>[(name: 'room', pic: '', at: null)] : to.take(4)) {
       final key = '$from|${p.name}|${gift.name}';
@@ -166,7 +179,7 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   void _go(Duration e) {
     final t = _t0 + e.inMicroseconds / 1e6;
     now.value = t;
-    bits.removeWhere((b) => t > b.born + life);
+    bits.removeWhere((b) => t > b.leave + fly);
     final old = lines.length, hadWin = win != null;
     lines.removeWhere((l) => t > l.till);
     if (win != null && t > win!.till) win = null;
@@ -337,27 +350,73 @@ class _Above extends CustomClipper<Rect> {
   bool shouldReclip(_Above o) => o.keep != keep || o.h != h || o.w != w;
 }
 
+/// the glitter: a thin star with four points in a golden glow, and a dot; drawn once, then only copied
+class _Glit {
+  static const n = 96.0;
+  static ui.Image? _pic;
+  static ui.Image get pic => _pic ??= _make();
+  static ui.Image _make() {
+    final rec = ui.PictureRecorder(), c = Canvas(rec);
+    const o = Offset(n / 2, n / 2);
+    c.drawCircle(o, n / 2, Paint()..shader = const RadialGradient(colors: [Color(0xFFFFDA50), Color(0xCCFFC928), Color(0x66FFB914), Color(0x00FFB300)], stops: [0, .34, .66, 1]).createShader(Rect.fromCircle(center: o, radius: n / 2)));
+    final q = Path();
+    for (var k = 0; k < 4; k++) {
+      final a = k * pi / 2, m = a + pi / 4;
+      final tip = o + Offset(cos(a), sin(a)) * n * .41, next = o + Offset(cos(a + pi / 2), sin(a + pi / 2)) * n * .41, c1 = o + Offset(cos(m), sin(m)) * n * .02;
+      if (k == 0) q.moveTo(tip.dx, tip.dy);
+      q.cubicTo(c1.dx, c1.dy, c1.dx, c1.dy, next.dx, next.dy);
+    }
+    c.drawPath(q..close(), Paint()..color = const Color(0xFFFFF0A0));
+    c.drawCircle(o, n * .075, Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    const d = Offset(n * 1.5, n / 2);
+    c.drawCircle(d, n * .34, Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    final p = rec.endRecording();
+    final i = p.toImageSync((n * 2).toInt(), n.toInt());
+    p.dispose();
+    return i;
+  }
+
+  final _at = <RSTransform>[], _src = <Rect>[], _col = <Color>[];
+  void add(Offset o, double size, double a, {bool dot = false, Color col = Colors.white}) {
+    if (a <= .02 || size < .5) return;
+    final k = size / n;
+    _at.add(RSTransform(k, 0, o.dx - size / 2, o.dy - size / 2));
+    _src.add(Rect.fromLTWH(dot ? n : 0, 0, n, n));
+    _col.add(col.withValues(alpha: a.clamp(0.0, 1.0)));
+  }
+
+  void draw(Canvas c) {
+    if (_at.isNotEmpty) c.drawAtlas(pic, _at, _src, _col, BlendMode.modulate, null, Paint()..filterQuality = FilterQuality.medium);
+  }
+}
+
 class _StreamP extends CustomPainter {
   _StreamP(this.s) : super(repaint: s.now);
   final LuckyStreamLayerState s;
+  static double _h(int i, int k) {
+    final v = sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return v - v.floorToDouble();
+  }
 
   @override
   void paint(Canvas c, Size z) {
     final w = z.width, h = z.height, t = s.now.value, top = s.under > 0 ? s.under : h * .4;
-    final low = Offset(w * .5, h * .93), room = low.dy - top;
-    final big = LuckyStreamLayerState.bigOf(w, room), mid = Offset(w * .5, top + big * .56);
-    // half the height a picture of this size really has: the row hangs right under the names of the last mics
-    double half(_Bit b, double size) {
-      final i = s.frames[b.img]?.image;
+    final low = h * .93, big = LuckyStreamLayerState.bigOf(w, low - top);
+    final glit = _Glit();
+    // half the height a picture of this size really has
+    double half(int n, double size) {
+      final i = s.frames[n]?.image;
       return size / 2 * (i == null ? 1 : min(1, i.height / i.width));
     }
 
-    void put(_Bit b, Offset o, double size, double a) {
-      final img = s.frames[b.img]?.image;
+    void put(int n, Offset o, double size, double a, {bool flat = false}) {
+      final img = s.frames[n]?.image;
       if (img == null || a <= 0) return;
       final r = img.width / img.height, sw = r >= 1 ? size : size * r, sh = r >= 1 ? size / r : size;
       final src = Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), at = Rect.fromCenter(center: Offset.zero, width: sw, height: sh);
-      final turn = sin(t * 2.1 + b.born * 2) * (s._moving.containsKey(b.img) ? .05 : .3); // a still one swings more
+      final al = a.clamp(0.0, 1.0), p = Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: al);
+      if (flat) return c.drawImageRect(img, src, at.shift(o), p);
+      final turn = sin(t * 2.1) * (s._moving.containsKey(n) ? .05 : .3); // a still one swings more
       c.save();
       c.translate(o.dx, o.dy);
       c.transform((Matrix4.identity()
@@ -365,63 +424,61 @@ class _StreamP extends CustomPainter {
             ..rotateX(-.12)
             ..rotateY(turn))
           .storage);
-      final al = a.clamp(0.0, 1.0);
       // its shadow, then the gift
       c.drawImageRect(img, src, at.shift(Offset(size * (.035 - turn * .06), size * .05)), Paint()..colorFilter = ColorFilter.mode(Colors.black.withValues(alpha: .38 * al), BlendMode.srcIn));
-      c.drawImageRect(img, src, at, Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: al));
+      c.drawImageRect(img, src, at, p);
       c.restore();
     }
 
-    // as the owner wants it (28 Dec): it does not travel up from the bottom. It appears small in the middle, right under the
-    // names of the last mics, grows there on its place, and then goes to everybody it was played for, smaller and smaller.
-    void draw(_Bit b, double u, double fade) {
-      if (u <= 0 || u >= 1) return;
-      final hub = Offset(w * .5, top + half(b, big));
-      if (u < .5) {
-        final k = Curves.easeOut.transform(min(1.0, u / .43));
-        put(b, hub, big * (.08 + .92 * k), min(1.0, u / .06) * fade);
-        return;
-      }
-      final f = (u - .5) / .5, k = Curves.easeIn.transform(f), size = big * (1 - .7 * f);
-      if (b.to.isEmpty) return put(b, hub, size, (1 - f) * fade);
-      for (final to in b.to) {
-        final up = Offset(w * .5 + (to.dx - w * .5) * .45, top - big * .1);
-        put(b, Offset.lerp(Offset.lerp(hub, up, k), Offset.lerp(up, to, k), k)!, size, (1 - .2 * k) * fade);
+    // the place of the big one: as far down as in his video, but always under the line of the tabs and above the buttons
+    Offset hub(int n) => Offset(w * .5, max(top + half(n, big), min(h * .63, low - big * .5)));
+
+    // the rows on their way: a straight line to every mic, quickly smaller
+    final many = s.bits.fold(0, (int a, b) => t >= b.leave ? a + b.to.length : a), stars = many > 40 ? 3 : 6;
+    for (final b in s.bits.reversed) {
+      final f = (t - b.leave) / LuckyStreamLayerState.fly;
+      if (f < 0 || f >= 1) continue;
+      final p = Curves.easeInOutSine.transform(pow(f, .9).toDouble()), from = hub(b.img);
+      final size = big * (1 - .82 * pow(p, .62)), a = ((1 - f) / .12).clamp(0.0, 1.0).toDouble();
+      // nobody of them sits on a mic here: it goes up a little and is gone
+      for (final to in b.to.isEmpty ? [from - Offset(0, big * .5)] : b.to) {
+        final o = Offset.lerp(from, to, p)!;
+        put(b.img, o, size, b.to.isEmpty ? a * (1 - f) : a, flat: true);
+        for (var i = 0; i < stars; i++) {
+          final an = _h(i, 11) * 2 * pi, d = size * (.4 + .22 * _h(i, 12)), tw = .6 + .4 * sin(t * 14 + i * 2.3 + to.dx);
+          glit.add(o + Offset(cos(an) * d, sin(an) * d), max(size * (i.isEven ? .17 : .06), i.isEven ? 6 : 2.5), tw * a, dot: i.isOdd, col: i.isOdd ? const Color(0xFFFFE9A0) : Colors.white);
+        }
       }
     }
 
-    // golden light behind the middle
-    final on = s.bits.where((b) => t > b.born + .2).length;
-    if (on > 0) {
-      final o = Offset(w * .5, mid.dy), r = big * .95;
-      c.drawCircle(o, r, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFD54F).withValues(alpha: .5 * min(1, on / 4)), const Color(0x00FFD54F)]).createShader(Rect.fromCircle(center: o, radius: r)));
-    }
-    // the older ones first, so every head stays in sight
-    for (final b in s.bits) {
-      final u = (t - b.born) / LuckyStreamLayerState.life;
-      if (u > .54) {
-        draw(b, u - .035, .28); // a soft trail while it rushes to the seat
-        draw(b, u - .018, .4);
-      }
-      draw(b, u, 1);
-      // it lands: a ring of light
-      for (final to in u > .9 && u < 1 ? b.to : const <Offset>[]) {
-        c.drawCircle(to, w * .05 + w * .07 * (u - .9) * 10, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFFFFE082).withValues(alpha: (1 - (u - .9) * 10).clamp(0.0, 1.0)));
-      }
-    }
-    // stars round the stream
-    if (on > 0) {
-      for (var i = 0; i < 14; i++) {
-        final p = (t * .9 + i * .37) % 1, side = i.isEven ? 1 : -1, v = sin(p * pi);
-        final o = Offset(w * .5 + side * big * (.35 + .45 * ((i * 53) % 10) / 10), top + big * (.1 + 1.1 * ((i * 29 % 14) / 14)) - p * 20), r = 4 + 7 * v;
-        final q = Path();
-        for (var k = 0; k < 8; k++) {
-          final a = k * pi / 4, d = k.isEven ? r : r * .22;
-          k == 0 ? q.moveTo(o.dx + cos(a) * d, o.dy + sin(a) * d) : q.lineTo(o.dx + cos(a) * d, o.dy + sin(a) * d);
+    // the big one, as long as a row still waits in it
+    final wait = [for (final b in s.bits) if (b.leave > t) b];
+    if (wait.isNotEmpty) {
+      final n = wait.first.img, o = hub(n), e = t - s.hubAt, f = t - s.tapAt;
+      final k = Curves.easeOutBack.transform((e / .32).clamp(0.0, 1.0));
+      // it trembles a little with every row that leaves, and jumps with every new tap
+      final kick = e > .32 && f < .24 ? .07 * sin(f / .24 * pi) : 0.0;
+      final leaving = e > LuckyStreamLayerState.hold ? .035 * sin((wait.first.leave - t) / LuckyStreamLayerState.gap * pi).abs() : 0.0;
+      final size = big * (.35 + .65 * k) * (1 + kick - leaving);
+      put(n, o, size, min(1, e / .07));
+      // much glitter when it comes up, fine glitter when the rows leave
+      final much = ((e / .28).clamp(0.0, 1.0) * (1 - .62 * ((f - .8) / .4).clamp(0.0, 1.0))).toDouble();
+      for (var i = 0; i < 9; i++) {
+        // little heaps of two or three stars, as in his video
+        final life = (t * .8 + _h(i, 1)) % 1, a = i / 9 * 2 * pi + _h(i, 2) * .5, d = big * (.38 + .1 * _h(i, 3) + .09 * life);
+        final m = o + Offset(cos(a) * d, sin(a) * d * 1.02);
+        for (var j = 0; j < 3; j++) {
+          if (i * 3 + j > 26 * (.35 + .65 * much)) break;
+          final tw = .55 + .45 * sin(t * 9 + i * 2.1 + j * 1.9), g = Offset(_h(i * 3 + j, 4) - .5, _h(i * 3 + j, 5) - .5) * big * .15;
+          glit.add(m + g, big * (.11 + .15 * much * (.35 + .65 * _h(i * 3 + j, 6))) * (.8 + .2 * tw), min(1, sin(life * pi) * 2.2) * min(1, .45 + much) * (.35 + .65 * tw));
         }
-        c.drawPath(q..close(), Paint()..color = const Color(0xFFFFF8DC).withValues(alpha: v));
+      }
+      for (var i = 0; i < 26; i++) {
+        final life = (t * .9 + _h(i, 7)) % 1, a = _h(i, 8) * 2 * pi, d = big * (.28 + .3 * life);
+        glit.add(o + Offset(cos(a) * d, sin(a) * d - 6 * life), big * (.018 + .022 * _h(i, 9)), sin(life * pi) * .9, dot: true, col: i % 3 == 0 ? const Color(0xFFA9F5D0) : const Color(0xFFFFE9A0));
       }
     }
+    glit.draw(c);
   }
 
   @override
