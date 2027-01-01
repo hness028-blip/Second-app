@@ -991,10 +991,15 @@ async function banRoutes(req, env, url) {
     if (!all.includes(rid)) await put("rlist", [rid, ...all]);
     return Response.json({ ok: true, vst: r.vst, hasPin: !!r.pin });
   }
+  // owner looks at a reseller's PIN (the eye in the app); only reads, and only behind the owner password above
+  if (url.pathname === "/ban/rpin") {
+    const r = await get("rs:" + String(b.rid || ""));
+    return Response.json(r ? { ok: true, pin: r.pin || "" } : { ok: false, error: "No such reseller" });
+  }
   if (url.pathname === "/ban/rall") {      // all resellers + full send log + gold log
     const out = [];
-    for (const rid of (await get("rlist")) || []) { const r = await get("rs:" + rid); if (r) out.push({ rid, stock: r.stock, sent: r.sent || 0, given: r.given || 0, frozen: !!r.frozen, hasPin: !!r.pin, super: !!r.super, parent: r.parent || "", passed: r.passed || 0, got: r.got || 0, subs: (r.subs || []).length }); }
-    return Response.json({ ok: true, resellers: out, log: ((await get("rlog")) || []).slice(0, 300), goldlog: ((await get("goldlog")) || []).slice(0, 200) });
+    for (const rid of (await get("rlist")) || []) { const r = await get("rs:" + rid); if (r) out.push({ rid, stock: r.stock, sent: r.sent || 0, given: r.given || 0, frozen: !!r.frozen, hasPin: !!r.pin, super: !!r.super, parent: r.parent || "", passed: r.passed || 0, got: r.got || 0, subs: (r.subs || []).length, vst: r.vst || {} }); }
+    return Response.json({ ok: true, resellers: out, log: ((await get("rlog")) || []).slice(0, 300), goldlog: ((await get("goldlog")) || []).slice(0, 200), olog: ((await get("olog")) || []).slice(0, 500) });
   }
   // salaries: owner writes what each staff member / host should get and marks it paid
   if (url.pathname === "/ban/salary") {

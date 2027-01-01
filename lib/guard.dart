@@ -17,6 +17,7 @@ import 'roomplus.dart' show navKey;
 import 'rtc.dart';
 import 'social.dart' show loadBlocked, showUserCard, publishNow;
 import 'ownerplus.dart';
+import 'resellers.dart' show ResellerTab;
 import 'state.dart';
 import 'salary.dart' show flushMicTime;
 import 'cloud.dart';

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second/pinbox.dart';
+import 'package:second/state.dart' show Me;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('what counts as saved', () {
@@ -17,7 +19,9 @@ void main() {
     expect(pinAnswer({'error': 'HTTP 500'}, '4321'), 'HTTP 500');
   });
 
-  testWidgets('saved only after the answer, a reason when not, the PIN never stays on the screen', (t) async {
+  testWidgets('saved only after the answer, a reason when not, the PIN only behind the eye', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    Me.authUid = 'owner';
     final rid = TextEditingController();
     var calls = 0;
     late Completer<Map> wait;
@@ -27,6 +31,7 @@ void main() {
       ResellerPinBox(
           rid: rid,
           hasPin: (id) => id == '555555' ? false : null,
+          fetch: (id) async => {'error': 'HTTP 404'}, // an older server: the PIN saved from this phone
           save: (id, pin) {
             calls++;
             return (wait = Completer<Map>()).future;
@@ -72,9 +77,23 @@ void main() {
     expect(find.text('ID 555555: PIN is set'), findsOneWidget);
     expect(find.text('Change PIN'), findsOneWidget);
     expect(find.textContaining('4321'), findsNothing);
+    await t.tap(find.byTooltip('Show PIN'));
+    await t.pumpAndSettle();
+    expect(find.text('PIN  4321'), findsOneWidget);
+    Me.authUid = 'somebody else'; // another login on this phone sees nothing
+    expect(await PinKeep.of('555555'), '');
+    Me.authUid = 'owner';
+    expect(await PinKeep.of('555555'), '4321');
 
     rid.text = '666666'; // the message belongs to the other ID
     await t.pump();
     expect(find.textContaining('PIN saved'), findsNothing);
+    expect(find.textContaining('4321'), findsNothing);
+    expect(find.byTooltip('Show PIN'), findsNothing);
+    rid.text = '555555'; // back again: still there, closed
+    await t.pump();
+    await t.pump();
+    expect(find.byTooltip('Show PIN'), findsOneWidget);
+    expect(find.textContaining('4321'), findsNothing);
   });
 }
