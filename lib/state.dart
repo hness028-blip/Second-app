@@ -99,6 +99,8 @@ class Me {
   static String frame = '';
   static String cardVid = ''; // my own video on my profile card: its id in cardvid/ (procard.dart)
   static String postFr = ''; // the post frames I had last time (postframe.dart): only a new one goes on by itself
+  static int ownSeen = 0; // the last change of the app owner that this account took (ownedit.dart)
+  static int rstSeen = 0; // the last reset of the app owner that this account took: never again after a new install
   static String seat = '';
   static String wave = '';
   static String badge = ''; // bought official badge (key)
@@ -270,6 +272,8 @@ class Me {
       frame = d['frame'] ?? '';
       postFr = (d['postFr'] ?? '').toString();
       cardVid = (d['cardVid'] ?? '').toString();
+      ownSeen = d['ownSeen'] ?? 0;
+      rstSeen = d['rstSeen'] ?? 0;
       seat = seatNow((d['seat'] ?? '').toString());
       wave = d['wave'] ?? '';
       badge = d['badge'] ?? '';
@@ -393,6 +397,8 @@ class Me {
           'frame': frame,
           'postFr': postFr,
           'cardVid': cardVid,
+          'ownSeen': ownSeen,
+          'rstSeen': rstSeen,
           'seat': seat,
           'wave': wave,
           'badge': badge,
@@ -460,7 +466,7 @@ class Me {
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = beanVip = beanVipUntil = 0;
     firstBonusUsed = false;
     prettyId = car = frame = postFr = cardVid = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
-    roomGifts = 0;
+    roomGifts = ownSeen = rstSeen = 0;
     roomClaimed = [];
     bag = {};
     cps = {};

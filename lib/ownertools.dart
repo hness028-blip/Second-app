@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
+import 'ownedit.dart' show OwnEdit, Their;
 import 'ownerpro.dart' show logMod;
 import 'roomplus.dart' show kRoleOrder;
 import 'state.dart';
@@ -17,7 +18,8 @@ class Restrict {
   static int warnSeen = 0;
 
   /// pull my own restrictions (every minute from Guard.check, and once at start)
-  static Future<void> pull() async {
+  /// false = no answer from the server
+  static Future<bool> pull() async {
     if (warnSeen == 0) {
       try {
         warnSeen = (await SharedPreferences.getInstance()).getInt('warnSeen') ?? -1;
@@ -26,18 +28,25 @@ class Restrict {
     final u = Cloud.user?.uid ?? '';
     if (u.isEmpty || Me.isOwner) {
       r = {};
-      return;
+      return true;
     }
+    var ok = false;
     try {
       final s = await Cloud.db.collection('restrict').doc(u).get();
       r = s.data() ?? {};
+      ok = !s.metadata.isFromCache;
     } catch (_) {}
-    // the app owner reset my name / picture (once per reset)
+    // the app owner reset my name / picture (once per reset; the account remembers it too, for a new install)
     final p0 = await SharedPreferences.getInstance();
+    final had = Me.rstSeen;
     for (final k in const ['resetName', 'resetDp', 'resetCard']) {
       final at = r[k];
-      if (at is num && at.toInt() > (p0.getInt('seen_$k') ?? 0)) {
+      if (at is! num) continue;
+      if (at.toInt() > Me.rstSeen) Me.rstSeen = at.toInt();
+      if (at.toInt() > (p0.getInt('seen_$k') ?? 0)) {
         p0.setInt('seen_$k', at.toInt());
+        if (at.toInt() <= had) continue;
+        if (r['soft_$k'] == at) continue; // only for apps that do not know ownedit.dart: here the new name or picture itself comes
         if (k == 'resetName') {
           Me.name = 'User${Me.shownId}';
           Cloud.saveProfile();
@@ -47,17 +56,9 @@ class Restrict {
           Me.thumb = '';
           Me.photo = '';
         }
-        try {
-          await Me.save();
-        } catch (_) {}
       }
     }
-    // the app owner gave me another name (once for each change)
-    final nm = (r['setName'] ?? '').toString().trim(), nAt = r['setNameAt'];
-    if (nm.isNotEmpty && nAt is num && nAt.toInt() > (p0.getInt('seen_setName') ?? 0)) {
-      p0.setInt('seen_setName', nAt.toInt());
-      Me.name = nm;
-      Cloud.saveProfile();
+    if (Me.rstSeen != had) {
       try {
         await Me.save();
       } catch (_) {}
@@ -70,6 +71,7 @@ class Restrict {
         await Me.save();
       } catch (_) {}
     }
+    return ok;
   }
 
   /// is this thing stopped for me right now ('ban', 'gifts', 'emoji', 'voice', 'pics', 'pm')
@@ -124,14 +126,14 @@ Future<void> ownerWarn(BuildContext context, String uid, String name) async {
   if (ok != true || ctl.text.trim().isEmpty) return;
   try {
     await Cloud.db.collection('restrict').doc(uid).set({'warn': ctl.text.trim(), 'warnAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
-    logMod('warned (${ctl.text.trim()})', {'name': name});
+    logMod('warned (${ctl.text.trim()})', {'name': name, 'uid': uid});
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Warning sent to $name')));
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e')));
   }
 }
 
-/// Owner: gives this person another name. It is on their phone within 3 minutes of the app being open
+/// Owner: gives this person another name (ownedit.dart). Others see it at once, their own phone takes it when the app is open
 Future<void> ownerRename(BuildContext context, String uid, String name) async {
   final ctl = TextEditingController(text: name);
   final ok = await showDialog<bool>(
@@ -141,27 +143,19 @@ Future<void> ownerRename(BuildContext context, String uid, String name) async {
       content: TextField(controller: ctl, maxLength: 20),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Change')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
       ],
     ),
   );
   final n = ctl.text.trim();
-  if (ok != true || !context.mounted || n == name) return;
-  void say(String t) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-  }
-
-  if (n.length < 2) return say('Name must have at least 2 letters');
+  if (ok != true || n == name) return;
+  var e = 'No answer from the server - try again';
   try {
-    // CPs and search go by the name: two people with one name would be mixed up
-    final q = await Cloud.db.collection('pub').where('name', isEqualTo: n).limit(2).get().timeout(const Duration(seconds: 10));
-    if (q.docs.any((d) => d.data()['uid'] != uid)) return say('Somebody already has the name "$n"');
-    await Cloud.db.collection('restrict').doc(uid).set({'setName': n, 'setNameAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
-    logMod('changed the name to "$n"', {'name': name, 'uid': uid});
-    say('$name is now $n (within 3 minutes on their phone)');
-  } catch (_) {
-    say('Not changed - check the internet and try again');
-  }
+    final q = await Cloud.db.collection('pub').where('uid', isEqualTo: uid).limit(1).get().timeout(const Duration(seconds: 10));
+    final t = await Their.load({if (q.docs.isNotEmpty) ...q.docs.first.data(), 'uid': uid, if (q.docs.isNotEmpty) 'sid': q.docs.first.id});
+    e = await OwnEdit.rename(t, n);
+  } catch (_) {}
+  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.isEmpty ? 'Saved: $name is now $n' : 'Not saved: $e')));
 }
 
 /// the two notes that end a CP: each phone looks for its own name (cpEnds in social.dart), also in older apps
@@ -264,7 +258,7 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
             onTap: () {
               Navigator.pop(c);
               Cloud.db.collection('restrict').doc(uid).set({rs[0] as String: DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true)).catchError((_) {});
-              logMod(rs[1] as String, {'name': name});
+              logMod(rs[1] as String, {'name': name, 'uid': uid});
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${rs[1]} - done for $name (within a minute)')));
             },
           ),
@@ -304,7 +298,7 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
                   k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 60000),
                   'name': name, // so the owner's "All blocks" panel can show who it is
                 }, SetOptions(merge: true));
-                logMod(pick == 0 ? 'allowed again: ${it[1]}' : '${it[1]} (${pick < 0 ? 'permanent' : '$pick min'})', {'name': name});
+                logMod(pick == 0 ? 'allowed again: ${it[1]}' : '${it[1]} (${pick < 0 ? 'permanent' : '$pick min'})', {'name': name, 'uid': uid});
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       content: Text(pick == 0 ? '${it[1]}: removed for $name' : '${it[1]}: done for $name (${pick < 0 ? 'permanent' : (pick < 60 ? '$pick min' : pick < 1440 ? '${pick ~/ 60} hour(s)' : '${pick ~/ 1440} day(s)')})')));

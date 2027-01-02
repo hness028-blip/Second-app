@@ -25,6 +25,7 @@ import 'state.dart';
 import 'salary.dart' show flushMicTime;
 import 'cloud.dart';
 import 'ownertools.dart' show Restrict, takeWarning;
+import 'ownedit.dart' show OwnEdit;
 import 'rewards.dart' show Rw;
 import 'userinfo.dart' show UserInfo;
 import 'ui.dart';
@@ -185,6 +186,7 @@ class Guard {
         await Cloud.pullEarn(); // gift gold people sent me -> my exchange
         await Restrict.pull(); // what the app owner stopped for me
       }
+      unawaited(OwnEdit.applyMine()); // what the app owner changed on my profile
       unawaited(UserInfo.tick()); // owner-only user info (Gmail, phone, city if allowed)
       final warn = takeWarning();
       final wctx = navKey.currentContext;

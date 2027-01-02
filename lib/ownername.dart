@@ -81,6 +81,45 @@ class Names {
     } catch (_) {}
   }
 
+  /// app owner: this name for another ID. '' = it is theirs now
+  static Future<String> give(String uid, String sid, String n) async {
+    if (!Me.isOwner) return 'Only the app owner can do this';
+    if (Words.hasMine(n)) return 'This name is yours alone';
+    try {
+      final q = await Cloud.db.collection('pub').where('name', isEqualTo: n).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 10));
+      if (q.docs.any((d) => '${d.data()['uid'] ?? ''}' != uid && d.id != sid)) return 'Somebody already has the name "$n"';
+      final ref = _all.doc(_key(n));
+      final ok = await Cloud.db.runTransaction<bool>((t) async {
+        final d = (await t.get(ref)).data();
+        if (d != null && d['uid'] != uid && d['uid'] != _closed) return false;
+        t.set(ref, {'uid': uid, 'name': n, 'at': FieldValue.serverTimestamp()});
+        return true;
+      }).timeout(const Duration(seconds: 12));
+      return ok ? '' : 'Somebody already has the name "$n"';
+    } catch (_) {
+      return 'No answer from the server - try again';
+    }
+  }
+
+  static const _closed = 'closed by the owner';
+
+  /// app owner: [uid] has the name [now] and no longer [old]. [close] = nobody can take the old one again
+  static Future<void> leave(String uid, String old, String now, {bool close = false}) async {
+    if (!Me.isOwner || old.trim().isEmpty || _key(old) == _key(now)) return;
+    try {
+      final ref = _all.doc(_key(old));
+      await Cloud.db.runTransaction<void>((t) async {
+        final d = (await t.get(ref)).data();
+        if (d != null && d['uid'] != uid) return; // somebody else's
+        if (close) {
+          t.set(ref, {'uid': _closed, 'name': old.trim(), 'at': FieldValue.serverTimestamp()});
+        } else if (d != null) {
+          t.delete(ref);
+        }
+      }).timeout(const Duration(seconds: 12));
+    } catch (_) {}
+  }
+
   static String _kept = '';
 
   /// at the start of the app: the name I already have goes into the list when nobody holds it

@@ -35,6 +35,7 @@ import 'powers.dart' show tickPower;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
+import 'usersettings.dart' show OwnerUserPanel, TheirGifts;
 import 'cpcouple.dart' show CoupleHeart;
 import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpCoupleOn, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
@@ -1639,6 +1640,8 @@ class _YumiProfileState extends State<YumiProfile> {
               ),
               const SizedBox(height: 10),
             ],
+            // the app owner: everything of this person, like the own Me page (usersettings.dart)
+            if (Me.isOwner && !mine && !owner) OwnerUserPanel(key: const ValueKey('own'), d: d),
             // badges: SVIP, VIP, levels, special, roles
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final r in sortRoles(roles)) shinyRoleBadge(r),
@@ -1792,7 +1795,7 @@ class _YumiProfileState extends State<YumiProfile> {
                 Expanded(child: Column(children: [const Text('Wealth', style: TextStyle(color: Colors.white70)), const SizedBox(height: 6), levelPill(wl), const SizedBox(height: 6), idLevelMedal(wl, size: 60)])),
                 Expanded(child: Column(children: [const Text('Charm', style: TextStyle(color: Colors.white70)), const SizedBox(height: 6), levelPill(cl, charm: true), const SizedBox(height: 6), idLevelMedal(cl, size: 60)])),
               ])),
-        if (tab == 2) Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: GiftWall(id: id, mine: mine)),
+        if (tab == 2) Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: Me.isOwner && !mine ? TheirGifts(sid: id) : GiftWall(id: id, mine: mine)),
         const SizedBox(height: 30),
       ]),
     );

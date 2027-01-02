@@ -105,14 +105,16 @@ IconData _icon(String k) => switch (k) {
 
 /// my receipts; the owner: everybody's, with search by ID
 class ReceiptsPage extends StatefulWidget {
-  const ReceiptsPage({super.key});
+  final String of; // the owner looks at one person's receipts
+  const ReceiptsPage({super.key, this.of = ''});
   @override
   State<ReceiptsPage> createState() => _ReceiptsPageState();
 }
 
 class _ReceiptsPageState extends State<ReceiptsPage> {
-  final idCtl = TextEditingController();
-  String kind = '', id = Me.isOwner ? '' : Me.shownId;
+  late final idCtl = TextEditingController(text: Me.isOwner ? widget.of : '');
+  String kind = '';
+  late String id = Me.isOwner ? widget.of : Me.shownId;
   int max = 60;
   bool busy = true, end = false;
   String err = '';
