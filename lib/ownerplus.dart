@@ -2,6 +2,7 @@
 // with full logs (fraud control), salaries, and the power ladder (a higher role gets
 // every feature of the roles below it automatically).
 import 'dart:async' show unawaited;
+import 'dart:convert' show jsonEncode;
 
 import 'famcontrol.dart' show FamCut;
 import 'newyear.dart';
@@ -13,6 +14,7 @@ import 'fx.dart' show AppCfgLevels;
 import 'state.dart';
 import 'ui.dart';
 import 'pinbox.dart';
+import 'savebtn.dart';
 import 'me.dart' show fmt;
 
 // ------------------------------------------------------------------ power ladder
@@ -72,6 +74,54 @@ class AppCfg {
       if (el is List) AppCfgLevels.levels = [for (final x in el) if (x is num) x.toInt()];
     } catch (_) {}
   }
+
+  static Future<void>? _last; // the save that is on its way
+  static DateTime? _savedAt;
+
+  /// Saves app settings, one after another (the server merges them into one list). [part] gets the newest settings, so a list
+  /// like the closed games never loses what was changed a moment before. null = the server answered with exactly these values.
+  static Future<String?> store(String pass, Map<String, dynamic> Function(Map<String, dynamic> now) part) {
+    final before = _last;
+    final job = before == null ? _store(pass, part) : before.then((_) => _store(pass, part));
+    late final Future<void> me;
+    me = job.then((_) {
+      if (identical(_last, me)) _last = null;
+    });
+    _last = me;
+    return job;
+  }
+
+  static Future<String?> _store(String pass, Map<String, dynamic> Function(Map<String, dynamic> now) part) async {
+    try {
+      // right after a save the answer of that save is the newest there is
+      if (_savedAt == null || DateTime.now().difference(_savedAt!).inSeconds > 90) {
+        final n = await Guard.post('/ban/config', {});
+        if (n['ok'] != true || n['config'] is! Map) return '${n['error'] ?? kNoAnswer}';
+        c = Map<String, dynamic>.from(n['config'] as Map);
+      }
+      final p = part(c);
+      final r = await Guard.post('/ban/setconfig', {'pass': pass, 'config': p});
+      if (r['ok'] != true || r['config'] is! Map) return '${r['error'] ?? kNoAnswer}';
+      c = Map<String, dynamic>.from(r['config'] as Map);
+      _savedAt = DateTime.now();
+      NewYear.apply(c);
+      for (final e in p.entries) {
+        if (jsonEncode(c[e.key]) != jsonEncode(e.value)) return 'the server kept another value. Press Save again.';
+      }
+      return null;
+    } catch (_) {
+      return kNoAnswer;
+    }
+  }
+
+  static List<String> names(Map<String, dynamic> m, String k) => [for (final x in (m[k] as List?) ?? const []) '$x'];
+
+  /// one name in a list of things that are switched off (games, gifts)
+  static Future<String?> storeOff(String pass, String k, String name, bool on) => store(pass, (now) {
+        final l = names(now, k)..removeWhere((x) => x == name);
+        if (!on) l.add(name);
+        return {k: l};
+      });
 }
 
 const kGameNames = ['Tic Tac Toe', 'Quiz Battle', 'Word Challenge', 'Daily Spin', 'Lucky Box', 'Bounty Football', 'Luxury Car', 'Speed Racing', 'Greedy King', 'Lucky 77', 'Dragon Tiger', 'Super Lucky 777',
@@ -107,127 +157,151 @@ class _AppControlTabState extends State<AppControlTab> {
   Map<String, dynamic> c = {};
   final notice = TextEditingController();
   final cName = TextEditingController(), cNum = TextEditingController();
-  String note = '';
+  bool loaded = false, failed = false;
 
   @override
   void initState() {
     super.initState();
-    AppCfg.pull().then((_) {
-      if (!mounted) return;
-      setState(() {
-        c = Map<String, dynamic>.from(AppCfg.c);
-        notice.text = (c['notice'] ?? '').toString();
-      });
-    });
-  }
-
-  Future<void> _save(Map<String, dynamic> part) async {
-    final r = await Guard.post('/ban/setconfig', {'pass': widget.pass, 'config': part});
-    if (!mounted) return;
-    setState(() {
-      if (r['ok'] == true) {
-        c = Map<String, dynamic>.from(r['config'] as Map);
-        AppCfg.c = c;
-        NewYear.apply(c);
-        note = 'Saved - every phone gets it within 2 minutes';
-      } else {
-        note = (r['error'] ?? 'error').toString();
-      }
-    });
-  }
-
-  List<String> _list(String k) => ((c[k] as List?) ?? const []).map((e) => e.toString()).toList();
-
-  void _toggle(String k, String name, bool on) {
-    final l = _list(k);
-    on ? l.remove(name) : l.add(name);
-    _save({k: l});
+    _load();
   }
 
   @override
+  void dispose() {
+    notice.dispose();
+    cName.dispose();
+    cNum.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (failed) setState(() => failed = false);
+    await AppCfg.pull();
+    if (!mounted) return;
+    setState(() {
+      c = AppCfg.c;
+      loaded = c.isNotEmpty;
+      failed = !loaded;
+      notice.text = (c['notice'] ?? '').toString();
+    });
+  }
+
+  Future<String?> _after(Future<String?> job) async {
+    final e = await job;
+    if (mounted) setState(() => c = AppCfg.c);
+    return e;
+  }
+
+  Future<String?> _save(Map<String, dynamic> part) => _after(AppCfg.store(widget.pass, (_) => part));
+
+  List<String> _list(String k) => AppCfg.names(c, k);
+
+  /// a switch with its own Save
+  Widget _switch(String k, String title, {bool flip = false}) => Setting<bool>(
+        key: ValueKey(k),
+        value: (c[k] == true) != flip,
+        save: (v) => _save({k: v != flip}),
+        builder: (_, v, set) => SwitchListTile(contentPadding: EdgeInsets.zero, value: v, title: Text(title), onChanged: set),
+      );
+
+  @override
   Widget build(BuildContext context) {
+    if (!loaded) {
+      return Center(
+          child: failed
+              ? Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('The settings did not come. Check the internet.', style: TextStyle(color: kSub)),
+                  const SizedBox(height: 10),
+                  FilledButton(onPressed: _load, child: const Text('Try again')),
+                ])
+              : const CircularProgressIndicator());
+    }
     final gamesOff = _list('gamesOff'), giftsOff = _list('giftsOff');
     return ListView(padding: const EdgeInsets.all(14), children: [
-      if (note.isNotEmpty) Text(note, style: const TextStyle(color: kGold)),
+      const Text('Every setting has its own Save button. After Saved, every phone gets it within 2 minutes.', style: TextStyle(color: kGold)),
       _h('Whole app'),
-      SwitchListTile(
-        value: c['maintenance'] == true,
-        title: const Text('Maintenance (app closed for everyone except you)'),
-        onChanged: (v) => _save({'maintenance': v}),
-      ),
-      SwitchListTile(
-        value: c['freeGold'] == true,
-        title: const Text('Free gold from games / daily / spin / lucky box (OFF = nobody can take free gold)'),
-        onChanged: (v) => _save({'freeGold': v}),
-      ),
-      if (!kVibe)
-        SwitchListTile(
-          value: c['newYearOff'] != true,
-          title: const Text('New Year look: pearl white, fireworks (OFF = the warm look; ends by itself on 15 January)'),
-          onChanged: (v) => _save({'newYearOff': !v}),
-        ),
+      _switch('maintenance', 'Maintenance (app closed for everyone except you)'),
+      _switch('freeGold', 'Free gold from games / daily / spin / lucky box (OFF = nobody can take free gold)'),
+      if (!kVibe) _switch('newYearOff', 'New Year look: pearl white, fireworks (OFF = the warm look; ends by itself on 15 January)', flip: true),
       // how many IDs one phone may make (0 = no limit); per phone the owner can allow more in Users
-      ListTile(
-        leading: const Icon(Icons.phone_android_rounded),
-        title: const Text('IDs allowed per phone'),
-        subtitle: Text(((c['idsPerPhone'] as num?) ?? 0) == 0 ? 'No limit' : '${c['idsPerPhone']} ID(s) - more only if you allow that phone'),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-              onPressed: () => _save({'idsPerPhone': (((c['idsPerPhone'] as num?) ?? 0).toInt() - 1).clamp(0, 20)}),
-              icon: const Icon(Icons.remove_circle_outline)),
-          Text('${((c['idsPerPhone'] as num?) ?? 0).toInt()}'),
-          IconButton(
-              onPressed: () => _save({'idsPerPhone': (((c['idsPerPhone'] as num?) ?? 0).toInt() + 1).clamp(0, 20)}),
-              icon: const Icon(Icons.add_circle_outline)),
+      Setting<int>(
+        key: const ValueKey('idsPerPhone'),
+        value: ((c['idsPerPhone'] as num?) ?? 0).toInt(),
+        save: (v) => _save({'idsPerPhone': v}),
+        builder: (_, v, set) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.phone_android_rounded),
+          title: const Text('IDs allowed per phone'),
+          subtitle: Text(v == 0 ? 'No limit' : '$v ID(s) - more only if you allow that phone'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(onPressed: v > 0 ? () => set(v - 1) : null, icon: const Icon(Icons.remove_circle_outline)),
+            Text('$v'),
+            IconButton(onPressed: v < 20 ? () => set(v + 1) : null, icon: const Icon(Icons.add_circle_outline)),
+          ]),
+        ),
+      ),
+      _switch('walletOff', 'Hide gold prices in Wallet'),
+      Setting<String>(
+        key: const ValueKey('notice'),
+        value: (c['notice'] ?? '').toString(),
+        save: (v) => _save({'notice': v}),
+        builder: (_, v, set) => TextField(controller: notice, onChanged: (t) => set(t.trim()), style: const TextStyle(color: kText), decoration: _dec('Notice banner for all users')),
+      ),
+      _h('Official WhatsApp numbers (shown in Me > Feedback & Help)'),
+      // take out or add numbers, then one Save for the list
+      Setting<List<String>>(
+        key: const ValueKey('contacts'),
+        value: _list('contacts'),
+        save: (v) => _save({'contacts': v}),
+        builder: (_, v, set) => Column(children: [
+          for (final x in v)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
+              title: Text(x.split('|').first),
+              subtitle: Text(x.contains('|') ? x.split('|')[1] : '', style: const TextStyle(color: kSub)),
+              trailing: IconButton(icon: const Icon(Icons.delete_outline_rounded), onPressed: () => set([...v]..remove(x))),
+            ),
+          Row(children: [
+            Expanded(child: TextField(controller: cName, style: const TextStyle(color: kText), decoration: _dec('Name (e.g. Official, Reseller Ali)'))),
+            const SizedBox(width: 6),
+            Expanded(child: TextField(controller: cNum, keyboardType: TextInputType.phone, style: const TextStyle(color: kText), decoration: _dec('+92 3xx xxxxxxx'))),
+            const SizedBox(width: 6),
+            OutlinedButton(
+                onPressed: () {
+                  if (cName.text.trim().isEmpty || cNum.text.trim().isEmpty) return;
+                  set([...v, '${cName.text.trim()}|${cNum.text.trim()}']);
+                  cName.clear();
+                  cNum.clear();
+                },
+                child: const Text('Add')),
+          ]),
         ]),
       ),
-      SwitchListTile(
-        value: c['walletOff'] == true,
-        title: const Text('Hide gold prices in Wallet'),
-        onChanged: (v) => _save({'walletOff': v}),
-      ),
-      Row(children: [
-        Expanded(child: TextField(controller: notice, style: const TextStyle(color: kText), decoration: _dec('Notice banner for all users'))),
-        const SizedBox(width: 8),
-        FilledButton(onPressed: () => _save({'notice': notice.text.trim()}), child: const Text('Save')),
-      ]),
-      _h('Official WhatsApp numbers (shown in Me > Feedback & Help)'),
-      for (final x in _list('contacts'))
-        ListTile(
-          dense: true,
-          leading: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-          title: Text(x.split('|').first),
-          subtitle: Text(x.contains('|') ? x.split('|')[1] : '', style: const TextStyle(color: kSub)),
-          trailing: IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () => _save({'contacts': _list('contacts')..remove(x)})),
-        ),
-      Row(children: [
-        Expanded(child: TextField(controller: cName, style: const TextStyle(color: kText), decoration: _dec('Name (e.g. Official, Reseller Ali)'))),
-        const SizedBox(width: 6),
-        Expanded(child: TextField(controller: cNum, keyboardType: TextInputType.phone, style: const TextStyle(color: kText), decoration: _dec('+92 3xx xxxxxxx'))),
-        const SizedBox(width: 6),
-        FilledButton(
-            onPressed: () {
-              if (cName.text.trim().isEmpty || cNum.text.trim().isEmpty) return;
-              _save({'contacts': [..._list('contacts'), '${cName.text.trim()}|${cNum.text.trim()}']});
-              cName.clear();
-              cNum.clear();
-            },
-            child: const Text('Add')),
-      ]),
       _h('Games (off = hidden for everyone)'),
       for (final g in kGameNames)
-        SwitchListTile(dense: true, value: !gamesOff.contains(g), title: Text(g), onChanged: (v) => _toggle('gamesOff', g, v)),
+        Setting<bool>(
+          key: ValueKey('game $g'),
+          quiet: true,
+          value: !gamesOff.contains(g),
+          save: (v) => _after(AppCfg.storeOff(widget.pass, 'gamesOff', g, v)),
+          builder: (_, v, set) => SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, value: v, title: Text(g), onChanged: set),
+        ),
       _h('Gifts (off = removed from the gift panel)'),
       for (final g in kGifts.where((g) => g.tab != 'Old'))
-        SwitchListTile(
-          dense: true,
+        Setting<bool>(
+          key: ValueKey('gift ${g.name}'),
+          quiet: true,
           value: !giftsOff.contains(g.name),
-          secondary: Image.asset(g.path, width: 32, height: 32, errorBuilder: (_, __, ___) => const SizedBox(width: 32)),
-          title: Text(g.name),
-          subtitle: Text('${fmt(g.price)} gold - ${g.tab}', style: const TextStyle(color: kSub, fontSize: 11)),
-          onChanged: (v) => _toggle('giftsOff', g.name, v),
+          save: (v) => _after(AppCfg.storeOff(widget.pass, 'giftsOff', g.name, v)),
+          builder: (_, v, set) => SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: v,
+            secondary: Image.asset(g.path, width: 32, height: 32, errorBuilder: (_, __, ___) => const SizedBox(width: 32)),
+            title: Text(g.name),
+            subtitle: Text('${fmt(g.price)} gold - ${g.tab}', style: const TextStyle(color: kSub, fontSize: 11)),
+            onChanged: set,
+          ),
         ),
     ]);
   }

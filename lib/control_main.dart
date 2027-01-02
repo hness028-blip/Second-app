@@ -26,6 +26,8 @@ import 'pinbox.dart' show ResellerPinBox;
 import 'picguard.dart' show PicReportsPage;
 import 'official.dart' show ComplaintsPage;
 import 'ownerpro.dart' show BlockFinderPage, AllBlocksPage, RoomPowersPage, ReportsPage, ModLogPage, LiveDashboardPage;
+import 'ownerplus.dart' show AppCfg;
+import 'savebtn.dart';
 import 'ui.dart';
 
 // ---- SHUT UP Control look: smooth dark navy, soft lavender accent, normal font
@@ -295,23 +297,30 @@ class _RatesPageState extends State<_RatesPage> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
-        Row(children: [
-          const Expanded(child: Text('US\$1 = kitne Rupay', style: TextStyle(color: hkText, fontWeight: FontWeight.w700))),
-          SizedBox(
-            width: 110,
-            child: TextField(
-              controller: ctl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900),
-              onChanged: (v) {
-                final r = double.tryParse(v);
-                if (r == null || r <= 0) return;
-                setState(() => pkr = r);
-                setPkrRate(r); // saved: the Coins page shows money with the same rate
-              },
+        Setting<double>(
+          value: pkr,
+          save: (v) async {
+            await setPkrRate(v); // the Coins page shows money with the same rate
+            if (await pkrRate() != v) return 'phone ne nahi rakha, dobara Save dabao.';
+            if (mounted) setState(() => pkr = v);
+            return null;
+          },
+          builder: (_, v, set) => Row(children: [
+            const Expanded(child: Text('US\$1 = kitne Rupay', style: TextStyle(color: hkText, fontWeight: FontWeight.w700))),
+            SizedBox(
+              width: 110,
+              child: TextField(
+                controller: ctl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900),
+                onChanged: (t) {
+                  final r = double.tryParse(t);
+                  if (r != null && r > 0) set(r);
+                },
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
         const Text('1,400 coins = US\$1. Host ko kamai ka 28%, agency 5%, aapko baaki. Server ka kharcha alag.',
             style: TextStyle(color: hkDim, fontSize: 12)),
         salary('Second', second),
@@ -390,8 +399,19 @@ class _SellersPageState extends State<_SellersPage> {
   }
 
   Future<void> _load() async {
-    final r = await Guard.post('/ban/config', {});
+    Map r = const {};
+    try {
+      r = await Guard.post('/ban/config', {});
+    } catch (_) {}
     if (!mounted) return;
+    if (r['config'] is! Map) {
+      // never show an empty list as if it were the real one: saving it would take everybody out
+      setState(() => note = 'Loading...');
+      Future.delayed(const Duration(seconds: 4), () {
+        if (mounted) _load();
+      });
+      return;
+    }
     setState(() {
       final c = (r['config'] is Map) ? r['config'] as Map : {};
       list = ((c['sellers'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
@@ -399,11 +419,10 @@ class _SellersPageState extends State<_SellersPage> {
     });
   }
 
-  Future<void> _save() async {
-    setState(() => note = 'Saving...');
-    final r = await Guard.post('/ban/setconfig', {'pass': widget.pass, 'config': {'sellers': list}});
-    if (!mounted) return;
-    setState(() => note = r['ok'] == true ? 'Saved - apps mein 1-2 minute mein dikhega' : 'Error: ${r['error'] ?? r}');
+  Future<String?> _save(List<Map<String, dynamic>> v) async {
+    final e = await AppCfg.store(widget.pass, (_) => {'sellers': v});
+    if (mounted && e == null) setState(() => list = v);
+    return e;
   }
 
   InputDecoration d(String h) => InputDecoration(hintText: h, isDense: true, filled: true, fillColor: hkPanel);
@@ -421,48 +440,44 @@ class _SellersPageState extends State<_SellersPage> {
         const SizedBox(height: 6),
         TextField(controller: extra, style: const TextStyle(color: hkText), decoration: d('Note (jaise Super reseller · JazzCash · Easypaisa)')),
         const SizedBox(height: 8),
-        FilledButton.icon(
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Add karo aur save'),
-          onPressed: () {
-            if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
-              setState(() => note = 'Naam aur number zaroori');
-              return;
-            }
-            list.add({'name': name.text.trim(), 'id': id.text.trim(), 'phone': phone.text.trim(), 'note': extra.text.trim()});
-            name.clear();
-            id.clear();
-            phone.clear();
-            extra.clear();
-            _save();
-          },
-        ),
-        if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, style: const TextStyle(color: hkGreen))),
-        const SizedBox(height: 12),
-        Text('Abhi dikh rahe hain (${list.length})', style: TextStyle(color: hkTitle, fontWeight: FontWeight.w900)),
-        for (var i = 0; i < list.length; i++)
-          ListTile(
-            dense: true,
-            title: Text('${list[i]['name']}  ·  ${list[i]['phone']}', style: const TextStyle(color: hkText, fontWeight: FontWeight.w700)),
-            subtitle: Text('ID ${list[i]['id'] ?? ''}  ${list[i]['note'] ?? ''}', style: const TextStyle(color: hkDim)),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                  tooltip: 'Upar',
-                  icon: const Icon(Icons.arrow_upward_rounded, color: hkDim),
-                  onPressed: i == 0
-                      ? null
-                      : () {
-                          final x = list.removeAt(i);
-                          list.insert(i - 1, x);
-                          _save();
-                        }),
-              IconButton(
-                  tooltip: 'Hatao',
-                  icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-                  onPressed: () {
-                    list.removeAt(i);
-                    _save();
-                  }),
+        // add, move up or take out as many as needed, then one Save for the list
+        if (note.isNotEmpty) Text(note, style: const TextStyle(color: hkGreen)),
+        if (note != 'Loading...')
+          Setting<List<Map<String, dynamic>>>(
+            value: list,
+            save: _save,
+            builder: (_, v, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('List mein add karo'),
+                onPressed: () {
+                  if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
+                    setState(() => note = 'Naam aur number zaroori');
+                    return;
+                  }
+                  setState(() => note = '');
+                  set([...v, {'name': name.text.trim(), 'id': id.text.trim(), 'phone': phone.text.trim(), 'note': extra.text.trim()}]);
+                  name.clear();
+                  id.clear();
+                  phone.clear();
+                  extra.clear();
+                },
+              ),
+              const SizedBox(height: 12),
+              Text('List (${v.length}) - Save ke 1-2 minute baad apps mein', style: TextStyle(color: hkTitle, fontWeight: FontWeight.w900)),
+              for (var i = 0; i < v.length; i++)
+                ListTile(
+                  dense: true,
+                  title: Text('${v[i]['name']}  ·  ${v[i]['phone']}', style: const TextStyle(color: hkText, fontWeight: FontWeight.w700)),
+                  subtitle: Text('ID ${v[i]['id'] ?? ''}  ${v[i]['note'] ?? ''}', style: const TextStyle(color: hkDim)),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                        tooltip: 'Upar',
+                        icon: const Icon(Icons.arrow_upward_rounded, color: hkDim),
+                        onPressed: i == 0 ? null : () => set([...v]..insert(i - 1, ([...v].removeAt(i)))..removeAt(i + 1))),
+                    IconButton(tooltip: 'Hatao', icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), onPressed: () => set([...v]..removeAt(i))),
+                  ]),
+                ),
             ]),
           ),
       ]);

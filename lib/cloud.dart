@@ -200,6 +200,20 @@ class Cloud {
     if (a || b) await LvKeep.store(await SharedPreferences.getInstance());
   }
 
+  /// the owner's Save button for a setting of his own ID: null = it is on the account, not only on this phone
+  static Future<String?> saveMe() async {
+    await Me.save();
+    final u = ready ? auth.currentUser : null;
+    if (u == null || Me.authUid != u.uid) return 'this phone is not logged in to your ID.';
+    _walletUp = false;
+    try {
+      await flushWallet().timeout(const Duration(seconds: 15));
+    } catch (_) {}
+    return _walletUp ? null : 'only this phone has it. Check the internet and press Save again.';
+  }
+
+  static bool _walletUp = false; // the last save reached the account
+
   static Future<void> flushWallet() async {
     _walletT?.cancel();
     final st = _walletPending;
@@ -234,6 +248,7 @@ class Cloud {
       if (th == _thumbUp) w.remove('thumb');
       await db.collection('users').doc(u.uid).set({'wallet': w, if (LvKeep.uid == u.uid) 'lvTop': LvKeep.map, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       _thumbUp = th;
+      _walletUp = true;
       mark.set({'sent': sent}).catchError((_) {});
     } catch (_) {}
   }
