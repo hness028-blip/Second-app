@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'banpower.dart' show BanPower, serverApproves;
+import 'banpower.dart' show BanPower;
 import 'cloud.dart';
 import 'notes.dart';
 import 'ledger.dart' show Ledger;
@@ -523,7 +523,7 @@ class _PostRequestsPageState extends State<PostRequestsPage> {
           stream: _s,
           builder: (_, s) {
             // who got only some approvals from the owner sees only those, and never the own request
-            final l = [for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (Me.isOwner || (serverApproves && BanPower.has('ok:${d['role']}') && '${d['id']}' != Me.shownId)) d]..sort((a, b) {
+            final l = [for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (Me.isOwner || (BanPower.has('ok:${d['role']}') && '${d['id']}' != Me.shownId)) d]..sort((a, b) {
                 final x = a.data()['at'], y = b.data()['at'];
                 return x is Timestamp && y is Timestamp ? y.compareTo(x) : 0;
               });

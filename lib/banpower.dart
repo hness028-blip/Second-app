@@ -27,16 +27,15 @@ const kSmallPower = 'A smaller power can not do anything to the same or a bigger
 
 int powerOf(Iterable roles) => roles.fold(0, (a, r) => (kRolePower['$r'] ?? 0) > a ? kRolePower['$r']! : a);
 
-/// Only the server puts a post on an ID. It says in the settings that it takes a yes from somebody the owner picked
-/// (route /ban/approve); before that, these ticks are not offered.
-bool get serverApproves => AppCfg.c['lentApprove'] == true;
+/// everything that can be closed (kStopItems) in short words
+const kStopNames = {'ban': 'Ban the ID', 'voice': 'Mic', 'chat': 'Room chat', 'gifts': 'Gifts', 'pics': 'Pictures', 'pm': 'Private messages', 'posts': 'Posts', 'dp': 'DP', 'emoji': 'Emojis'};
 
 /// every power the owner can lend, each ticked by itself (owner 2 Jan: "I click the ones I want and save, only those go to
 /// them"). No tag ever brings one of these.
 final kLent = <(String, String)>[
   ('ban', 'Ban / unban IDs'),
-  ('stop', 'Block / unblock mic, chat, gifts, pictures ...'),
-  ('leave', 'Approve leaving a team'),
+  for (final e in kStopNames.entries) if (e.key != 'ban') ('stop:${e.key}', 'Block / unblock ${e.value}'),
+  ('leave', 'Approve leaving a team'), // the posts: only the server puts one on an ID (route /ban/approve, it checks the tick again)
   for (final r in kStaffRoles) ('ok:$r', 'Approve $r'),
 ];
 
@@ -47,8 +46,13 @@ class BanPower {
   static Map<String, (String, Set<String>)> holders(Object? m) => {
         if (m is Map)
           for (final e in m.entries)
-            if (e.value is Map) '${e.key}': ('${(e.value as Map)['s']}', {for (final p in ((e.value as Map)['p'] as List?) ?? const []) '$p'})
+            if (e.value is Map) '${e.key}': ('${(e.value as Map)['s']}', _each([for (final p in ((e.value as Map)['p'] as List?) ?? const []) '$p']))
       };
+
+  /// Build 782 had one tick 'stop' for all the things together: whoever got it then keeps every one of them
+  static Set<String> _each(List<String> p) => {...p, if (p.contains('stop')) ..._stops};
+  static final _stops = [for (final k in kLent) if (k.$1.startsWith('stop:')) k.$1];
+
   static Map<String, (String, Set<String>)> get now => holders(AppCfg.c[cfg]);
 
   /// what the owner ticked for me; he himself has everything
@@ -56,11 +60,11 @@ class BanPower {
   static bool has(String p) => mySet.contains(p);
 
   /// which power a stop needs: the whole ID, or one thing of it
-  static String need(String k) => k == 'ban' ? 'ban' : 'stop';
-  static bool get mine => has('ban') || has('stop');
+  static String need(String k) => k == 'ban' ? 'ban' : 'stop:$k';
+  static bool get mine => has('ban') || _stops.any(has);
 
   /// may I say yes or no to something?
-  static bool get approves => mySet.any((p) => p == 'leave' || (serverApproves && p.startsWith('ok:')));
+  static bool get approves => mySet.any((p) => p == 'leave' || p.startsWith('ok:'));
 
   /// '' = I may do [need] to this ID right now (asked from the server), else why not
   static Future<String> check(String need, String sid) async {
@@ -135,7 +139,8 @@ class BanPower {
   static Future<String?> give(String pass, String uid, String sid, String name, Set<String> p) async {
     if (uid.isEmpty) return 'this ID has no account';
     final had = now[uid]?.$2 ?? const <String>{};
-    final list = [for (final k in kLent) if (p.contains(k.$1)) k.$1];
+    // 'stop' beside all of them together: a phone still on build 782 knows only that word
+    final list = [for (final k in kLent) if (p.contains(k.$1)) k.$1, if (p.containsAll(_stops)) 'stop'];
     final e = await AppCfg.store(pass, (c) => {
           cfg: {
             for (final h in holders(c[cfg]).entries)
@@ -205,7 +210,7 @@ class _BanPageState extends State<BanPage> {
   late final idCtl = TextEditingController(text: widget.show?.sid ?? widget.sid);
   final whyCtl = TextEditingController();
   BanTarget? t;
-  String what = BanPower.has('ban') ? 'ban' : 'gifts', note = '';
+  String what = kStopNames.keys.firstWhere((k) => BanPower.has(BanPower.need(k)), orElse: () => 'ban'), note = '';
   int mins = 1440;
   bool busy = false, bad = false;
 
@@ -410,7 +415,7 @@ class _BanPageState extends State<BanPage> {
               for (final it in kStopItems)
                 if (BanPower.has(BanPower.need(it[0] as String)))
                   ChoiceChip(
-                    label: Text(const {'ban': 'Ban the ID', 'gifts': 'Gifts', 'emoji': 'Emojis', 'voice': 'Mic', 'pics': 'Pictures', 'pm': 'Private messages', 'posts': 'Posts', 'chat': 'Room chat', 'dp': 'DP'}[it[0]] ?? '${it[1]}'),
+                    label: Text(kStopNames[it[0]] ?? '${it[1]}'),
                     selected: what == it[0],
                     onSelected: (_) => setState(() => what = it[0] as String)),
             ]),
@@ -562,7 +567,7 @@ class _LentPowersState extends State<LentPowers> {
           Wrap(spacing: 8, children: [
             for (final k in l)
               FilterChip(
-                  label: Text(k.$1.startsWith('ok:') ? k.$1.substring(3) : k.$2),
+                  label: Text(k.$1.startsWith('stop:') ? kStopNames[k.$1.substring(5)]! : k.$2),
                   selected: v.contains(k.$1),
                   onSelected: (on) => set([for (final x in kLent) if (x.$1 == k.$1 ? on : v.contains(x.$1)) x.$1])),
           ]),
@@ -588,8 +593,10 @@ class _LentPowersState extends State<LentPowers> {
                   return e;
                 },
                 builder: (_, v, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  ticks('BAN AND BLOCK', kLent.where((k) => k.$1 == 'ban' || k.$1 == 'stop'), v, set),
-                  if (serverApproves) ticks('MAY APPROVE WHO WANTS TO BE', kLent.where((k) => k.$1.startsWith('ok:')), v, set),
+                  ticks('THE WHOLE ID', kLent.where((k) => k.$1 == 'ban'), v, set),
+                  ticks('MAY BLOCK / UNBLOCK', kLent.where((k) => k.$1.startsWith('stop:')), v, set),
+                  const Text('One by one they work only with an app newer than build 782 on that person\'s phone. All 8 together work on 782 too.', style: TextStyle(color: kSub, fontSize: 11.5)),
+                  ticks('MAY APPROVE (SAY YES OR NO TO REQUESTS)', kLent.where((k) => k.$1.startsWith('ok:')), v, set),
                   ticks('TEAMS', kLent.where((k) => k.$1 == 'leave'), v, set),
                 ]),
               ),

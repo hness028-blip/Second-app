@@ -10,6 +10,7 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second/banpower.dart';
+import 'package:second/ownertools.dart' show kStopItems;
 import 'package:second/owner.dart' show kStaffRoles;
 import 'package:second/ownerplus.dart';
 import 'package:second/powerspanel.dart';
@@ -90,22 +91,29 @@ void main() {
       Me.roles = [r];
       expect((BanPower.mine, BanPower.approves, BanPower.mySet.length), (false, false, 0), reason: r);
     }
-    AppCfg.c = {'lent': {'u1': {'s': '100', 'p': ['stop']}, 'u2': {'s': '300', 'p': ['ban', 'leave']}}};
-    expect((BanPower.has('stop'), BanPower.has('ban'), BanPower.approves), (true, false, false));
+    AppCfg.c = {'lent': {'u1': {'s': '100', 'p': ['stop:voice']}, 'u2': {'s': '300', 'p': ['ban', 'leave']}}};
+    expect((BanPower.has('stop:voice'), BanPower.has('ban'), BanPower.approves, BanPower.mine), (true, false, false, true));
+    expect([for (final it in kStopItems) if (BanPower.has(BanPower.need('${it[0]}'))) it[0]], ['voice']);
     Me.authUid = 'u2';
-    expect((BanPower.has('stop'), BanPower.has('ban'), BanPower.approves), (false, true, true));
+    expect((BanPower.has('stop:voice'), BanPower.has('ban'), BanPower.approves), (false, true, true));
     Me.authUid = '';
     expect(BanPower.mySet, isEmpty);
     AppCfg.c = {'lent': 'x'};
     expect(BanPower.now, isEmpty);
   });
 
-  test('approving posts is offered only when the server can do it', () {
-    Me.authUid = 'u1';
+  test('each thing has its own tick; who got the one tick for all of them in build 782 keeps them all', () {
+    expect({for (final it in kStopItems) it[0]}, kStopNames.keys.toSet());
+    for (final it in kStopItems) {
+      expect(kLent.where((k) => k.$1 == BanPower.need('${it[0]}')).length, 1, reason: '${it[0]}');
+    }
+    AppCfg.c = {'lent': {'u1': {'s': '100', 'p': ['stop']}}};
+    expect([for (final it in kStopItems) if (BanPower.has(BanPower.need('${it[0]}'))) it[0]], [for (final it in kStopItems) if (it[0] != 'ban') it[0]]);
+  });
+
+  test('approving posts is for whom it was ticked', () {
     AppCfg.c = {'lent': {'u1': {'s': '100', 'p': ['ok:BD']}}};
-    expect(BanPower.approves, false);
-    AppCfg.c['lentApprove'] = true;
-    expect(BanPower.approves, true);
+    expect((BanPower.approves, BanPower.has('ok:BD'), BanPower.has('ok:Host'), BanPower.mine), (true, true, false, false));
   });
 
   test('a smaller power can do nothing to the same or a bigger one, and is told so', () {
@@ -168,18 +176,30 @@ void main() {
     cfg.addAll({'lent': {'u2': {'s': '300', 'p': ['ban']}}});
     AppCfg.c = {...cfg};
     await w.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: LentPowers(sid: '200', uid: 'u9', name: 'Sara', pass: () async => 'pw')))));
-    expect(find.text('BD'), findsNothing, reason: 'the server can not do it yet');
+    for (final r in kStaffRoles) {
+      expect(find.text('Approve $r'), findsOneWidget, reason: 'every post has its tick, always');
+    }
     await w.tap(find.text('Ban / unban IDs'));
+    await w.pump();
+    await w.tap(find.text('Mic'));
     await w.pump();
     expect(sent, isEmpty);
     expect(find.text('Not saved yet'), findsOneWidget);
+    await w.ensureVisible(find.text('Save'));
+    await w.pump();
     await w.tap(find.text('Save'));
     for (var i = 0; i < 8; i++) {
       await w.runAsync(() => Future.delayed(const Duration(milliseconds: 5)));
       await w.pump(const Duration(milliseconds: 50));
     }
     expect(sent.single['pass'], 'pw');
-    expect(cfg['lent'], {'u2': {'s': '300', 'p': ['ban']}, 'u9': {'s': '200', 'p': ['ban']}});
+    expect(cfg['lent'], {'u2': {'s': '300', 'p': ['ban']}, 'u9': {'s': '200', 'p': ['ban', 'stop:voice']}});
     expect(find.text('Saved'), findsOneWidget);
+    // all of them together also carry the old word, for a phone still on build 782
+    final all = {for (final k in kLent) if (k.$1.startsWith('stop:')) k.$1};
+    await w.runAsync(() => BanPower.give('pw', 'u9', '200', 'Sara', all));
+    expect((cfg['lent'] as Map)['u9']['p'], [...all, 'stop']);
+    await w.runAsync(() => BanPower.give('pw', 'u9', '200', 'Sara', all.skip(1).toSet()));
+    expect((cfg['lent'] as Map)['u9']['p'], isNot(contains('stop')));
   });
 }

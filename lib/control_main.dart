@@ -19,6 +19,7 @@ import 'chatcheck.dart' show ChatCheckPage;
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'errlog.dart' show explainError;
+import 'banpower.dart' show LentPowersPage;
 import 'owner.dart' show Owner;
 import 'ownerhub.dart' show OwnerHubPage, CoinsPage, pkrRate, coinMoney;
 import 'resellers.dart' show ResellerTab, pinOf;
@@ -464,6 +465,9 @@ class ControlHome extends StatelessWidget {
                   () => open('Coins', CoinsPage(pass: pass))),
               tile(Icons.admin_panel_settings_rounded, const Color(0xFFE0A100), 'Owner tools', 'Coins, power, VIP, block, resellers, salary, app control, staff',
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHubPage()))),
+              if (app == 'second')
+                tile(Icons.gavel_rounded, const Color(0xFFB71C1C), 'Special powers', 'Kisi bhi ID ko ek ek power do ya wapas lo: ID ban, mic, chat, gifts, pictures, approve ...',
+                    () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LentPowersPage()))),
               Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('AGENCIES, BDs, RESELLERS, SALARY', style: const TextStyle(color: hkGreen, fontWeight: FontWeight.w900, letterSpacing: 1))),
               tile(Icons.storefront_rounded, const Color(0xFFFF8A00), 'Resellers & Super resellers', 'Stock, PIN, freeze; "Make SUPER" - super apne resellers ko stock de sakta hai',
                   () => open('Resellers', ResellerTab(pass: pass))),
