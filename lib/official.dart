@@ -1,12 +1,14 @@
 // Official (owner 23 Dec): anyone writes a complaint or anything else, and can write straight to the officials.
 // complaints/{auto}: from, fromSid, kind, about, text, status open / solved, by, at.
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
 import 'dm.dart' show openDm;
 import 'notes.dart';
-import 'officialhub.dart' show NotesTab;
+import 'officialhub.dart' show NotesTab, ReadHere;
 import 'ledger.dart' show Ledger;
 import 'ownerpro.dart' show ReportsBody;
 import 'me.dart' show toast;
@@ -17,6 +19,24 @@ import 'ui.dart';
 
 const kOfficialRoles = ['Co-Owner', 'CEO', 'Super Admin', 'Admin', 'Super Manager', 'Manager', 'Supervisor', 'Moderator', 'CS', 'Official'];
 bool isOfficial(Iterable roles) => roles.any((r) => kOfficialRoles.contains(r.toString()));
+/// the tag "Official" itself (owner 2 Jan): every complaint comes to each of them at once, whoever is there answers
+bool hasOfficialTag(Iterable roles) => roles.any((r) => '$r' == 'Official');
+
+/// may this official see and answer the complaint [d]? Never one about himself; a CEO, manager, BD ... without the tag
+/// "Official" only those of his own line
+bool seesComplaint(Map<String, dynamic> d, String me, Iterable roles, {bool owner = false}) =>
+    owner ||
+    ('${d['about'] ?? ''}' != me &&
+        (hasOfficialTag(roles) || shareTitle([for (final r in roles) '$r']).isEmpty || ((d['line'] as List?) ?? const []).contains(me)));
+
+/// who gets the message about a complaint: the owner and everybody with the tag "Official" in [cards] (ID, public card),
+/// not the one who wrote it and not the one it is about
+Map<String, String> complaintTo(Iterable<(String, Map<String, dynamic>)> cards, {required String from, String about = ''}) => {
+      if (from != '143') '143': '',
+      for (final (id, d) in cards)
+        if (id != '143' && id != from && id != about && hasOfficialTag((d['roles'] as List?) ?? const [])) id: '${d['name'] ?? ''}',
+    };
+
 bool get iAmOfficial => Me.isOwner || isOfficial(Me.roles);
 
 String _when(Object? at) {
@@ -87,6 +107,16 @@ class _OfficialPageState extends State<OfficialPage> {
     }
   }
 
+  Future<void> _tellOfficials(String msg, String about) async {
+    unawaited(sendNote(Sec.complaints, '143', '', msg));
+    try {
+      final q = await Cloud.db.collection('pub').where('roles', arrayContains: 'Official').limit(100).get().timeout(const Duration(seconds: 20));
+      for (final e in complaintTo([for (final d in q.docs) (d.id, d.data())], from: Me.shownId, about: about).entries) {
+        if (e.key != '143') unawaited(sendNote(Sec.complaints, e.key, e.value, msg));
+      }
+    } catch (_) {} // it stands in their list of complaints anyway
+  }
+
   Future<void> _sendIt() async {
     final t = text.text.trim();
     if (t.isEmpty) {
@@ -111,7 +141,9 @@ class _OfficialPageState extends State<OfficialPage> {
       final a = about.text.trim(), body = t.length > 1500 ? t.substring(0, 1500) : t;
       final no = Ledger.log('Complaint', '$kind${a.isEmpty ? '' : '\nAbout ID $a'}\n$body');
       // the owner gets it as a message at once (owner 25 Dec: his test complaints were only in a list he had to open)
-      sendNote(Sec.complaints, '143', '', '📩 COMPLAINT: $kind\nFrom: ${Me.name} (ID ${Me.shownId})\nTeam: ${my.$2}${a.isEmpty ? '' : '\nAbout ID: $a${its.$2.isEmpty ? '' : '\nIts team: ${its.$2}'}'}\nReceipt: $no\n\n$body');
+      // and everybody with the tag "Official" too (owner 2 Jan)
+      final msg = '📩 COMPLAINT: $kind\nFrom: ${Me.name} (ID ${Me.shownId})\nTeam: ${my.$2}${a.isEmpty ? '' : '\nAbout ID: $a${its.$2.isEmpty ? '' : '\nIts team: ${its.$2}'}'}\nReceipt: $no\n\n$body';
+      unawaited(_tellOfficials(msg, a));
       text.clear();
       about.clear();
       if (mounted) toast(context, 'Sent to the officials. Receipt $no');
@@ -208,9 +240,15 @@ class _ComplaintCard extends StatelessWidget {
           const SizedBox(height: 4),
           SelectableText('${d['text'] ?? ''}'),
           Text('${_when(d['at'])}${solved && '${d['by'] ?? ''}'.isNotEmpty ? '   solved by ${d['by']}' : ''}', style: const TextStyle(color: kSub, fontSize: 11)),
+          if (!solved && '${d['helpBy'] ?? ''}'.isNotEmpty)
+            Text('${d['helpSid'] == Me.shownId ? 'You are' : '${d['helpBy']} is'} answering', style: const TextStyle(color: Color(0xFF35D07F), fontSize: 12.5, fontWeight: FontWeight.w800)),
           if (team)
             Wrap(spacing: 6, children: [
-              TextButton.icon(onPressed: () => openDm(context, id: sid, name: from), icon: const Icon(Icons.reply_rounded, size: 18), label: const Text('Answer')),
+              TextButton.icon(onPressed: () {
+                // the others see that somebody is on it
+                if (!solved) unawaited(ref.update({'helpBy': Me.name, 'helpSid': Me.shownId}).catchError((_) {}));
+                openDm(context, id: sid, name: from);
+              }, icon: const Icon(Icons.reply_rounded, size: 18), label: const Text('Answer')),
               if (!solved)
                 TextButton.icon(
                     onPressed: () async {
@@ -244,16 +282,14 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
         appBar: AppBar(
             title: Text(Me.isOwner ? 'Complaints and reports' : 'Complaints'),
             bottom: TabBar(tabs: [const Tab(text: 'Complaints'), if (Me.isOwner) const Tab(text: 'Reports'), const Tab(text: 'Messages')])),
-        body: TabBarView(children: [StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        body: TabBarView(children: [ReadHere(Sec.complaints, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: all,
           builder: (_, s) {
             if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: const TextStyle(color: kSub)));
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
-            // a CEO, manager, BD ... sees only the complaints of his own line, and never one about himself
-            final leader = !Me.isOwner && shareTitle([for (final r in Me.roles) '$r']).isNotEmpty;
             final docs = [
               for (final d in s.data!.docs)
-                if (Me.isOwner || ('${d.data()['about']}' != Me.shownId && (!leader || ((d.data()['line'] as List?) ?? const []).contains(Me.shownId)))) d
+                if (seesComplaint(d.data(), Me.shownId, Me.roles, owner: Me.isOwner)) d
             ];
             if (docs.isEmpty) return const Center(child: Text('No complaints', style: TextStyle(color: kSub)));
             final open = docs.where((d) => d.data()['status'] != 'solved'), done = docs.where((d) => d.data()['status'] == 'solved');
@@ -261,6 +297,6 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
               for (final d in [...open, ...done]) _ComplaintCard(d.reference, d.data(), team: true),
             ]);
           },
-        ), if (Me.isOwner) const ReportsBody(), const NotesTab(Sec.complaints)]),
+        )), if (Me.isOwner) const ReportsBody(), const NotesTab(Sec.complaints)]),
       ));
 }

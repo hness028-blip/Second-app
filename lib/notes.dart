@@ -29,6 +29,10 @@ enum Sec {
   final Color color;
   const Sec(this.id, this.title, this.about, this.icon, this.color);
 
+  /// what it is called on my phone: ALERTS of a normal person are the app owner's own notices to that person
+  String get head => this == alerts && !Me.isOwner ? 'Notices' : title;
+  String get hint => this == alerts && !Me.isOwner ? 'What the app owner changed on your profile' : about;
+
   static Sec? byId(String id) {
     for (final s in values) {
       if (s.id == id) return s;
@@ -198,9 +202,9 @@ class Inbox {
   final need = <String>[]; // chats to look into
   int get unread => secs.values.fold(0, (a, s) => a + s.unread);
 
-  /// the newest line of all sections
-  String get last {
-    final l = secs.values.where((s) => s.last.isNotEmpty).toList()..sort((a, b) => b.ms.compareTo(a.ms));
+  /// the newest line that was not read yet; '' once everything is read (owner 2 Jan: a read notice stayed on show for ever)
+  String get fresh {
+    final l = secs.values.where((s) => s.unread > 0 && s.last.isNotEmpty).toList()..sort((a, b) => b.ms.compareTo(a.ms));
     return l.isEmpty ? '' : l.first.last;
   }
 
