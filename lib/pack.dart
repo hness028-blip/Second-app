@@ -26,6 +26,38 @@ class Pack {
   static final _wait = <(String, Completer<void>)>[];
   static final _rush = <String>{}; // somebody is looking at these right now: they never stand in the queue
   static int _open = 0;
+
+  /// A room is being opened, or a step on a mic is asked at the server: pictures wait until that answer is there.
+  /// Owner 2 Jan: with the new frames and CP pictures (135 MB in pack 8) up to six big downloads at once took the whole
+  /// internet of the phone, and a room stood empty until they were through. Each wait ends by itself after 25 seconds.
+  static int _first = 0;
+  static Completer<void>? _clear;
+  @visibleForTesting
+  static bool get waiting => _first > 0;
+
+  /// gives back what ends the wait (harmless when called twice)
+  static VoidCallback first([Duration most = const Duration(seconds: 25)]) {
+    _first++;
+    _clear ??= Completer<void>();
+    var done = false;
+    late final Timer t;
+    void end() {
+      if (done) return;
+      done = true;
+      t.cancel();
+      if (--_first > 0) return;
+      _clear?.complete();
+      _clear = null;
+      _next();
+    }
+
+    t = Timer(most, end);
+    return end;
+  }
+
+  /// while I am in a room: fewer pictures at a time, so that voice, seats and chat always get through
+  static int rooms = 0;
+  static int get _most => rooms > 0 ? 2 : 6;
   static final _http = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
     ..maxConnectionsPerHost = 10;
@@ -99,10 +131,17 @@ class Pack {
     return b;
   }
 
+  static void _next() {
+    var free = _most - _open;
+    while (free-- > 0 && _first == 0 && _wait.isNotEmpty) {
+      _wait.removeAt(0).$2.complete();
+    }
+  }
+
   static Future<Uint8List?> _fetch(String key, File f, int from, int n, int no, bool calm) async {
-    if (_open >= 6 && !_rush.contains(key)) {
+    while (!_rush.contains(key) && (_first > 0 || _open >= _most)) {
       final c = Completer<void>();
-      _wait.add((key, c));
+      _wait.add((key, c)); // the place in the queue is kept: woken by the next one that is through, or by a rush
       await c.future;
     }
     _open++;
@@ -122,8 +161,12 @@ class Pack {
           await for (final x in r.timeout(const Duration(seconds: 25))) {
             out.add(x);
             got += x.length;
-            // ahead of time: at most about 400 KB a second, and not at all while a gift is waiting for its film
-            while (calm && !_rush.contains(key) && (_rush.isNotEmpty || got > clock.elapsedMilliseconds * 400)) {
+            // the room's own data first: not reading on makes the sender stop, what came stays
+            while (_first > 0 && !_rush.contains(key)) {
+              await Future.any([_clear!.future, Future.delayed(const Duration(seconds: 1))]);
+            }
+            // ahead of time: at most about 400 KB a second (100 in a room), and not at all while a gift is waiting for its film
+            while (calm && !_rush.contains(key) && (_rush.isNotEmpty || got > clock.elapsedMilliseconds * (rooms > 0 ? 100 : 400))) {
               await Future.delayed(const Duration(milliseconds: 50));
             }
           }
@@ -144,7 +187,7 @@ class Pack {
       return null;
     } finally {
       _open--;
-      if (_wait.isNotEmpty) _wait.removeAt(0).$2.complete();
+      _next();
     }
   }
 }

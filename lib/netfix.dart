@@ -36,12 +36,25 @@ class NetFix {
 
   static final _http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
+  static String home = 'https://firestore.googleapis.com/v1/$_db/documents'; // another one only in tests
+  static const _db = 'projects/second-641ea/databases/(default)';
+  static Future<String?> Function() token = () async => await Cloud.user?.getIdToken().timeout(const Duration(seconds: 8));
+
+  /// the server's own time by its last web answer (no phone's clock): tells at once which ID on a mic is long gone
+  static DateTime? serverTime;
+  static void _clock(HttpClientResponse r) {
+    try {
+      serverTime = r.headers.date ?? serverTime;
+    } catch (_) {}
+  }
+
   static Future<Map<String, dynamic>?> _get(String path) async {
-    final t = await Cloud.user?.getIdToken().timeout(const Duration(seconds: 8));
+    final t = await token();
     if (t == null) return null;
-    final rq = await _http.getUrl(Uri.parse('https://firestore.googleapis.com/v1/projects/second-641ea/databases/(default)/documents/${AppDb.prefix}$path'));
+    final rq = await _http.getUrl(Uri.parse('$home/${AppDb.prefix}$path'));
     rq.headers.set('Authorization', 'Bearer $t');
     final r = await rq.close().timeout(const Duration(seconds: 15));
+    _clock(r);
     final s = await r.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
     if (r.statusCode != 200) return null;
     return jsonDecode(s) as Map<String, dynamic>;
@@ -73,6 +86,75 @@ class NetFix {
       return null;
     }
   }
+
+  // ---- a step asked and answered in one go (like runTransaction), the ordinary web way
+
+  static Future<dynamic> _post(String what, Map<String, dynamic> body) async {
+    final t = await token();
+    if (t == null) throw const SocketException('not logged in');
+    final rq = await _http.postUrl(Uri.parse('$home:$what'));
+    rq.headers.set('Authorization', 'Bearer $t');
+    rq.headers.contentType = ContentType.json;
+    rq.write(jsonEncode(body));
+    final r = await rq.close().timeout(const Duration(seconds: 10));
+    _clock(r);
+    final s = await r.transform(utf8.decoder).join().timeout(const Duration(seconds: 10));
+    if (r.statusCode != 200) throw HttpException('${r.statusCode}');
+    return jsonDecode(s);
+  }
+
+  /// [plan] sees the documents [ids] of the list [col] (full path) as the server has them now and says what to write:
+  /// id -> whole document, null = delete. Somebody else changed one meanwhile = nothing is written, asked again.
+  static Future<R> step<R>(String col, List<String> ids, (R, Map<String, Map<String, dynamic>?>) Function(Map<String, Map<String, dynamic>?> now) plan) async {
+    for (var n = 0;; n++) {
+      final tx = (await _post('beginTransaction', const {}))['transaction'];
+      String name(String id) => '$_db/documents/$col/$id';
+      final got = await _post('batchGet', {'documents': [for (final i in ids) name(i)], 'transaction': tx}) as List;
+      final now = <String, Map<String, dynamic>?>{for (final i in ids) i: null};
+      for (final g in got) {
+        final f = g['found'];
+        if (f != null) now['${f['name']}'.split('/').last] = _f(f['fields']);
+      }
+      final (r, w) = plan(now);
+      try {
+        await _post('commit', {
+          'transaction': tx,
+          'writes': [
+            for (final e in w.entries)
+              if (e.value == null)
+                {'delete': name(e.key)}
+              else
+                {
+                  'update': {
+                    'name': name(e.key),
+                    'fields': {for (final x in e.value!.entries) if (x.value is! FieldValue) x.key: _w(x.value)},
+                  },
+                  // the only FieldValue used on a mic is the server's time
+                  'updateTransforms': [
+                    for (final x in e.value!.entries)
+                      if (x.value is FieldValue) {'fieldPath': '`${x.key}`', 'setToServerValue': 'REQUEST_TIME'}
+                  ],
+                }
+          ],
+        });
+        return r;
+      } on HttpException catch (e) {
+        if (e.message != '409' || n >= 2) rethrow;
+      }
+    }
+  }
+
+  static Map<String, dynamic> _w(Object? v) => switch (v) {
+        null => {'nullValue': null},
+        bool b => {'booleanValue': b},
+        int i => {'integerValue': '$i'},
+        double d => {'doubleValue': d},
+        String s => {'stringValue': s},
+        Timestamp t => {'timestampValue': t.toDate().toUtc().toIso8601String()},
+        Map m => {'mapValue': {'fields': {for (final e in m.entries) '${e.key}': _w(e.value)}}},
+        Iterable l => {'arrayValue': {'values': [for (final e in l) _w(e)]}},
+        _ => throw ArgumentError('not for the web way: ${v.runtimeType}'),
+      };
 
   static dynamic _v(dynamic x) {
     final m = x as Map<String, dynamic>;

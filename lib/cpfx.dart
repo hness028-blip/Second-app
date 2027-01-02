@@ -258,19 +258,44 @@ class CpSeatArt extends StatelessWidget {
   final String type;
   final int level;
   final double seat; // size of one mic
+  final double? col; // from the middle of one mic to the middle of the next
   final bool couple;
-  const CpSeatArt({super.key, required this.type, required this.level, required this.seat, this.couple = false});
+  const CpSeatArt({super.key, required this.type, required this.level, required this.seat, this.col, this.couple = false});
 
   @override
   Widget build(BuildContext context) {
     final lv = level.clamp(1, 10);
+    if (couple && type == 'Couple') {
+      // owner 2 Jan: the Couple Heart small, in the middle between the two, never over a picture: where the two round
+      // pictures are, nothing of it is drawn, so its heartbeat line runs behind them
+      return ClipPath(
+          clipper: _BesideFaces(seat * 0.42, (col ?? seat / 0.84) / 2),
+          child: CpArt(type: type, couple: true, level: lv, w: seat * (0.36 + 0.002 * lv) * kCpCoupleHeart));
+    }
     return CpArt(
         type: type,
-        couple: couple,
         level: lv,
-        // both Love designs are wide: the hearts sit between the two mics, the heartbeat line runs low over both, under the faces
-        w: type == 'Brother' ? seat * (1.34 + 0.012 * lv) : type != 'Couple' ? seat * (0.76 + 0.02 * lv) : couple ? seat * (0.74 + 0.008 * lv) * kCpCoupleHeart : seat * (1.34 + 0.012 * lv));
+        // the crystal hearts are wide: the hearts sit between the two mics, the heartbeat line runs low over both, under the faces
+        w: type == 'Brother' ? seat * (1.34 + 0.012 * lv) : type != 'Couple' ? seat * (0.76 + 0.02 * lv) : seat * (1.34 + 0.012 * lv));
   }
+}
+
+/// everything but two round pictures (radius [r]) that lie [half] left and right of the middle
+class _BesideFaces extends CustomClipper<Path> {
+  final double r, half;
+  const _BesideFaces(this.r, this.half);
+  @override
+  Path getClip(Size s) {
+    final m = s.center(Offset.zero);
+    return Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & s)
+      ..addOval(Rect.fromCircle(center: m.translate(-half, 0), radius: r))
+      ..addOval(Rect.fromCircle(center: m.translate(half, 0), radius: r));
+  }
+
+  @override
+  bool shouldReclip(_BesideFaces o) => o.r != r || o.half != half;
 }
 
 /// What a CP looks like in a room, for the CP page and the Store (owner 1 Jan: people must see which animation is in
@@ -289,8 +314,8 @@ class CpDemo extends StatelessWidget {
         width: col,
         child: Center(
             child: Container(
-                width: seat,
-                height: seat,
+                width: seat * 0.84, // a picture on a mic is that wide (kSeatPic)
+                height: seat * 0.84,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2A1840), border: Border.all(color: c.withValues(alpha: 0.9), width: 1.5)),
                 child: ClipOval(child: child))));
     return IgnorePointer(
@@ -299,8 +324,8 @@ class CpDemo extends StatelessWidget {
         height: seat * 1.35,
         child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
           Row(children: [
-            mic(Avatar(name, pic: pic, size: seat, ring: false)),
-            mic(Icon(Icons.person_rounded, size: seat * 0.72, color: Colors.white54)),
+            mic(Avatar(name, pic: pic, size: seat * 0.84, ring: false)),
+            mic(Icon(Icons.person_rounded, size: seat * 0.6, color: Colors.white54)),
           ]),
           CpSeatArt(type: type, level: 1, seat: seat, couple: couple),
         ]),
