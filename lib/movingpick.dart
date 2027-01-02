@@ -15,7 +15,7 @@ import 'state.dart';
 import 'ui.dart';
 
 /// so much of a video plays
-const kMoveSecs = 8;
+const kMoveSecs = 10;
 const kMovingFiles = ['gif', 'webp', 'mp4', 'mov', 'm4v', '3gp', 'webm', 'mkv'];
 
 /// a video by its first bytes: gallery and file apps often give another name
@@ -98,6 +98,8 @@ Future<Uint8List?> videoSmall(String path, int most, {int w = 256, int h = 256})
   try {
     final r = await _ch.invokeMapMethod<String, dynamic>('videoMove', {
       'path': path, 'most': most, 'w': w, 'h': h, 'len': kMoveSecs * 1000, 'step': 125,
+      // over 8 s a DP gets its pictures a little further apart, so it stays as sharp; the background has room for all
+      'pics': w > 256 ? 80 : 64,
     }).timeout(const Duration(seconds: 150));
     final f = [for (final x in (r?['files'] as List?) ?? const []) x as Uint8List];
     if (f.length < 2) return null;

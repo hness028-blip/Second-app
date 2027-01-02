@@ -1986,7 +1986,7 @@ Future<void> pickMovingCover(BuildContext context) async {
   if (path != null && context.mounted) await _movingCover(context, path);
 }
 
-/// background pictures sliding one after another (every 4 s, soft fade; a moving one stays 8 s, as long as its video)
+/// background pictures sliding one after another (every 4 s, soft fade; a moving one stays 12 s, so its whole video plays)
 class CoverSlider extends StatefulWidget {
   final List<String> paths;
   const CoverSlider(this.paths, {super.key});
@@ -2001,7 +2001,7 @@ class _CoverSliderState extends State<CoverSlider> {
   void initState() {
     super.initState();
     t = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (widget.paths.length > 1 && widget.paths[i % widget.paths.length].endsWith('_move.webp') && held++ == 0) return;
+      if (widget.paths.length > 1 && widget.paths[i % widget.paths.length].endsWith('_move.webp') && held++ < 2) return;
       held = 0;
       if (mounted && widget.paths.length > 1) setState(() => i = (i + 1) % widget.paths.length);
     });

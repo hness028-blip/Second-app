@@ -45,7 +45,8 @@ void main() {
     final b = await videoSmall('/v.mp4', 200000);
     expect(isMovingPic(b!), true);
     expect(asked!['most'], 200000);
-    expect(asked!['len'], 8000);
+    expect(asked!['len'], 10000);
+    expect(asked!['pics'], 64);
     m.setMockMethodCallHandler(ch, (c) async => null);
     expect(await videoSmall('/v.mp4', 200000), null);
     m.setMockMethodCallHandler(ch, (c) async => throw PlatformException(code: 'x'));

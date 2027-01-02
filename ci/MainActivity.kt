@@ -31,19 +31,21 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** One picture every [step0] ms of the first [lenMs] ms of a video, its middle cut to w0 x h0, as WebP files of together at most [most] bytes. */
-    private fun videoMove(path: String, most: Int, w0: Int, h0: Int, lenMs: Int, step0: Int): Map<String, Any>? {
+    /** At most [pics] pictures, [stepMin] ms or more apart, of the first [lenMs] ms of a video, its middle cut to w0 x h0, as WebP files of together at most [most] bytes. */
+    private fun videoMove(path: String, most: Int, w0: Int, h0: Int, lenMs: Int, stepMin: Int, pics: Int): Map<String, Any>? {
         @Suppress("DEPRECATION")
         val fmt = if (Build.VERSION.SDK_INT >= 30) android.graphics.Bitmap.CompressFormat.WEBP_LOSSY else android.graphics.Bitmap.CompressFormat.WEBP
         // only the small compressed pictures are kept, so an old phone's memory is enough
         val raw = ArrayList<ByteArray>()
         var w = w0
         var h = h0
+        var step0 = stepMin
         val m = android.media.MediaMetadataRetriever()
         try {
             m.setDataSource(path)
             val all = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             val len = all.coerceAtMost(lenMs.toLong())
+            step0 = maxOf(stepMin, ((len + pics - 1) / pics).toInt())
             val end = android.os.SystemClock.elapsedRealtime() + 90000L // a slow phone: what is ready by then plays
             val box = maxOf(w0, h0) * 2
             val o = android.media.MediaMetadataRetriever.OPTION_CLOSEST
@@ -314,8 +316,9 @@ class MainActivity : FlutterActivity() {
                 val h = call.argument<Int>("h") ?: 256
                 val len = call.argument<Int>("len") ?: 8000
                 val step = call.argument<Int>("step") ?: 125
+                val pics = call.argument<Int>("pics") ?: 64
                 Thread {
-                    val r = try { videoMove(path, most, w, h, len, step) } catch (e: Throwable) { null }
+                    val r = try { videoMove(path, most, w, h, len, step, pics) } catch (e: Throwable) { null }
                     Handler(Looper.getMainLooper()).post { result.success(r) }
                 }.start()
                 return@setMethodCallHandler
