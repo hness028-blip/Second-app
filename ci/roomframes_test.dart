@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:second/homerooms.dart';
 import 'package:second/pack.dart';
 import 'package:second/roomhome.dart';
+import 'package:second/state.dart';
 
 void main() {
   test('the top three are the open rooms with the most gifts', () {
@@ -28,9 +29,24 @@ void main() {
     expect(roomMoveFrame({'sid': '20', 'frame2': 'a1', 'topStyle': 'b'}), '');
   });
 
+  test('the three without a number come with VIP4, VIP6, VIP8 and go when that VIP ends', () {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    Me.vip = 6;
+    Me.vipUntil = now + 1000;
+    expect(kMoveFrames.where(canMoveFrame).toSet(), {'emerald', 'star'});
+    expect(moveFrameTill('star'), now + 1000);
+    Me.vipUntil = now - 1;
+    expect(kMoveFrames.where(canMoveFrame), isEmpty);
+    Me.vip = Me.vipUntil = 0;
+    expect(roomMoveFrame({'sid': '20', 'frame2': 'star', 'frame2Till': now + 50}), 'star');
+    expect(roomMoveFrame({'sid': '20', 'frame2': 'star', 'frame2Till': now - 50}), '');
+    expect(roomMoveFrame({'sid': '20', 'frame2': 'star', 'frame2Till': 0}), 'star');
+  });
+
   test('every frame has its picture', () {
     for (final f in [...kMoveFrames, for (final s in kTopStyles) for (var i = 1; i <= 3; i++) '$s$i']) {
       expect(File('assets/rf_$f.webp').existsSync(), isTrue, reason: f);
+      expect(kMoveHole[f.length == 2 ? f[0] : f], isNotNull, reason: f);
     }
   });
 
