@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'cplist.dart' show cpOfTwo;
 import 'svga.dart';
 import 'ui.dart';
 import 'lightloop.dart';
@@ -202,18 +203,9 @@ const kCpSeatArt = <String, String>{
   // a hidden owner's mic looks empty to everybody else, so no design may show that he sits there
   bool here(Map<String, dynamic>? d) => d != null && d['uid'] != null && (d['ghost'] != true || d['uid'] == myUid);
   if (!here(a) || !here(b)) return null;
-  String name(Map<String, dynamic> d) => (d['name'] ?? '').toString();
-  Iterable<String> list(Map<String, dynamic> d, String k) => ((d[k] as List?) ?? const []).map((x) => x.toString());
-  if (name(a!).isEmpty || name(b!).isEmpty) return null;
-  // one of the two switched this CP off for the mics
-  if (list(a, 'cpOff').contains(name(b)) || list(b, 'cpOff').contains(name(a))) return null;
-  for (final (me, other) in [(a, b), (b, a)]) {
-    for (final c in [...list(me, 'cps'), (me['cp'] ?? '').toString()]) {
-      final p = c.split('|');
-      if (p.length > 1 && p.first == name(other)) return (p.last, a, b);
-    }
-  }
-  return null;
+  if ('${a!['name'] ?? ''}'.isEmpty || '${b!['name'] ?? ''}'.isEmpty) return null;
+  final type = cpOfTwo(a, b);
+  return type == null ? null : (type, a, b);
 }
 
 /// cpseat_couple: width / height of the picture, and width of the picture / width of the heart in its middle

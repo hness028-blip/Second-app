@@ -37,6 +37,7 @@ import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
 import 'usersettings.dart' show OwnerUserPanel, TheirGifts;
 import 'cpcouple.dart' show CoupleHeart;
+import 'cplist.dart' show Cp;
 import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpCoupleOn, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show kRole3d, sortRoles, shinyRoleBadge, tapBig;
@@ -501,8 +502,7 @@ Widget badgeLine(Map<String, dynamic> d, {double scale = 1}) {
         if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
         if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
         if (fam.isNotEmpty) (26.0, familyBadge(fam, height: 26, lv: LvSeen.of(d, 'flv'))), // bigger: it was too small to see
-        if ((d['cp'] ?? '').toString().contains('|'))
-          (20.0, cpTag((d['cp'] as String).split('|').first, (d['cp'] as String).split('|').last, size: 10)),
+        for (final x in cpsOf(d).take(1)) (20.0, cpTag(x.name, x.type, size: 10)),
       ])
         SizedBox(height: e.$1 * scale, child: FittedBox(fit: BoxFit.contain, child: e.$2)),
     ]);
@@ -565,29 +565,13 @@ void startPublishing() {
     } catch (_) {}
     if (_pubWaits == u) _pubWaits = '';
   }
-  Future<void> cpEnds() async {
-    // a CP partner used a Separation card: the CP ends on my side too
-    if (Cloud.user == null || Me.cps.isEmpty) return;
-    try {
-      final q = await Cloud.db.collection('cpend').where('to', isEqualTo: Me.name).limit(10).get();
-      var changed = false;
-      for (final d in q.docs) {
-        final from = (d.data()['from'] ?? '').toString();
-        if (Me.cps.remove(from) != null) changed = true;
-        await d.reference.delete().catchError((_) {});
-      }
-      if (changed) await Me.save();
-    } catch (_) {}
-  }
   MoveDp.start();
   Future.delayed(const Duration(seconds: 4), () {
     push();
-    cpEnds();
   });
   _pubTimer = Timer.periodic(const Duration(seconds: 60), (_) {
     if (appHidden) return;
     push();
-    cpEnds();
   });
 }
 
@@ -764,7 +748,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
             ]),
             const SizedBox(height: 10),
             // everybody they have a CP with, the picture in the seat of that CP, its level below (owner 1 Jan)
-            if (cardCps(d).isNotEmpty) ...[
+            if (cpsOf(d).isNotEmpty) ...[
               CardCpRow(d: d, onTap: (p) {
                 Navigator.pop(c);
                 if (context.mounted) showUserCard(context, p);
@@ -1514,7 +1498,6 @@ class _YumiProfileState extends State<YumiProfile> {
     final special = owner || (mine && Me.prettyId.isNotEmpty);
     final roles = sortRoles(rolesOf(d));
     final fam = FamCut.shown((d['fam'] ?? '').toString());
-    final cp = (d['cp'] ?? '').toString();
     final plate = nameplateFor(vip, sv, owner: owner);
     final myPlate = mine ? platePic(Me.plate) : (d['np'] ?? '').toString();
     final w = MediaQuery.of(context).size.width;
@@ -1663,7 +1646,7 @@ class _YumiProfileState extends State<YumiProfile> {
               levelPill(cl, charm: true),
               if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
-              if (cp.contains('|')) cpTag(cp.split('|').first, cp.split('|').last),
+              for (final x in cpsOf(d).take(1)) cpTag(x.name, x.type),
             ]),
           ]),
         ),
@@ -1751,20 +1734,14 @@ class _YumiProfileState extends State<YumiProfile> {
               // big CP card: big pictures, relation on the side
               // every CP this person has, each its own big card
               Column(children: [
-                for (final c in (() {
-                  final l = <String>[
-                    if (id == Me.shownId) ...[for (final e in Me.cps.entries) '${e.key}|${e.value}']
-                    else ...((d['cps'] as List?) ?? const []).map((x) => x.toString()),
-                  ];
-                  if (l.isEmpty && cp.contains('|')) l.add(cp);
-                  return l.isEmpty ? [''] : l;
-                })())
+                for (final c in cpsOf(d).isEmpty ? <Cp?>[null] : cpsOf(d))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: BigCpCard(
                       myName: name,
                       myPic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString(),
-                      cp: c,
+                      cp: c == null ? '' : '${c.name}|${c.type}',
+                      uid: c?.uid ?? '',
                       couple: id == Me.shownId ? CoupleHeart.on : cpCoupleOn(d, null),
                       onTap: id == Me.shownId ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())) : null,
                     ),
@@ -2302,20 +2279,21 @@ class BigCpCard extends StatelessWidget {
   final String myName;
   final String myPic;
   final String cp;
+  final String uid; // the partner's, '' = not known: looked up by name
   final VoidCallback? onTap;
   final bool couple; // this person has the Couple Heart on; the partner's own is seen below
-  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.onTap, this.couple = false});
+  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.uid = '', this.onTap, this.couple = false});
 
   @override
   Widget build(BuildContext context) => !cp.contains('|')
       ? _card(const {})
-      : FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          future: Cloud.db.collection('pub').where('name', isEqualTo: cp.split('|').first).limit(1).get(),
-          builder: (_, s) => _card((s.data?.docs.isNotEmpty ?? false) ? s.data!.docs.first.data() : const {}));
+      : FutureBuilder<Map<String, dynamic>>(
+          future: CardCpData.who(cp.substring(0, cp.lastIndexOf('|')), uid: uid), // kept for 10 minutes
+          builder: (_, s) => _card(s.data ?? const {}));
 
   Widget _card(Map<String, dynamic> other) {
     final has = cp.contains('|');
-    final partner = has ? cp.split('|').first : '';
+    final partner = has ? cp.substring(0, cp.lastIndexOf('|')) : '';
     final type = has ? cp.split('|').last : 'Couple';
     final c = cpLook(type)[0] as Color;
     final love2 = type == 'Couple' && (couple || cpCoupleOn(other, null));

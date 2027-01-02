@@ -47,7 +47,9 @@ import 'picclip.dart';
 import 'updater.dart' show Updater;
 import 'lucky.dart' show LuckyBurst;
 import 'luckystream.dart' show LuckyStreamLayer, LuckyStreamLayerState, LuckyTo;
-import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, hasLoveCp;
+import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, cpTitle;
+import 'cpflow.dart' show pickCpToEnd;
+import 'cplist.dart' show cpOnLine;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
 import 'roombar.dart';
@@ -62,7 +64,7 @@ import 'chatrule.dart';
 import 'roomplus.dart' show MiniRoom, MiniInfo, navKey;
 import 'famcontrol.dart' show FamCut;
 import 'svga.dart' show SvgaView, familyBadge;
-import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, fmt, bestPulseFrame, kFrames;
+import 'me.dart' show toast, HoleFrame, kFrameHole, kCards, CardPic, fmt, bestPulseFrame, kFrames;
 import 'me.dart' as shop show kSeats;
 import 'svga.dart' show ZipAnim, kFrameOver;
 import 'rtc.dart';
@@ -2753,10 +2755,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         setState(() => luckyFx.add(lc));
       }
       if (m['type'] == 'cp') {
-        if (m['target'] == myUid && (m['cpWith'] ?? '').toString().isNotEmpty) {
-          Me.cps[(m['cpWith']).toString()] = (m['cpType'] ?? 'Couple').toString();
-          Me.save();
-        }
+        // who has it now is said by the answer to my card (cpreq.dart), never by a chat line
         if (RoomFx.on('aCp')) showCpCelebration(context, (m['cpWith'] ?? '').toString(), (m['targetName'] ?? '').toString(), (m['cpType'] ?? 'Couple').toString());
       }
       if (m['type'] == 'kick' && m['target'] == myUid) {
@@ -2798,19 +2797,21 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   }
   /// Play a CP card from the gift panel's Bag: it is a REQUEST - a love card shows on everyone's screen,
   /// the other person gets Accept / Reject (even outside the room); the CP starts only after Accept.
-  /// Only ONE love (Couple) CP each; Brother / Sister / Best Friend ... are unlimited.
+  /// Only ONE love (Couple) CP each; Brother / Sister / Best Friend ... are unlimited, and no CP ends another one.
   Future<void> _playCpCard(List<Object> card, Map<String, dynamic> to) async {
     final key = card[0] as String, type = card[5] as String;
     if (Me.cards(key) <= 0) return;
     final name = (to['name'] ?? '').toString();
-    if (type == 'Couple' && hasLoveCp()) {
-      toast(context, 'You already have a love CP - only one love CP is allowed');
+    final no = CpReq.whyNot(type, to);
+    if (no.isNotEmpty) {
+      toast(context, no);
       return;
     }
-    if (Me.cps[name] == type) {
-      toast(context, 'You are already $type CP with $name');
+    if (await CpReq.waits('${to['uid']}', type)) {
+      if (mounted) toast(context, '$name has not answered your ${cpTitle(type)} card yet');
       return;
     }
+    if (!mounted || Me.cards(key) <= 0) return;
     Me.bag[key] = Me.cards(key) - 1; // given back if they say no
     await Me.save();
     await CpReq.send(toUid: (to['uid'] ?? '').toString(), toName: name, type: type, card: key, toId: '${to['sid'] ?? ''}');
@@ -2818,6 +2819,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       'target': (to['uid'] ?? '').toString(), 'targetName': name, 'targetPic': (to['pic'] ?? '').toString(), 'cpType': type,
     });
     if (mounted) toast(context, 'CP card sent - waiting for $name to accept');
+  }
+
+  /// A chat line with the CP its writer has now: one that ended goes off the old lines too
+  Map<String, dynamic> _cpNow(Map<String, dynamic> m) {
+    if ('${m['cp'] ?? ''}'.isEmpty) return m;
+    if (m['uid'] == myUid) return m; // mine: badgeLine knows
+    final cp = cpOnLine(m, [for (final s in seats) if (s != null) s, {'uid': myUid, 'name': Me.name, ...myTags()}, ...msgs.reversed]);
+    return {...m, 'cp': cp, 'cps': [if (cp.isNotEmpty) cp], 'cpu': const []};
   }
 
   String _lastGift = '';
@@ -4077,7 +4086,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // CP points (and the CP level) grow with every gift sent to your CP partner, and with Couple / Relation gifts
       for (final e in to) {
         final other = (e['uid'] ?? '').toString();
-        final isCp = Me.cps.containsKey((e['name'] ?? '').toString());
+        final isCp = Me.cpl.any((x) => x.isWith(other, '${e['name'] ?? ''}'));
         // only a REAL CP couple counts for the CP top (not any love gift to anyone)
         if (!isCp) continue;
         if (other.isNotEmpty && other != myUid) {
@@ -4250,16 +4259,22 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 SizedBox(
                   height: 250,
                   child: () {
-                    final mine = kCards.where((k) => k[5] != 'sep' && Me.cards(k[0] as String) > 0).toList();
+                    final mine = kCards.where((k) => Me.cards(k[0] as String) > 0).toList();
                     if (mine.isEmpty) {
                       return const Center(
-                          child: Text('Your bag has no CP cards.\nBuy one in Store > Cards, then play it here.',
+                          child: Text('Your bag has no CP cards and no Separation cards.\nBuy one in Store > Special, then use it here.',
                               textAlign: TextAlign.center, style: TextStyle(color: kSub)));
                     }
                     return GridView.count(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.85, children: [
                       for (final k in mine)
                         GestureDetector(
                           onTap: () {
+                            if (k[5] == 'sep') {
+                              // a Separation card: which CP shall end? (owner 2 Jan: they were missing here)
+                              Navigator.pop(c);
+                              pickCpToEnd(context, k[0] as String);
+                              return;
+                            }
                             final to = mic.where((e) => picked.contains((e['uid'] ?? '').toString()) && (e['uid'] ?? '') != myUid).toList();
                             if (to.length != 1) {
                               toast(c, 'Pick ONE person on the mic for the CP card');
@@ -4272,17 +4287,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(14),
                               gradient: LinearGradient(
-                                  colors: [(cpLook(k[5] as String)[0] as Color).withValues(alpha: 0.5), const Color(0xFF231E2C)],
+                                  colors: [(k[5] == 'sep' ? const Color(0xFF6A6A78) : cpLook(k[5] as String)[0] as Color).withValues(alpha: 0.5), const Color(0xFF231E2C)],
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter),
-                              border: Border.all(color: (cpLook(k[5] as String)[1] as Color).withValues(alpha: 0.7)),
+                              border: Border.all(color: (k[5] == 'sep' ? const Color(0xFFFF6B6B) : cpLook(k[5] as String)[1] as Color).withValues(alpha: 0.7)),
                             ),
                             padding: const EdgeInsets.all(4),
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Image.asset(k[2] as String, width: 58, height: 58, gaplessPlayback: true),
+                              CardPic(k, size: 58),
                               Text(k[1] as String,
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
-                              Text('x${Me.cards(k[0] as String)}  - Play', style: const TextStyle(fontSize: 10, color: kGold)),
+                              Text('x${Me.cards(k[0] as String)}  - ${k[5] == 'sep' ? 'Use' : 'Play'}', style: const TextStyle(fontSize: 10, color: kGold)),
                             ]),
                           ),
                         ),
@@ -4666,7 +4681,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                 const SizedBox(width: 6),
                 // Flexible: the badges go on in a second line (they ran out of the bubble on the right, owner 31 Dec)
                 Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  badgeName(m, size: 14, scale: 0.72, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
+                  badgeName(_cpNow(m), size: 14, scale: 0.72, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
                   const SizedBox(height: 4),
                   // the picture pops in with a little bounce; tap to see it big
                   TweenAnimationBuilder<double>(
@@ -4735,7 +4750,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                     Flexible(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   // smaller chat bubbles: name + badges a size down
-                  badgeName(m, size: 14, scale: 0.72, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
+                  badgeName(_cpNow(m), size: 14, scale: 0.72, after: _roomRole(m) == null ? null : _roomRoleLogo(_roomRole(m)!)),
                         const SizedBox(height: 3),
                         if (type == 'gift')
                           Row(mainAxisSize: MainAxisSize.min, children: [

@@ -6,6 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cplist.dart' show Cp, cpsIn;
+import 'cpreq.dart' show CpReq;
 import 'cloud.dart';
 import 'ownedit.dart' show OwnEdit, Their;
 import 'ownerpro.dart' show logMod;
@@ -159,8 +161,12 @@ Future<void> ownerRename(BuildContext context, String uid, String name) async {
   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.isEmpty ? 'Saved: $name is now $n' : 'Not saved: $e')));
 }
 
-/// the two notes that end a CP: each phone looks for its own name (cpEnds in social.dart), also in older apps
-List<Map<String, String>> cpEndNotes(String a, String b) => [{'to': a, 'from': b}, {'to': b, 'from': a}];
+/// the two notes that end a CP: each phone looks for its own uid, in older apps for its own name (cpreq.dart). An older app
+/// ends everything with that name, so it gets the name only when this was the last one between the two ([last]).
+List<Map<String, String>> cpEndNotes(String a, String b, {String ua = '', String ub = '', String type = '', bool last = true}) => [
+      for (final (me, him, mu, hu) in [(a, b, ua, ub), (b, a, ub, ua)])
+        {if (last) 'to': me, if (last) 'from': him, if (mu.isNotEmpty) 'toUid': mu, if (hu.isNotEmpty) 'fromUid': hu, if (type.isNotEmpty) ...{'type': type, 'fromName': him}}
+    ];
 
 /// Owner: pick one of this person's CPs and end it on both sides
 Future<void> ownerEndCp(BuildContext context, String uid, String name) async {
@@ -171,35 +177,40 @@ Future<void> ownerEndCp(BuildContext context, String uid, String name) async {
   try {
     final q = await Cloud.db.collection('pub').where('uid', isEqualTo: uid).limit(1).get().timeout(const Duration(seconds: 10));
     final d = q.docs.isEmpty ? const <String, dynamic>{} : q.docs.first.data();
-    final me = (d['name'] ?? name).toString(), cps = [for (final x in (d['cps'] as List?) ?? const []) if ('$x'.contains('|')) '$x'.split('|')];
+    final me = (d['name'] ?? name).toString(), cps = cpsIn(d);
     if (!context.mounted) return;
     if (cps.isEmpty) return say('$me has no CP');
-    final who = await showModalBottomSheet<String>(
+    final who = await showModalBottomSheet<Cp>(
       context: context,
       backgroundColor: kCard,
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(padding: const EdgeInsets.all(12), child: Text('End which CP of $me?', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
-          for (final x in cps) ListTile(leading: const Icon(Icons.favorite_rounded, color: kGold), title: Text(x.first), subtitle: Text(x.last), onTap: () => Navigator.pop(c, x.first)),
+          for (final x in cps) ListTile(leading: const Icon(Icons.favorite_rounded, color: kGold), title: Text(x.name), subtitle: Text(x.type), onTap: () => Navigator.pop(c, x)),
         ]),
       ),
     );
     if (who == null || !context.mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(title: Text('End the CP of $me and $who?'), content: const Text('It ends on both sides.'), actions: [
+      builder: (c) => AlertDialog(title: Text('End the ${who.type} CP of $me and ${who.name}?'), content: const Text('It ends on both sides.'), actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('End CP')),
       ]),
     );
     if (ok != true) return;
     final b = Cloud.db.batch();
-    for (final n in cpEndNotes(me, who)) {
+    final him = await CpReq.person(uid: who.uid, name: who.name);
+    final ub = who.uid.isNotEmpty ? who.uid : '${him?['uid'] ?? ''}';
+    final last = cps.where((x) => x.name == who.name).length < 2;
+    for (final n in cpEndNotes(me, '${him?['name'] ?? who.name}', ua: uid, ub: ub, type: who.type, last: last)) {
       b.set(Cloud.db.collection('cpend').doc(), {...n, 'at': FieldValue.serverTimestamp()});
     }
     await b.commit().timeout(const Duration(seconds: 12));
-    logMod('ended the CP with $who', {'name': me, 'uid': uid});
-    say('CP ended - gone on both phones within 2 minutes');
+    await CpReq.cutCard(uid, me, ub, who.name, who.type);
+    await CpReq.cutCard(ub, who.name, uid, me, who.type);
+    logMod('ended the ${who.type} CP with ${who.name}', {'name': me, 'uid': uid});
+    say('CP ended - gone for both');
   } catch (_) {
     say('Not done - check the internet and try again');
   }

@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 
 import 'cloud.dart';
 import 'cpfx.dart' show cpLevel;
+import 'cplist.dart';
 import 'fx.dart' show tierOf;
 import 'lightloop.dart';
 import 'me.dart' show toast;
@@ -351,21 +352,15 @@ class _Sparks extends CustomPainter {
 
 const kCpSeatPic = {'Couple': 'couple', 'Brother': 'brother', 'Sister': 'sister', 'Best Friend': 'friend', 'Cousin': 'cousin', 'Relative': 'relative'};
 
-/// 'partner|type' of everybody, Love first, nobody twice
-List<(String, String)> cardCps(Map<String, dynamic> d) {
-  final mine = (d['sid'] ?? '').toString() == Me.shownId && Me.shownId.isNotEmpty;
-  final raw = mine
-      ? [for (final e in Me.cps.entries) '${e.key}|${e.value}']
-      : [for (final x in (d['cps'] as List?) ?? const []) x.toString()];
-  if (raw.isEmpty && (d['cp'] ?? '').toString().contains('|')) raw.add(d['cp'].toString());
-  final out = <(String, String)>[], seen = <String>{};
-  for (final r in raw) {
-    final i = r.lastIndexOf('|');
-    if (i <= 0 || !seen.add(r.substring(0, i))) continue;
-    out.add((r.substring(0, i), r.substring(i + 1)));
-  }
-  final love = [for (final x in out) if (x.$2 == 'Couple') x];
-  return [...love, for (final x in out) if (x.$2 != 'Couple') x];
+/// Everybody this person has a CP with, Love first; the same person may stand there with several kinds.
+/// A CP that I ended is gone here too, also while their older app still says we have it.
+List<Cp> cpsOf(Map<String, dynamic> d) {
+  if ((d['sid'] ?? '').toString() == Me.shownId && Me.shownId.isNotEmpty) return cpSorted(Me.cpl);
+  final me = Cloud.ready ? Cloud.user?.uid ?? '' : '', his = '${d['uid'] ?? ''}';
+  return [
+    for (final x in cpsIn(d))
+      if (!(his.isNotEmpty && x.isWith(me, Me.name) && Me.cpx.any((e) => e.startsWith('$his|${x.type}|')))) x
+  ];
 }
 
 class CardCpData {
@@ -374,13 +369,13 @@ class CardCpData {
   static Map<String, int> _pt = {};
 
   /// the partner's public card, kept for 10 minutes
-  static Future<Map<String, dynamic>> who(String name) async {
-    final h = _who[name];
+  static Future<Map<String, dynamic>> who(String name, {String uid = ''}) async {
+    final key = uid.isEmpty ? name : uid, h = _who[key];
     if (h != null && DateTime.now().difference(h.$1).inMinutes < 10) return h.$2;
     try {
-      final q = await Cloud.db.collection('pub').where('name', isEqualTo: name).limit(1).get().timeout(const Duration(seconds: 8));
+      final q = await Cloud.db.collection('pub').where(uid.isEmpty ? 'name' : 'uid', isEqualTo: key).limit(1).get().timeout(const Duration(seconds: 8));
       final m = q.docs.isEmpty ? <String, dynamic>{} : (Map<String, dynamic>.from(q.docs.first.data())..remove('at'));
-      _who[name] = (DateTime.now(), m);
+      _who[key] = (DateTime.now(), m);
       return m;
     } catch (_) {
       return h?.$2 ?? {};
@@ -410,7 +405,7 @@ class CardCpRow extends StatefulWidget {
 }
 
 class _CardCpRowState extends State<CardCpRow> {
-  late final cps = cardCps(widget.d);
+  late final cps = cpsOf(widget.d);
   final who = <String, Map<String, dynamic>>{};
   Map<String, int> pts = {};
 
@@ -420,7 +415,7 @@ class _CardCpRowState extends State<CardCpRow> {
     if (cps.isEmpty) return;
     CardCpData.points().then((p) => mounted ? setState(() => pts = p) : null);
     for (final c in cps.take(30)) {
-      CardCpData.who(c.$1).then((m) => mounted ? setState(() => who[c.$1] = m) : null);
+      CardCpData.who(c.name, uid: c.uid).then((m) => mounted ? setState(() => who[c.name] = m) : null);
     }
   }
 
@@ -450,20 +445,20 @@ class _CardCpRowState extends State<CardCpRow> {
     });
   }
 
-  Widget _seat((String, String) c, double w) {
-    final p = who[c.$1] ?? const <String, dynamic>{};
+  Widget _seat(Cp c, double w) {
+    final p = who[c.name] ?? const <String, dynamic>{};
     final lv = CardCpData.level(pts, (widget.d['uid'] ?? '').toString(), (p['uid'] ?? '').toString());
     final d = w * .46;
     return Semantics(
-      label: '${c.$2} CP with ${c.$1}, level $lv',
+      label: '${c.type} CP with ${c.name}, level $lv',
       child: GestureDetector(
         onTap: p.isEmpty || widget.onTap == null ? null : () => widget.onTap!(p),
         child: SizedBox(
           width: w,
           height: w,
           child: Stack(children: [
-            Positioned.fill(child: Image.asset('assets/vcard_cp_${kCpSeatPic[c.$2] ?? 'couple'}.webp', fit: BoxFit.contain)),
-            Positioned(left: w / 2 - d / 2, top: w * .435 - d / 2, child: Avatar(c.$1, size: d, ring: false, pic: (p['pic'] ?? '').toString())),
+            Positioned.fill(child: Image.asset('assets/vcard_cp_${kCpSeatPic[c.type] ?? 'couple'}.webp', fit: BoxFit.contain)),
+            Positioned(left: w / 2 - d / 2, top: w * .435 - d / 2, child: Avatar(c.name, size: d, ring: false, pic: (p['pic'] ?? '').toString())),
             Positioned(
               left: 0, right: 0, top: w * .73, height: w * .125,
               child: FittedBox(

@@ -7,6 +7,7 @@ import 'svga.dart';
 import 'package:flutter/material.dart';
 import 'famcontrol.dart' show FamCut;
 import 'cpcouple.dart' show CoupleHeart;
+import 'cplist.dart' show cpTags;
 import 'flavor.dart';
 import 'svippage.dart' show SvipEntryStrip, SvipPage;
 import 'sheetfx.dart';
@@ -396,9 +397,7 @@ Map<String, dynamic> myTags() => {
       'np': platePic(Me.plate),
       'bb': Me.bubble, // my chat bubble skin
       'flv': myFamLevel(),
-      'cp': Me.cps.isEmpty ? '' : '${Me.cps.keys.first}|${Me.cps.values.first}',
-      'cps': [for (final e in Me.cps.entries) '${e.key}|${e.value}'], // every CP (brother, sister ... too)
-      'cpOff': [for (final e in Me.cps.entries) if (Me.opts['cpOff_${e.key}'] == true) e.key], // CPs switched OFF for the mics
+      ...cpTags(Me.cpl, Me.cpx), // my CPs, which of them are off for the mics, and which I ended (cplist.dart)
       'cpArt': CoupleHeart.on ? 'couple' : '', // the bought Couple Heart instead of the crystal hearts
     };
 

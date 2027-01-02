@@ -11,6 +11,7 @@ import 'swipereply.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'cloud.dart';
+import 'cpflow.dart' show CpChatCard, cpSheet;
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roombar.dart' show RoomIcon, SoftRound;
 import 'flavor.dart';
@@ -247,13 +248,23 @@ class _DmPageState extends State<DmPage> {
     }
   }
 
+  /// may I write now? If not, it says why
+  Future<bool> _mayNow() async {
+    if (Cloud.user == null || Restrict.blocked(context, 'pm', 'private messages')) return false;
+    if (await _mayWrite()) return true;
+    if (mounted) toast(context, 'You can send one message - wait until ${widget.name} replies or follows you back');
+    return false;
+  }
+
+  /// the heart beside the picture button (owner 2 Jan): offer a CP here, or end one
+  void _cp() => cpSheet(context, id: widget.id, name: widget.name, may: _mayNow, line: (t, x) async {
+        // 'it has ended' is only said where I may write; the CP ends either way
+        if (x['req'] == null && !await _mayWrite()) return;
+        await _send('cp', t, x);
+      });
+
   Future<void> _send(String type, String body, [Map<String, dynamic> extra = const {}]) async {
-    if (Cloud.user == null) return;
-    if (Restrict.blocked(context, 'pm', 'private messages')) return;
-    if (!await _mayWrite()) {
-      if (mounted) toast(context, 'You can send one message - wait until ${widget.name} replies or follows you back');
-      return;
-    }
+    if (!await _mayNow()) return;
     final myName = Me.name;
     try {
       final w = Cloud.db.batch(); // line and chat card in one step (see sendPmTo)
@@ -417,6 +428,7 @@ class _DmPageState extends State<DmPage> {
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
             child: Row(children: [
               IconButton(onPressed: _attach, icon: const Icon(Icons.add_photo_alternate_rounded, color: kGold)),
+              IconButton(tooltip: 'CP', visualDensity: VisualDensity.compact, onPressed: _cp, icon: const Icon(Icons.favorite_rounded, color: Color(0xFFFF4F8B))),
               Expanded(
                 child: TextField(
                   controller: text,
@@ -565,6 +577,8 @@ class _DmPageState extends State<DmPage> {
             onPressed: () => WorldGifts.openRoom?.call(m['room'].toString()),
           ),
       ]);
+    } else if (m['type'] == 'cp' && (m['req'] ?? '').toString().isNotEmpty) {
+      body = CpChatCard(key: ValueKey('cp${m['req']}'), req: '${m['req']}', type: '${m['cpType'] ?? 'Couple'}', text: '${m['text'] ?? ''}', mine: mine);
     } else if (m['type'] == 'post' && (m['post'] ?? '').toString().isNotEmpty) {
       // a shared post: its first words + a button that opens it
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

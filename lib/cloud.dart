@@ -214,6 +214,9 @@ class Cloud {
 
   static bool _walletUp = false; // the last save reached the account
 
+  static List<Object> walletFields(Map<String, dynamic> w, bool lv) =>
+      [for (final k in w.keys) FieldPath(['wallet', k]), if (lv) for (final k in LvKeep.map.keys) FieldPath(['lvTop', k]), 'walletAt'];
+
   static Future<void> flushWallet() async {
     _walletT?.cancel();
     final st = _walletPending;
@@ -246,7 +249,10 @@ class Cloud {
       final th = (st['thumb'] ?? '').toString();
       final w = Map<String, dynamic>.of(st);
       if (th == _thumbUp) w.remove('thumb');
-      await db.collection('users').doc(u.uid).set({'wallet': w, if (LvKeep.uid == u.uid) 'lvTop': LvKeep.map, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      // every field of the wallet as a whole (owner 2 Jan): a plain merge also merged the maps in it, so a CP that was ended or
+      // a switch that was taken back stayed on the account and came back with the next login. 'thumb' stays when it is not sent
+      final lv = LvKeep.uid == u.uid;
+      await db.collection('users').doc(u.uid).set({'wallet': w, if (lv) 'lvTop': LvKeep.map, 'walletAt': FieldValue.serverTimestamp()}, SetOptions(mergeFields: walletFields(w, lv)));
       _thumbUp = th;
       _walletUp = true;
       mark.set({'sent': sent}).catchError((_) {});

@@ -17,6 +17,7 @@ import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
 import 'cpcouple.dart' show CoupleHeart, CoupleHeartCard;
+import 'cpflow.dart' show askCpWith, pickCpToEnd;
 import 'cpfx.dart' show CpDemo, cpLook, showCpDemo;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
@@ -457,17 +458,35 @@ String badgeSvga(String key) {
   return '';
 }
 
+// Dearer since 2 Jan (owner: "the CP system is very cheap"); Mehfil keeps the old prices.
 // [key, name, picture (his moving CP emblem), price, what it does, CP type for the colours]
 const kCards = [
-  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - crystal hearts with an arrow and butterflies move when you sit on mics side by side', 'Couple'],
-  ['card_bro', 'Brother Card', 'assets/cp_brother.webp', 12999 * kCoinX, 'Make a Brother CP - a winged handshake with growing green stars moves when you sit on mics side by side', 'Brother'],
-  ['card_sis', 'Sister Card', 'assets/cp_sister.webp', 10999 * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
-  ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', 8888 * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
-  ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', 6666 * kCoinX, 'Make a Cousin CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Cousin'],
-  ['card_rel', 'Relative Card', 'assets/cp_relative.webp', 4999 * kCoinX, 'Make a Relative CP - a pink heart with wings moves when you sit on mics side by side', 'Relative'],
-  ['card_sep', 'Love Separation Card', 'assets/cp_heart_wings.webp', 5200 * kCoinX, 'End a Love CP', 'sep'],
-  ['card_bsep', 'Relation Separation Card', 'assets/cp_friend.webp', 2999 * kCoinX, 'End a Brother / Sister / Friend / Cousin / Relative CP', 'sep'],
+  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', (kVibe ? 20777 : 29999) * kCoinX, 'Make a Love CP - crystal hearts with an arrow and butterflies move when you sit on mics side by side', 'Couple'],
+  ['card_bro', 'Brother Card', 'assets/cp_brother.webp', (kVibe ? 12999 : 19999) * kCoinX, 'Make a Brother CP - a winged handshake with growing green stars moves when you sit on mics side by side', 'Brother'],
+  ['card_sis', 'Sister Card', 'assets/cp_sister.webp', (kVibe ? 10999 : 16999) * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
+  ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', (kVibe ? 8888 : 12999) * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
+  ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', (kVibe ? 6666 : 9999) * kCoinX, 'Make a Cousin CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Cousin'],
+  ['card_rel', 'Relative Card', 'assets/cp_relative.webp', (kVibe ? 4999 : 7999) * kCoinX, 'Make a Relative CP - a pink heart with wings moves when you sit on mics side by side', 'Relative'],
+  ['card_sep', 'Love Separation Card', 'assets/cp_heart_wings.webp', (kVibe ? 5200 : 7999) * kCoinX, 'Ends your Love CP, nothing else', 'sep'],
+  ['card_bsep', 'Relation Separation Card', 'assets/cp_friend.webp', (kVibe ? 2999 : 4999) * kCoinX, 'Ends one Brother / Sister / Friend / Cousin / Relative CP, you choose which', 'sep'],
 ];
+
+/// the picture of a card; a Separation card is the same emblem in grey, with a broken heart on it
+class CardPic extends StatelessWidget {
+  final List<Object> c;
+  final double size;
+  const CardPic(this.c, {super.key, this.size = 44});
+  @override
+  Widget build(BuildContext context) {
+    final p = Image.asset(c[2] as String, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true);
+    if (c[5] != 'sep') return p;
+    return Stack(alignment: Alignment.center, children: [
+      ColorFiltered(colorFilter: const ColorFilter.matrix([0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0, 0, 0, 1, 0]), child: p),
+      Icon(Icons.heart_broken_rounded, color: const Color(0xFFFF6B6B), size: size * .38),
+    ]);
+  }
+}
+
 const kSvipPrice = [10000 * kCoinX, 28000 * kCoinX, 98000 * kCoinX, 210000 * kCoinX, 350000 * kCoinX, 630000 * kCoinX, 980000 * kCoinX, 1610000 * kCoinX];
 // same rate as before (Rs 1,000 = 5,000 gold), shown in US dollars: \$1 = 1,400 gold
 const kPacks = [
@@ -1201,13 +1220,14 @@ class _MeTabState extends State<MeTab> {
           // my Love CP: one big card, then Best Friend / Sister / Brother / Cousin / Relative slots under it
           // (owner 21 Dec: like his screenshot of the old Me page)
           Builder(builder: (_) {
-            final love = Me.cps.entries.where((e) => e.value == 'Couple').toList();
+            final love = [for (final x in Me.cpl) if (x.love) x];
             return Padding(
               padding: const EdgeInsets.only(top: 10),
               child: BigCpCard(
                 myName: Me.name,
                 myPic: Me.thumb,
-                cp: love.isEmpty ? '' : '${love.first.key}|Couple',
+                cp: love.isEmpty ? '' : '${love.first.name}|Couple',
+                uid: love.isEmpty ? '' : love.first.uid,
                 couple: CoupleHeart.on,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
               ),
@@ -1218,8 +1238,8 @@ class _MeTabState extends State<MeTab> {
             child: Row(children: [
               for (final t in const [['Best Friend', 'Best Friend'], ['Sister', 'Sister'], ['Brother', 'Brother'], ['Cousin', 'Cousins'], ['Relative', 'Relatives']])
                 Expanded(child: Builder(builder: (_) {
-                  final mine = Me.cps.entries.where((e) => e.value == t[0]).toList();
-                  final partner = mine.isEmpty ? '' : mine.first.key;
+                  final mine = [for (final x in Me.cpl) if (x.type == t[0]) x];
+                  final partner = mine.isEmpty ? '' : mine.first.name;
                   Widget dot(Widget child) => Container(
                         width: 28,
                         height: 28,
@@ -1245,7 +1265,7 @@ class _MeTabState extends State<MeTab> {
                               builder: (_, s) => Avatar(partner, size: 28, ring: false, pic: s.data ?? ''))),
                         ]),
                         const SizedBox(height: 4),
-                        FittedBox(child: Text(t[1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
+                        FittedBox(child: Text(mine.length > 1 ? '${t[1]} ${mine.length}' : t[1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
                       ]),
                     ),
                   );
@@ -2094,12 +2114,7 @@ class _StorePageState extends State<StorePage> {
                     Expanded(
                       child: Center(
                         child: sep
-                            ? Stack(alignment: Alignment.center, children: [
-                                ColorFiltered(
-                                    colorFilter: const ColorFilter.matrix([0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0, 0, 0, 1, 0]),
-                                    child: Image.asset(c[2] as String, width: 90, gaplessPlayback: true)),
-                                const Icon(Icons.heart_broken_rounded, color: Color(0xFFFF6B6B), size: 34),
-                              ])
+                            ? CardPic(c, size: 90)
                             : FittedBox(child: CpDemo(type: c[5] as String, name: Me.name, pic: Me.thumb)), // what it really looks like on the mics
                       ),
                     ),
@@ -2394,15 +2409,27 @@ class _BagPageState extends State<BagPage> {
     if (tab == 6) {
       final cards = kCards.where((c) => Me.cards(c[0] as String) > 0).toList();
       body = cards.isEmpty
-          ? const Center(child: Text('No CP cards yet', style: TextStyle(color: kSub)))
+          ? const Center(child: Text('No CP cards and no Separation cards yet', style: TextStyle(color: kSub)))
           : ListView(padding: const EdgeInsets.all(12), children: [
               for (final c in cards)
-                ListTile(
-                  tileColor: kCard,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  leading: Image.asset(c[2] as String, width: 44, gaplessPlayback: true),
-                  title: Text('${c[1]}  x${Me.cards(c[0] as String)}'),
-                  subtitle: Text(c[4] as String, style: const TextStyle(color: kSub)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    tileColor: kCard,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    leading: CardPic(c),
+                    title: Text('${c[1]}  x${Me.cards(c[0] as String)}'),
+                    subtitle: Text(c[4] as String, style: const TextStyle(color: kSub)),
+                    // a Separation card asks which CP shall end, a CP card asks with whom
+                    trailing: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: c[5] == 'sep' ? const Color(0xFFFF6B6B) : kGold),
+                      onPressed: () async {
+                        await (c[5] == 'sep' ? pickCpToEnd(context, c[0] as String) : askCpWith(context, c[5] as String));
+                        if (mounted) setState(() {});
+                      },
+                      child: const Text('Use', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
                 ),
             ]);
     } else {

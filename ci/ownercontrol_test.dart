@@ -10,5 +10,9 @@ void main() {
       l.where((n) => n['to'] == me).forEach((n) => cps.remove(n['from'])); // what cpEnds does
       expect(cps, {'Omar': 'Brother'});
     }
+    // two kinds between them: an older app gets no name, or it would end both
+    for (final n in cpEndNotes('Ali', 'Sara', ua: 'u1', ub: 'u2', type: 'Couple', last: false)) {
+      expect((n['to'], n['type'], n['toUid'] != n['fromUid']), (null, 'Couple', true));
+    }
   });
 }

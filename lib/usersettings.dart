@@ -24,6 +24,7 @@ import 'owner.dart' show kChain, kStaffRoles;
 import 'ownedit.dart';
 import 'ownerpro.dart' show logMod;
 import 'ownerplus.dart' show kFeatureLevel, kRolePower;
+import 'cplist.dart' show cpLoad, cpSorted;
 import 'ownertools.dart' show kStopItems, ownerEndCp, ownerStopSheet;
 import 'postframe.dart' show postFramesOf;
 import 'powers.dart' show tickPower;
@@ -238,7 +239,7 @@ class _OwnerUserPanelState extends State<OwnerUserPanel> {
               _tile(Icons.verified_rounded, 'Powers', x.roles.isEmpty ? 'none' : x.roles.first, const Color(0xFFB8860B), () => _go(UserPowersPage(x))),
               _tile(Icons.list_alt_rounded, 'Their options', 'what they can do', const Color(0xFF1FA3B8), () => _go(UserOptionsPage(x))),
               _tile(Icons.settings_rounded, 'Settings', 'on / off', const Color(0xFF5B86D6), () => _go(UserSwitchesPage(x))),
-              _tile(Icons.favorite_rounded, 'CP', '${x.w['cps'] is Map ? (x.w['cps'] as Map).length : 0}', const Color(0xFFE0395C), () => _go(UserCpPage(x))),
+              _tile(Icons.favorite_rounded, 'CP', '${cpLoad(x.w['cpl'], x.w['cps']).length}', const Color(0xFFE0395C), () => _go(UserCpPage(x))),
               _tile(Icons.shield_rounded, 'Family', FamCut.shown(x.s('family')).isEmpty ? 'none' : FamCut.shown(x.s('family')), const Color(0xFF1E8B5E), () async {
                 final fam = FamCut.shown(x.s('family')), up = '${x.pub['famUp'] ?? ''}';
                 if (fam.isEmpty) return toast(context, '${x.name} is in no family');
@@ -1171,13 +1172,13 @@ class UserCpPage extends StatefulWidget {
 class _UserCpPageState extends State<UserCpPage> {
   @override
   Widget build(BuildContext context) {
-    final t = widget.t, cps = t.w['cps'] is Map ? t.w['cps'] as Map : const {};
+    final t = widget.t, cps = cpSorted(cpLoad(t.w['cpl'], t.w['cps']));
     return _TheirPage(
       'CP',
       t,
       ListView(children: [
         if (cps.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No CP', style: TextStyle(color: kSub)))),
-        for (final e in cps.entries) ListTile(leading: const Icon(Icons.favorite_rounded, color: Color(0xFFE0395C)), title: Text('${e.key}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${e.value}', style: const TextStyle(color: kSub))),
+        for (final e in cps) ListTile(leading: const Icon(Icons.favorite_rounded, color: Color(0xFFE0395C)), title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(e.type, style: const TextStyle(color: kSub))),
         if (cps.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(16),

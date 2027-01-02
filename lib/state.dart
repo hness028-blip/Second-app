@@ -1,3 +1,4 @@
+import 'cplist.dart';
 import 'flavor.dart';
 import 'ledger.dart' show Ledger;
 import 'lvkeep.dart' show LvKeep;
@@ -124,7 +125,11 @@ class Me {
   static String photo = ''; // my picture (a GIF moves only for VIP6+ / SVIP6+)
   static String cover = ''; // my profile background picture
   static Map<String, int> bag = {}; // item -> expiry time (sec) or count for cards
-  static Map<String, String> cps = {}; // person -> cp type
+  static List<Cp> cpl = []; // everybody I have a CP with (cplist.dart)
+  static List<String> cpx = []; // the CPs I ended: 'uid|kind|when'
+  /// name -> kind, only to read: one kind for a name, as older apps know it
+  static Map<String, String> get cps => Map.unmodifiable(cpOld(cpl));
+  static set cps(Map<String, String> m) => cpl = cpLoad(null, m);
   static String family = '';
   static List<String> roles = []; // every power this ID has (role = the highest one)
   static String role = ''; // CS, Manager, Reseller, Agent, BD, Admin, Host (given by the owner)
@@ -292,8 +297,9 @@ class Me {
       roomWeek = d['roomWeek'] ?? '';
       roomClaimed = List<int>.from((d['roomClaimed'] ?? []) as List);
       bag = Map<String, int>.from((d['bag'] ?? {}) as Map);
-      cps = Map<String, String>.from((d['cps'] ?? {}) as Map);
       opts = Map<String, bool>.from((d['opts'] ?? opts) as Map);
+      cpl = cpLoad(d['cpl'], d['cps'], opts);
+      cpx = [for (final x in (d['cpx'] as List?) ?? const []) '$x'];
       if (hideMe) opts['hidden'] = true;
     } catch (_) {}
     // the old Recharge page gave gold for free; take that free gold back once (not from the owner)
@@ -418,6 +424,8 @@ class Me {
           'roomClaimed': roomClaimed,
           'bag': bag,
           'cps': cps,
+          'cpl': [for (final x in cpl) x.map],
+          'cpx': cpx,
           'opts': opts,
         };
     await p.setString('state', jsonEncode(st));
@@ -469,7 +477,8 @@ class Me {
     roomGifts = ownSeen = rstSeen = 0;
     roomClaimed = [];
     bag = {};
-    cps = {};
+    cpl = [];
+    cpx = [];
     roles = [];
     badge = '';
     earnSeen = 0;

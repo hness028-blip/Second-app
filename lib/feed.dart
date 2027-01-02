@@ -21,6 +21,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'cpfx.dart' show CpArt, cpLook;
+import 'cplist.dart' show Cp, cpSorted;
+import 'procard.dart' show CardCpData;
 import 'follow.dart' show Follow;
 import 'invite.dart' show openPostShare;
 import 'liveroom.dart' show SeatFrame;
@@ -1169,23 +1171,23 @@ class _NewPostPageState extends State<NewPostPage> {
       setState(() => cp = null);
       return;
     }
-    if (Me.cps.isEmpty) {
+    if (Me.cpl.isEmpty) {
       toast(context, 'You have no CP yet');
       return;
     }
-    var who = Me.cps.keys.first;
-    if (Me.cps.length > 1) {
-      final x = await showModalBottomSheet<String>(
+    var who = cpSorted(Me.cpl).first;
+    if (Me.cpl.length > 1) {
+      final x = await showModalBottomSheet<Cp>(
         context: context,
         backgroundColor: const Color(0xFFFFF8EC),
         builder: (c) => SafeArea(
           child: ListView(shrinkWrap: true, children: [
-            for (final e in Me.cps.entries)
+            for (final e in cpSorted(Me.cpl))
               ListTile(
-                leading: Icon(Icons.favorite_rounded, color: cpLook(e.value)[0] as Color),
-                title: Text(e.key, style: const TextStyle(color: _ink, fontWeight: FontWeight.w800)),
-                subtitle: Text(e.value, style: const TextStyle(color: _soft)),
-                onTap: () => Navigator.pop(c, e.key),
+                leading: Icon(Icons.favorite_rounded, color: cpLook(e.type)[0] as Color),
+                title: Text(e.name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w800)),
+                subtitle: Text(e.type, style: const TextStyle(color: _soft)),
+                onTap: () => Navigator.pop(c, e),
               ),
           ]),
         ),
@@ -1196,12 +1198,11 @@ class _NewPostPageState extends State<NewPostPage> {
     setState(() => busy = 'Making the CP card...');
     var pic = '';
     try {
-      final q = await Cloud.db.collection('pub').where('name', isEqualTo: who).limit(1).get().timeout(const Duration(seconds: 8));
-      if (q.docs.isNotEmpty) pic = (q.docs.first.data()['pic'] ?? '').toString();
+      pic = '${(await CardCpData.who(who.name, uid: who.uid))['pic'] ?? ''}';
     } catch (_) {}
     if (mounted) setState(() {
       busy = '';
-      cp = {'n1': Me.name, 'p1': Me.pic, 'n2': who, 'p2': pic, 't': Me.cps[who] ?? 'Couple'};
+      cp = {'n1': Me.name, 'p1': Me.pic, 'n2': who.name, 'p2': pic, 't': who.type};
     });
   }
 

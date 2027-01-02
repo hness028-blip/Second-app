@@ -30,9 +30,10 @@ void main() {
   });
 
   test('CPs: everybody once, Love first', () {
-    expect(cardCps({'cps': ['A|Brother', 'B|Couple', 'A|Sister', 'C|Cousin'], 'cp': 'A|Brother'}), [('B', 'Couple'), ('A', 'Brother'), ('C', 'Cousin')]);
-    expect(cardCps({'cp': 'A|Brother'}), [('A', 'Brother')]);
-    expect(cardCps({'cp': ''}), isEmpty);
+    String l(Map<String, dynamic> d) => [for (final x in cpsOf(d)) '${x.name}|${x.type}'].join(' ');
+    expect(l({'cps': ['A|Brother', 'B|Couple', 'A|Sister', 'A|Brother', 'C|Cousin'], 'cp': 'A|Brother'}), 'B|Couple A|Brother A|Sister C|Cousin');
+    expect(l({'cp': 'A|Brother'}), 'A|Brother');
+    expect(cpsOf({'cp': ''}), isEmpty);
     for (final p in kCpSeatPic.values) {
       expect(File('assets/vcard_cp_$p.webp').existsSync(), true);
     }

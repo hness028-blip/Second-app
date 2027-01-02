@@ -15,7 +15,8 @@ import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
 import 'cpcouple.dart' show CoupleHeartCard;
 import 'cpfx.dart';
-import 'cpreq.dart' show CpReq;
+import 'cpflow.dart' show askCpWith, endCpAsk;
+import 'cplist.dart' show cpSorted;
 import 'famcontrol.dart' show FamCut;
 import 'famjoin.dart';
 import 'gifpic.dart' show photoJpeg;
@@ -481,52 +482,27 @@ class CpPage extends StatefulWidget {
 }
 
 class _CpPageState extends State<CpPage> {
-  Future<void> _make(String type) async {
-    final c = TextEditingController();
-    final who = await showDialog<String>(
-      context: context,
-      builder: (x) => AlertDialog(
-        backgroundColor: kCard,
-        title: Text('Make a $type CP'),
-        content: TextField(controller: c, decoration: const InputDecoration(hintText: 'Name or ID')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(x), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(x, c.text.trim()), child: const Text('Send request')),
-        ],
-      ),
-    );
-    if (who == null || who.isEmpty) return;
-    // the card bought in the Store for this CP type makes it without paying coins
-    final free = const {
-          'Couple': 'card_love',
-          'Brother': 'card_bro',
-          'Sister': 'card_sis',
-          'Best Friend': 'card_bff',
-          'Cousin': 'card_cousin',
-          'Relative': 'card_rel',
-        }[type] ??
-        'card_bro';
-    if (Me.cards(free) > 0) {
-      Me.bag[free] = Me.cards(free) - 1;
-    } else if (!Me.spend(const {'Couple': 20777, 'Brother': 12999, 'Sister': 10999, 'Best Friend': 8888, 'Cousin': 6666, 'Relative': 4999}[type] ?? 9999, what: '$type with $who')) {
-      if (mounted) toast(context, 'Not enough gold - buy the $type card in the Store or top up');
-      return;
-    }
-    Me.cps[who] = type;
-    await Me.save();
-    unawaited(CpReq.tellOwner(who, '', type, 'Made on the CP page'));
-    if (mounted) {
-      setState(() {});
-      showCpCelebration(context, Me.name, who, type); // big CP effect
-    }
+  /// an answer or an end that comes while the page is open shows at once
+  @override
+  void initState() {
+    super.initState();
+    Me.saved.addListener(_new);
   }
+
+  @override
+  void dispose() {
+    Me.saved.removeListener(_new);
+    super.dispose();
+  }
+
+  void _new() => mounted ? setState(() {}) : null;
 
   @override
   Widget build(BuildContext context) {
     return VPage('CP', [
       vCard(
         child: const Text(
-            'Make a CP with someone special. Relationship gifts (Couple / Relation tab) can only be sent to your CP.',
+            'One Love CP, and as many Brother, Sister, Friend, Cousin and Relative CPs as you like. A new CP never ends another one: each ends only with its own Separation Card.',
             style: TextStyle(color: kSub)),
       ),
       // every CP with its real moving design, as it will be on the mics; a tap shows it big
@@ -540,7 +516,7 @@ class _CpPageState extends State<CpPage> {
         children: [
           for (final t in kCpTypes)
             InkWell(
-              onTap: () => showCpDemo(context, type: t[0] as String, name: Me.name, pic: Me.thumb, button: 'Make CP', make: () => _make(t[0] as String)),
+              onTap: () => showCpDemo(context, type: t[0] as String, name: Me.name, pic: Me.thumb, button: 'Make CP', make: () => askCpWith(context, t[0] as String)),
               borderRadius: BorderRadius.circular(18),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
@@ -566,23 +542,23 @@ class _CpPageState extends State<CpPage> {
       const CoupleHeartCard(),
       const SizedBox(height: 12),
       const Text('My CPs', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
-      if (Me.cps.isEmpty)
+      if (Me.cpl.isEmpty)
         const Padding(padding: EdgeInsets.all(16), child: Text('No CP yet', style: TextStyle(color: kSub))),
-      for (final e in Me.cps.entries)
+      for (final e in cpSorted(Me.cpl))
         vCard(
           child: Row(children: [
-            Avatar(e.key, size: 42),
+            Avatar(e.name, size: 42),
             const SizedBox(width: 8),
-            CpHeart(type: e.value),
+            CpHeart(type: e.type),
             const SizedBox(width: 8),
             Avatar(Me.name, pic: Me.thumb, size: 42),
             const SizedBox(width: 10),
             Expanded(
-                child: Text('${e.key}\n${e.value} CP',
+                child: Text('${e.name}\n${e.type} CP',
                     style: const TextStyle(fontWeight: FontWeight.w800))),
             IconButton(
               tooltip: 'Play CP effect',
-              onPressed: () => showCpCelebration(context, Me.name, e.key, e.value),
+              onPressed: () => showCpCelebration(context, Me.name, e.name, e.type),
               icon: const Icon(Icons.play_circle_fill_rounded, color: kGold),
             ),
             // ON = this CP shows between the mics, OFF = hidden on the mics
@@ -590,10 +566,10 @@ class _CpPageState extends State<CpPage> {
               Transform.scale(
                 scale: 0.75,
                 child: Switch(
-                  value: Me.opts['cpOff_${e.key}'] != true,
+                  value: !e.off,
                   activeColor: kGold,
                   onChanged: (v) {
-                    setState(() => v ? Me.opts.remove('cpOff_${e.key}') : Me.opts['cpOff_${e.key}'] = true);
+                    setState(() => e.off = !v);
                     Me.save();
                   },
                 ),
@@ -601,36 +577,7 @@ class _CpPageState extends State<CpPage> {
               const Text('Mic', style: TextStyle(fontSize: 10, color: kSub)),
             ]),
             TextButton(
-              onPressed: () async {
-                // ending a CP needs a Separation card from the Store (cheap): Love -> Love Separation,
-                // any other CP -> Relation Separation
-                final card = e.value == 'Couple' ? 'card_sep' : 'card_bsep';
-                if (Me.cards(card) <= 0) {
-                  toast(context, 'Buy a ${e.value == 'Couple' ? 'Love' : 'Relation'} Separation Card in Store > Cards first');
-                  return;
-                }
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (x) => AlertDialog(
-                    backgroundColor: kCard,
-                    title: Text('End ${e.value} CP with ${e.key}?'),
-                    content: const Text('Your Separation Card will be used. This cannot be undone.', style: TextStyle(color: kSub)),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('Cancel')),
-                      TextButton(onPressed: () => Navigator.pop(x, true), child: const Text('End CP', style: TextStyle(color: Color(0xFFFF6B6B)))),
-                    ],
-                  ),
-                );
-                if (ok != true) return;
-                Me.bag[card] = Me.cards(card) - 1;
-                Me.cps.remove(e.key);
-                await Me.save();
-                // tell the other person's app so the CP ends on both sides
-                try {
-                  await Cloud.db.collection('cpend').add({'to': e.key, 'from': Me.name, 'at': FieldValue.serverTimestamp()});
-                } catch (_) {}
-                if (mounted) setState(() {});
-              },
+              onPressed: () => endCpAsk(context, e), // one Separation card, from the Bag or bought there
               child: const Text('End', style: TextStyle(color: Color(0xFFFF6B6B))),
             ),
           ]),
