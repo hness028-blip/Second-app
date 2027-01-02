@@ -278,7 +278,7 @@ class MenuItem {
 /// Owner's 3D menu art (21 Dec), by the button's title; no picture = the same blue 3D look drawn from the icon.
 const _menu3d = {
   'Lucky Box': 'gift', 'PK': 'bolt', 'Room Theme': 'palette', 'Treasure Rocket': 'rocket', 'On-mic list': 'onmic',
-  'Sound': 'sound', 'Mute all mics': 'mutemic', 'Animation': 'anim', 'Chat freeze': 'freeze', 'Clear chat': 'broom',
+  'Sound': 'sound', 'Mute all mics': 'mutemic', 'Sound and Animation': 'anim', 'Chat freeze': 'freeze', 'Clear chat': 'broom',
   'Share room': 'share', 'Invite': 'invite', 'Edit room': 'edit', 'Administrator': 'admin', 'Seats': 'seat',
   'Seat style': 'sofa', 'Room': 'lock',
 };
