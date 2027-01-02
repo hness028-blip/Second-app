@@ -172,7 +172,7 @@ class Gift {
 /// gifts and people with an older app still show them. To bring one back: take its name out here.
 const kGoneGifts = {
   // one still picture
-  'Peacock Feather', 'Lucky Clover', 'Lucky Bell', 'Lucky Moon', 'Lucky Diamond', 'Lucky Orb', 'Magic Lamp', 'Royal Chariot',
+  'Royal Chariot',
   // the second one of a pair: the same thing with a real animation is in the list (they stay entries in the Store)
   'Rainbow Macaw', 'Paper Plane', 'Golden Fire Tiger', 'Red Helicopter', 'Flame Supercar', 'White Pearl Limo', 'Gold Storm Jeep',
   'Crown King Car', 'Thunder Hypercar', 'Silver Classic Car', 'Little Yacht', 'Lucky Yacht', 'Silver Yacht', 'Royal Mega Yacht',

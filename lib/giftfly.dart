@@ -27,11 +27,7 @@ bool giftIsLuxury(Gift g) => sheetForPic(g.pic) != null;
 
 /// Gifts that have his real moving animation (MP4s keyed to animated WebP).
 const kGiftAnim = {'gift_v_teddy', 'gift_heart', 'gift_rose'};
-/// the first golden lucky gifts: their videos were cut out badly (dark, with holes), the clean pictures are used instead
-const _stillOnly = {'lk_peacock', 'lk_clover', 'lk_bell', 'lk_moon', 'lk_diamond', 'lk_rose', 'lk_orb', 'lk_heart', 'lk_lamp'};
-String? giftAnimPath(Gift g) => _stillOnly.contains(g.pic)
-    ? 'assets/still_${g.pic}.webp'
-    : kGiftAnim.contains(g.pic)
+String? giftAnimPath(Gift g) => kGiftAnim.contains(g.pic)
     ? 'assets/${g.pic}_anim.webp'
     : (g.pic.startsWith('gift_box_')
         ? 'assets/box_${g.pic.substring(9)}.webp' // his moving creature boxes

@@ -29,6 +29,7 @@ class GiftSound {
     'ga_parrot': 'parrot', 'ga_goldrose': 'goldenrose', 'ga_airplane': 'airplane', 'ga_heartburst': 'heartburst', 'ga_rosebloom': 'rosebloom',
     'lk_feather': 'feather', 'lk_leaf': 'leaf', 'lk_jbell': 'jbell', 'lk_crescent': 'crescent', 'lk_butterfly': 'butterfly', 'lk_smile': 'smile', 'lk_fish': 'fish',
     'lk_horseshoe': 'horseshoe', 'lk_lantern': 'lantern', 'lk_coin': 'coin', 'lk_key': 'key', 'lk_emerald': 'emerald', 'lk_sack': 'sack', 'lk_rose': 'rosebud', 'lk_heart': 'luckyheart',
+    'lk_peacock': 'peacock', 'lk_star': 'luckystar', 'lk_clover': 'fourleaf', 'lk_bell': 'goldbell', 'lk_cat': 'luckycat', 'lk_moon': 'goldmoon', 'lk_diamond': 'crystal', 'lk_orb': 'orb', 'lk_lamp': 'genie',
     'fx_hearts_icon': 'loveburst', 'gift_rose': 'loverose', 'gift_heart': 'loveheartpop', 'gift_v_teddy': 'teddy', 'cp_heart_wings': 'heartwings', 'cp_love_beat': 'beating',
     'svga_yacht_real_icon': 'yacht', 'svga_yacht_rose_icon': 'roseyacht', 'ga_rkt_l': 'rocket', 'ga_firetiger': 'tiger', 'ga_helicopter': 'heli',
   };
