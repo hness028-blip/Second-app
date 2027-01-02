@@ -148,12 +148,21 @@ void main() {
     Cp? ended;
     String? sent;
     final key = await open(t, Scaffold(body: CpWithPerson(who: seat('Ali', [cp('Me', 'Brother')]), end: (x) => ended = x, offer: (x) => sent = x)));
+    final low = find.text('Buy and send', skipOffstage: false);
+    final seen = <String>{};
+    void look() => seen.addAll([for (final n in ['Sister', 'Cousin', 'Relative']) if (find.ancestor(of: low, matching: find.byType(ListTile)).evaluate().any((e) => find.descendant(of: find.byWidget(e.widget), matching: find.textContaining(n)).evaluate().isNotEmpty)) n]);
+    look();
     expect(find.text('End'), findsOneWidget);
     expect(find.text('Relation Separation Card: x2 in Bag'), findsOneWidget);
     expect(find.textContaining('Love CP with Sana'), findsOneWidget);
     expect(find.text('Send'), findsOneWidget); // the Best Friend card of the Bag
-    expect(find.text('Buy and send'), findsNWidgets(3));
     await shot(t, key, 'pm');
+    await t.drag(find.byType(ListView), const Offset(0, -400)); // the list slides: how much fits depends on the font
+    await t.pump();
+    look();
+    expect(seen, {'Sister', 'Cousin', 'Relative'});
+    await t.drag(find.byType(ListView), const Offset(0, 400));
+    await t.pump();
     await t.tap(find.text('End'));
     await t.tap(find.text('Send'));
     expect((ended!.type, sent), ('Brother', 'Best Friend'));
