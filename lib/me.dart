@@ -176,6 +176,15 @@ const kFrameHole = {
   'frame_pulse_svip6': [0.0, 0.0, 0.470],
   'frame_pulse_svip7': [0.0, 0.0, 0.468],
   'frame_pulse_svip8': [0.0, 0.0, 0.468],
+  // eight frames cut out of the owner's video 6058.mp4 (tools/videoframes), for the Store
+  'frame_pulse_w1': [0.0, 0.0, 0.525],
+  'frame_pulse_w2': [0.0, 0.0, 0.525],
+  'frame_pulse_w3': [0.0, 0.0, 0.525],
+  'frame_pulse_w4': [0.0, 0.0, 0.525],
+  'frame_pulse_w5': [0.0, 0.0, 0.525],
+  'frame_pulse_w6': [0.0, 0.0, 0.525],
+  'frame_pulse_w7': [0.0, 0.0, 0.525],
+  'frame_pulse_w8': [0.0, 0.0, 0.525],
 };
 /// a moving VIP / SVIP frame as a thing in the Bag (won in a rocket box): 'frame_pulse_svip5' -> 'SVIP5 Frame'
 Item? pulseFrameItem(String key) {

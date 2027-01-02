@@ -305,6 +305,7 @@ ColorFilter hueFilter(double a) {
 final kFrameOver = <String>{
   for (var i = 1; i <= 8; i++) 'frame_pulse_vipx$i',
   for (var i = 1; i <= 8; i++) 'frame_pulse_svip$i',
+  for (var i = 1; i <= 8; i++) 'frame_pulse_w$i', // the Store frames of the owner's video
 };
 
 class ZipAnim extends StatefulWidget {
