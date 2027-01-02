@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cplevelui.dart' show ownerPickCpLevel;
 import 'cplist.dart' show Cp, cpsIn;
 import 'cpreq.dart' show CpReq;
 import 'cloud.dart';
@@ -261,6 +262,14 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
           onTap: () {
             Navigator.pop(c);
             ownerEndCp(context, uid, name);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.auto_awesome_rounded, color: kGold),
+          title: const Text('CP level and colour'),
+          onTap: () {
+            Navigator.pop(c);
+            ownerPickCpLevel(context, uid, name);
           },
         ),
         for (final rs in const [['resetName', 'Reset their name now', Icons.text_fields_rounded], ['resetDp', 'Remove their picture now', Icons.hide_image_rounded], ['resetCard', 'Remove their card video now', Icons.videocam_off_rounded]])

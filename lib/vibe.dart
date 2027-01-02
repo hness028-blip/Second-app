@@ -13,7 +13,10 @@ import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
-import 'cpcouple.dart' show CoupleHeartCard;
+import 'cpcouple.dart' show CoupleHeart, CoupleHeartCard;
+import 'cplevel.dart' show CpPts, kCpFirst;
+import 'cplevelui.dart' show CpLevelLine;
+import 'flavor.dart' show kVibe;
 import 'cpfx.dart';
 import 'cpflow.dart' show askCpWith, endCpAsk;
 import 'cplist.dart' show cpSorted;
@@ -487,6 +490,7 @@ class _CpPageState extends State<CpPage> {
   void initState() {
     super.initState();
     Me.saved.addListener(_new);
+    CpPts.load();
   }
 
   @override
@@ -501,9 +505,9 @@ class _CpPageState extends State<CpPage> {
   Widget build(BuildContext context) {
     return VPage('CP', [
       vCard(
-        child: const Text(
-            'One Love CP, and as many Brother, Sister, Friend, Cousin and Relative CPs as you like. A new CP never ends another one: each ends only with its own Separation Card.',
-            style: TextStyle(color: kSub)),
+        child: Text(
+            'One Love CP, and as many Brother, Sister, Friend, Cousin and Relative CPs as you like. A new CP never ends another one: each ends only with its own Separation Card.${kVibe ? '' : '\n\nGifts you two play to each other raise its level. At ${fmt(kCpFirst)} coins it is level 1 and everybody sees it. Every 10 levels it gets a new colour, and butterflies and roses join it on the way.'}',
+            style: const TextStyle(color: kSub)),
       ),
       // every CP with its real moving design, as it will be on the mics; a tap shows it big
       GridView.count(
@@ -546,7 +550,7 @@ class _CpPageState extends State<CpPage> {
         const Padding(padding: EdgeInsets.all(16), child: Text('No CP yet', style: TextStyle(color: kSub))),
       for (final e in cpSorted(Me.cpl))
         vCard(
-          child: Row(children: [
+          child: Column(children: [Row(children: [
             Avatar(e.name, size: 42),
             const SizedBox(width: 8),
             CpHeart(type: e.type),
@@ -581,6 +585,7 @@ class _CpPageState extends State<CpPage> {
               child: const Text('End', style: TextStyle(color: Color(0xFFFF6B6B))),
             ),
           ]),
+          CpLevelLine(e, couple: CoupleHeart.on && e.love)]),
         ),
     ]);
   }

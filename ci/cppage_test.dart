@@ -26,7 +26,7 @@ void main() {
       });
     }
     t.view.devicePixelRatio = 2.75;
-    t.view.physicalSize = const Size(1080, 2400);
+    t.view.physicalSize = const Size(1080, 2800);
     addTearDown(t.view.reset);
     Me.name = 'Sana';
     final key = GlobalKey();

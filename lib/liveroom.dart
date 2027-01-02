@@ -16,7 +16,7 @@ import 'vipentry.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'cpfx.dart' show CpSeatArt, cpBetween, cpCoupleOn, cpLevel, cpLook, showCpCelebration;
+import 'cpfx.dart' show CpSeatArt, cpBetween, cpCoupleOn, cpLook, showCpCelebration;
 import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
@@ -50,6 +50,7 @@ import 'lucky.dart' show LuckyBurst;
 import 'luckystream.dart' show LuckyStreamLayer, LuckyStreamLayerState, LuckyTo;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, cpTitle;
 import 'cpflow.dart' show pickCpToEnd;
+import 'cplevel.dart' show CpPts, cpLevel;
 import 'cplist.dart' show cpOnLine;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
@@ -630,6 +631,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   Timer? _hb; // 'I am still here' on my seat every 30 s
   String voiceNote = 'Connecting voice...';
   final overlayKey = GlobalKey();
+  bool _cpLive = false;
   final seatKeys = List.generate(kSeats, (_) => GlobalKey());
   final flyFx = <Widget>[];
   final luckyFx = <Widget>[]; // big count number / gift wall / win bar (lucky + normal gifts)
@@ -642,15 +644,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   int comboCount = 1, comboN = 0, comboTick = 0;
 
   String get myUid => Cloud.user?.uid ?? '';
-  /// CP points of every couple (gifts they send each other), from tops/cp - gives the CP level
-  Map<String, int> cpPoints = {};
-
   /// the CP design between mic i - 1 and mic i, on top of the edge where the two mics meet (never over a face)
   Widget? _cpLeftOf(int i, double sz, double colW) {
     final cp = cpBetween(seats, i - 1, nSeats, myUid);
     if (cp == null) return null;
     final u1 = (cp.$2['uid'] ?? '').toString(), u2 = (cp.$3['uid'] ?? '').toString();
-    final lv = cpLevel(cpPoints[u1.compareTo(u2) < 0 ? '${u1}_$u2' : '${u2}_$u1'] ?? 0);
+    final lv = CpPts.level(u1, u2);
+    if (lv < 1) return null; // owner 2 Jan: a CP is seen from level 1 on
     return Transform.translate(
       key: ValueKey('cp${cp.$1}'),
       offset: Offset(-colW / 2, 0),
@@ -1175,6 +1175,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // CP points: gifts between CP partners are written to tops/cp2 (tops/cp was the old board and
     // never grew any more - CP levels were stuck). A level going up plays a CP level-up show for the room.
     var cpFirst = true;
+    _cpLive = true;
+    CpPts.live++;
     subs.add(Cloud.db.collection('tops').doc('cp2').snapshots().listen((q) {
       final u = (q.data()?['u'] as Map?) ?? {};
       final m = <String, int>{};
@@ -1186,9 +1188,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (!cpFirst) {
         final inRoom = {for (final d in seats) if (d != null) (d['uid'] ?? '').toString()};
         m.forEach((k, v) {
-          final before = cpLevel(cpPoints[k] ?? 0), now = cpLevel(v);
+          final before = cpLevel(CpPts.all[k] ?? 0), now = cpLevel(v);
           final ids = k.split('_');
-          if (now > before && ids.any(inRoom.contains) && RoomFx.on('aCp')) {
+          if (now > before && CpPts.given(k) == null && ids.any(inRoom.contains) && RoomFx.on('aCp')) {
             late Widget up;
             up = CpLevelUp(
               key: ValueKey('cplv${fxKey++}'),
@@ -1203,7 +1205,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         });
       }
       cpFirst = false;
-      if (mounted) setState(() => cpPoints = m);
+      CpPts.take(u);
+      if (mounted) setState(() {});
     }, onError: (_) {}));
     // back from the bubble: my mic is known at once. Without it my own seat looked like a leftover of an old visit when
     // its last mark was 3 minutes old, and my own phone emptied it (owner 31 Dec: back from Minimize the ID falls off)
@@ -4428,6 +4431,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     HomeRooms.hold(false);
     Pack.rooms--;
     _packGo?.call();
+    if (_cpLive) CpPts.live--;
     _roomGold.close();
     if (!minimizing) flushMicTime();
     _hb?.cancel();

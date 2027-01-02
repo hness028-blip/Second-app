@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'cloud.dart';
-import 'cpfx.dart' show cpLevel;
+import 'cplevel.dart';
 import 'cplist.dart';
 import 'fx.dart' show tierOf;
 import 'lightloop.dart';
@@ -365,8 +365,6 @@ List<Cp> cpsOf(Map<String, dynamic> d) {
 
 class CardCpData {
   static final _who = <String, (DateTime, Map<String, dynamic>)>{};
-  static DateTime? _ptAt;
-  static Map<String, int> _pt = {};
 
   /// the partner's public card, kept for 10 minutes
   static Future<Map<String, dynamic>> who(String name, {String uid = ''}) async {
@@ -381,19 +379,6 @@ class CardCpData {
       return h?.$2 ?? {};
     }
   }
-
-  /// CP points of all couples (the same board as in the rooms), at most once a minute
-  static Future<Map<String, int>> points() async {
-    if (_ptAt != null && DateTime.now().difference(_ptAt!).inSeconds < 60) return _pt;
-    try {
-      final u = ((await Cloud.db.collection('tops').doc('cp2').get().timeout(const Duration(seconds: 8))).data()?['u'] as Map?) ?? {};
-      _pt = {for (final e in u.entries) e.key.toString(): (((e.value as Map?)?['v'] as num?) ?? 0).toInt()};
-      _ptAt = DateTime.now();
-    } catch (_) {}
-    return _pt;
-  }
-
-  static int level(Map<String, int> pts, String a, String b) => cpLevel(a.isEmpty || b.isEmpty ? 0 : pts[a.compareTo(b) < 0 ? '${a}_$b' : '${b}_$a'] ?? 0);
 }
 
 class CardCpRow extends StatefulWidget {
@@ -405,18 +390,30 @@ class CardCpRow extends StatefulWidget {
 }
 
 class _CardCpRowState extends State<CardCpRow> {
-  late final cps = cpsOf(widget.d);
+  List<(Cp, int)> cps = const [];
   final who = <String, Map<String, dynamic>>{};
-  Map<String, int> pts = {};
 
   @override
   void initState() {
     super.initState();
-    if (cps.isEmpty) return;
-    CardCpData.points().then((p) => mounted ? setState(() => pts = p) : null);
-    for (final c in cps.take(30)) {
+    CpPts.tick.addListener(_look);
+    _look();
+  }
+
+  @override
+  void dispose() {
+    CpPts.tick.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    cps = cpShown(widget.d).take(30).toList(); // from level 1 on
+    for (final (c, _) in cps) {
+      if (who.containsKey(c.name)) continue;
+      who[c.name] = const {};
       CardCpData.who(c.name, uid: c.uid).then((m) => mounted ? setState(() => who[c.name] = m) : null);
     }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -437,7 +434,7 @@ class _CardCpRowState extends State<CardCpRow> {
               duration: Duration(milliseconds: 420 + 70 * min(i, 7)),
               curve: Interval(min(i, 7) * .08, 1, curve: Curves.easeOutBack),
               builder: (_, v, child) => Opacity(opacity: v.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child)),
-              child: _seat(cps[i], w),
+              child: _seat(cps[i].$1, cps[i].$2, w),
             ),
           ),
         ),
@@ -445,9 +442,8 @@ class _CardCpRowState extends State<CardCpRow> {
     });
   }
 
-  Widget _seat(Cp c, double w) {
+  Widget _seat(Cp c, int lv, double w) {
     final p = who[c.name] ?? const <String, dynamic>{};
-    final lv = CardCpData.level(pts, (widget.d['uid'] ?? '').toString(), (p['uid'] ?? '').toString());
     final d = w * .46;
     return Semantics(
       label: '${c.type} CP with ${c.name}, level $lv',
@@ -457,7 +453,7 @@ class _CardCpRowState extends State<CardCpRow> {
           width: w,
           height: w,
           child: Stack(children: [
-            Positioned.fill(child: Image.asset('assets/vcard_cp_${kCpSeatPic[c.type] ?? 'couple'}.webp', fit: BoxFit.contain)),
+            Positioned.fill(child: cpTinted(c.type, lv, Image.asset('assets/vcard_cp_${kCpSeatPic[c.type] ?? 'couple'}.webp', fit: BoxFit.contain))),
             Positioned(left: w / 2 - d / 2, top: w * .435 - d / 2, child: Avatar(c.name, size: d, ring: false, pic: (p['pic'] ?? '').toString())),
             Positioned(
               left: 0, right: 0, top: w * .73, height: w * .125,
