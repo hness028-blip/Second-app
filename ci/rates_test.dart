@@ -65,7 +65,7 @@ void main() {
     await t.tap(inAnswer('Sub Reseller', 'Rate daalo'));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('rate')), '1500');
-    await t.tap(find.text('Save'));
+    await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Save')));
     await t.pumpAndSettle();
     expect(inAnswer('Sub Reseller', '\$33.33'), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getInt('coinRate_Sub Reseller'), 1500);
