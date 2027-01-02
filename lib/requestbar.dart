@@ -8,9 +8,11 @@ import 'famjoin.dart' show FamJoin;
 import 'me.dart' show toast;
 import 'newyear.dart' show nySub;
 import 'notes.dart';
+import 'ownold.dart' show Old;
 import 'posts.dart' show Posts;
 import 'powers.dart' show mayGive;
 import 'state.dart';
+import 'ui.dart' show Avatar;
 
 class RequestBar extends StatefulWidget {
   final Ask ask;
@@ -30,7 +32,7 @@ class RequestBar extends StatefulWidget {
 
 class _RequestBarState extends State<RequestBar> {
   late final DocumentReference<Map<String, dynamic>> ref =
-      Cloud.db.collection(const {Ask.post: 'applies', Ask.leave: 'leaves', Ask.family: 'famjoin'}[widget.ask]!).doc(widget.doc);
+      Cloud.db.collection(const {Ask.post: 'applies', Ask.leave: 'leaves', Ask.family: 'famjoin', Ask.old: Old.col}[widget.ask]!).doc(widget.doc);
   late final _s = ref.snapshots();
   bool busy = false;
 
@@ -41,6 +43,7 @@ class _RequestBarState extends State<RequestBar> {
       Ask.post => await Posts.answer(ref, d, yes),
       Ask.leave => yes ? await Posts.release('${d['id']}', '${d['up']}', name: '${d['name'] ?? ''}') : await Posts.refuseLeave(d),
       Ask.family => await FamJoin.answer(d, yes),
+      Ask.old => await Old.answer(ref, d, yes),
     };
     if (!mounted) return;
     setState(() => busy = false);
@@ -68,6 +71,7 @@ class _RequestBarState extends State<RequestBar> {
             padding: const EdgeInsets.only(top: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (no.isNotEmpty) Text('Not allowed: $no', style: const TextStyle(color: Color(0xFFD83A3A), fontWeight: FontWeight.w800, fontSize: 13)),
+              if (d['kind'] == 'pic') Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Avatar('${d['name'] ?? ''}', pic: '${d['want'] ?? ''}', size: 130))),
               Row(children: [
                 Expanded(child: OutlinedButton(onPressed: busy ? null : () => _do(d, false), child: const Text('Refuse'))),
                 const SizedBox(width: 10),

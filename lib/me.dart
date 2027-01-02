@@ -51,6 +51,7 @@ import 'updater.dart' show kPlayBuild;
 import 'owner.dart';
 import 'main.dart' show LoginPage;
 import 'sheetfx.dart';
+import 'ownold.dart' show Old;
 import 'state.dart';
 import 'rewards.dart' show RewardsPage;
 import 'movdp.dart' show isMovingPic;
@@ -667,6 +668,28 @@ class MyPhoto extends StatelessWidget {
   }
 }
 
+/// my new profile picture. false = the app owner took this one off me before: it waits for his yes (ownold.dart)
+Future<bool> _myDp(BuildContext context, String thumb, String photo) async {
+  final e = await Old.picFirst(thumb, photo);
+  if (e.isNotEmpty) {
+    if (context.mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          backgroundColor: kCard,
+          title: const Text('Profile picture'),
+          content: Text(e),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      );
+    }
+    return false;
+  }
+  Me.thumb = thumb;
+  Me.photo = photo;
+  return true;
+}
+
 /// a video from the phone as my moving profile picture
 Future<void> _videoDp(BuildContext context, String path) async {
   final b = await videoMoving(context, path, kGifDpMax, where: 'profile picture');
@@ -676,8 +699,7 @@ Future<void> _videoDp(BuildContext context, String path) async {
     if (context.mounted) toast(context, 'Not saved - no free space on this phone');
     return;
   }
-  Me.thumb = base64Encode(b);
-  Me.photo = f;
+  if (!await _myDp(context, base64Encode(b), f)) return;
   await Me.save();
   if (context.mounted) toast(context, 'Moving picture set - everyone sees it move');
 }
@@ -709,9 +731,9 @@ Future<void> pickMyGif(BuildContext context) async {
   if (context.mounted) toast(context, 'Making your moving picture...');
   // everyone else sees a small square moving copy (made smaller until it fits), never a still picture
   Uint8List? small = data.length <= kGifDpMax ? data : await movingSquare(data, kGifDpMax);
-  Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
+  final th = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}.gif');
-  Me.photo = path;
+  if (!context.mounted || !await _myDp(context, th, path)) return;
   await Me.save();
   if (context.mounted) {
     toast(context, small != null ? 'Moving picture set - everyone sees it move' : 'Moving picture set (this phone could not make it move for others - try another GIF)');
@@ -744,9 +766,9 @@ Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource
   // small copy everyone sees in chat, seats and cards: a GIF stays MOVING for everyone
   Uint8List? small;
   if (gif) small = data.length <= kGifDpMax ? data : await movingSquare(data, kGifDpMax);
-  Me.thumb = small != null ? base64Encode(small) : await makeThumb(data);
+  final th = small != null ? base64Encode(small) : await makeThumb(data);
   final path = await savePic(data, 'my_photo_${DateTime.now().millisecondsSinceEpoch}${gif ? '.gif' : '.png'}');
-  Me.photo = path.isNotEmpty ? path : x.path;
+  if (!context.mounted || !await _myDp(context, th, path.isNotEmpty ? path : x.path)) return;
   await Me.save();
   if (context.mounted) toast(context, gif ? 'Moving picture set' : 'Picture set');
 }

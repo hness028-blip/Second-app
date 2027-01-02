@@ -16,7 +16,9 @@ import 'guard.dart' show Guard;
 import 'me.dart' show equip, kFrames, kSeats, platePic, badgeSvga;
 import 'notes.dart' show Sec, sendNote;
 import 'ownername.dart' show Names;
+import 'movdp.dart' show MoveDp;
 import 'ownerplus.dart' show AppCfg;
+import 'ownold.dart' show Old;
 import 'ownerpro.dart' show logMod;
 import 'ownertools.dart' show Restrict;
 import 'social.dart' show publishNow;
@@ -68,7 +70,9 @@ class OwnEdit {
     final i = k.indexOf('.'), head = i < 0 ? k : k.substring(0, i), rest = i < 0 ? '' : k.substring(i + 1), s = v is String ? v : '';
     switch (head) {
       case 'name':
-        if (s.trim().length >= 2) Me.name = s.trim();
+        if (s.trim().length < 2) return;
+        if (Old.nameKey(s) != Old.nameKey(Me.name)) Old.add(Old.nameKey(Me.name));
+        Me.name = s.trim();
       case 'nf':
         Me.nameFont = s;
       case 'bio':
@@ -80,8 +84,11 @@ class OwnEdit {
       case 'birthday':
         Me.birthday = s;
       case 'pic':
+        if (s != Me.thumb) Old.add(Old.picKey(Me.thumb));
         Me.thumb = s;
         Me.photo = ''; // the file on this phone is the old picture
+      case 'was':
+        if (v == true) Old.add(rest); // what the owner saw when he changed it
       case 'cover':
         Me.cover = s;
       case 'card':
@@ -106,6 +113,7 @@ class OwnEdit {
       put(k, v[1]);
     }
     Me.ownSeen = (x['at'] as num).toInt();
+    Old.clean();
     Me.expireCheck();
   }
 
@@ -122,7 +130,9 @@ class OwnEdit {
       final ref = _all.doc(u);
       final x = real((await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 20))).data(), m, u);
       if (x == null || Me.authUid != u) return; // not here yet: the next look brings it
+      final had = Me.thumb;
       take(x);
+      if (Me.thumb != had) await Old.photoBack(Me.thumb);
       await Me.save();
       await Cloud.saveProfile();
       unawaited(publishNow());
@@ -153,18 +163,23 @@ class OwnEdit {
   static Future<void> _line = Future.value();
 
   /// '' = the server has it, else why not. One after the other: each step builds on the one before.
-  static Future<String> save(Their t, Map<String, Object?> change, String what) {
-    final r = _line.then((_) => _save(t, change, what));
+  /// [ok] = they asked for it and the owner says yes (ownold.dart)
+  static Future<String> save(Their t, Map<String, Object?> change, String what, {bool ok = false}) {
+    final r = _line.then((_) => _save(t, change, what, ok));
     _line = r.then((_) {}, onError: (_) {});
     return r;
   }
 
-  static Future<String> _save(Their t, Map<String, Object?> change, String what) async {
+  static Future<String> _save(Their t, Map<String, Object?> change, String what, bool ok) async {
     if (!Me.isOwner) return 'Only the app owner can do this';
     if (t.uid.isEmpty) return 'This ID has no account on the server';
     if (t.uid == Cloud.user?.uid) return 'This is your own ID';
     final pw = await pass();
     if (pw.isEmpty) return 'Open Owner Panel once and put your password';
+    // the old name or picture comes back only through the owner; what they asked for and got is free again
+    final pic0 = change.containsKey('pic') && !ok ? Old.picKey(t.pic) : '';
+    final was = [if (change.containsKey('name') && !ok) Old.nameKey(t.name), if (pic0.isNotEmpty && change['pic'] != t.pic) pic0];
+    change = {...change, for (final k in was) 'was.$k': true};
     final ref = _all.doc(t.uid);
     try {
       final now = await Guard.post('/ban/config', {});
@@ -183,9 +198,10 @@ class OwnEdit {
         for (final e in change.entries) e.key: [at, e.value],
       };
       final j = jsonEncode({'uid': t.uid, 'at': at, 'f': f});
-      if (j.length > 900000) return 'Too big - take a smaller picture';
       // first the change itself (the one before stays beside it, in case the server says no), then its mark
-      await ref.set({'j': j, 'was': old == null ? '' : (mark(atOf(m0), '${doc?['j']}') == m0 ? doc!['j'] : doc!['was']), 'sid': t.sid}, SetOptions(merge: true)).timeout(const Duration(seconds: 25));
+      final before = old == null ? '' : '${mark(atOf(m0), '${doc?['j']}') == m0 ? doc!['j'] : doc!['was']}';
+      if (j.length + before.length > 950000) return 'Too big - take a smaller picture';
+      await ref.set({'j': j, 'was': before, 'sid': t.sid}, SetOptions(merge: true)).timeout(const Duration(seconds: 25));
       final next = marks(marksNow, t.uid, mark(at, j));
       final r = await Guard.post('/ban/setconfig', {'pass': pw, 'config': {cfg: next}});
       if (r['ok'] != true) return '${r['error'] ?? 'Not saved'}';
@@ -199,12 +215,12 @@ class OwnEdit {
     logMod(what, {'name': t.name, 'sid': t.sid, 'uid': t.uid});
     t.wait.addAll(change);
     t.overlay();
-    unawaited(_tell(t, change));
+    unawaited(_tell(t, change, ok));
     return '';
   }
 
   /// the change is in force already; this only makes it seen sooner (and reaches phones with an older app)
-  static Future<void> _tell(Their t, Map<String, Object?> change) async {
+  static Future<void> _tell(Their t, Map<String, Object?> change, bool ok) async {
     Future<void> step(Future<void> Function() go) async {
       try {
         await go().timeout(const Duration(seconds: 15));
@@ -212,12 +228,16 @@ class OwnEdit {
     }
 
     final p = t.pubOf(change), now = DateTime.now().millisecondsSinceEpoch;
+    if ('${p['pic'] ?? ''}'.length > 30000) {
+      final l = await MoveDp.light(t.pic); // a moving one: everybody's list needs only the light copy
+      l.isEmpty ? p.remove('pic') : p['pic'] = l;
+    }
     if (t.sid.isNotEmpty && p.isNotEmpty) await step(() => Cloud.db.collection('pub').doc(t.sid).set(p, SetOptions(merge: true)));
     await step(() => Cloud.db.collection('restrict').doc(t.uid).set({
           'setAt': now, // their phone looks at once
           // an older app knows only these: the bad name or picture goes, "User123456" comes
           for (final (k, r) in const [('name', 'resetName'), ('pic', 'resetDp'), ('card', 'resetCard')])
-            if (change.containsKey(k)) ...{r: now, 'soft_$r': now},
+            if (change.containsKey(k) && !ok) ...{r: now, 'soft_$r': now},
         }, SetOptions(merge: true)));
     if (t.sid.isNotEmpty) await step(() => Cloud.db.collection('ping').doc(t.sid).set({'at': FieldValue.serverTimestamp()}));
     final said = [
@@ -226,11 +246,13 @@ class OwnEdit {
       if (change.containsKey('bio')) '"About me"',
       if (change.containsKey('card')) 'card video',
     ];
-    if (said.isNotEmpty) unawaited(sendNote(Sec.alerts, t.sid, t.name, '⚠️ The app owner changed your ${said.join(' and ')}. Please keep your profile clean.').catchError((_) {}));
+    if (said.isNotEmpty && ok) {
+      unawaited(sendNote(Sec.alerts, t.sid, t.name, '✅ The app owner approved your ${said.join(' and ')}.').catchError((_) {}));
+    } else if (said.isNotEmpty) unawaited(sendNote(Sec.alerts, t.sid, t.name, '⚠️ The app owner changed your ${said.join(' and ')}. Please keep your profile clean.').catchError((_) {}));
   }
 
   /// another name: nobody else may have it, and the old one can be closed for everybody
-  static Future<String> rename(Their t, String n, {bool closeOld = false}) async {
+  static Future<String> rename(Their t, String n, {bool closeOld = false, bool ok = false}) async {
     n = n.trim();
     if (!Me.isOwner) return 'Only the app owner can do this';
     if (n.length < 2) return 'Name must have at least 2 letters';
@@ -239,7 +261,7 @@ class OwnEdit {
     final was = t.name;
     final no = await Names.give(t.uid, t.sid, n);
     if (no.isNotEmpty) return no;
-    final e = await save(t, {'name': n}, 'changed the name "$was" to "$n" of');
+    final e = await save(t, {'name': n}, ok ? 'allowed the old name "$n" again for' : 'changed the name "$was" to "$n" of', ok: ok);
     if (e.isEmpty) unawaited(Names.leave(t.uid, was, n, close: closeOld));
     return e;
   }

@@ -13,6 +13,7 @@ import 'procard.dart' show CardVideo, CardVideoPage;
 import 'social.dart' show picOptions, myCovers, myPublic, publishNow;
 import 'state.dart';
 import 'ownername.dart';
+import 'ownold.dart' show Old;
 import 'ui.dart';
 
 const kCountries = [
@@ -40,7 +41,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late String country = Me.country;
   late String birthday = Me.birthday;
   late String font = Me.nameFont;
-  String err = '';
+  String err = '', nameSays = '';
   bool saving = false;
 
   @override
@@ -68,15 +69,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
     setState(() {
       saving = true;
-      err = '';
+      err = nameSays = '';
     });
     var cut = n.length > 20 ? n.substring(0, 20) : n;
     var nameLeft = ''; // why the new name could not be taken; everything else is saved all the same (owner 26 Dec)
     if (!Me.isOwner && cut != Me.name) {
-      var e = await Names.take(cut, old: Me.name);
+      var e = await Names.take(cut, old: Me.name, ask: true);
       if (e.startsWith('Could not check')) {
         await NetFix.renew(); // the line hangs on a weak net: open it anew and ask once more
-        e = await Names.take(cut, old: Me.name);
+        e = await Names.take(cut, old: Me.name, ask: true);
       }
       if (!mounted) return;
       if (e.isNotEmpty) {
@@ -119,7 +120,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!mounted) return;
     setState(() {
       saving = false;
-      if (nameLeft.isNotEmpty) err = 'Everything else is saved. Name: $nameLeft';
+      nameSays = nameLeft;
+      if (nameLeft.isNotEmpty) err = Old.isAsk(nameLeft) ? '$nameLeft Everything else is saved.' : 'Everything else is saved. Name: $nameLeft';
     });
     if (nameLeft.isNotEmpty) return; // stays open, so another name can be written
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));
@@ -266,7 +268,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         TextField(controller: bio, maxLength: 80, maxLines: 2, decoration: _dec('About me')),
         _label('Phone number (optional - only the app team sees it)'),
         TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 18, decoration: _dec('Phone number')),
-        if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: const TextStyle(color: kPink))),
+        if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: TextStyle(color: Old.isAsk(nameSays) && nameSays != Old.refused ? kGold : kPink, fontWeight: FontWeight.w700))),
         const SizedBox(height: 14),
         FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: saving ? null : _save, child: Text(saving ? 'Saving...' : 'Save')),
         const SizedBox(height: 20),

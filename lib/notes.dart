@@ -75,9 +75,10 @@ void putNote(WriteBatch w, Sec s, String to, String toName, String text, {bool q
 }
 
 /// what a line of Official asks for, when it can be answered right there
-enum Ask { post, leave, family }
+enum Ask { post, leave, family, old }
 
 final _post = RegExp(r'^.*\(ID (\d+)\) wants to be ([A-Za-z -]+)$'), _leave = RegExp(r'^.*\(ID (\d+)\) (?:wants to|should) leave the team of ID (\d+)$');
+final _old = RegExp(r'^.*\(ID (\d+)\) wants the old (name|profile picture) back$');
 final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
 
 /// (kind, name of its document). Lines of older versions say it in the same words. The last ID of the line counts: a person
@@ -88,6 +89,10 @@ final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
     final p = _post.firstMatch(line), l = _leave.firstMatch(line);
     if (p != null) return (Ask.post, '${p[1]}_${p[2]!.replaceAll(' ', '')}');
     if (l != null) return (Ask.leave, '${l[1]}_${l[2]}');
+  }
+  if (sec == Sec.alerts) {
+    final o = _old.firstMatch(line);
+    if (o != null) return (Ask.old, '${o[1]}_${o[2] == 'name' ? 'name' : 'pic'}');
   }
   final f = sec == Sec.family ? _fam.firstMatch(line) : null;
   return f == null ? null : (Ask.family, '${f[1]}_$me');

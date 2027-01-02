@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'words.dart';
 import 'cloud.dart';
+import 'ownold.dart' show Old;
 import 'state.dart';
 
 class OwnerName {
@@ -45,7 +46,8 @@ class Names {
 
   /// takes the name for me. '' = it is mine now, else the reason in clear words.
   /// strict = without an answer from the server say so; else let the person go on (making a new ID must never get stuck)
-  static Future<String> take(String n, {bool strict = true, String old = ''}) async {
+  /// [ask] = a name that the owner closed or took off me goes to him as a request
+  static Future<String> take(String n, {bool strict = true, String old = '', bool ask = false}) async {
     final u = Cloud.user?.uid ?? '';
     if (u.isEmpty || Me.isOwner) return '';
     if (n != old && Words.hasOfficial(n)) Words.tell(n, where: 'As the new name of the ID (now: ${Me.name})', what: 'the word "official"');
@@ -56,12 +58,15 @@ class Names {
       final q = await Cloud.db.collection('pub').where('name', isEqualTo: n.trim()).limit(5).get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
       if (q.docs.any((d) => (d.data()['uid'] ?? '').toString() != u && d.id != Me.shownId)) return no;
       final ref = _all.doc(_key(n));
+      var closed = Old.hasName(n);
       final ok = await Cloud.db.runTransaction<bool>((t) async {
         final d = (await t.get(ref)).data();
-        if (d != null && (d['uid'] ?? '').toString() != u) return false;
+        if (d != null && d['uid'] == _closed) closed = true;
+        if (closed || (d != null && (d['uid'] ?? '').toString() != u)) return false;
         t.set(ref, {'uid': u, 'name': n.trim(), 'at': FieldValue.serverTimestamp()});
         return true;
       }).timeout(const Duration(seconds: 10));
+      if (!ok && closed) return ask ? await Old.ask('name', n.trim()) : 'This name is closed - choose another';
       if (!ok) return no;
       if (old.trim().isNotEmpty && _key(old) != _key(n)) await free(old); // my old name is open for others again
       return '';

@@ -12,6 +12,7 @@ import 'cpreq.dart' show CpReq;
 import 'cloud.dart';
 import 'ownedit.dart' show OwnEdit, Their;
 import 'ownerpro.dart' show logMod;
+import 'ownold.dart' show Old;
 import 'roomplus.dart' show kRoleOrder;
 import 'savebtn.dart';
 import 'state.dart';
@@ -52,11 +53,13 @@ class Restrict {
         if (at.toInt() <= had) continue;
         if (r['soft_$k'] == at) continue; // only for apps that do not know ownedit.dart: here the new name or picture itself comes
         if (k == 'resetName') {
+          Old.add(Old.nameKey(Me.name));
           Me.name = 'User${Me.shownId}';
           Cloud.saveProfile();
         }
         if (k == 'resetCard') Me.cardVid = ''; // their own video off the profile card (procard.dart)
         if (k == 'resetDp') {
+          Old.add(Old.picKey(Me.thumb));
           Me.thumb = '';
           Me.photo = '';
         }

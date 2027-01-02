@@ -101,6 +101,7 @@ class Me {
   static String cardVid = ''; // my own video on my profile card: its id in cardvid/ (procard.dart)
   static String postFr = ''; // the post frames I had last time (postframe.dart): only a new one goes on by itself
   static int ownSeen = 0; // the last change of the app owner that this account took (ownedit.dart)
+  static List<String> oldOnes = []; // names and pictures that the app owner took off me (ownold.dart)
   static int rstSeen = 0; // the last reset of the app owner that this account took: never again after a new install
   static String seat = '';
   static String wave = '';
@@ -279,6 +280,7 @@ class Me {
       cardVid = (d['cardVid'] ?? '').toString();
       ownSeen = d['ownSeen'] ?? 0;
       rstSeen = d['rstSeen'] ?? 0;
+      oldOnes = [for (final e in (d['oldOnes'] as List?) ?? const []) '$e'];
       seat = seatNow((d['seat'] ?? '').toString());
       wave = d['wave'] ?? '';
       badge = d['badge'] ?? '';
@@ -405,6 +407,7 @@ class Me {
           'cardVid': cardVid,
           'ownSeen': ownSeen,
           'rstSeen': rstSeen,
+          'oldOnes': oldOnes,
           'seat': seat,
           'wave': wave,
           'badge': badge,
@@ -475,6 +478,7 @@ class Me {
     firstBonusUsed = false;
     prettyId = car = frame = postFr = cardVid = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
     roomGifts = ownSeen = rstSeen = 0;
+    oldOnes = [];
     roomClaimed = [];
     bag = {};
     cpl = [];
