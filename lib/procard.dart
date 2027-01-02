@@ -1,6 +1,6 @@
-// A card of its own for every VIP and SVIP level (owner 1 Jan 2027, after his video 6098.mp4): moving wings in the
-// colours of that level, fire, lightning and falling gold, the person's frame, everybody they have a CP with at the
-// bottom, and for SVIP their own video or GIF behind it. All art is our own (tools/profilecards).
+// A card of its own for every VIP and SVIP level (owner 1 Jan 2027, after his video 6098.mp4): low, broad wings in the
+// colours of that level (2 Jan: short and wide like the video, nothing stands up like a sword or a tower, so no frame
+// over the picture either), fire, lightning and falling gold, everybody they have a CP with at the bottom, and for SVIP their own video or GIF behind it. All art is our own (tools/profilecards).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -16,13 +16,12 @@ import 'cloud.dart';
 import 'cpfx.dart' show cpLevel;
 import 'fx.dart' show tierOf;
 import 'lightloop.dart';
-import 'me.dart' show HoleFrame, kFrameHole, toast;
+import 'me.dart' show toast;
 import 'movdp.dart' show isMovingPic;
 import 'movingpic.dart';
 import 'ownerpro.dart' show logMod;
 import 'picguard.dart' show pictureIsClean;
 import 'state.dart';
-import 'svga.dart' show kFrameOver;
 import 'ui.dart';
 
 /// which card: 'x1'..'x8' = VIP, 's1'..'s8' = SVIP, null = the plain card of everybody else
@@ -31,14 +30,6 @@ String? cardKey(Map<String, dynamic> d) {
   final t = tierOf(d);
   if (t <= 0) return null;
   return t > 10 ? 's${(t - 10).clamp(1, 8)}' : 'x${t.clamp(1, 8)}';
-}
-
-/// the frame on the card: the one they wear, else the one of their level; taken off on purpose = none
-String cardFrame(Map<String, dynamic> d, String key) {
-  final fr = (d['fr'] ?? '').toString();
-  if (fr == 'none') return '';
-  if (fr.startsWith('frame_pulse_')) return fr;
-  return 'frame_pulse_${key[0] == 's' ? 'svip' : 'vipx'}${key[1]}';
 }
 
 /// top, bottom, glow and light of each card (the whole colours are in the moving pictures)
@@ -57,16 +48,15 @@ const kCardTint = <String, List<Color>>{
   's4': [Color(0xFFBE4600), Color(0xFFFFEA8C), Color(0xFFFFBE32), Color(0xFFFFFFE8)],
   's5': [Color(0xFF780006), Color(0xFFFFBE32), Color(0xFFFF6E14), Color(0xFFFFF6C8)],
   's6': [Color(0xFF2C0A80), Color(0xFF78E2F6), Color(0xFFAA6EFF), Color(0xFFEBFAFF)],
-  's7': [Color(0xFF0C0908), Color(0xFFF0B832), Color(0xFFFFBE32), Color(0xFFFFFAD2)],
+  's7': [Color(0xFFF61E96), Color(0xFFFFF646), Color(0xFFFFD65A), Color(0xFFFFFFF0)],
   's8': [Color(0xFF3C0E96), Color(0xFF5AECE2), Color(0xFFDC78FF), Color(0xFFF0FFFF)],
 };
 
 /// 0..1: a higher level has more fire, more falling gold and lightning
 double cardPower(String key) => (int.parse(key[1]) + (key[0] == 's' ? 8 : 0)) / 16;
-bool cardHasFire(String key) => !const ['x1', 'x2', 'x3', 'x4'].contains(key);
 
-/// The card of a level. Everything is measured on a card 1080 wide, like the drawings: its upper edge is 498 down,
-/// the middle of the picture 400 down.
+/// The card of a level. Everything is measured on a card 1080 wide, like the drawings: the drawing of the
+/// wings begins 110 above it, the middle of the picture is 290 down, the upper edge of the coloured part 388.
 class ProCard extends StatefulWidget {
   const ProCard({super.key, required this.level, required this.d, required this.photo, required this.child, this.onPhoto, this.ownVideo});
   final String level;
@@ -128,10 +118,10 @@ class _ProCardState extends State<ProCard> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final key = widget.level, tint = kCardTint[key]!, fr = cardFrame(widget.d, key);
+    final key = widget.level, tint = kCardTint[key]!;
     return LayoutBuilder(builder: (_, box) {
       final w = box.maxWidth, k = w / 1080;
-      final top = 498 * k, cy = 400 * k, dia = 206 * k;
+      final top = 388 * k, cy = 290 * k, dia = 212 * k;
       final wings = CurvedAnimation(parent: open, curve: const Interval(0.18, 0.72, curve: Curves.easeOutBack));
       return Stack(children: [
         // light and flames behind the wings
@@ -144,7 +134,7 @@ class _ProCardState extends State<ProCard> with TickerProviderStateMixin {
                 DecoratedBox(
                     decoration: BoxDecoration(
                         gradient: RadialGradient(center: const Alignment(0, 0.5), radius: 0.62, colors: [tint[2].withValues(alpha: 0.55), tint[2].withValues(alpha: 0)]))),
-                if (cardHasFire(key)) Opacity(opacity: 0.55 + 0.45 * cardPower(key), child: _moving('vcard_fire_$key', tone: Color.lerp(Colors.white, tint[2], .6))),
+                Opacity(opacity: 0.45 + 0.55 * cardPower(key), child: _moving('vcard_fire_$key', tone: Color.lerp(Colors.white, tint[2], .6))),
               ]),
             ),
           ),
@@ -191,7 +181,7 @@ class _ProCardState extends State<ProCard> with TickerProviderStateMixin {
           child: ClipOval(child: widget.photo(dia)),
         ),
         Positioned(
-          left: 0, top: 0, width: w, height: 640 * k,
+          left: 0, top: -110 * k, width: w, height: 640 * k,
           child: IgnorePointer(
             child: AnimatedBuilder(
               animation: wings,
@@ -202,11 +192,10 @@ class _ProCardState extends State<ProCard> with TickerProviderStateMixin {
             ),
           ),
         ),
-        if (fr.isNotEmpty) _frame(fr, k, cy),
         // everything that can be tapped
         Container(
           width: w,
-          padding: EdgeInsets.fromLTRB(12, 612 * k, 12, 14),
+          padding: EdgeInsets.fromLTRB(12, 424 * k, 12, 10),
           child: FadeTransition(
             opacity: CurvedAnimation(parent: open, curve: const Interval(0.3, 0.7)),
             child: SlideTransition(
@@ -226,25 +215,6 @@ class _ProCardState extends State<ProCard> with TickerProviderStateMixin {
         ),
       ]);
     });
-  }
-
-  /// the frame around the picture, its hole exactly on it
-  Widget _frame(String fr, double k, double cy) {
-    final h = kFrameHole[fr] ?? const [0.0, 0.0, 0.5];
-    final size = 200 * k / h[2];
-    // HoleFrame puts the picture where the hole is; here the picture stands still and the frame moves
-    return Positioned(
-      left: 540 * k - size / 2 - h[0] * size,
-      top: cy - size / 2 + h[1] * size,
-      child: IgnorePointer(
-        child: FadeTransition(
-          opacity: CurvedAnimation(parent: open, curve: const Interval(0.2, 0.5)),
-          child: kFrameOver.contains(fr)
-              ? HoleFrame(frame: fr, size: size, child: (_) => const SizedBox())
-              : HoleFrame(frame: fr, size: size, child: widget.photo),
-        ),
-      ),
-    );
   }
 }
 
@@ -303,7 +273,7 @@ class _Sparks extends CustomPainter {
   // from, to (1080 wide; y from the upper edge of the card, 9999 = its lower edge), start and length in the 3 seconds
   static const _bolt = [
     [40, -50, 14, 9840, 0, .18], [1040, -60, 1066, 9800, .31, .18], [60, 18, 470, 22, .55, .16], [1020, 18, 600, 24, .78, .16],
-    [30, -70, 200, -380, .15, .13], [1050, -70, 880, -380, .66, .13], [20, 9940, 330, 9985, .42, .13], [1060, 9930, 700, 9985, .09, .13],
+    [30, -70, 200, -300, .15, .13], [1050, -70, 880, -300, .66, .13], [20, 9940, 330, 9985, .42, .13], [1060, 9930, 700, 9985, .09, .13],
   ];
 
   Path _way(Offset p, Offset q, int seed) {
@@ -331,7 +301,7 @@ class _Sparks extends CustomPainter {
         ..blendMode = BlendMode.plus;
       for (final s in _up) {
         final u = (t * s[2] + s[1]) % 1, op = min(1.0, u * 6) * pow(1 - u, .8) * grow;
-        final x = (s[0] + s[5] * u + 9 * sin(s[6] + u * 9)) * k, y = top - (60 + u * s[3]) * k;
+        final x = (s[0] + s[5] * u + 9 * sin(s[6] + u * 9)) * k, y = top - (60 + u * s[3] * .8) * k;
         if (y < 0) continue;
         p
           ..color = Color.lerp(light, glow, u)!.withValues(alpha: op.toDouble())
@@ -363,7 +333,7 @@ class _Sparks extends CustomPainter {
     // the burst of light when the wings open
     final f = 1 - (open.value - .5).abs() / .38;
     if (!open.isCompleted && f > 0) {
-      final c = Offset(540 * k, cy), r = (200 + 620 * f) * k;
+      final c = Offset(540 * k, cy), r = (160 + 260 * f) * k;
       canvas.drawCircle(
           c,
           r,
@@ -458,7 +428,7 @@ class _CardCpRowState extends State<CardCpRow> {
   Widget build(BuildContext context) {
     if (cps.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(builder: (_, box) {
-      final w = (box.maxWidth / 6.4).clamp(50.0, 64.0);
+      final w = (box.maxWidth / 7.2).clamp(46.0, 60.0);
       return SizedBox(
         height: w * 1.02,
         child: Center(

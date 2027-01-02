@@ -75,14 +75,19 @@ class AppCfg {
     } catch (_) {}
   }
 
-  static Future<void> _last = Future.value();
+  static Future<void>? _last; // the save that is on its way
   static DateTime? _savedAt;
 
   /// Saves app settings, one after another (the server merges them into one list). [part] gets the newest settings, so a list
   /// like the closed games never loses what was changed a moment before. null = the server answered with exactly these values.
   static Future<String?> store(String pass, Map<String, dynamic> Function(Map<String, dynamic> now) part) {
-    final job = _last.then((_) => _store(pass, part));
-    _last = job.then((_) {}, onError: (_) {});
+    final before = _last;
+    final job = before == null ? _store(pass, part) : before.then((_) => _store(pass, part));
+    late final Future<void> me;
+    me = job.then((_) {
+      if (identical(_last, me)) _last = null;
+    });
+    _last = me;
     return job;
   }
 
