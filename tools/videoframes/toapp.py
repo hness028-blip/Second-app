@@ -1,11 +1,11 @@
 # the eight frames cut out of the owner's video 6058.mp4 (ex5.py, ex3b.py -> A8..A15.npz) without the VIP number on the plate
-# -> assets/frame_pulse_w1..w8 (36 WebPs 448 px in a zip + one 320 px still)     usage: toapp.py <folder with A*.npz> <assets folder>
+# -> assets/frame_pulse_w1..w8 (36 WebPs 448 px in a zip + one 320 px still)     the npz come from compose.py (made sharp by sharp.py); usage: toapp.py <folder with A*.npz> <assets folder> [numbers]
 import sys,io,zipfile,numpy as np,cv2
 from PIL import Image
 SRC,OUT=sys.argv[1:3]
-def plate(o,ax):
+def plate(o,ax,v):
     """takes the letters off: every column of the plate keeps its own plate colour, so the light still runs over it"""
-    x0,x1,y0,y1=int(ax)-117,int(ax)+118,139,195; R=o[:,y0:y1,x0:x1,:3].astype(np.float32); N,h,w,_=R.shape
+    hw,y0,y1=(125,135,206) if v==1 else (121,137,199); x0,x1=int(ax)-hw,int(ax)+hw+1; R=o[:,y0:y1,x0:x1,:3].astype(np.float32); N,h,w,_=R.shape
     med=np.median(R,0); k=med[6:-6,14:-14].reshape(-1,3); _,l,c=cv2.kmeans(k,2,None,(3,50,.1),5,cv2.KMEANS_PP_CENTERS)
     gold=np.float32([130,190,230]); a=int(np.argmin(np.linalg.norm(c-gold,axis=1))); d=c[a]-c[1-a]; d/=np.linalg.norm(d); print('  plate',c[1-a].round(),'letters',c[a].round())
     m=Image.new('L',(w*4,h*4),0)
@@ -19,11 +19,11 @@ def plate(o,ax):
     for i in range(N): out[i,y0:y1,x0:x1,:3]=np.clip(R[i]*(1-m)+C[i][None]*shade*m,0,255); 
     out[:,y0:y1,x0:x1,3]=np.maximum(out[:,y0:y1,x0:x1,3],(m[None,...,0]*255).astype(np.uint8)); return out
 if __name__=='__main__':
-    for v in range(1,9):
-        z=np.load(f'{SRC}/A{v+7}.npz'); o=z['o']; ax=float(z['ax'])*2+.5; cy=2*192+.5; o=plate(o,ax); S=724
+    for v in [int(x) for x in sys.argv[3:]] or range(1,9):
+        z=np.load(f'{SRC}/A{v+7}.npz'); o=z['o']; ax=float(z['ax'])*2+.5; cy=2*192+.5; o=plate(o,ax,v); S=724
         M=np.float32([[1,0,S/2-ax],[0,1,S/2-cy]]); b=0; F=[]
         for j in range(36):
-            q=o[int(round(j*60/36))%60].astype(np.float32); al=q[...,3:]/255; p=np.concatenate([q[...,:3]*al,q[...,3:]],-1); p=cv2.warpAffine(p,M,(S,S),flags=cv2.INTER_LINEAR); p=cv2.resize(p,(448,448),interpolation=cv2.INTER_AREA)
+            q=o[j%len(o)].astype(np.float32); al=q[...,3:]/255; p=np.concatenate([q[...,:3]*al,q[...,3:]],-1); p=cv2.warpAffine(p,M,(S,S),flags=cv2.INTER_LINEAR); p=cv2.resize(p,(448,448),interpolation=cv2.INTER_AREA)
             a=p[...,3:]/255; F.append(Image.fromarray(np.concatenate([p[...,2::-1]/np.maximum(a,1/255),p[...,3:]],-1).clip(0,255).round().astype(np.uint8)))
         A=np.stack([np.asarray(f)[...,3] for f in F]).max(0); ys,xs=np.where(A>40)
         with zipfile.ZipFile(f'{OUT}/frame_pulse_w{v}.zip','w',zipfile.ZIP_STORED) as zf:
