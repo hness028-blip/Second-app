@@ -26,7 +26,7 @@ void main() {
       });
     }
     t.view.devicePixelRatio = 2.75;
-    t.view.physicalSize = const Size(1080, 1920);
+    t.view.physicalSize = const Size(1080, 2400);
     addTearDown(t.view.reset);
     Me.name = 'Sana';
     final key = GlobalKey();
@@ -72,7 +72,7 @@ void main() {
   });
 
   testWidgets('the Couple Heart is bought once for 50,000, then put on and taken off', (t) async {
-    t.view.physicalSize = const Size(1080, 1920);
+    t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     Me.name = 'Sana';
