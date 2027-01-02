@@ -20,7 +20,7 @@ def heavy(f):
 
 def still(f):
     # the first picture of a moving one, small: shows (lib/pack.dart PackPic) while the moving one is on its way
-    if not f.startswith(('assets/noto/', 'assets/np3_', 'assets/fam_shield_')):
+    if not f.startswith(('assets/noto/', 'assets/np3_', 'assets/fam_shield_', 'assets/rf_')):
         return
     im = Image.open(f)
     im.seek(0)
