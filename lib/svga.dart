@@ -307,6 +307,7 @@ final kFrameOver = <String>{
   for (var i = 1; i <= 8; i++) 'frame_pulse_vipx$i',
   for (var i = 1; i <= 8; i++) 'frame_pulse_svip$i',
   for (var i = 1; i <= 27; i++) 'frame_pulse_x$i',
+  for (var i = 1; i <= 8; i++) ...{'frame_pulse_v$i', 'frame_pulse_w$i'}, // sold in the Store (storeframes.dart)
   ...kPostFrame.values,
 };
 

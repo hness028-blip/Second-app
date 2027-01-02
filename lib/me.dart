@@ -1,6 +1,7 @@
 import 'newyear.dart';
 import 'pack.dart' show PackPic;
 import 'postframe.dart';
+import 'storeframes.dart';
 import 'words.dart';
 import 'ledger.dart' show Ledger, ReceiptsPage;
 import 'salarysend.dart' show SalaryInPage, kSellerPosts;
@@ -229,10 +230,10 @@ const kFrameHole = {
   'frame_pulse_x26': [-0.031, 0.049, 0.569],
   'frame_pulse_x27': [0.004, 0.021, 0.514],
 };
-/// a moving VIP / SVIP frame as a thing in the Bag (won in a rocket box): 'frame_pulse_svip5' -> 'SVIP5 Frame'
+/// a moving frame rented in the Store, or a VIP / SVIP frame as a thing in the Bag (won in a rocket box): 'frame_pulse_svip5' -> 'SVIP5 Frame'
 Item? pulseFrameItem(String key) {
   final m = RegExp(r'^frame_pulse_(svip|vipx)([1-8])$').firstMatch(key);
-  return m == null ? null : Item(key, '${m.group(1) == 'svip' ? 'SVIP' : 'VIP'}${m.group(2)} Frame', key, 0);
+  return m == null ? storeFrameItem(key) : Item(key, '${m.group(1) == 'svip' ? 'SVIP' : 'VIP'}${m.group(2)} Frame', key, 0);
 }
 
 const kSeats = [
@@ -1800,6 +1801,8 @@ class _StorePageState extends State<StorePage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           slot == 'badge'
               ? SizedBox(height: 120, width: 240, child: badgeArt(it.pic, size: 120))
+              : it.pic.startsWith('frame_pulse_')
+                  ? HoleFrame(frame: it.pic, size: 190, child: (d) => Avatar(Me.name, pic: Me.thumb, size: d, ring: false))
               : slot == 'frame'
                   ? FlowFrame(pic: 'assets/${it.pic}.png', size: 120)
                   : slot == 'wave'
@@ -1850,6 +1853,8 @@ class _StorePageState extends State<StorePage> {
       ? Center(child: NameColorPreview(it.key, Me.name.isEmpty ? it.name : Me.name, size: 15))
       : slot == 'wave'
       ? Center(child: WaveRing(on: true, size: 52, wave: it.key, child: Avatar(Me.name, pic: Me.thumb, size: 52)))
+      : it.pic.startsWith('frame_pulse_')
+          ? Center(child: ShelfFrame(it.pic, size: 90))
       : slot == 'frame'
           ? Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 90))
           : slot == 'plate'
@@ -1862,8 +1867,8 @@ class _StorePageState extends State<StorePage> {
 
   // long shelves (100+ new items) show 30 at a time so the page stays smooth
   final Map<String, int> _shown = {};
-  Widget grid(List<Item> all, String slot) {
-    final n = _shown[slot] ?? 30;
+  Widget grid(List<Item> all, String slot, {String? shelf}) {
+    final n = _shown[shelf ?? slot] ?? 30;
     final items = all.length > n ? all.sublist(0, n) : all;
     return Column(children: [
       _grid(items, slot),
@@ -1871,7 +1876,7 @@ class _StorePageState extends State<StorePage> {
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: TextButton.icon(
-            onPressed: () => setState(() => _shown[slot] = n + 30),
+            onPressed: () => setState(() => _shown[shelf ?? slot] = n + 30),
             icon: const Icon(Icons.expand_more_rounded, color: kGold),
             label: Text('Show more (${all.length - n} more)', style: const TextStyle(color: kGold, fontWeight: FontWeight.w800)),
           ),
@@ -2296,7 +2301,14 @@ class _StorePageState extends State<StorePage> {
         body = grid(kCars, 'car');
         break;
       case 1:
-        body = Column(children: [grid(kFrames, 'frame'), vipFramesGallery(context)]);
+        Widget head(String t) => Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            child: Align(alignment: Alignment.centerLeft, child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))));
+        body = Column(children: [
+          if (!kVibe && kStoreFrames.isNotEmpty) ...[head('New moving frames'), grid(kStoreFrames, 'frame', shelf: 'move'), head('More frames')],
+          grid(kFrames, 'frame'),
+          vipFramesGallery(context),
+        ]);
         break;
       case 2:
         body = grid(kSeats, 'seat');
@@ -2408,9 +2420,10 @@ class _BagPageState extends State<BagPage> {
           if (sv > 0) Item('frame_pulse_svip$sv', 'SVIP$sv Frame (free)', 'frame_pulse_svip$sv', 0),
           if (v > 0) Item('frame_pulse_vipx$v', 'VIP$v Frame (free)', 'frame_pulse_vipx$v', 0),
           for (final (r, k) in postFramesOf(myRoles())) Item(k, '$r Frame (my post)', k, 0),
+          if (Me.isOwner && !kVibe) ...kStoreFrames, // his without buying; for everybody else the Bag says what is rented
           // won ones (Treasure Rocket) stand here too, as long as their days last
           for (final k in Me.bag.keys)
-            if ((Me.bag[k] ?? 0) > nowSec() && k != 'frame_pulse_svip$sv' && k != 'frame_pulse_vipx$v' && pulseFrameItem(k) != null) pulseFrameItem(k)!,
+            if (!(Me.isOwner && storeFrameItem(k) != null) && (Me.bag[k] ?? 0) > nowSec() && k != 'frame_pulse_svip$sv' && k != 'frame_pulse_vipx$v' && pulseFrameItem(k) != null) pulseFrameItem(k)!,
         ]);
       }
       body = mine.isEmpty
@@ -2973,10 +2986,10 @@ void previewItem(BuildContext context, Item it, String slot, {String? svga}) {
                       ? _LoopFx(name: fx)
                       : slot == 'badge'
                       ? Center(child: badgeArt(it.pic, size: 240))
-                      : slot == 'frame' && !it.pic.startsWith('frame_pulse_vip')
+                      : slot == 'frame' && !it.pic.startsWith('frame_pulse_')
                       ? Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 240))
                       : slot == 'frame'
-                      ? Center(child: ZipAnim('assets/${it.pic}.zip', size: 240))
+                      ? Center(child: HoleFrame(frame: it.pic, size: 260, child: (d) => Avatar(Me.name, pic: Me.thumb, size: d, ring: false)))
                       : slot == 'wave'
                       ? Center(child: WaveRing(on: true, size: 150, wave: it.key, child: Avatar(Me.name, pic: Me.thumb, size: 150)))
                       : PulsePreview(pic: 'assets/${it.pic}.png', tint: slot == 'wave' ? kWaveColor[it.key] : null,
