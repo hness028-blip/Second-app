@@ -128,10 +128,10 @@ Future<bool> askDeleteChat(BuildContext context, String id, String name, {int Fu
     context: context,
     builder: (c) => AlertDialog(
       backgroundColor: kCard,
-      title: const Text('Delete this chat?'),
-      content: Text('The chat with $name goes away from your Messages. The other person keeps their copy.'),
+      title: const Text('Delete this chat?', style: TextStyle(color: kText)), // own colours: Messages has a light theme
+      content: Text('The chat with $name goes away from your Messages. The other person keeps their copy.', style: const TextStyle(color: kText)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No', style: TextStyle(color: kSub))),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete', style: TextStyle(color: Color(0xFFFF6B6B)))),
       ],
     ),
