@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
-import 'me.dart' show myRoles, roleTag;
+import 'me.dart' show myRoles;
 import 'postframe.dart' show postFrameCheck;
 import 'powers.dart' show PowerPicker, mayGive, postsBelow;
 import 'state.dart';
@@ -450,7 +450,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
       child: ExpansionTile(
         key: PageStorageKey('post $r'),
         shape: const Border(),
-        title: Align(alignment: Alignment.centerLeft, child: roleTag(r)),
+        title: Text(r, style: const TextStyle(color: kText, fontWeight: FontWeight.w900)),
         trailing: Text('${people.length}${wait.isEmpty ? '' : ' + ${wait.length} waiting'}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
         childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
         children: [
