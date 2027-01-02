@@ -2846,8 +2846,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final uids = ((m['toUids'] ?? const []) as List).map((e) => e.toString()).toSet();
     final targets = <Offset>[];
     final people = <LuckyTo>[]; // who gets it, with the place of the seat
+    Offset? fromAt; // the seat of the one who plays it: lucky gifts come out of there
     for (var i = 0; i < nSeats; i++) {
       final d = seats[i];
+      if (d != null && '${d['uid'] ?? ''}'.isNotEmpty && '${d['uid']}' == '${m['uid']}') fromAt = _centerOf(seatKeys[i]);
       if (d != null && uids.contains((d['uid'] ?? '').toString())) {
         final c = _centerOf(seatKeys[i]);
         people.add((name: (d['name'] ?? '').toString(), pic: (d['pic'] ?? '').toString(), at: c));
@@ -2903,6 +2905,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         // right under the names (owner 28 Dec), but below the row of the tabs: there stands who sent it (owner 1 Jan)
         under: max(_underMics(size.height, 9), beside == null ? 0 : beside.dy + 16),
         line: beside,
+        fromAt: fromAt,
       );
       return;
     }
