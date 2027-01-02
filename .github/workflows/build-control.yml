@@ -30,6 +30,8 @@ jobs:
         run: |
           flutter create --org com.shutup --project-name control --platforms android .
           rm -rf test
+          # saving rate pictures into the gallery (lib/rates.dart)
+          cp ci/control/MainActivity.kt android/app/src/main/kotlin/com/shutup/control/MainActivity.kt
           sed -i 's/android:label="control"/android:label="SHUT UP Control"/' android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           f=$(ls android/app/build.gradle* | head -1)
@@ -51,6 +53,13 @@ jobs:
 
       - name: Get packages
         run: flutter pub get
+
+      - name: Big moving pictures out of the app (they come from the second-pack releases, like in Second)
+        run: |
+          pip install --quiet pillow || pip install --quiet --break-system-packages pillow
+          python3 ci/pack.py ${{ github.repository }}
+          # only Second's own build publishes a pack; without a published one these pictures would be missing here
+          if [ -f pack.bin ]; then echo "second-pack is not published yet: build Second first"; exit 1; fi
 
       - name: Same signing key every build
         env:

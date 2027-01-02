@@ -20,7 +20,10 @@ class Setting<T> extends StatefulWidget {
 
   /// in long lists the button comes only once the switch was touched
   final bool quiet;
-  const Setting({super.key, required this.value, required this.save, required this.builder, this.quiet = false});
+
+  /// said after a save; another word for what is kept on the phone only
+  final String savedText;
+  const Setting({super.key, required this.value, required this.save, required this.builder, this.quiet = false, this.savedText = 'The server has it'});
   @override
   State<Setting<T>> createState() => _SettingState<T>();
 }
@@ -85,7 +88,7 @@ class _SettingState<T> extends State<Setting<T>> with AutomaticKeepAliveClientMi
           child: Row(children: [
             Expanded(
               child: Text(
-                busy ? 'Saving...' : (err.isNotEmpty ? 'Not saved: $err' : (done ? 'The server has it' : (moved ? 'Not saved yet' : ''))),
+                busy ? 'Saving...' : (err.isNotEmpty ? 'Not saved: $err' : (done ? widget.savedText : (moved ? 'Not saved yet' : ''))),
                 style: TextStyle(color: err.isNotEmpty ? const Color(0xFFFF6B6B) : (done ? const Color(0xFF4CD964) : kSub), fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
             ),

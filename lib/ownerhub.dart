@@ -228,10 +228,12 @@ class _CoinsBox extends StatefulWidget {
 
 /// money value of coins: 1,400 coins = US$1; the owner's own rupee rate per US$1 (saved, Control > Salary & coin rates)
 const kCoinsPerUsd = 1400;
+/// less than this for US$1 is a half typed number, not a rate (1 Jan: a saved "1" made every profit minus)
+const kMinPkr = 50;
 Future<double> pkrRate() async {
   final v = (await SharedPreferences.getInstance()).getDouble('pkrRate');
   // owner 21 Dec: the rate is Rs 285 now (old saved 185 is moved up by itself)
-  return (v == null || v == 185) ? 285 : v;
+  return (v == null || v == 185 || v < kMinPkr) ? 285 : v;
 }
 Future<void> setPkrRate(double r) async => (await SharedPreferences.getInstance()).setDouble('pkrRate', r);
 String coinMoney(int coins, double pkr) {
