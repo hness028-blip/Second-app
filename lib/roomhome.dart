@@ -767,6 +767,33 @@ class RoomPic extends StatelessWidget {
   }
 }
 
+/// a moving room frame as it looks around a room picture (Store > Room Frame): my own picture stands in it
+class RoomFrameDemo extends StatelessWidget {
+  final String id; // star, emerald, rose, a1 ... c3
+  final double size;
+  const RoomFrameDemo(this.id, {super.key, required this.size});
+  @override
+  Widget build(BuildContext context) {
+    final hole = kMoveHole[id.length == 2 ? id[0] : id]!;
+    final w = size * hole.$1, h = size * hole.$2;
+    final bytes = picBytes(Me.pic);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        bytes != null
+            ? Image.memory(bytes, width: w, height: h, fit: BoxFit.cover, gaplessPlayback: true)
+            : Container(
+                width: w,
+                height: h,
+                decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF5A6FB0), Color(0xFF2B3363)])),
+                child: Icon(Icons.mic_rounded, size: size * .34, color: Colors.white70)),
+        PackPic('assets/rf_$id.webp', width: size, height: size),
+      ]),
+    );
+  }
+}
+
 /// a GIF for the room picture, made small so it moves for everybody ('' levels: like the profile GIF). null = nothing picked
 Future<String?> pickRoomGif(BuildContext context) async {
   if (!Me.canGif) {

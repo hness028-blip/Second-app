@@ -2294,13 +2294,13 @@ class _StorePageState extends State<StorePage> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = ['Car', 'Frame', 'Seat Frame', 'Mic Wave', 'Badge', 'Nameplate', 'Special', 'Unique ID', 'Bubbles', 'Name Colour'];
+    final tabs = ['Car', 'Frame', if (!kVibe) 'Room Frame', 'Seat Frame', 'Mic Wave', 'Badge', 'Nameplate', 'Special', 'Unique ID', 'Bubbles', 'Name Colour'];
     Widget body;
-    switch (tab) {
-      case 0:
+    switch (tabs[tab]) {
+      case 'Car':
         body = grid(kCars, 'car');
         break;
-      case 1:
+      case 'Frame':
         Widget head(String t) => Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
             child: Align(alignment: Alignment.centerLeft, child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))));
@@ -2310,25 +2310,28 @@ class _StorePageState extends State<StorePage> {
           vipFramesGallery(context),
         ]);
         break;
-      case 2:
+      case 'Room Frame':
+        body = const RoomFrameShelf();
+        break;
+      case 'Seat Frame':
         body = grid(kSeats, 'seat');
         break;
-      case 3:
+      case 'Mic Wave':
         body = grid(kWaves, 'wave');
         break;
-      case 4:
+      case 'Badge':
         body = grid(kBadges, 'badge');
         break;
-      case 5:
+      case 'Nameplate':
         body = grid(kPlates, 'plate');
         break;
-      case 6:
+      case 'Special':
         body = cards();
         break;
-      case 8:
+      case 'Bubbles':
         body = bubbles();
         break;
-      case 9:
+      case 'Name Colour':
         body = grid(kNameColorItems, 'ncolor');
         break;
       default:
