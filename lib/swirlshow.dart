@@ -39,7 +39,7 @@ const kWholeScreenGift = 'ga_roarlion';
 const kWorldGifts = {kWholeScreenGift, 'ga_crownluxury', 'ga_helicopter', 'ga_lion', 'ga_goldrocket', 'ga_goldjet', 'ga_royaljet'};
 
 /// upright films that fill the screen by themselves, and how long one round is
-const kTallGift = {kWholeScreenGift: 7900, 'ga_lionrun': 4000, 'ga_goldrocket': 7950, 'ga_goldjet': 9550, 'ga_royaljet': 11950,
+const kTallGift = {kWholeScreenGift: 7900, 'ga_lionrun': 4000, 'ga_goldrocket': 7950, 'ga_goldjet': 9550, 'ga_royaljet': 11950, 'ga_rosecar': 8950,
   // the 11 films of 29 Dec
   'ga_redkiss': 7450, 'ga_loveheart': 7950, 'ga_loveballoon': 8450, 'ga_lovelock': 7950, 'ga_loveswans': 8450, 'ga_diamondring': 7950, 'ga_treasurechest': 7950, 'ga_royalcrown': 7950, 'ga_royalship': 8450, 'ga_dreamcastle': 8450, 'ga_firephoenix': 7950,
 };

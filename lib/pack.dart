@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 
-const kPackNo = 7; // 5 = the 11 whole-screen gift films of 29 Dec, 6 = the four box rockets of 31 Dec, 7 = sparks without a pale box, role badges without a black fringe; new or changed pictures stay in the app until this number goes up
+const kPackNo = 8; // 5 = the 11 whole-screen gift films of 29 Dec, 6 = the four box rockets of 31 Dec, 7 = sparks without a pale box, role badges without a black fringe, 8 = the rose car gift film of 1 Jan; new or changed pictures stay in the app until this number goes up
 String packHome = 'https://github.com/hness028-blip/Second-app/releases/download'; // another one only in tests
 String _url(int no) => '$packHome/second-pack-$no/pack.bin';
 
