@@ -6,4 +6,4 @@ Gift sounds: how they were made (31 Dec 2026)
   (cut versions from github.com/Circuit-Stitch/AnimalSpin-Resources, and roar1 from naodt1/savannah-surival). Tiger: 263115 lauramellis, CC0.
 - The Roaring Lion keeps the sound of the owner's own lion video, with a real roar under it.
 - Instruments: FluidR3_GM sound font (Ubuntu package fluid-soundfont-gm, MIT).
-- Run: python run.py small | big | film (paths at the top of own.py).
+- Run: python run.py small | lucky2 | big | film (paths at the top of own.py).
