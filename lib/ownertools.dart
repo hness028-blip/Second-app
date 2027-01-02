@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cloud.dart';
 import 'ownerpro.dart' show logMod;
 import 'roomplus.dart' show kRoleOrder;
+import 'savebtn.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -335,6 +336,13 @@ class _OwnerTagsPageState extends State<OwnerTagsPage> {
     ['fam', 'Hide family'],
   ];
 
+  Future<String?> _store(void Function() change) async {
+    change();
+    final e = await Cloud.saveMe();
+    if (mounted) setState(() {});
+    return e;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tags = Me.ownerTags.isEmpty ? ['OWNER', 'CEO', 'Official'] : Me.ownerTags;
@@ -343,29 +351,20 @@ class _OwnerTagsPageState extends State<OwnerTagsPage> {
       body: ListView(padding: const EdgeInsets.all(12), children: [
         const Text('Tags next to my name (pick as many as you like)', style: TextStyle(fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final r in kRoleOrder)
-            FilterChip(
-              label: Text(r),
-              selected: tags.contains(r),
-              onSelected: (v) => setState(() {
-                final l = List<String>.from(tags);
-                v ? l.add(r) : l.remove(r);
-                Me.ownerTags = l;
-                Me.save();
-              }),
-            ),
-        ]),
+        Setting<List<String>>(
+          value: tags,
+          save: (v) => _store(() => Me.ownerTags = v),
+          builder: (_, v, set) => Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final r in kRoleOrder) FilterChip(label: Text(r), selected: v.contains(r), onSelected: (on) => set(on ? [...v, r] : ([...v]..remove(r)))),
+          ]),
+        ),
         const SizedBox(height: 20),
         const Text('Hide from others', style: TextStyle(fontWeight: FontWeight.w900)),
         for (final h in hides)
-          SwitchListTile(
-            title: Text(h[1]),
+          Setting<bool>(
             value: Me.ownerHide.contains(h[0]),
-            onChanged: (v) => setState(() {
-              v ? Me.ownerHide.add(h[0]) : Me.ownerHide.remove(h[0]);
-              Me.save();
-            }),
+            save: (v) => _store(() => v ? Me.ownerHide.add(h[0]) : Me.ownerHide.remove(h[0])),
+            builder: (_, v, set) => SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(h[1]), value: v, onChanged: set),
           ),
         const Padding(
           padding: EdgeInsets.only(top: 8),

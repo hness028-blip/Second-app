@@ -18,6 +18,7 @@ import 'staffpage.dart' show StaffPowersPage;
 import 'gamescontrol.dart' show GamesControlPage;
 import 'picguard.dart' show PicReportsPage;
 import 'chatcheck.dart' show ChatCheckPage;
+import 'savebtn.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -115,18 +116,25 @@ class _OwnerHubPageState extends State<OwnerHubPage> {
           color: kCard2,
           margin: const EdgeInsets.only(bottom: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: SwitchListTile(
-            secondary: const Icon(Icons.visibility_off_rounded, color: kGold),
-            title: const Text('Hide my ID (invisible)', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Fully invisible everywhere: no name, no Mystery, no ID, no picture - your mic seat looks empty, no join message, not in member lists or visitors', style: TextStyle(color: kSub)),
-            value: Me.hidden,
-            onChanged: (v) async {
-              setState(() {
+          child: Padding(
+            padding: const EdgeInsets.only(right: 12, bottom: 4),
+            child: Setting<bool>(
+              value: Me.hidden,
+              save: (v) async {
                 Me.opts['hidden'] = v;
                 Me.hideMe = v;
-              });
-              await Me.save();
-            },
+                final e = await Cloud.saveMe();
+                if (mounted) setState(() {});
+                return e;
+              },
+              builder: (_, v, set) => SwitchListTile(
+                secondary: const Icon(Icons.visibility_off_rounded, color: kGold),
+                title: const Text('Hide my ID (invisible)', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Fully invisible everywhere: no name, no Mystery, no ID, no picture - your mic seat looks empty, no join message, not in member lists or visitors', style: TextStyle(color: kSub)),
+                value: v,
+                onChanged: set,
+              ),
+            ),
           ),
         ),
         section(Icons.monetization_on_rounded, const Color(0xFFE0A100), 'Send coins', 'Enter an ID, send or take back coins',
