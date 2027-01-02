@@ -1,6 +1,7 @@
-// Lucky gifts (owner 1 Jan, his video 6099, same motion and same speed): the gift jumps up big on its place under the mics in
-// a cloud of golden glitter, stands there for about a second, and then one gift after the other leaves it, a whole row at
-// once, one to every chosen mic in a straight line, quickly smaller and smaller. The last ones take the big one with them.
+// Lucky gifts (owner 1 Jan, his video 6099, same size, motion and speed): the gifts come out of the mic of the person who
+// plays them, one behind the other, grow on their way to the middle under the mics and gather there, big, in golden
+// glitter; from there one row after the other goes on, one gift to every chosen mic in a straight line, quickly smaller.
+// Somebody without a mic: they grow in the middle on their place.
 // Who sent what to whom, how many, stands in one small line right of the All / Chat / Gifts tabs (over no seat and no
 // message); the gift is never over the mics and the win is a small plate under the tabs.
 import 'dart:math';
@@ -10,19 +11,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'giftsound.dart';
 
-import 'flavor.dart';
 import 'giftfly.dart' show giftAnimPath, giftStill;
 import 'me.dart' show fmt;
 import 'ui.dart' show Avatar, Gift;
 
 typedef LuckyTo = ({String name, String pic, Offset? at});
 
-/// one row of gifts that leaves the big one: one to every chosen mic
+/// one gift on its way: out of the sender's mic into the middle, and from there one to every chosen mic
 class _Bit {
-  _Bit(this.leave, this.img, this.to);
-  final double leave; // seconds
+  _Bit(this.born, this.img, this.from, this.to);
+  final double born; // seconds
   final int img;
+  final Offset? from; // the sender's mic
   final List<Offset> to;
+  double get leave => born + LuckyStreamLayerState.stay;
 }
 
 class _Line {
@@ -44,21 +46,22 @@ class LuckyStreamLayer extends StatefulWidget {
 }
 
 class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerProviderStateMixin {
-// measured in the owner's video 6099, picture by picture
-  static const hold = .95; // so long the big one stands before the first row leaves it
-  static const gap = .13; // from one row to the next
-  static const fly = .42; // from the big one to the mic
-  static const maxRows = 14; // so many wait at most, so quick taps never pile up
-  double hubAt = -9, tapAt = -9; // when the big one came up; the last tap (fresh glitter)
+// measured in the owner's video 6099, picture by picture (60 a second)
+  static const gap = .133; // from one gift to the next
+  static const come = .43; // from the sender's mic to the middle
+  static const stay = 1.25; // from the sender's mic until it leaves the middle
+  static const fly = .42; // from the middle to the mics
+  static const maxRows = 20; // so many are on their way at most, so quick taps never pile up
   late final Ticker tick = createTicker(_go);
   final now = ValueNotifier<double>(0);
   final bits = <_Bit>[];
   final lines = <_Line>[];
   final _img = <String, int>{};
+  final _lean = <int, double>{}; // long thin ones lie a little over, like the feather in his video
   final _streams = <(ImageStream, ImageStreamListener)>[];
   final _moving = <int, (ImageStream, ImageStreamListener)>{}; // the moving 3D pictures, only while the stream runs
   final frames = <ImageInfo?>[];
-  final _asked = <int>{};
+  final _asked = <int>{}, _noStill = <int>{};
   static const _ink = [Shadow(color: Colors.black, blurRadius: 2), Shadow(color: Colors.black87, blurRadius: 5)]; // readable over any message
   static const plateHigh = 26.0;
   /// where the win plate stands: under the tabs, and above the typing line while the keyboard is open
@@ -85,28 +88,36 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   int _picture(Gift g) {
     final path = giftStill(g), move = giftAnimPath(g);
     final n = _still(path);
-    // a moving one that is not on this phone yet: the gift's still picture flies until it is there
-    if (frames[n] == null && !path.contains('still_') && !path.endsWith('.png') && _asked.add(n)) {
+    if (const {'lk_feather', 'lk_leaf', 'lk_key'}.contains(g.pic)) _lean[n] = .6;
+    // one clear still picture flies: the moving ones begin and end with empty or small pictures, the gift would be gone on its way
+    if (path.contains('still_') || path.endsWith('.png')) return n;
+    if (_asked.add(n)) {
       final s = AssetImage('assets/still_g_${g.pic}.webp').resolve(createLocalImageConfiguration(context));
       final l = ImageStreamListener((i, _) {
         if (!mounted || frames[n] != null) return i.dispose();
         frames[n] = i;
-      }, onError: (_, __) {});
+      }, onError: (_, __) {
+        _noStill.add(n);
+        if (mounted) _move(n, move);
+      });
       s.addListener(l);
       _streams.add((s, l));
     }
-    // the owner's new lucky gifts turn by themselves (real 3D videos); the first moment shows the still one
-    if (move != null && !move.contains('still_') && (g.tab == 'Lucky' || move == path) && !_moving.containsKey(n)) {
-      final s = AssetImage(move).resolve(createLocalImageConfiguration(context));
-      final l = ImageStreamListener((i, _) {
-        if (!mounted) return i.dispose();
-        frames[n]?.dispose();
-        frames[n] = i;
-      }, onError: (_, __) {});
-      _moving[n] = (s, l);
-      s.addListener(l);
-    }
+    if (_noStill.contains(n)) _move(n, move);
     return n;
+  }
+
+  /// no still picture of it: the moving one
+  void _move(int n, String? move) {
+    if (move == null || _moving.containsKey(n)) return;
+    final s = AssetImage(move).resolve(createLocalImageConfiguration(context));
+    final l = ImageStreamListener((i, _) {
+      if (!mounted) return i.dispose();
+      frames[n]?.dispose();
+      frames[n] = i;
+    }, onError: (_, __) {});
+    _moving[n] = (s, l);
+    s.addListener(l);
   }
 
   void _rest() {
@@ -133,22 +144,18 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
     });
   }
 
-  void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0, double under = 0, Offset? line}) {
+  void play({required Gift gift, required String from, required String fromPic, required List<LuckyTo> to, required int count, int combo = 1, int won = 0, int times = 0, double under = 0, Offset? line, Offset? fromAt}) {
     if (!mounted) return;
     if (under > 0) this.under = under;
     place = line;
     GiftSound.play(gift, small: true);
     final t = now.value, img = _picture(gift);
-    // x7 = seven rows, one behind the other; taps while the big one stands there add their rows behind them
-    final waiting = bits.where((b) => b.leave > t).length, at = [for (final p in to) if (p.at != null) p.at!];
-    if (waiting == 0) {
-      hubAt = t;
-      _next = t + hold;
-    }
-    tapAt = t;
-    final rows = at.isEmpty ? (waiting == 0 ? 1 : 0) : count.clamp(1, max(1, min(10, maxRows - waiting))).toInt();
-    for (var i = 0; i < rows && waiting + i < maxRows; i++) {
-      bits.add(_Bit(_next, img, at));
+    // x7 = seven gifts, one behind the other; quick taps add theirs behind them
+    if (_next < t) _next = t;
+    final busy = bits.where((b) => b.leave > t).length, at = [for (final p in to) if (p.at != null) p.at!];
+    final rows = min(at.isEmpty ? 1 : count.clamp(1, 10), maxRows - busy);
+    for (var i = 0; i < rows; i++) {
+      bits.add(_Bit(_next, img, fromAt, at));
       _next += gap;
     }
     for (final p in to.isEmpty ? const <LuckyTo>[(name: 'room', pic: '', at: null)] : to.take(4)) {
@@ -409,20 +416,29 @@ class _StreamP extends CustomPainter {
       return size / 2 * (i == null ? 1 : min(1, i.height / i.width));
     }
 
-    void put(int n, Offset o, double size, double a, {bool flat = false}) {
+    void put(int n, Offset o, double size, double a, {bool flat = false, double phase = 0}) {
+      final lean = s._lean[n] ?? 0;
       final img = s.frames[n]?.image;
       if (img == null || a <= 0) return;
       final r = img.width / img.height, sw = r >= 1 ? size : size * r, sh = r >= 1 ? size / r : size;
       final src = Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), at = Rect.fromCenter(center: Offset.zero, width: sw, height: sh);
       final al = a.clamp(0.0, 1.0), p = Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: al);
-      if (flat) return c.drawImageRect(img, src, at.shift(o), p);
-      final turn = sin(t * 2.1) * (s._moving.containsKey(n) ? .05 : .3); // a still one swings more
+      if (flat && lean == 0) return c.drawImageRect(img, src, at.shift(o), p);
+      if (flat) {
+        c.save();
+        c.translate(o.dx, o.dy);
+        c.rotate(lean);
+        c.drawImageRect(img, src, at, p);
+        return c.restore();
+      }
+      final turn = sin(t * 4.4 + phase) * (s._moving.containsKey(n) ? .08 : .42); // it swings like the feather in his video
       c.save();
       c.translate(o.dx, o.dy);
       c.transform((Matrix4.identity()
             ..setEntry(3, 2, .9 / max(size, 40))
             ..rotateX(-.12)
-            ..rotateY(turn))
+            ..rotateY(turn)
+            ..rotateZ(lean))
           .storage);
       // its shadow, then the gift
       c.drawImageRect(img, src, at.shift(Offset(size * (.035 - turn * .06), size * .05)), Paint()..colorFilter = ColorFilter.mode(Colors.black.withValues(alpha: .38 * al), BlendMode.srcIn));
@@ -433,36 +449,38 @@ class _StreamP extends CustomPainter {
     // the place of the big one: as far down as in his video, but always under the line of the tabs and above the buttons
     Offset hub(int n) => Offset(w * .5, max(top + half(n, big), min(h * .63, low - big * .5)));
 
+    // fine glitter that goes with a gift on its way
+    void dust(Offset o, double size, double a, int seed, int stars) {
+      for (var i = 0; i < stars; i++) {
+        final an = _h(i, 11) * 2 * pi, d = size * (.4 + .22 * _h(i, 12)), tw = .6 + .4 * sin(t * 14 + i * 2.3 + seed);
+        glit.add(o + Offset(cos(an) * d, sin(an) * d), max(size * (i.isEven ? .17 : .06), i.isEven ? 6 : 2.5), tw * a, dot: i.isOdd, col: i.isOdd ? const Color(0xFFFFE9A0) : Colors.white);
+      }
+    }
+
     // the rows on their way: a straight line to every mic, quickly smaller
     final many = s.bits.fold(0, (int a, b) => t >= b.leave ? a + b.to.length : a), stars = many > 40 ? 3 : 6;
     for (final b in s.bits.reversed) {
       final f = (t - b.leave) / LuckyStreamLayerState.fly;
       if (f < 0 || f >= 1) continue;
-      final p = Curves.easeInOutSine.transform(pow(f, .9).toDouble()), from = hub(b.img);
-      final size = big * (1 - .82 * pow(p, .62)), a = ((1 - f) / .12).clamp(0.0, 1.0).toDouble();
+      final p = f * (.82 + .18 * f), mid = hub(b.img);
+      final size = big * (1 - .8 * pow(p, .4)), a = ((1 - f) / .12).clamp(0.0, 1.0).toDouble();
       // nobody of them sits on a mic here: it goes up a little and is gone
-      for (final to in b.to.isEmpty ? [from - Offset(0, big * .5)] : b.to) {
-        final o = Offset.lerp(from, to, p)!;
+      for (final to in b.to.isEmpty ? [mid - Offset(0, big * .5)] : b.to) {
+        final o = Offset.lerp(mid, to, p)!;
         put(b.img, o, size, b.to.isEmpty ? a * (1 - f) : a, flat: true);
-        for (var i = 0; i < stars; i++) {
-          final an = _h(i, 11) * 2 * pi, d = size * (.4 + .22 * _h(i, 12)), tw = .6 + .4 * sin(t * 14 + i * 2.3 + to.dx);
-          glit.add(o + Offset(cos(an) * d, sin(an) * d), max(size * (i.isEven ? .17 : .06), i.isEven ? 6 : 2.5), tw * a, dot: i.isOdd, col: i.isOdd ? const Color(0xFFFFE9A0) : Colors.white);
-        }
+        dust(o, size, a, to.dx.toInt(), stars);
       }
     }
 
-    // the big one, as long as a row still waits in it
-    final wait = [for (final b in s.bits) if (b.leave > t) b];
-    if (wait.isNotEmpty) {
-      final n = wait.first.img, o = hub(n), e = t - s.hubAt, f = t - s.tapAt;
-      final k = Curves.easeOutBack.transform((e / .32).clamp(0.0, 1.0));
-      // it trembles a little with every row that leaves, and jumps with every new tap
-      final kick = e > .32 && f < .24 ? .07 * sin(f / .24 * pi) : 0.0;
-      final leaving = e > LuckyStreamLayerState.hold ? .035 * sin((wait.first.leave - t) / LuckyStreamLayerState.gap * pi).abs() : 0.0;
-      final size = big * (.35 + .65 * k) * (1 + kick - leaving);
-      put(n, o, size, min(1, e / .07));
-      // much glitter when it comes up, fine glitter when the rows leave
-      final much = ((e / .28).clamp(0.0, 1.0) * (1 - .62 * ((f - .8) / .4).clamp(0.0, 1.0))).toDouble();
+    // those that have gathered in the middle lie one over the other, each swings in its own time
+    final here = [for (final b in s.bits) if (t >= b.born + LuckyStreamLayerState.come && t < b.leave) b];
+    for (final (i, b) in here.indexed) {
+      if (i < here.length - 3) continue;
+      put(b.img, hub(b.img), big * (1 + .03 * sin(t * 5 + b.born * 9)), 1, phase: b.born * 7);
+    }
+    if (here.isNotEmpty) {
+      // the more have gathered, the more glitter
+      final o = hub(here.last.img), much = ((here.length - .5) / 4).clamp(0.0, 1.0).toDouble();
       for (var i = 0; i < 9; i++) {
         // little heaps of two or three stars, as in his video
         final life = (t * .8 + _h(i, 1)) % 1, a = i / 9 * 2 * pi + _h(i, 2) * .5, d = big * (.38 + .1 * _h(i, 3) + .09 * life);
@@ -470,13 +488,23 @@ class _StreamP extends CustomPainter {
         for (var j = 0; j < 3; j++) {
           if (i * 3 + j > 26 * (.35 + .65 * much)) break;
           final tw = .55 + .45 * sin(t * 9 + i * 2.1 + j * 1.9), g = Offset(_h(i * 3 + j, 4) - .5, _h(i * 3 + j, 5) - .5) * big * .15;
-          glit.add(m + g, big * (.11 + .15 * much * (.35 + .65 * _h(i * 3 + j, 6))) * (.8 + .2 * tw), min(1, sin(life * pi) * 2.2) * min(1, .45 + much) * (.35 + .65 * tw));
+          glit.add(m + g, big * (.11 + .15 * much * (.35 + .65 * _h(i * 3 + j, 6))) * (.8 + .2 * tw), min(1, sin(life * pi) * 2.2) * (.45 + .55 * much) * (.35 + .65 * tw));
         }
       }
       for (var i = 0; i < 26; i++) {
         final life = (t * .9 + _h(i, 7)) % 1, a = _h(i, 8) * 2 * pi, d = big * (.28 + .3 * life);
         glit.add(o + Offset(cos(a) * d, sin(a) * d - 6 * life), big * (.018 + .022 * _h(i, 9)), sin(life * pi) * .9, dot: true, col: i % 3 == 0 ? const Color(0xFFA9F5D0) : const Color(0xFFFFE9A0));
       }
+    }
+
+    // out of the sender's mic into the middle, bigger and bigger
+    for (final b in s.bits.reversed) {
+      final f = (t - b.born) / LuckyStreamLayerState.come;
+      if (f < 0 || f >= 1) continue;
+      final p = 1 - pow(1 - f, 1.5).toDouble(), mid = hub(b.img), size = big * (1 - .8 * pow(1 - p, .4));
+      final o = Offset.lerp(b.from ?? mid, mid, p)!;
+      put(b.img, o, size, min(1, f / .08), flat: true);
+      dust(o, size, 1, b.born.hashCode % 7, 6);
     }
     glit.draw(c);
   }
