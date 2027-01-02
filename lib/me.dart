@@ -29,7 +29,6 @@ import 'mega.dart';
 import 'package:flutter/services.dart';
 import 'roomplus.dart' show shinyRoleBadge, playBig;
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +55,7 @@ import 'state.dart';
 import 'rewards.dart' show RewardsPage;
 import 'movdp.dart' show isMovingPic;
 import 'movingpic.dart';
+import 'movingpick.dart';
 import 'svga.dart';
 import 'ui.dart';
 import 'follow.dart' show FollowCounts;
@@ -667,24 +667,43 @@ class MyPhoto extends StatelessWidget {
   }
 }
 
-/// Moving GIF profile picture (VIP6+ / SVIP6+ / owner): picked as a file so it stays a real GIF
-/// (the photo picker turns GIFs into still pictures). Small GIFs move for everyone (seats, chat, cards).
+/// a video from the phone as my moving profile picture
+Future<void> _videoDp(BuildContext context, String path) async {
+  final b = await videoMoving(context, path, kGifDpMax, where: 'profile picture');
+  if (b == null) return;
+  final f = await savePic(b, 'my_photo_${DateTime.now().millisecondsSinceEpoch}.gif'); // '.gif' = moves (MyPhoto)
+  if (f.isEmpty) {
+    if (context.mounted) toast(context, 'Not saved - no free space on this phone');
+    return;
+  }
+  Me.thumb = base64Encode(b);
+  Me.photo = f;
+  await Me.save();
+  if (context.mounted) toast(context, 'Moving picture set - everyone sees it move');
+}
+
+/// Moving profile picture, a video or a GIF (VIP6+ / every SVIP / owner), from the gallery or from files.
+/// It moves for everyone (seats, chat, cards).
 Future<void> pickMyGif(BuildContext context) async {
   if (!Me.canGif) {
-    toast(context, 'Moving (GIF) picture unlocks at VIP6, VIP7 and VIP8');
+    toast(context, 'A moving picture (video or GIF) opens at VIP6 or any SVIP');
     return;
   }
   if (Restrict.blocked(context, 'dp', 'profile picture')) return;
-  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif', 'webp'], withData: true);
-  final data = r?.files.single.bytes;
-  if (data == null) return;
-  // any GIF works now, also a big or long one: it is made small on the phone (owner 25 Dec)
-  if (data.length > 40 * 1024 * 1024) {
+  final path0 = await pickMovingFile(context);
+  if (path0 == null || !context.mounted) return;
+  if (await isVideoFile(path0)) {
+    if (context.mounted) await _videoDp(context, path0);
+    return;
+  }
+  if (await File(path0).length() > 40 * 1024 * 1024) {
     if (context.mounted) toast(context, 'GIF too big (max 40 MB)');
     return;
   }
+  final data = await File(path0).readAsBytes();
+  // any GIF works now, also a big or long one: it is made small on the phone (owner 25 Dec)
   if (!isMovingPic(data)) {
-    if (context.mounted) toast(context, 'This file does not move - pick a GIF');
+    if (context.mounted) toast(context, 'This file does not move - pick a video or a GIF');
     return;
   }
   if (context.mounted) toast(context, 'Making your moving picture...');
@@ -699,16 +718,20 @@ Future<void> pickMyGif(BuildContext context) async {
   }
 }
 
-/// Pick my picture from the gallery. GIF (moving picture) only for VIP6, VIP7, VIP8 (and SVIP6+).
+/// Pick my picture from the gallery. A video or GIF (moving picture) only for VIP6, VIP7, VIP8 and every SVIP.
 Future<void> pickMyPhoto(BuildContext context, {ImageSource source = ImageSource.gallery}) async {
   if (Restrict.blocked(context, 'dp', 'profile picture')) return;
-  final x = await ImagePicker().pickImage(source: source, imageQuality: 92);
-  if (x == null) return;
+  final x = source == ImageSource.gallery ? await pickGallery() : await ImagePicker().pickImage(source: source, imageQuality: 92);
+  if (x == null || !context.mounted) return;
+  if (await isVideoFile(x.path)) {
+    if (!context.mounted) return;
+    return Me.canGif ? _videoDp(context, x.path) : toast(context, 'A moving picture (video or GIF) opens at VIP6 or any SVIP');
+  }
   var data = await x.readAsBytes();
   final gif = isMovingPic(data); // looked at inside: the gallery often gives a GIF another name, and it stood still
   if (!context.mounted) return;
   if (gif && !Me.canGif) {
-    if (context.mounted) toast(context, 'Moving (GIF) picture unlocks at VIP6, VIP7 and VIP8');
+    if (context.mounted) toast(context, 'A moving picture (video or GIF) opens at VIP6 or any SVIP');
     return;
   }
   if (!gif) {

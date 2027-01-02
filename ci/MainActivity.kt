@@ -31,6 +31,75 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** One picture every [step0] ms of the first [lenMs] ms of a video, its middle cut to w0 x h0, as WebP files of together at most [most] bytes. */
+    private fun videoMove(path: String, most: Int, w0: Int, h0: Int, lenMs: Int, step0: Int): Map<String, Any>? {
+        @Suppress("DEPRECATION")
+        val fmt = if (Build.VERSION.SDK_INT >= 30) android.graphics.Bitmap.CompressFormat.WEBP_LOSSY else android.graphics.Bitmap.CompressFormat.WEBP
+        // only the small compressed pictures are kept, so an old phone's memory is enough
+        val raw = ArrayList<ByteArray>()
+        var w = w0
+        var h = h0
+        val m = android.media.MediaMetadataRetriever()
+        try {
+            m.setDataSource(path)
+            val all = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val len = all.coerceAtMost(lenMs.toLong())
+            val end = android.os.SystemClock.elapsedRealtime() + 90000L // a slow phone: what is ready by then plays
+            val box = maxOf(w0, h0) * 2
+            val o = android.media.MediaMetadataRetriever.OPTION_CLOSEST
+            val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+            var t = 0L
+            while (t < len && android.os.SystemClock.elapsedRealtime() < end) {
+                val b = if (Build.VERSION.SDK_INT >= 27) m.getScaledFrameAtTime(t * 1000, o, box, box) else m.getFrameAtTime(t * 1000, o)
+                t += step0
+                if (b == null) continue
+                if (raw.isEmpty()) {
+                    // a small video is never blown up
+                    val k = minOf(1f, minOf(b.width.toFloat() / w0, b.height.toFloat() / h0)).coerceAtLeast(0.25f)
+                    w = (w0 * k).toInt() / 2 * 2
+                    h = (h0 * k).toInt() / 2 * 2
+                }
+                val k = maxOf(w.toFloat() / b.width, h.toFloat() / b.height)
+                val c = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                val mx = android.graphics.Matrix()
+                mx.setScale(k, k)
+                mx.postTranslate((w - b.width * k) / 2f, (h - b.height * k) / 2f)
+                android.graphics.Canvas(c).drawBitmap(b, mx, paint)
+                b.recycle()
+                val s = java.io.ByteArrayOutputStream()
+                c.compress(fmt, 92, s)
+                c.recycle()
+                raw.add(s.toByteArray())
+            }
+        } finally {
+            try { m.release() } catch (e: Throwable) { }
+        }
+        // clear first, then smaller, then every second picture, until it fits
+        for (every in 1..2) {
+            val use = raw.filterIndexed { i, _ -> i % every == 0 }
+            if (use.size < 2) return null
+            for (a in listOf(1f to 72, 1f to 60, 0.94f to 50, 0.88f to 48, 0.81f to 46, 0.75f to 45, 0.69f to 42) + (if (every == 2) listOf(0.6f to 38, 0.5f to 32) else emptyList())) {
+                val sw = (w * a.first).toInt() / 2 * 2
+                val sh = (h * a.first).toInt() / 2 * 2
+                val files = ArrayList<ByteArray>()
+                var sum = 0
+                for (r in use) {
+                    val p = android.graphics.BitmapFactory.decodeByteArray(r, 0, r.size) ?: return null
+                    val q = if (sw == p.width && sh == p.height) p else android.graphics.Bitmap.createScaledBitmap(p, sw, sh, true)
+                    val s = java.io.ByteArrayOutputStream()
+                    q.compress(fmt, a.second, s)
+                    if (q !== p) q.recycle()
+                    p.recycle()
+                    files.add(s.toByteArray())
+                    sum += s.size() + 32
+                    if (sum > most) break
+                }
+                if (sum <= most) return mapOf("files" to files, "w" to sw, "h" to sh, "ms" to step0 * every)
+            }
+        }
+        return null
+    }
+
     private var snd: android.media.MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -233,6 +302,20 @@ class MainActivity : FlutterActivity() {
                     pics.forEach { it.recycle() }
                     try { m.release() } catch (e: Throwable) { }
                     val r = out
+                    Handler(Looper.getMainLooper()).post { result.success(r) }
+                }.start()
+                return@setMethodCallHandler
+            }
+            if (call.method == "videoMove") {
+                // a video as a small moving picture: DP, room picture, profile background (lib/movingpick.dart)
+                val path = call.argument<String>("path") ?: ""
+                val most = call.argument<Int>("most") ?: 200000
+                val w = call.argument<Int>("w") ?: 256
+                val h = call.argument<Int>("h") ?: 256
+                val len = call.argument<Int>("len") ?: 8000
+                val step = call.argument<Int>("step") ?: 125
+                Thread {
+                    val r = try { videoMove(path, most, w, h, len, step) } catch (e: Throwable) { null }
                     Handler(Looper.getMainLooper()).post { result.success(r) }
                 }.start()
                 return@setMethodCallHandler

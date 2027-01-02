@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'dart:math';
-import 'movdp.dart' show MoveDp;
+import 'movdp.dart' show MoveDp, isMovingPic;
+import 'movingpic.dart' show movingSmall;
+import 'movingpick.dart';
 import 'dm.dart' show openDm;
 import 'liveroom.dart' show LiveRoomPage;
 // Who-is-who: my public data for rooms/lives, the small bottom user card, ID copy.
@@ -1940,7 +1942,51 @@ Widget vipCardBg(Map<String, dynamic> d, Widget card) {
 /// my background pictures (many allowed)
 List<String> myCovers() => Me.cover.split('|').where((e) => e.trim().isNotEmpty).toList();
 
-/// background pictures sliding one after another (every 4 s, soft fade)
+/// many background pictures allowed: they slide one after another (kept as 'path|path|...')
+Future<void> _addCover(String path) async {
+  final all = myCovers()..add(path);
+  Me.cover = all.skip(all.length > 8 ? all.length - 8 : 0).join('|');
+  await Me.save();
+}
+
+/// a video or GIF as a moving background. The background lies on this phone only, so it may be bigger than a DP
+Future<void> _movingCover(BuildContext context, String path) async {
+  const most = 4 * 1024 * 1024;
+  Uint8List? b;
+  if (await isVideoFile(path)) {
+    if (!context.mounted) return;
+    b = await videoMoving(context, path, most, w: 640, h: 400);
+    if (b == null) return; // it has said why
+  } else {
+    if (await File(path).length() > 40 * 1024 * 1024) {
+      if (context.mounted) toast(context, 'GIF too big (max 40 MB)');
+      return;
+    }
+    final d = await File(path).readAsBytes();
+    if (!context.mounted) return;
+    if (!isMovingPic(d)) return toast(context, 'This file does not move - pick a video or a GIF');
+    toast(context, 'Making your moving background...');
+    b = d.length <= most ? d : await movingSmall(d, most, square: false, maxW: 420);
+    if (b == null) {
+      if (context.mounted) toast(context, 'This GIF is too long - try a shorter one');
+      return;
+    }
+  }
+  final f = await savePic(b, 'my_cover_${DateTime.now().millisecondsSinceEpoch}_move.webp');
+  if (f.isEmpty) {
+    if (context.mounted) toast(context, 'Not saved - no free space on this phone');
+    return;
+  }
+  await _addCover(f);
+  if (context.mounted) toast(context, 'Moving background set');
+}
+
+Future<void> pickMovingCover(BuildContext context) async {
+  final path = await pickMovingFile(context);
+  if (path != null && context.mounted) await _movingCover(context, path);
+}
+
+/// background pictures sliding one after another (every 4 s, soft fade; a moving one stays 8 s, as long as its video)
 class CoverSlider extends StatefulWidget {
   final List<String> paths;
   const CoverSlider(this.paths, {super.key});
@@ -1949,12 +1995,14 @@ class CoverSlider extends StatefulWidget {
 }
 
 class _CoverSliderState extends State<CoverSlider> {
-  int i = 0;
+  int i = 0, held = 0;
   Timer? t;
   @override
   void initState() {
     super.initState();
     t = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (widget.paths.length > 1 && widget.paths[i % widget.paths.length].endsWith('_move.webp') && held++ == 0) return;
+      held = 0;
       if (mounted && widget.paths.length > 1) setState(() => i = (i + 1) % widget.paths.length);
     });
   }
@@ -1980,16 +2028,18 @@ class _CoverSliderState extends State<CoverSlider> {
 /// Edit pencil: a small menu first (upload, camera, remove) - not straight into the gallery.
 void picOptions(BuildContext context, {required bool cover, required VoidCallback done}) {
   Future<void> setCover(ImageSource src) async {
-    final x = await ImagePicker().pickImage(source: src, imageQuality: 88);
+    final x = src == ImageSource.gallery ? await pickGallery(quality: 88) : await ImagePicker().pickImage(source: src, imageQuality: 88);
     if (x == null) return;
+    if (!context.mounted) return;
+    if (await isVideoFile(x.path)) {
+      if (!context.mounted) return;
+      return Me.canGif ? _movingCover(context, x.path) : toast(context, 'A moving background opens at VIP6 or any SVIP');
+    }
     if (!context.mounted) return;
     final c = await cropPicture(context, await x.readAsBytes(), aspect: 16 / 10, outWidth: 1080);
     if (c == null) return;
     final path = await savePic(c, 'my_cover_${DateTime.now().millisecondsSinceEpoch}.png');
-    // many background pictures allowed: they slide one after another (kept as 'path|path|...')
-    final all = myCovers()..add(path.isNotEmpty ? path : x.path);
-    Me.cover = all.skip(all.length > 8 ? all.length - 8 : 0).join('|');
-    await Me.save();
+    await _addCover(path.isNotEmpty ? path : x.path);
   }
 
   showModalBottomSheet(
@@ -2006,47 +2056,46 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
         ListTile(
           leading: const Icon(Icons.upload_rounded, color: kGold),
           title: Text(cover ? 'Add a background picture' : 'Upload picture'),
-          subtitle: cover ? null : const Text('GIF (moving picture) for VIP6, VIP7, VIP8'),
+          subtitle: cover ? null : Text(Me.canGif ? 'A photo, a video or a GIF' : 'Video or GIF (moving picture) for VIP6+ and every SVIP'),
           onTap: () async {
             Navigator.pop(c);
             cover ? await setCover(ImageSource.gallery) : await pickMyPhoto(context);
             done();
           },
         ),
-        if (!cover)
-          // always shown, so everyone sees it - locked ones go to the VIP page to get it
-          ListTile(
-            leading: Icon(Me.canGif ? Icons.gif_box_rounded : Icons.lock_rounded, color: kGold),
-            title: const Text('Moving GIF picture', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text(Me.canGif ? 'Pick a .gif - under 150 KB moves for everyone' : 'VIP6+ and every SVIP - tap to get VIP',
-                style: TextStyle(color: Me.canGif ? kSub : const Color(0xFFFFD45E))),
-            trailing: Me.canGif ? null : const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD45E)),
-            onTap: () async {
-              Navigator.pop(c);
-              if (!Me.canGif) {
-                // tell them it is a VIP thing, with a button to get VIP
-                final go = await showDialog<bool>(
-                  context: context,
-                  builder: (x) => AlertDialog(
-                    backgroundColor: const Color(0xFF1E1530),
-                    title: const Text('Moving GIF picture'),
-                    content: const Text('This is only for VIP6, VIP7, VIP8 and SVIP.\nGet VIP to put a moving picture that everyone sees.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('OK')),
-                      FilledButton(onPressed: () => Navigator.pop(x, true), child: const Text('Get VIP')),
-                    ],
-                  ),
-                );
-                if (go == true && context.mounted) {
-                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SvipPage(vip: true)));
-                }
-                done();
-                return;
+        // always shown, so everyone sees it - locked ones go to the VIP page to get it
+        ListTile(
+          leading: Icon(Me.canGif ? Icons.video_library_rounded : Icons.lock_rounded, color: kGold),
+          title: Text(cover ? 'Moving background (video or GIF)' : 'Moving picture (video or GIF)', style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(Me.canGif ? 'From the gallery or from files' : 'VIP6+ and every SVIP - tap to get VIP',
+              style: TextStyle(color: Me.canGif ? kSub : const Color(0xFFFFD45E))),
+          trailing: Me.canGif ? null : const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD45E)),
+          onTap: () async {
+            Navigator.pop(c);
+            if (!Me.canGif) {
+              // tell them it is a VIP thing, with a button to get VIP
+              final go = await showDialog<bool>(
+                context: context,
+                builder: (x) => AlertDialog(
+                  backgroundColor: const Color(0xFF1E1530),
+                  title: Text(cover ? 'Moving background' : 'Moving picture'),
+                  content: Text('This is only for VIP6, VIP7, VIP8 and SVIP.\nGet VIP to put a video or GIF ${cover ? 'on your profile background' : 'as your picture that everyone sees'}.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(x, false), child: const Text('OK')),
+                    FilledButton(onPressed: () => Navigator.pop(x, true), child: const Text('Get VIP')),
+                  ],
+                ),
+              );
+              if (go == true && context.mounted) {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SvipPage(vip: true)));
               }
-              await pickMyGif(context);
               done();
-            },
-          ),
+              return;
+            }
+            cover ? await pickMovingCover(context) : await pickMyGif(context);
+            done();
+          },
+        ),
         ListTile(
           leading: const Icon(Icons.photo_camera_rounded, color: kGold),
           title: const Text('Take a photo'),

@@ -5,9 +5,11 @@ import 'flavor.dart';
 // gift banner, Wealth / CP / Family TOP cards, country chips, framed room rows with flag,
 // room level, Room:ID, notice line and a fire count.
 import 'dart:convert' show base64Encode;
+import 'dart:io' show File;
 import 'dart:math' show max;
-import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data' show Uint8List;
 import 'movingpic.dart';
+import 'movingpick.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'launchhue.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -29,7 +31,6 @@ import 'roomhub.dart';
 import 'track.dart' show trackedRoom;
 import 'ui.dart';
 import 'cropper.dart';
-import 'package:image_picker/image_picker.dart';
 import 'ownerplus.dart' show AppCfg;
 import 'lightloop.dart';
 import 'newyear.dart';
@@ -794,21 +795,34 @@ class RoomFrameDemo extends StatelessWidget {
   }
 }
 
-/// a GIF for the room picture, made small so it moves for everybody ('' levels: like the profile GIF). null = nothing picked
+/// most bytes of a moving room picture
+const kRoomPicMax = 220 * 1024;
+
+Future<String?> _roomVideo(BuildContext context, String path) async {
+  final b = await videoMoving(context, path, kRoomPicMax, where: 'room picture');
+  if (b == null) return null;
+  if (context.mounted) toast(context, 'Ready - now tap Save');
+  return base64Encode(b);
+}
+
+/// a video or GIF for the room picture, made small so it moves for everybody (same levels as the moving profile picture). null = nothing picked
 Future<String?> pickRoomGif(BuildContext context) async {
   if (!Me.canGif) {
-    toast(context, 'A moving (GIF) room picture opens at VIP6 or any SVIP');
+    toast(context, 'A moving room picture (video or GIF) opens at VIP6 or any SVIP');
     return null;
   }
-  final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['gif', 'webp'], withData: true);
-  final data = r?.files.single.bytes;
-  if (data == null || !context.mounted) return null;
-  if (data.length > 40 * 1024 * 1024 || !isMovingPic(data)) {
-    toast(context, isMovingPic(data) ? 'GIF too big (max 40 MB)' : 'This file does not move - pick a GIF');
+  final path = await pickMovingFile(context);
+  if (path == null || !context.mounted) return null;
+  if (await isVideoFile(path)) return context.mounted ? _roomVideo(context, path) : null;
+  final big = await File(path).length() > 40 * 1024 * 1024;
+  final data = big ? Uint8List(0) : await File(path).readAsBytes();
+  if (!context.mounted) return null;
+  if (big || !isMovingPic(data)) {
+    toast(context, big ? 'GIF too big (max 40 MB)' : 'This file does not move - pick a video or a GIF');
     return null;
   }
   toast(context, 'Making your moving room picture...');
-  final g = await movingSquare(data, 220 * 1024);
+  final g = await movingSquare(data, kRoomPicMax);
   if (g == null) {
     if (context.mounted) toast(context, 'This GIF is too long - try a shorter one');
     return null;
@@ -857,8 +871,16 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
           const SizedBox(height: 12),
           GestureDetector(
             onTap: () async {
-              final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 90);
+              final x = await pickGallery(quality: 90); // a video too, for those who may have a moving picture
               if (x == null || !c.mounted) return;
+              if (await isVideoFile(x.path)) {
+                if (!c.mounted) return;
+                if (!Me.canGif) return toast(c, 'A moving room picture (video or GIF) opens at VIP6 or any SVIP');
+                final g = await _roomVideo(c, x.path);
+                if (g != null && c.mounted) set(() => rpic = g);
+                return;
+              }
+              if (!c.mounted) return;
               final cut = await cropPicture(c, await x.readAsBytes(), aspect: 1, outWidth: 400);
               if (cut == null) return;
               var t = await makeThumb(cut, px: 220);
@@ -890,7 +912,7 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
               if (g != null && c.mounted) set(() => rpic = g);
             },
             icon: Icon(Me.canGif ? Icons.gif_box_rounded : Icons.lock_rounded, color: kGold),
-            label: Text(Me.canGif ? 'Moving room picture (GIF)' : 'Moving room picture - VIP6+ or SVIP'),
+            label: Text(Me.canGif ? 'Moving room picture (video or GIF)' : 'Moving room picture - VIP6+ or SVIP'),
           ),
           const SizedBox(height: 12),
           TextField(
