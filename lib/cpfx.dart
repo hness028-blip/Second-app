@@ -289,7 +289,8 @@ class CpSeatArt extends StatelessWidget {
   final double seat; // size of one mic
   final double? col; // from the middle of one mic to the middle of the next
   final bool couple;
-  const CpSeatArt({super.key, required this.type, required this.level, required this.seat, this.col, this.couple = false});
+  final double? faceL, faceR; // how wide the two round pictures are (smaller in some frames); null = as without a frame
+  const CpSeatArt({super.key, required this.type, required this.level, required this.seat, this.col, this.couple = false, this.faceL, this.faceR});
 
   @override
   Widget build(BuildContext context) {
@@ -304,11 +305,12 @@ class CpSeatArt extends StatelessWidget {
               clipper: _BesideFaces(seat * 0.42, (col ?? seat / 0.84) / 2, up),
               child: CpArt(type: type, couple: true, level: level, w: w)));
     }
-    return CpArt(
-        type: type,
-        level: level,
-        // the crystal hearts are wide: the hearts sit between the two mics, the heartbeat line runs low over both, under the faces
-        w: type == 'Brother' ? seat * (1.34 + 0.012 * lv) : type != 'Couple' ? seat * (0.76 + 0.02 * lv) : seat * (1.34 + 0.012 * lv));
+    if (type == 'Couple') return CpArt(type: type, level: level, w: seat * (1.34 + 0.012 * lv)); // the hearts sit between the two mics, the heartbeat line runs low over both, under the faces
+    // owner 2 Jan: every CP but Love a little smaller and BEHIND the two pictures: seen in the gap between them, covering nobody
+    final half = (col ?? seat / 0.84) / 2;
+    return ClipPath(
+        clipper: _BehindFaces((faceL ?? seat * 0.84) / 2, (faceR ?? seat * 0.84) / 2, half),
+        child: CpArt(type: type, level: level, w: seat * ((type == 'Brother' ? 1.14 : type == 'Best Friend' ? 0.63 : 0.58) + 0.007 * lv)));
   }
 }
 
@@ -330,6 +332,26 @@ class _BesideFaces extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_BesideFaces o) => o.r != r || o.half != half || o.down != down;
+}
+
+/// everything but two round pictures (radius [l] and [r], [half] left and right of the middle): what is clipped with it
+/// looks as if it lay behind them
+class _BehindFaces extends CustomClipper<Path> {
+  final double l, r, half;
+  const _BehindFaces(this.l, this.r, this.half);
+  @override
+  Path getClip(Size s) {
+    final m = s.center(Offset.zero);
+    return Path.combine(
+        PathOperation.difference,
+        Path()..addRect((Offset.zero & s).inflate(s.width)),
+        Path()
+          ..addOval(Rect.fromCircle(center: m.translate(-half, 0), radius: l))
+          ..addOval(Rect.fromCircle(center: m.translate(half, 0), radius: r)));
+  }
+
+  @override
+  bool shouldReclip(_BehindFaces o) => o.l != l || o.r != r || o.half != half;
 }
 
 /// What a CP looks like in a room, for the CP page and the Store (owner 1 Jan: people must see which animation is in
