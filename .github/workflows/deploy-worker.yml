@@ -8,13 +8,31 @@ on:
     branches: [ main ]
     paths: [ 'server/download-worker.js' ]
   workflow_dispatch:
+    inputs:
+      check_against:
+        description: 'commit that is live now: the new file must answer all old /ban routes like that one (ci/worker_test.mjs), else nothing is sent'
+        default: ''
+      test_only:
+        description: 'only test, send nothing'
+        type: boolean
+        default: false
 
 jobs:
   deploy:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - name: Compare with the live version
+        if: ${{ inputs.check_against }}
+        env:
+          OLD: ${{ inputs.check_against }}
+        run: |
+          git fetch -q --depth=1 origin "$OLD"
+          git show "$OLD:server/download-worker.js" > /tmp/old.mjs
+          cp server/download-worker.js /tmp/new.mjs
+          node ci/worker_test.mjs /tmp/old.mjs /tmp/new.mjs
       - name: Upload worker
+        if: ${{ !inputs.test_only }}
         env:
           TOK: ${{ secrets.CF_API_TOKEN || vars.CF_API_TOKEN }}
           ACC: ${{ secrets.CF_ACCOUNT_ID || vars.CF_ACCOUNT_ID }}

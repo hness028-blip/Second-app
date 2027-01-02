@@ -784,6 +784,46 @@ async function banRoutes(req, env, url) {
     const team = Object.keys(par).filter(k => par[k] === by).map(k => ({ id: k, role: all[k] || "" }));
     return Response.json({ ok: true, role, roles, can: [], team });
   }
+  // ---- owner 2 Jan 2027: somebody the owner picked says yes to a post request (Owner > Special powers, settings key "lent").
+  // Who asks is proved by the Firebase login, never by what the phone says about itself. Only a post the owner ticked
+  // for exactly this account, and never for the owner, himself, another one with special powers, or the same / a bigger post.
+  if (url.pathname === "/ban/approve") {
+    const no = (error) => Response.json({ ok: false, error });
+    const give = String(b.give || "").replace(/\D/g, "").slice(0, 12), role = String(b.role || "").slice(0, 20);
+    if (!give || !RANK.includes(role)) return no("Wrong ID or post");
+    if (!b.tok) return no("Update the app, then try again");
+    const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + FB.apiKey, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: String(b.tok) }) });
+    const uid = (((await r.json().catch(() => ({}))).users || [])[0] || {}).localId;
+    if (!uid) return no("Login not valid - close the app, open it and try again");
+    const lent = ((await get("config")) || {}).lent || {};
+    const mine = Object.prototype.hasOwnProperty.call(lent, uid) ? lent[uid] : null;
+    if (!mine || !Array.isArray(mine.p) || !mine.p.includes("ok:" + role)) return no("The app owner did not give you this power");
+    const me = String(mine.s || "");
+    if (give === "143" || give === me) return no("Wrong ID");
+    if (Object.values(lent).some(x => x && String(x.s) === give)) return no("This ID has special powers - only the owner can change it");
+    const PW = { "CEO": 100, "Co-Owner": 95, "Super Admin": 90, "Super Manager": 85, "Manager": 80, "Admin": 70, "Supervisor": 68, "Moderator": 65,
+      "Official": 60, "CS": 50, "Super Reseller": 45, "Reseller": 40, "VIP Reseller": 40, "Sub Reseller": 38, "Super BD": 35, "BD": 30,
+      "Super Agency": 28, "Agency": 25, "Agent": 20, "Super Host": 15, "Host": 10 };   // same as kRolePower in the app
+    const top = (l) => l.reduce((m, x) => Math.max(m, PW[x] || 0), 0);
+    const cur = await rolesFor(give), t = top(cur);
+    if (t > PW.Host && t >= top(await rolesFor(me))) return no("A smaller power can not do anything to the same or a bigger power.");
+    // a post comes with what lies under it, like Posts.full in the app; selling posts only under a selling post
+    const LOW = ["Super Admin", "Super Manager", "Manager", "Admin", "Supervisor", "Moderator", "CS", "Super BD", "BD", "Super Agency", "Agency", "Agent", "Super Host", "Host"];
+    const BELOW = { "CEO": LOW, "Co-Owner": LOW,
+      "Super Admin": ["Manager", "Admin", "Supervisor", "Moderator", "CS", "Super BD", "BD", "Agency", "Agent", "Host"],
+      "Super Manager": ["Manager", "Super BD", "BD", "Super Agency", "Agency", "Agent", "Host"],
+      "Manager": ["Super BD", "BD", "Super Agency", "Agency", "Agent", "Host"], "Super Reseller": ["Reseller", "Sub Reseller"],
+      "Super BD": ["BD", "Super Agency", "Agency", "Agent", "Host"], "BD": ["Agency", "Agent", "Host"], "Super Agency": ["Agency", "Host"],
+      "Agency": ["Host"], "Super Host": ["Host"] };
+    const list = await saveRoles(give, [...cur, role, ...(BELOW[role] || []), "Host"]);
+    const all = (await get("staff")) || {};
+    all[give] = list.join(", ");
+    await put("staff", all);
+    const log = (await get("teamlog")) || [];
+    await put("teamlog", [{ by: me, byRole: "approved for the owner", id: give, role, at: Date.now() }, ...log].slice(0, 500));
+    return Response.json({ ok: true, roles: list });
+  }
   // ---- public routes the apps call (config, reseller sends) - these must live here, in banRoutes
   // app settings the owner controls (games on/off, gifts off, notice, maintenance); every phone reads them
   if (url.pathname === "/ban/config") {
@@ -791,6 +831,7 @@ async function banRoutes(req, env, url) {
     // owner 20 Dec: Second updates go to every phone by themselves. Installed apps only show the update
     // box when config.updateSecond is above their build, so while autoSecond is on, say "every build is sent".
     if (cfg.autoSecond === true) cfg.updateSecond = 999999; // auto-send only if switched on again
+    cfg.lentApprove = true;   // this server has /ban/approve: the app shows the approve ticks (never saved, so it goes with the route)
     return Response.json({ ok: true, config: cfg });
   }
   // a reseller can be saved under the app's real ID or the ID people see (b.sid); use whichever exists
@@ -960,7 +1001,7 @@ async function banRoutes(req, env, url) {
     const cur = (await get("config")) || {};
     const next = Object.assign(cur, b.config || {});
     await put("config", next);
-    return Response.json({ ok: true, config: next });
+    return Response.json({ ok: true, config: { ...next, lentApprove: true } });
   }
   // resellers: owner gives stock (or takes it back with a minus), sets PIN, freezes
   if (url.pathname === "/ban/rstock") {
