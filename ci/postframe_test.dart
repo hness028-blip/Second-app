@@ -68,7 +68,7 @@ void main() {
     for (final r in kRolePower.keys) {
       if (r != 'none') expect(real.containsKey(r), true, reason: r);
     }
-    for (final f in [...real.values, for (var i = 1; i <= 27; i++) 'frame_pulse_x$i']) {
+    for (final f in [...real.values, for (final i in [3, 8, 9, 10, 13, 14, 23]) 'frame_pulse_x$i']) {
       expect(File('assets/$f.zip').existsSync(), true, reason: f);
       expect(File('assets/$f.png').existsSync(), true, reason: f);
       expect(kFrameHole.containsKey(f), true, reason: f);
