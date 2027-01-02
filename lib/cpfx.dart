@@ -209,7 +209,7 @@ const kCpSeatArt = <String, String>{
 }
 
 /// cpseat_couple: width / height of the picture, and width of the picture / width of the heart in its middle
-const kCpCoupleShape = 404 / 195, kCpCoupleHeart = 490 / 167;
+const kCpCoupleShape = 563 / 267, kCpCoupleHeart = 563 / 138;
 
 /// one of the two on the mics (or on the profile) has the bought Couple Heart on (myTags 'cpArt', cpcouple.dart)
 bool cpCoupleOn(Map<String, dynamic>? a, Map<String, dynamic>? b) => a?['cpArt'] == 'couple' || b?['cpArt'] == 'couple';
@@ -266,11 +266,14 @@ class CpSeatArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final lv = level.clamp(1, 10);
     if (couple && type == 'Couple') {
-      // owner 2 Jan: the Couple Heart small, in the middle between the two, never over a picture: where the two round
-      // pictures are, nothing of it is drawn, so its heartbeat line runs behind them
-      return ClipPath(
-          clipper: _BesideFaces(seat * 0.42, (col ?? seat / 0.84) / 2),
-          child: CpArt(type: type, couple: true, level: lv, w: seat * (0.36 + 0.002 * lv) * kCpCoupleHeart));
+      // owner 2 Jan: the Couple Heart in the middle between the two, never over a picture (behind them where it is wider than
+      // the gap); its heartbeat lines run in front of both pictures, a small golden heart circles above it
+      final w = seat * (0.44 + 0.002 * lv) * kCpCoupleHeart, up = w * (193 - 133.5) / 563; // the mics' middle is at 193 of 267
+      return Transform.translate(
+          offset: Offset(0, -up),
+          child: ClipPath(
+              clipper: _BesideFaces(seat * 0.42, (col ?? seat / 0.84) / 2, up),
+              child: CpArt(type: type, couple: true, level: lv, w: w)));
     }
     return CpArt(
         type: type,
@@ -280,22 +283,24 @@ class CpSeatArt extends StatelessWidget {
   }
 }
 
-/// everything but two round pictures (radius [r]) that lie [half] left and right of the middle
+/// the Couple Heart without what of the HEART lies on two round pictures (radius [r], [half] left and right of the middle,
+/// [down] below it); the heartbeat lines left and right of it stay whole
 class _BesideFaces extends CustomClipper<Path> {
-  final double r, half;
-  const _BesideFaces(this.r, this.half);
+  final double r, half, down;
+  const _BesideFaces(this.r, this.half, this.down);
   @override
   Path getClip(Size s) {
-    final m = s.center(Offset.zero);
-    return Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & s)
+    final m = s.center(Offset(0, down));
+    final faces = Path()
       ..addOval(Rect.fromCircle(center: m.translate(-half, 0), radius: r))
       ..addOval(Rect.fromCircle(center: m.translate(half, 0), radius: r));
+    // the heart in assets/cpseat_couple.webp (563 x 267), from under the golden heart down to just above the line
+    final heart = Path()..addRect(Rect.fromLTRB(s.width * 186 / 563, s.height * 100 / 267, s.width * 380 / 563, s.height * 166 / 267)); // below that the picture itself leaves it out softly
+    return Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & s), Path.combine(PathOperation.intersect, faces, heart));
   }
 
   @override
-  bool shouldReclip(_BesideFaces o) => o.r != r || o.half != half;
+  bool shouldReclip(_BesideFaces o) => o.r != r || o.half != half || o.down != down;
 }
 
 /// What a CP looks like in a room, for the CP page and the Store (owner 1 Jan: people must see which animation is in

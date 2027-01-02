@@ -1,5 +1,5 @@
 // The mics as the room draws them (owner 2 Jan): the mic-off sign lies inside the round picture, bottom right, with every
-// CP design and every frame; the Couple Heart covers no picture. SIGN_SHOTS=<folder> also saves pictures.
+// CP design and every frame; the Couple Heart covers no picture, only its heartbeat lines run over them. SIGN_SHOTS=<folder> also saves pictures.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -110,7 +110,7 @@ void main() {
     }
   });
 
-  testWidgets('the Couple Heart covers no picture', (t) async {
+  testWidgets('the Couple Heart covers no picture, its lines run over both', (t) async {
     phone(t);
     final a = GlobalKey(), b = GlobalKey();
     await t.pumpWidget(page(a, lv: 10, mute: false));
@@ -119,22 +119,24 @@ void main() {
     await t.pumpWidget(page(b, art: false, mute: false));
     await load(t);
     final off = await shot(t, b);
-    int diff(int r, bool faces) {
+    /// [faces]: on the pictures, [low]: where the lines run
+    int diff(int r, bool faces, [bool low = false]) {
       var n = 0;
       final c1 = t.getCenter(find.byKey(ValueKey('m$r-1'))), c2 = t.getCenter(find.byKey(ValueKey('m$r-2')));
       for (var y = c1.dy - sz * .5; y < c1.dy + sz * .5; y += 1 / 2.75) {
         for (var x = c1.dx - sz * .5; x < c2.dx + sz * .5; x += 1 / 2.75) {
           final p = Offset(x, y);
           final inFace = (p - c1).distance < sz * .42 - 1 || (p - c2).distance < sz * .42 - 1;
-          if (inFace != faces) continue;
+          if (inFace != faces || (faces && (y > c1.dy - sz * .12) != low)) continue;
           final k = ((y * 2.75).round() * (w * 2.75).round() + (x * 2.75).round()) * 4;
-          if (on.getUint32(k) != off.getUint32(k)) n++;
+          if ([for (var c = 0; c < 3; c++) (on.getUint8(k + c) - off.getUint8(k + c)).abs()].any((v) => v > 30)) n++;
         }
       }
       return n;
     }
 
-    expect(diff(0, true), 0);
+    expect(diff(0, true), 0); // the heart
+    expect(diff(0, true, true), greaterThan(300)); // the lines
     expect(diff(0, false), greaterThan(300)); // it is there
   });
 

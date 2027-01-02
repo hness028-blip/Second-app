@@ -38,7 +38,7 @@ import 'userinfo.dart' show showUserInfo;
 import 'usersettings.dart' show OwnerUserPanel, TheirGifts;
 import 'cpcouple.dart' show CoupleHeart;
 import 'cplist.dart' show Cp;
-import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpCoupleOn, cpLook;
+import 'cpfx.dart' show cpTag, CpArt, CpHeart, CpSeatArt, cpCoupleOn, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show kRole3d, sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
@@ -2340,7 +2340,9 @@ class BigCpCard extends StatelessWidget {
               ]),
              ]),
              // the moving design of this very CP, the same one as between the mics (owner 28 Dec)
-             if (has) Transform.translate(offset: const Offset(0, -9), child: CpArt(type: type, couple: love2, w: love2 ? 146 : type == 'Couple' || type == 'Brother' ? 128 : 78)),
+             if (has) Transform.translate(offset: const Offset(0, -9), child: love2
+                 ? const CpSeatArt(type: 'Couple', couple: true, level: 1, seat: 117, col: 140) // as on the mics: lines over both pictures
+                 : CpArt(type: type, w: type == 'Couple' || type == 'Brother' ? 128 : 78)),
             ]),
           ),
           // relation on the side
