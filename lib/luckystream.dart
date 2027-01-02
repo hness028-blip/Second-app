@@ -64,8 +64,8 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
   final _asked = <int>{}, _noStill = <int>{};
   static const _ink = [Shadow(color: Colors.black, blurRadius: 2), Shadow(color: Colors.black87, blurRadius: 5)]; // readable over any message
   static const plateHigh = 26.0;
-  /// where the win plate stands: under the tabs, and above the typing line while the keyboard is open
-  static double plateTop(double under, double h, double keep) => keep <= 0 ? under + 12 : max(0.0, min(under + 12, h - keep - plateHigh - 6));
+  /// where the win plate stands: under the tabs, and right above the typing line while the keyboard is open
+  static double plateTop(double under, double h, double keep) => keep <= 0 ? under + 12 : max(0.0, h - keep - plateHigh - 6);
   static double bigOf(double w, double room) => min(min(w * .44, 220.0), room * .55); // a gift where all gather; the win plate stands beside it
   Offset? place; // where the line starts: right of the tabs, in the middle of their row
   double _next = 0, under = 0; // the gifts get big below this line: under the last row of mics
@@ -266,7 +266,8 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
           return Stack(clipBehavior: Clip.none, children: [
             Positioned(left: 0, right: 0, top: 0, bottom: widget.keep.clamp(0.0, h), child: ClipRect(clipper: _Above(w, h, widget.keep), child: OverflowBox(alignment: Alignment.topCenter, minHeight: h, maxHeight: h, child: RepaintBoundary(child: CustomPaint(size: Size(w, h), painter: _StreamP(this)))))),
             if (place != null && lines.isNotEmpty)
-              Positioned(left: place!.dx, right: 6, top: widget.keep > 0 ? max(0, min(place!.dy - 14, h - widget.keep - 34)) : place!.dy - 14, height: 28, child: Align(alignment: Alignment.centerLeft, child: _small(w)))
+              // while one types it stands on the left, above the plate: nothing of the gifts near the Send button (owner 2 Jan)
+              Positioned(left: widget.keep > 0 ? 5 : place!.dx, right: 6, top: widget.keep > 0 ? max(0, h - widget.keep - 66) : place!.dy - 14, height: 28, child: Align(alignment: Alignment.centerLeft, child: _small(w)))
             else
               Positioned(left: 6, top: h * .15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final l in lines) _line(l, w)])),
             if (g != null)

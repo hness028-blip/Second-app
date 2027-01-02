@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:second/giftfly.dart';
 import 'package:second/luckystream.dart';
 import 'package:second/ui.dart';
 
@@ -17,7 +18,7 @@ void main() {
       t.view.physicalSize = Size(w, h);
       addTearDown(t.view.reset);
       final k = GlobalKey<LuckyStreamLayerState>();
-      var sent = 0;
+      var sent = 0, boost = 0;
       final key = GlobalKey(), shot = Platform.environment['WIN_SHOT'];
       if (shot != null) {
         await t.runAsync(() async => (FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(File(Platform.environment['WIN_FONT']!).readAsBytesSync())))).load());
@@ -38,7 +39,10 @@ void main() {
                   left: 0, right: 0, bottom: typing ? kb : 0, height: 92,
                   child: Row(children: [const Expanded(child: SizedBox(key: Key('field'))), SizedBox(width: 60, height: 92, child: TextButton(onPressed: () => sent++, child: const Text('send')))]),
                 ),
-                Positioned.fill(child: RepaintBoundary(key: key, child: LuckyStreamLayer(key: k, keep: typing ? kb + 92 : 0))),
+                Positioned.fill(child: RepaintBoundary(key: key, child: Stack(children: [
+                  Positioned.fill(child: LuckyStreamLayer(key: k, keep: typing ? kb + 92 : 0)),
+                  comboSpot(keep: typing ? kb + 92 : 0, child: ComboButton(key: const Key('boost'), gift: kGifts.first, combo: 3, tick: 1, onTap: () => boost++, onEnd: () {})),
+                ]))),
               ]),
             ),
           );
@@ -55,15 +59,21 @@ void main() {
       var r = t.getRect(plate);
       expect(r.left < 12 && r.right < w / 2, true, reason: '$r');
       expect(r.top > under && r.height <= 28, true); // not over the tabs, slim
+      var o = t.getRect(find.byKey(const Key('boost')));
+      expect(o.left < 12 && o.right < w / 3 && o.bottom <= h - 64 && o.top > r.bottom, true, reason: '$o');
       await save('open');
       await t.pumpWidget(page(true)); // the keyboard opens while it stands there
       await wait(200);
       r = t.getRect(plate);
       expect(r.left < 12 && r.right < w / 2, true, reason: '$r');
       expect(r.bottom <= h - kb - 92, true, reason: '$r');
-      // the small line "who sent what" stays off the field too, and beside the plate
-      final line = t.getRect(find.text('x 1'));
-      expect(line.bottom <= h - kb - 92 && line.left > r.right, true, reason: '$line');
+      // the small line "who sent what" and BOOST: on the left too, off the plate and the field
+      final line = t.getRect(find.ancestor(of: find.text('x 1'), matching: find.byType(FittedBox)).first);
+      expect(line.bottom <= r.top && line.left < 12 && line.right < w - 60, true, reason: '$line');
+      var b = t.getRect(find.byKey(const Key('boost')));
+      expect(b.left < 12 && b.right < w / 3 && !b.overlaps(line.deflate(1)) && !b.overlaps(r.deflate(1)) && b.bottom <= h - kb - 92 && b.top > 0, true, reason: '$b $line');
+      await t.tapAt(b.center);
+      expect(boost, 1);
       await save('typing');
       await t.tap(find.text('send'));
       expect(sent, 1);
