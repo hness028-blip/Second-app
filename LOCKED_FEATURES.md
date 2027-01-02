@@ -43,6 +43,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 
 ## Rules
 - Nothing automatic on anyone's DP / profile / mic (no auto frame, ring or wave) - only what they put on.
+  Only exception (owner 1 Jan): a new staff post puts its own frame on once. The person can take it off and put it on again (lib/postframe.dart), and it goes when the post goes.
 - Typed chat shows only in the chat below (owner's own over-mic bubble only when his switch is ON).
 - Rules are for users, never for ID 143.
 

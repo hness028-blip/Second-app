@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
+import 'me.dart' show myRoles;
+import 'postframe.dart' show postFrameCheck;
 import 'powers.dart' show PowerPicker, postsBelow;
 import 'state.dart';
 import 'ui.dart';
@@ -370,6 +372,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
         if (role != Me.role || roles.join('|') != Me.roles.join('|')) {
           Me.role = role; // also when a post was taken away: the list below follows at once
           Me.roles = roles;
+          postFrameCheck(myRoles());
           await Me.save();
         }
       } else {

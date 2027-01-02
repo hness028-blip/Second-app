@@ -97,6 +97,7 @@ class Me {
   static String prettyId = '';
   static String car = '';
   static String frame = '';
+  static String postFr = ''; // the post frames I had last time (postframe.dart): only a new one goes on by itself
   static String seat = '';
   static String wave = '';
   static String badge = ''; // bought official badge (key)
@@ -266,6 +267,7 @@ class Me {
       prettyId = d['prettyId'] ?? '';
       car = d['car'] ?? '';
       frame = d['frame'] ?? '';
+      postFr = (d['postFr'] ?? '').toString();
       seat = seatNow((d['seat'] ?? '').toString());
       wave = d['wave'] ?? '';
       badge = d['badge'] ?? '';
@@ -385,6 +387,7 @@ class Me {
           'owner': isOwner, // so every phone shows the owner as SHUT UP / 143 (room owner card, lists)
           'car': car,
           'frame': frame,
+          'postFr': postFr,
           'seat': seat,
           'wave': wave,
           'badge': badge,
@@ -451,7 +454,7 @@ class Me {
     Held.clear();
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = beanVip = beanVipUntil = 0;
     firstBonusUsed = false;
-    prettyId = car = frame = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
+    prettyId = car = frame = postFr = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
     roomGifts = 0;
     roomClaimed = [];
     bag = {};

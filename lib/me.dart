@@ -1,5 +1,6 @@
 import 'newyear.dart';
 import 'pack.dart' show PackPic;
+import 'postframe.dart';
 import 'words.dart';
 import 'ledger.dart' show Ledger, ReceiptsPage;
 import 'salarysend.dart' show SalaryInPage, kSellerPosts;
@@ -177,6 +178,57 @@ const kFrameHole = {
   'frame_pulse_svip6': [0.0, 0.0, 0.470],
   'frame_pulse_svip7': [0.0, 0.0, 0.468],
   'frame_pulse_svip8': [0.0, 0.0, 0.468],
+  // one per post (lib/postframe.dart), cut out of the owner's own videos
+  'frame_pulse_post_admin': [0.000, 0.041, 0.475],
+  'frame_pulse_post_agency': [-0.031, 0.006, 0.569],
+  'frame_pulse_post_agent': [-0.002, 0.002, 0.439],
+  'frame_pulse_post_bd': [0.006, 0.039, 0.516],
+  'frame_pulse_post_ceo': [0.027, -0.012, 0.463],
+  'frame_pulse_post_coowner': [0.002, 0.008, 0.467],
+  'frame_pulse_post_cs': [0.006, 0.018, 0.544],
+  'frame_pulse_post_host': [0.002, -0.012, 0.569],
+  'frame_pulse_post_manager': [0.004, -0.012, 0.473],
+  'frame_pulse_post_moderator': [-0.002, 0.039, 0.479],
+  'frame_pulse_post_official': [0.000, 0.018, 0.492],
+  'frame_pulse_post_owner': [0.014, 0.020, 0.504],
+  'frame_pulse_post_reseller': [0.008, 0.049, 0.528],
+  'frame_pulse_post_sadmin': [0.008, 0.000, 0.569],
+  'frame_pulse_post_subreseller': [0.012, 0.014, 0.569],
+  'frame_pulse_post_superagency': [0.004, 0.027, 0.455],
+  'frame_pulse_post_superbd': [0.002, 0.014, 0.550],
+  'frame_pulse_post_superhost': [-0.031, -0.012, 0.569],
+  'frame_pulse_post_supermanager': [0.004, -0.010, 0.382],
+  'frame_pulse_post_superreseller': [-0.004, 0.037, 0.455],
+  'frame_pulse_post_supervisor': [-0.031, 0.018, 0.561],
+  'frame_pulse_post_vipreseller': [-0.025, 0.023, 0.536],
+  // the other frames of those videos, without a post name: for the Store
+  'frame_pulse_x1': [0.031, 0.006, 0.451],
+  'frame_pulse_x2': [0.002, 0.057, 0.473],
+  'frame_pulse_x3': [0.004, -0.012, 0.557],
+  'frame_pulse_x4': [0.029, -0.012, 0.485],
+  'frame_pulse_x5': [0.008, -0.012, 0.569],
+  'frame_pulse_x6': [0.010, -0.010, 0.382],
+  'frame_pulse_x7': [0.008, -0.012, 0.569],
+  'frame_pulse_x8': [0.002, 0.043, 0.569],
+  'frame_pulse_x9': [0.014, 0.000, 0.569],
+  'frame_pulse_x10': [0.031, 0.010, 0.536],
+  'frame_pulse_x11': [0.002, 0.012, 0.465],
+  'frame_pulse_x12': [-0.031, 0.020, 0.542],
+  'frame_pulse_x13': [0.002, -0.012, 0.544],
+  'frame_pulse_x14': [0.012, 0.012, 0.569],
+  'frame_pulse_x15': [0.004, 0.023, 0.544],
+  'frame_pulse_x16': [0.004, 0.047, 0.447],
+  'frame_pulse_x17': [0.004, 0.043, 0.561],
+  'frame_pulse_x18': [0.031, 0.021, 0.516],
+  'frame_pulse_x19': [0.020, 0.037, 0.459],
+  'frame_pulse_x20': [0.000, 0.023, 0.544],
+  'frame_pulse_x21': [0.004, 0.041, 0.455],
+  'frame_pulse_x22': [0.000, -0.012, 0.394],
+  'frame_pulse_x23': [0.000, -0.012, 0.569],
+  'frame_pulse_x24': [0.012, 0.059, 0.555],
+  'frame_pulse_x25': [0.002, -0.002, 0.569],
+  'frame_pulse_x26': [-0.031, 0.049, 0.569],
+  'frame_pulse_x27': [0.004, 0.021, 0.514],
 };
 /// a moving VIP / SVIP frame as a thing in the Bag (won in a rocket box): 'frame_pulse_svip5' -> 'SVIP5 Frame'
 Item? pulseFrameItem(String key) {
@@ -2357,6 +2409,7 @@ class _BagPageState extends State<BagPage> {
         mine.insertAll(0, [
           if (sv > 0) Item('frame_pulse_svip$sv', 'SVIP$sv Frame (free)', 'frame_pulse_svip$sv', 0),
           if (v > 0) Item('frame_pulse_vipx$v', 'VIP$v Frame (free)', 'frame_pulse_vipx$v', 0),
+          for (final (r, k) in postFramesOf(myRoles())) Item(k, '$r Frame (my post)', k, 0),
           // won ones (Treasure Rocket) stand here too, as long as their days last
           for (final k in Me.bag.keys)
             if ((Me.bag[k] ?? 0) > nowSec() && k != 'frame_pulse_svip$sv' && k != 'frame_pulse_vipx$v' && pulseFrameItem(k) != null) pulseFrameItem(k)!,
@@ -3345,7 +3398,38 @@ Widget vipFramesGallery(BuildContext context) {
     ]);
   }
 
-  return Column(children: [sec('VIP frames (moving)', false), sec('SVIP frames (moving)', true)]);
+  final posts = postFramesOf(myRoles());
+  return Column(children: [
+    if (posts.isNotEmpty)
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 4),
+          child: Text('My post frames (moving)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+        ),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.78,
+          children: [
+            for (final (r, fr) in posts)
+              InkWell(
+                onTap: () => showFramePreview(context, fr, r, true),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: const Color(0xFF1C1726), border: Border.all(color: kTeal)),
+                  child: cell(fr, r, true),
+                ),
+              ),
+          ],
+        ),
+      ]),
+    sec('VIP frames (moving)', false),
+    sec('SVIP frames (moving)', true),
+  ]);
 }
 
 
@@ -3370,12 +3454,12 @@ class _MyFramePageState extends State<MyFramePage> {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: none ? kTeal : const Color(0xFFE04848)),
               onPressed: () {
-                setState(() => Me.frame = none ? '' : 'none');
+                setState(() => Me.frame = none ? frameAgain(myRoles()) : 'none');
                 Me.save();
-                toast(context, none ? 'Your level frame is back' : 'Frame removed - everyone sees you without a frame');
+                toast(context, none ? 'Your frame is back' : 'Frame removed - everyone sees you without a frame');
               },
               icon: Icon(none ? Icons.check_rounded : Icons.block_rounded, color: none ? Colors.black : Colors.white),
-              label: Text(none ? 'Wear my level frame again' : 'Remove frame',
+              label: Text(none ? 'Wear my frame again' : 'Remove frame',
                   style: TextStyle(fontWeight: FontWeight.w900, color: none ? Colors.black : Colors.white)),
             ),
           ),
