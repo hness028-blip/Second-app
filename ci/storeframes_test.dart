@@ -123,6 +123,8 @@ void main() {
     await t.pump();
     await t.pump();
     expect(moving(), inInclusiveRange(3, 15));
+    // the VIP and SVIP frames further down too: none moves that nobody sees
+    expect(find.descendant(of: find.byType(StorePage), matching: find.byWidgetPredicate((w) => w is ZipAnim && w.asset.contains('frame_pulse_'))).evaluate().length, moving());
     await t.drag(find.byType(ListView).first, const Offset(0, 1500));
     await t.pump();
     await t.pump();

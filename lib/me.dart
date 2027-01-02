@@ -2485,7 +2485,7 @@ class _BagPageState extends State<BagPage> {
     } else if (slot == 'wave') {
       preview = Center(child: WaveRing(on: true, size: 54, wave: it.key, color: kTeal, child: Avatar(Me.name, pic: Me.thumb, size: 54, ring: false)));
     } else if (slot == 'frame' && it.key.startsWith('frame_pulse_')) {
-      preview = Center(child: ZipAnim('assets/${it.pic}.zip', size: 92)); // moving VIP / SVIP frame
+      preview = Center(child: ShelfFrame(it.pic, size: 92)); // moving VIP / SVIP frame
     } else if (slot == 'frame') {
       preview = Center(child: FlowFrame(pic: 'assets/${it.pic}.png', size: 92));
     } else if (slot == 'ncolor') {
@@ -3389,7 +3389,7 @@ void showFramePreview(BuildContext context, String fr, String label, bool have) 
 /// All VIP1-8 and SVIP1-8 moving frames: everyone can see them; tap one to play it and wear it.
 Widget vipFramesGallery(BuildContext context) {
   Widget cell(String fr, String label, bool have) => Column(children: [
-        Expanded(child: Center(child: ZipAnim('assets/$fr.zip', size: 92))),
+        Expanded(child: Center(child: ShelfFrame(fr, size: 92))), // moves only while it is on the screen: 16 at once took 170 MB and 16 downloads
         Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: kGold)),
         Text(Me.frame == fr ? 'Wearing' : (have ? 'Yours - tap to wear' : 'Locked'), style: TextStyle(fontSize: 11, color: have ? kTeal : kSub)),
         const SizedBox(height: 2),
