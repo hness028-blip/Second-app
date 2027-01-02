@@ -5298,13 +5298,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           Positioned.fill(child: LuckyStreamLayer(
             key: _streamKey,
             // typing: keyboard + the field (up to 3 lines) + the quoted line stay free
-            keep: typing ? (MediaQuery.of(context).viewInsets.bottom - MediaQuery.of(context).padding.bottom).clamp(0.0, 9999.0) + 92 + (_replyTo != null ? 48 : 0) : 0,
+            keep: _typeHigh(context),
           )), // lucky gifts: a stream of big gifts to the seat
           Positioned.fill(child: IgnorePointer(child: Stack(clipBehavior: Clip.none, children: luckyFx))),
           if (comboGift != null)
-            Positioned(
-              right: 10,
-              bottom: 64,
+            comboSpot(
+              keep: _typeHigh(context),
               child: ComboButton(
                 gift: comboGift!,
                 combo: comboN,
@@ -5343,6 +5342,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
     return '${t.day} ${_months[t.month - 1]}  $h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
   }
+
+  /// what the keyboard, the typing line and the quoted line take from below while one types, else 0
+  double _typeHigh(BuildContext context) =>
+      typing ? (MediaQuery.of(context).viewInsets.bottom - MediaQuery.of(context).padding.bottom).clamp(0.0, 9999.0) + 92 + (_replyTo != null ? 48 : 0) : 0;
 
   /// one of his gold room buttons (black glass + gold rim)
   Widget _round(IconData i, Color c, VoidCallback f) {
