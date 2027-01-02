@@ -101,7 +101,7 @@ class _SaveBoxState extends State<SaveBox> {
         ]),
         if (widget.sub.isNotEmpty) Text(widget.sub, style: const TextStyle(color: kSub, fontSize: 12)),
         const SizedBox(height: 8),
-        widget.child,
+        Material(type: MaterialType.transparency, child: widget.child),
         if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Not saved: $err', style: const TextStyle(color: _bad, fontWeight: FontWeight.w700))),
       ]),
     );
@@ -180,15 +180,15 @@ class _OwnerUserPanelState extends State<OwnerUserPanel> {
         behavior: HitTestBehavior.opaque,
         onTap: f,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             gradient: LinearGradient(colors: [c.withValues(alpha: .34), c.withValues(alpha: .12)], begin: Alignment.topLeft, end: Alignment.bottomRight),
             border: Border.all(color: c.withValues(alpha: .7)),
           ),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(ic, color: Colors.white, size: 24),
-            const SizedBox(height: 4),
+            Icon(ic, color: Colors.white, size: 23),
+            const SizedBox(height: 2),
             FittedBox(child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5))),
             Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFE9A8), fontSize: 11)),
           ]),
@@ -226,7 +226,7 @@ class _OwnerUserPanelState extends State<OwnerUserPanel> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 7,
             crossAxisSpacing: 7,
-            childAspectRatio: 1.02,
+            childAspectRatio: .96,
             children: [
               _tile(Icons.edit_rounded, 'Edit profile', 'name, picture', const Color(0xFFE0B354), () => _go(UserEditPage(x))),
               _tile(Icons.shopping_bag_rounded, 'Bag', '${[for (final k in x.bag.keys) if (x.has(k) || Their.int_(x.bag[k]) < 1000000000 && Their.int_(x.bag[k]) > 0) k].length} things', const Color(0xFF7B3CFF), () => _go(UserBagPage(x))),
@@ -551,7 +551,7 @@ class _UserBagPageState extends State<UserBagPage> {
                             child: Column(children: [
                               Expanded(child: Center(child: _pic(it, 80))),
                               Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                              Text(free ? 'free with VIP / post' : days > 0 ? (days > 2000 ? 'for good' : '$days days left') : t.has(it.key) ? 'free with VIP' : 'not theirs',
+                              Text(free ? (slots[tab] == 'bubble' ? 'free' : 'free with VIP / post') : days > 0 ? (days > 2000 ? 'for good' : '$days days left') : t.has(it.key) ? 'free with VIP' : 'not theirs',
                                   style: TextStyle(fontSize: 11, color: free || t.has(it.key) ? kTeal : kSub)),
                               if (on) const Text('IN USE', style: TextStyle(fontSize: 10, color: kGold, fontWeight: FontWeight.w900)),
                             ]),
@@ -682,7 +682,7 @@ Map<String, (int, int)> giftSum(List<Map<String, dynamic>> l, String sid, {requi
     // a gift to oneself counts as got too ('who' holds every ID only once, so the line of names says it)
     if (got && mine && !text.contains('(ID $sid)')) continue;
     if (!got && !mine) continue;
-    final to = '(ID '.allMatches(text.split('\n').firstWhere((x) => x.startsWith('To: '), orElse: () => '')).length;
+    final to = who.length - 1 + (text.contains('(ID $sid)') ? 1 : 0); // everybody in 'who' but the sender
     final n = got ? g.$2 : g.$2 * (to < 1 ? 1 : to);
     m[g.$1] = ((m[g.$1]?.$1 ?? 0) + n, g.$3);
   }
@@ -788,7 +788,7 @@ Widget _line(String a, String b) => Padding(
       child: Row(children: [
         Expanded(child: Text(a, style: const TextStyle(color: kSub))),
         const SizedBox(width: 10),
-        Flexible(child: Text(b, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w900))),
+        Expanded(child: Text(b, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w900))),
       ]),
     );
 
@@ -1009,7 +1009,7 @@ const _kCan = {
 /// the lines this person has on the Me page because of the posts (everybody else has only the ordinary ones)
 List<String> menuOf(List<String> roles) => [
       if (roles.contains('Host') || roles.contains('Super Host')) 'Host center (my target)',
-      for (final c in centersOf(roles)) centerName(c),
+      for (final c in centersOf(roles, mine: false)) centerName(c),
       roles.any(kChain.containsKey) ? 'My team' : 'Host, Agency, BD: apply',
       if (_power(roles) >= kFeatureLevel['resell']!) 'Coin Seller',
       if (!kVibe && roles.any(kSellerPosts.contains)) 'Salaries sent to me (pay the hosts)',

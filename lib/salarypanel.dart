@@ -656,8 +656,8 @@ const _kBdPosts = {'Super BD', 'BD'};
 const _kManagerPosts = {'CEO', 'Co-Owner', 'Super Admin', 'Super Manager', 'Manager'};
 
 /// which centers these posts open
-Set<TeamCenter> centersOf(Iterable<String> roles) => {
-      if (Me.isOwner || roles.any((r) => _kManagerPosts.contains(r))) ...const {TeamCenter.agency, TeamCenter.bd, TeamCenter.manager},
+Set<TeamCenter> centersOf(Iterable<String> roles, {bool mine = true}) => {
+      if ((mine && Me.isOwner) || roles.any((r) => _kManagerPosts.contains(r))) ...const {TeamCenter.agency, TeamCenter.bd, TeamCenter.manager},
       if (roles.contains('Super Reseller') || roles.contains('Reseller')) TeamCenter.reseller,
       if (roles.any((r) => _kBdPosts.contains(r))) ...{TeamCenter.agency, TeamCenter.bd},
       if (roles.any((r) => _kAgencyPosts.contains(r))) TeamCenter.agency,
