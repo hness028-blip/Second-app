@@ -59,7 +59,7 @@ Future<bool> endCpAsk(BuildContext context, Cp x) async {
       'End your $t with ${x.name}?',
       free
           ? 'This CP is left over: only one of you still has it. It goes away without a card.'
-          : '${n > 0 ? 'One ${c[1]} is used (you have $n).' : 'You need a ${c[1]}. It is bought for ${fmt(c[3] as int)} coins and used now.'}\nOnly this CP ends, all your others stay. This cannot be undone.',
+          : '${n > 0 ? 'One ${c[1]} is used (you have $n).' : 'You need a ${c[1]}. It is bought for ${fmt(c[3] as int)} coins and used now.'}\nOnly this CP ends, all your others stay. Its level ends too: a new CP starts from zero. This cannot be undone.',
       free || n > 0 ? 'End CP' : 'Buy and end',
       bad: true);
   if (!ok || !context.mounted) return false;

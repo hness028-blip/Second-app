@@ -50,7 +50,7 @@ import 'lucky.dart' show LuckyBurst;
 import 'luckystream.dart' show LuckyStreamLayer, LuckyStreamLayerState, LuckyTo;
 import 'cpreq.dart' show CpReq, CpLoveCard, CpLevelUp, cpTitle;
 import 'cpflow.dart' show pickCpToEnd;
-import 'cplevel.dart' show CpPts, cpLevel;
+import 'cplevel.dart' show CpPts;
 import 'cplist.dart' show cpOnLine;
 import 'gifts100.dart' show luckyPct, luckyRoll;
 import 'customgift.dart' show CustomGifts, CustomGiftGrid;
@@ -649,7 +649,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final cp = cpBetween(seats, i - 1, nSeats, myUid);
     if (cp == null) return null;
     final u1 = (cp.$2['uid'] ?? '').toString(), u2 = (cp.$3['uid'] ?? '').toString();
-    final lv = CpPts.level(u1, u2);
+    final lv = CpPts.level(u1, u2, cp.$1);
     if (lv < 1) return null; // owner 2 Jan: a CP is seen from level 1 on
     return Transform.translate(
       key: ValueKey('cp${cp.$1}'),
@@ -1178,34 +1178,23 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _cpLive = true;
     CpPts.live++;
     subs.add(Cloud.db.collection('tops').doc('cp2').snapshots().listen((q) {
-      final u = (q.data()?['u'] as Map?) ?? {};
-      final m = <String, int>{};
-      final names = <String, String>{};
-      u.forEach((k, v) {
-        m[k.toString()] = (((v as Map?)?['v'] as num?) ?? 0).toInt();
-        names[k.toString()] = ((v as Map?)?['name'] ?? '').toString();
-      });
-      if (!cpFirst) {
-        final inRoom = {for (final d in seats) if (d != null) (d['uid'] ?? '').toString()};
-        m.forEach((k, v) {
-          final before = cpLevel(CpPts.all[k] ?? 0), now = cpLevel(v);
-          final ids = k.split('_');
-          if (now > before && CpPts.given(k) == null && ids.any(inRoom.contains) && RoomFx.on('aCp')) {
-            late Widget up;
-            up = CpLevelUp(
-              key: ValueKey('cplv${fxKey++}'),
-              couple: names[k] ?? '',
-              level: now,
-              onDone: () {
-                if (mounted) setState(() => luckyFx.remove(up));
-              },
-            );
-            if (mounted) setState(() => luckyFx.add(up));
-          }
-        });
+      final d = q.data() ?? {};
+      if (!cpFirst && RoomFx.on('aCp')) {
+        for (final (names, level) in CpPts.ups(d, [for (final s in seats) if (s != null) s])) {
+          late Widget up;
+          up = CpLevelUp(
+            key: ValueKey('cplv${fxKey++}'),
+            couple: names,
+            level: level,
+            onDone: () {
+              if (mounted) setState(() => luckyFx.remove(up));
+            },
+          );
+          if (mounted) setState(() => luckyFx.add(up));
+        }
       }
       cpFirst = false;
-      CpPts.take(u);
+      CpPts.take(d);
       if (mounted) setState(() {});
     }, onError: (_) {}));
     // back from the bubble: my mic is known at once. Without it my own seat looked like a leftover of an old visit when

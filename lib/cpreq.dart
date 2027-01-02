@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import 'cloud.dart';
 import 'cpfx.dart' show showCpCelebration;
+import 'cplevel.dart' show CpPts;
 import 'cplist.dart';
 import 'notes.dart' show Sec, sendNote;
 import 'social.dart' show publishNow;
@@ -80,10 +81,25 @@ class CpReq {
   static int _ms(Object? at) => at is Timestamp ? at.millisecondsSinceEpoch : 0;
 
   static void _add(Cp x) {
+    final old = have(x.uid, x.name, x.type);
+    x.fresh = old == null || x.at > old.at;
     cpAdd(Me.cpl, x);
+    unawaited(_zero());
     Me.cpx.removeWhere((e) => e.startsWith('${x.uid}|${x.type}|')); // together again
     Me.save();
     unawaited(publishNow());
+  }
+
+  /// every new CP begins at level 0, also with somebody I had one with before (owner 2 Jan)
+  static Future<void> _zero() async {
+    final me = Cloud.user?.uid ?? '';
+    for (final x in [...Me.cpl]) {
+      if (me.isEmpty || !x.fresh || x.uid.isEmpty) continue;
+      final at = x.at > 0 ? x.at : DateTime.now().millisecondsSinceEpoch;
+      if (!await CpPts.begin(me, x.uid, x.type, at) || Cloud.user?.uid != me) continue;
+      if (x.at <= at) x.fresh = false; // without internet: again at the next start
+      await Me.save();
+    }
   }
 
   /// This CP ends, for both, now. Paying is the caller's work (cpflow.dart).
@@ -185,6 +201,7 @@ class CpReq {
     final me = Cloud.user?.uid ?? '', who = '$me/${Me.shownId}/${Me.name}';
     if (me.isEmpty) return;
     unawaited(lookUp());
+    unawaited(_zero());
     if (_for == who) return;
     _for = who;
     for (final s in _subs) {

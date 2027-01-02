@@ -83,7 +83,7 @@ class CpLevelLine extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
       valueListenable: CpPts.tick,
       builder: (_, __, ___) {
-        final me = Cloud.user?.uid ?? '', pts = CpPts.of(me, cp.uid, cp.name), lv = CpPts.level(me, cp.uid, cp.name), real = cpLevel(pts);
+        final me = Cloud.user?.uid ?? '', pts = CpPts.of(me, cp.uid, cp.type, cp.name), lv = CpPts.level(me, cp.uid, cp.type, cp.name), real = cpLevel(pts);
         final miss = cpMissing(pts), from = real == 0 || kVibe ? 0 : kCpLevelAt[real - 1];
         final c = cpTint(cpLook(cp.type)[0] as Color, cp.type, lv);
         return Padding(
@@ -119,7 +119,7 @@ class CpLevelLine extends StatelessWidget {
 /// The app owner gives a CP of anybody a level, and so its colour. [x] = the CP of [name] with somebody.
 Future<void> ownerCpLevel(BuildContext context, String uid, String name, Cp x, {int? tier}) async {
   if (!Me.isOwner) return;
-  await CpPts.load();
+  await CpPts.load(now: true);
   var other = x.uid;
   if (other.isEmpty) {
     try {
@@ -128,12 +128,12 @@ Future<void> ownerCpLevel(BuildContext context, String uid, String name, Cp x, {
   }
   if (!context.mounted) return;
   if (uid.isEmpty || other.isEmpty) return toast(context, 'This person was not found - try again');
-  final k = CpPts.key(uid, other), real = cpLevel(CpPts.all[k] ?? 0);
+  final k = CpPts.key(uid, other), real = cpLevel(CpPts.own(k, x.type));
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: kCard,
     isScrollControlled: true,
-    builder: (c) => _OwnerLevel(k: k, name: name, x: x, real: real, start: tier != null ? cpTierFrom(tier) : CpPts.given(k) ?? (real < 1 ? 1 : real)),
+    builder: (c) => _OwnerLevel(k: k, name: name, x: x, real: real, start: tier != null ? cpTierFrom(tier) : CpPts.given(k, x.type) ?? (real < 1 ? 1 : real)),
   );
 }
 
@@ -155,7 +155,7 @@ class _OwnerLevelState extends State<_OwnerLevel> {
     final pw = await OwnEdit.pass();
     final e = pw.isEmpty
         ? 'open Owner Panel once and put your password'
-        : await AppCfg.store(pw, (now) => {CpPts.cfg: CpPts.next(now[CpPts.cfg], widget.k, to)});
+        : await AppCfg.store(pw, (now) => {CpPts.cfg: CpPts.next(now[CpPts.cfg], widget.k, widget.x.type, to)});
     if (!mounted) return;
     setState(() => busy = false);
     if (e != null) return toast(context, 'Not saved: $e');
@@ -185,7 +185,7 @@ class _OwnerLevelState extends State<_OwnerLevel> {
                 child: Text(busy ? 'Saving...' : 'Save', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
               ),
             ),
-            if (CpPts.given(widget.k) != null)
+            if (CpPts.given(widget.k, widget.x.type) != null)
               TextButton(onPressed: busy ? null : () => _save(null), child: Text('Back to the real level (${widget.real})')),
           ]),
         ),

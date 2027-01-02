@@ -12,15 +12,16 @@ class Cp {
   String uid; // '' = not looked up yet (a CP from an older app)
   String name;
   final String type;
-  final int at; // when it was asked for, by the server's clock; 0 = from an older app
+  int at; // when it was asked for, by the server's clock; 0 = from an older app
   bool off; // not between the mics
+  bool fresh; // the board of the levels does not know yet that it begins at zero (CpPts.begin)
   List<String> was; // the names before this one
-  Cp({this.uid = '', required this.name, required this.type, this.at = 0, this.off = false, List<String>? was}) : was = was ?? [];
+  Cp({this.uid = '', required this.name, required this.type, this.at = 0, this.off = false, this.fresh = false, List<String>? was}) : was = was ?? [];
 
   factory Cp.of(Map m) => Cp(
       uid: '${m['u'] ?? ''}', name: '${m['n'] ?? ''}', type: '${m['t'] ?? 'Couple'}', at: m['a'] is num ? (m['a'] as num).toInt() : 0,
-      off: m['o'] == true, was: [for (final x in (m['w'] as List?) ?? const []) '$x']);
-  Map<String, dynamic> get map => {'u': uid, 'n': name, 't': type, 'a': at, if (off) 'o': true, if (was.isNotEmpty) 'w': was};
+      off: m['o'] == true, fresh: m['f'] == true, was: [for (final x in (m['w'] as List?) ?? const []) '$x']);
+  Map<String, dynamic> get map => {'u': uid, 'n': name, 't': type, 'a': at, if (off) 'o': true, if (fresh) 'f': true, if (was.isNotEmpty) 'w': was};
 
   bool get love => type == 'Couple';
   bool isWith(String u, String n) => uid.isNotEmpty && u.isNotEmpty ? uid == u : n.isNotEmpty && (name == n || was.contains(n));
@@ -63,6 +64,8 @@ void cpAdd(List<Cp> l, Cp n) {
     if (x.type == n.type && x.isWith(n.uid, n.name)) {
       if (x.uid.isEmpty) x.uid = n.uid;
       x.rename(n.name);
+      if (n.at > x.at) x.at = n.at; // made again before I heard that the old one ended
+      x.fresh = x.fresh || n.fresh;
       return;
     }
   }

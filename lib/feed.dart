@@ -1175,7 +1175,7 @@ class _NewPostPageState extends State<NewPostPage> {
     }
     await CpPts.load();
     if (!mounted) return;
-    int lv(Cp x) => CpPts.level(Cloud.user?.uid ?? '', x.uid, x.name);
+    int lv(Cp x) => CpPts.level(Cloud.user?.uid ?? '', x.uid, x.type, x.name);
     final can = [for (final x in cpSorted(Me.cpl)) if (lv(x) > 0) x]; // a CP is seen from level 1 on
     if (can.isEmpty) {
       toast(context, 'Your CP shows from level 1: play gifts to each other first');

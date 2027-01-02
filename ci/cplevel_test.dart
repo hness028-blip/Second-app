@@ -51,24 +51,53 @@ void main() {
   test('only from level 1 on, and a level of the owner counts more', () {
     final a = who('A', [Cp(uid: 'uB', name: 'B', type: 'Couple'), Cp(uid: 'uC', name: 'C', type: 'Brother')]);
     String l() => [for (final (x, lv) in cpShown(a)) '${x.name}$lv'].join(' ');
-    CpPts.take({'uA_uB': {'v': 29999, 'name': 'A & B'}, 'uA_uC': {'v': 63000, 'name': 'A & C'}});
+    CpPts.take({'u': {'uA_uB': {'v': 29999, 'name': 'A & B'}, 'uA_uC': {'v': 63000, 'name': 'A & C'}}});
     expect(l(), 'C2'); // the Love CP below level 1 does not hide the other one
-    AppCfg.c = {CpPts.cfg: CpPts.next(null, 'uA_uB', 41)};
+    AppCfg.c = {CpPts.cfg: CpPts.next(null, 'uA_uB', 'Couple', 41)};
     expect(l(), 'B41 C2');
-    AppCfg.c = {CpPts.cfg: CpPts.next(AppCfg.c[CpPts.cfg], 'uA_uB', null)};
+    AppCfg.c = {CpPts.cfg: CpPts.next(AppCfg.c[CpPts.cfg], 'uA_uB', 'Couple', null)};
     expect(l(), 'C2');
     AppCfg.c = {};
     // a CP from an older app has no uid: found by the name
-    CpPts.take({'uA_uB': {'v': 30000, 'name': 'A & B'}});
-    expect(CpPts.level('uA', '', 'B'), 1);
-    expect(CpPts.level('uB', '', 'A'), 1);
-    expect(CpPts.level('uA', '', 'X'), 0);
+    CpPts.take({'u': {'uA_uB': {'v': 30000, 'name': 'A & B'}}});
+    expect(CpPts.level('uA', '', 'Couple', 'B'), 1);
+    expect(CpPts.level('uB', '', 'Couple', 'A'), 1);
+    expect(CpPts.level('uA', '', 'Couple', 'X'), 0);
     var m = <String, dynamic>{};
     for (var i = 0; i < 200; i++) {
-      m = CpPts.next(m, 'u${i}_x', 5);
+      m = CpPts.next(m, 'u${i}_x', 'Couple', 5);
     }
     expect(m.length, CpPts.keep);
-    expect(m.containsKey('u199_x') && !m.containsKey('u0_x'), true);
+    expect(m.keys.last.startsWith('u199_x') && !m.keys.any((k) => k.startsWith('u0_x')), true);
+  });
+
+  test('every CP has its own level, and made again it begins at zero', () {
+    Map<String, dynamic> board(int v, [Map b = const {}]) => {'u': {'uA_uB': {'v': v, 'name': 'A & B'}}, 'b': b};
+    int lv(String t) => CpPts.level('uB', 'uA', t, 'A');
+    AppCfg.c = {CpPts.cfg: {'uA_uB': 30}}; // given by build 777 to 779, to the two people
+    CpPts.take(board(400000));
+    expect((lv('Couple'), lv('Cousin')), (30, 30)); // CPs from before this rule keep what they have
+    AppCfg.c = {};
+    final was = cpLevel(400000);
+    expect(lv('Couple'), was);
+    // the Love CP ended, Cousin was made at 400,000: zero, and only what comes after counts, also from an older app (only 'v')
+    CpPts.take(board(400000, {'uA_uB|Cousin': [5, 400000]}));
+    expect((lv('Couple'), lv('Cousin')), (was, 0));
+    CpPts.take(board(430000, {'uA_uB|Cousin': [5, 400000]}));
+    expect(lv('Cousin'), 1);
+    expect(CpPts.of('uA', 'uB', 'Cousin'), 30000);
+    // a level that the owner gives belongs to this one CP
+    AppCfg.c = {CpPts.cfg: CpPts.next({'uA_uB': 30}, 'uA_uB', 'Cousin', 50)};
+    expect((lv('Couple'), lv('Cousin')), (30, 50));
+    CpPts.take(board(430000, {'uA_uB|Cousin': [9, 430000]})); // the same kind made again
+    expect(lv('Cousin'), 0);
+    AppCfg.c = {};
+    // the show of a level going up: only for the CP that goes up
+    final b = {'uA_uB|Cousin': [9, 430000]};
+    final seats = [who('A', [Cp(uid: 'uB', name: 'B', type: 'Cousin')]), who('B', [Cp(uid: 'uA', name: 'A', type: 'Cousin')])];
+    expect(CpPts.ups(board(459999, b), seats), isEmpty);
+    expect(CpPts.ups(board(460000, b), seats), [('A & B', 1)]);
+    expect(CpPts.ups(board(460000, b), const []), isEmpty);
   });
 
   final dir = Platform.environment['CP_SHOTS'];
@@ -125,12 +154,12 @@ void main() {
   });
 
   testWidgets('my CP below level 1: I see how far it is, the profile card shows nothing', (t) async {
-    CpPts.take({'_uB': {'v': 12000, 'name': 'A & B'}});
+    CpPts.take({'u': {'_uB': {'v': 12000, 'name': 'A & B'}}});
     await show(t, ListView(padding: const EdgeInsets.all(12), children: [CpLevelLine(Cp(uid: 'uB', name: 'B', type: 'Couple')), CardCpRow(d: who('A', [Cp(uid: 'uB', name: 'B', type: 'Couple')]))]));
     expect(find.text('Level 0'), findsOneWidget);
     expect(find.textContaining('Others see this CP from level 1'), findsOneWidget);
     expect(find.text('Lv.1'), findsOneWidget); // only the steps
-    CpPts.take({'uA_uB': {'v': kCpLevelAt[7], 'name': 'A & B'}});
+    CpPts.take({'u': {'uA_uB': {'v': kCpLevelAt[7], 'name': 'A & B'}}});
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Lv.8'), findsOneWidget); // now the card has it

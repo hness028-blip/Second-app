@@ -1253,7 +1253,7 @@ class _MeTabState extends State<MeTab> {
                 myPic: Me.thumb,
                 cp: love.isEmpty ? '' : '${love.first.name}|Couple',
                 uid: love.isEmpty ? '' : love.first.uid,
-                level: love.isEmpty ? 0 : CpPts.level(Cloud.user?.uid ?? '', love.first.uid, love.first.name),
+                level: love.isEmpty ? 0 : CpPts.level(Cloud.user?.uid ?? '', love.first.uid, love.first.type, love.first.name),
                 couple: CoupleHeart.on,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
               ),

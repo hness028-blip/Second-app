@@ -66,8 +66,60 @@ class CpPts {
 
   static String key(String a, String b) => a.compareTo(b) < 0 ? '${a}_$b' : '${b}_$a';
 
+  // The board counts for two PEOPLE, and older apps only know that sum. What a CP has of its own is the sum minus what stood
+  // there when this CP was made: 'b': {'uidA_uidB|kind': [when it was asked for, the sum then]}. So every CP begins at zero,
+  // however often the two had one before (owner 2 Jan). No entry = made by an app before this rule: all of the sum is its own.
+  static Map<String, (int, int)> _from = {};
+  static final Map<String, int> _new = {}; // made on this phone just now, the board does not have it yet: nothing is its own
+
+  static Map<String, (int, int)> _starts(Object? b) => {
+        if (b is Map)
+          for (final e in b.entries)
+            if (e.value is List && (e.value as List).length > 1 && (e.value as List).every((x) => x is num)) '${e.key}': (((e.value as List)[0] as num).toInt(), ((e.value as List)[1] as num).toInt()),
+      };
+
+  /// the coins of one CP. [k] = key() of the two
+  static int own(String k, String type) => _own(all[k] ?? 0, _from['$k|$type'], _new['$k|$type']);
+  static int _own(int sum, (int, int)? from, int? mine) => mine != null && mine > (from?.$1 ?? 0) ? 0 : max(0, sum - (from?.$2 ?? 0));
+
+  /// A new CP begins at zero. Both phones say it, the first one counts; false = no internet, to be said again.
+  static Future<bool> begin(String a, String b, String type, int at) async {
+    final id = '${key(a, b)}|$type', ref = Cloud.db.collection('tops').doc('cp2');
+    _new[id] = at;
+    tick.value++;
+    try {
+      await Cloud.db.runTransaction((t) async {
+        final s = await t.get(ref), d = s.data() ?? {};
+        if ((_starts(d['b'])[id]?.$1 ?? 0) >= at) return;
+        final l = [at, (((d['u'] as Map?)?[key(a, b)] as Map?)?['v'] as num? ?? 0).toInt()];
+        s.exists ? t.update(ref, {'b.$id': l}) : t.set(ref, {'b': {id: l}});
+      }).timeout(const Duration(seconds: 10));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// what went up on the board [d] since the last one, for the CPs of the people on the [seats]: (names, new level)
+  static List<(String, int)> ups(Map d, Iterable<Map<String, dynamic>> seats) {
+    final u = d['u'] is Map ? d['u'] as Map : const {}, from = _starts(d['b']), out = <String, (String, int)>{};
+    for (final s in seats) {
+      final me = '${s['uid'] ?? ''}';
+      if (me.isEmpty) continue;
+      for (final x in cpsOf(s)) {
+        final k = _find(me, x.uid, x.name), id = '$k|${x.type}', e = u[k];
+        if (k.isEmpty || e is! Map || out.containsKey(id) || given(k, x.type) != null) continue;
+        final lv = cpLevel(_own((e['v'] as num? ?? 0).toInt(), from[id], _new[id]));
+        if (lv > cpLevel(own(k, x.type))) out[id] = ('${e['name'] ?? ''}', lv);
+      }
+    }
+    return [...out.values];
+  }
+
   /// the board tops/cp2, as it came
-  static void take(Map u) {
+  static void take(Map d) {
+    final u = d['u'] is Map ? d['u'] as Map : const {};
+    _from = _starts(d['b']);
     all = {for (final e in u.entries) '${e.key}': (((e.value as Map?)?['v'] as num?) ?? 0).toInt()};
     _names = {for (final e in u.entries) '${e.key}': '${(e.value as Map?)?['name'] ?? ''}'};
     _asked = DateTime.now();
@@ -75,16 +127,16 @@ class CpPts {
   }
 
   /// at most once a minute; a room has it live anyway
-  static Future<void> load() async {
-    if (live > 0 || Cloud.user == null || (_asked != null && DateTime.now().difference(_asked!).inSeconds < 60)) return;
+  static Future<void> load({bool now = false}) async {
+    if (live > 0 || Cloud.user == null || (!now && _asked != null && DateTime.now().difference(_asked!).inSeconds < 60)) return;
     _asked = DateTime.now();
     try {
-      take(((await Cloud.db.collection('tops').doc('cp2').get().timeout(const Duration(seconds: 8))).data()?['u'] as Map?) ?? {});
+      take((await Cloud.db.collection('tops').doc('cp2').get().timeout(const Duration(seconds: 8))).data() ?? {});
     } catch (_) {}
   }
 
-  /// the coins of these two. A CP of an older app has no uid: then by the name on the board.
-  static int of(String a, String b, [String name = '']) => all[_find(a, b, name)] ?? 0;
+  /// the coins of this CP of these two. A CP of an older app has no uid: then by the name on the board.
+  static int of(String a, String b, String type, [String name = '']) => own(_find(a, b, name), type);
   static String _find(String a, String b, String name) {
     if (a.isEmpty) return '';
     if (b.isNotEmpty) return key(a, b);
@@ -100,23 +152,29 @@ class CpPts {
   static const cfg = 'cpLv', keep = 150; // every phone reads the settings each minute: they must stay small
   static String _short(String k) => k.split('_').map((x) => x.length > 10 ? x.substring(0, 10) : x).join('_');
 
-  static int? given(String k) {
-    final v = AppCfg.c[cfg] is Map && k.isNotEmpty ? (AppCfg.c[cfg] as Map)[_short(k)] : null;
+  /// it belongs to this one CP: made again, it has another beginning, and the level given to the old one is over
+  static String _mark(String k, String type) => '${_short(k)}|$type|${_from['$k|$type']?.$1 ?? 0}';
+
+  static int? given(String k, String type) {
+    final m = AppCfg.c[cfg], id = '$k|$type';
+    if (m is! Map || k.isEmpty || (_new[id] ?? 0) > (_from[id]?.$1 ?? 0)) return null;
+    final v = m[_mark(k, type)] ?? (_from[id] == null ? m[_short(k)] : null); // build 777 to 779 gave it to the two people
     return v is num ? v.toInt().clamp(1, kCpTop) : null;
   }
 
   /// the settings after one step; null = the real level again. The newest stands last, the oldest goes.
-  static Map<String, dynamic> next(Object? old, String k, int? lv) {
-    final m = <String, dynamic>{if (old is Map) for (final e in old.entries) if (e.key != _short(k)) '${e.key}': e.value, if (lv != null) _short(k): lv};
+  static Map<String, dynamic> next(Object? old, String k, String type, int? lv) {
+    final id = _mark(k, type), was = lv == null && _from['$k|$type'] == null ? _short(k) : id;
+    final m = <String, dynamic>{if (old is Map) for (final e in old.entries) if (e.key != id && e.key != was) '${e.key}': e.value, if (lv != null) id: lv};
     return {for (final x in m.entries.skip(max(0, m.length - keep))) x.key: x.value};
   }
 
-  static int level(String a, String b, [String name = '']) {
+  static int level(String a, String b, String type, [String name = '']) {
     final k = _find(a, b, name);
-    return given(k) ?? cpLevel(all[k] ?? 0);
+    return given(k, type) ?? cpLevel(own(k, type));
   }
 
-  static int levelOf(Map<String, dynamic> who, Cp x) => level('${who['uid'] ?? ''}', x.uid, x.name);
+  static int levelOf(Map<String, dynamic> who, Cp x) => level('${who['uid'] ?? ''}', x.uid, x.type, x.name);
 }
 
 /// The CPs of this person that others see: from level 1 on, Love first. [d] = a seat, a chat line or a public card.
@@ -133,7 +191,7 @@ List<(Cp, int)> cpShown(Map<String, dynamic> d) {
 
 /// the big CP cards of a profile: what others see; on my own also those below level 1. (null, 0) = the empty card
 List<(Cp?, int)> cpCards(Map<String, dynamic> d) {
-  final l = d['sid'] == Me.shownId && Me.shownId.isNotEmpty ? [for (final x in cpsOf(d)) (x, CpPts.level(Cloud.user?.uid ?? '', x.uid, x.name))] : cpShown(d);
+  final l = d['sid'] == Me.shownId && Me.shownId.isNotEmpty ? [for (final x in cpsOf(d)) (x, CpPts.level(Cloud.user?.uid ?? '', x.uid, x.type, x.name))] : cpShown(d);
   unawaited(CpPts.load());
   return l.isEmpty ? const [(null, 0)] : l;
 }
