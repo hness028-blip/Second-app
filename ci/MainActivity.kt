@@ -172,6 +172,71 @@ class MainActivity : FlutterActivity() {
                 }.start()
                 return@setMethodCallHandler
             }
+            if (call.method == "videoFrames") {
+                // the first 6 seconds of a video as small WebP pictures, without sound (own video on the profile card, lib/procard.dart)
+                val path = call.argument<String>("path") ?: ""
+                val most = call.argument<Int>("most") ?: 600000
+                Thread {
+                    var out: Map<String, Any>? = null
+                    val pics = ArrayList<android.graphics.Bitmap>()
+                    val m = android.media.MediaMetadataRetriever()
+                    try {
+                        m.setDataSource(path)
+                        val len = (m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtMost(6000L)
+                        val step = 100L
+                        var w = 0
+                        var h = 0
+                        var t = 0L
+                        while (t < len) {
+                            val o = android.media.MediaMetadataRetriever.OPTION_CLOSEST
+                            val b = if (Build.VERSION.SDK_INT >= 27) m.getScaledFrameAtTime(t * 1000, o, 720, 720) else m.getFrameAtTime(t * 1000, o)
+                            t += step
+                            if (b == null) continue
+                            if (w == 0) {
+                                // as wide as the card needs, never a long strip: the card shows its middle
+                                w = minOf(400, b.width) / 2 * 2
+                                h = (w * (b.height.toFloat() / b.width).coerceIn(0.6f, 1.3f)).toInt() / 2 * 2
+                            }
+                            val k = maxOf(w.toFloat() / b.width, h.toFloat() / b.height)
+                            val c = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                            val mx = android.graphics.Matrix()
+                            mx.setScale(k, k)
+                            mx.postTranslate((w - b.width * k) / 2f, (h - b.height * k) / 2f)
+                            android.graphics.Canvas(c).drawBitmap(b, mx, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                            if (b !== c) b.recycle()
+                            pics.add(c)
+                        }
+                        @Suppress("DEPRECATION")
+                        val f = if (Build.VERSION.SDK_INT >= 30) android.graphics.Bitmap.CompressFormat.WEBP_LOSSY else android.graphics.Bitmap.CompressFormat.WEBP
+                        // big and clear first, smaller until it fits
+                        for (a in listOf(1f to 62, 1f to 48, 0.85f to 46, 0.7f to 42, 0.6f to 32, 0.5f to 24)) {
+                            if (pics.size < 2) break
+                            val sw = (w * a.first).toInt()
+                            val sh = (h * a.first).toInt()
+                            val files = ArrayList<ByteArray>()
+                            var sum = 0
+                            for (p in pics) {
+                                val q = if (sw == w) p else android.graphics.Bitmap.createScaledBitmap(p, sw, sh, true)
+                                val s = java.io.ByteArrayOutputStream()
+                                q.compress(f, a.second, s)
+                                if (q !== p) q.recycle()
+                                files.add(s.toByteArray())
+                                sum += s.size() + 32
+                                if (sum > most) break
+                            }
+                            if (sum <= most) {
+                                out = mapOf("files" to files, "w" to sw, "h" to sh, "ms" to step.toInt())
+                                break
+                            }
+                        }
+                    } catch (e: Throwable) { }
+                    pics.forEach { it.recycle() }
+                    try { m.release() } catch (e: Throwable) { }
+                    val r = out
+                    Handler(Looper.getMainLooper()).post { result.success(r) }
+                }.start()
+                return@setMethodCallHandler
+            }
             if (call.method == "copyPic") {
                 // a chat picture on the phone's clipboard: other apps can paste it
                 var ok = false

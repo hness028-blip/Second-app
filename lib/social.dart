@@ -40,6 +40,7 @@ import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpCoupleOn, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show kRole3d, sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
+import 'procard.dart';
 import 'lightloop.dart';
 import 'track.dart' show trackUser;
 import 'lvkeep.dart' show LvKeep, LvSeen;
@@ -58,6 +59,7 @@ Map<String, dynamic> myPublic() => {
       'pretty': Me.prettyId.isNotEmpty, // special (bought) ID: rainbow waving name + ID
       ...myTags(),
       if (Me.hidden) 'ghost': true,
+      'cvid': CardVideo.mine, // my own video on my profile card (SVIP)
     };
 
 /// someone with a special (bought) ID, or the owner
@@ -614,6 +616,7 @@ Future<Map<String, dynamic>> freshPublic(Map<String, dynamic> d) async {
   });
   // powers: the public card is the newest (a seat keeps the ones from when the person sat down)
   if (p['roles'] is List) out['roles'] = p['roles'];
+  out['cvid'] = p['cvid']; // the card's own video: taken off = off, also when the seat still says it
   for (final k in const ['vip', 'sv', 'wl', 'cl', 'flv']) {
     final a = (d[k] as num?)?.toInt() ?? 0, b = (p[k] as num?)?.toInt() ?? 0;
     out[k] = a > b ? a : b;
@@ -639,6 +642,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
   final roles = rolesOf(d);
   final wl = LvSeen.of(d, 'wl');
   final cl = LvSeen.of(d, 'cl');
+  final level = cardKey(d); // every VIP / SVIP level has its own moving card (owner 1 Jan)
   // users' card has no Follow bar any more: opening it still counts as a visit
   if (!Me.isOwner && id.isNotEmpty && id != Me.shownId) Follow.visit({'sid': id, 'name': name});
   // the ID is copied only when you tap the ID itself (not on every tap on a user)
@@ -657,18 +661,10 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
       constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.9),
       child: GestureDetector(
       onDoubleTap: () => openFull(c),
-      child: SingleChildScrollView(child: Container(
-        margin: const EdgeInsets.all(10),
-        child: _creatureBehind(d, (Glossy(
-          // the app's own colours for everyone (owner 21 Dec evening: no pink card)
-          colors: _cardCreature(d) == null
-              ? [Skin.s.grad.first, Skin.s.card]
-              : [Skin.s.grad.first.withValues(alpha: 0.62), Skin.s.card.withValues(alpha: 0.72)],
-          border: Skin.s.accent.withValues(alpha: 0.5),
-          padding: const EdgeInsets.all(14),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: _cardShell(d, level, name, () => openFull(c),
+          Column(mainAxisSize: MainAxisSize.min, children: [
             // special ID / owner: the moving crown-and-wings header with the picture in its ring
-            if (isSpecialId(d))
+            if (level == null && isSpecialId(d))
               GestureDetector(
                 onTap: () => openFull(c),
                 child: SizedBox(
@@ -687,7 +683,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 ),
               ),
             // everyone's card opens like the owner's: their own VIP / SVIP frame big on top, picture inside it
-            if (!isSpecialId(d))
+            if (level == null && !isSpecialId(d))
               GestureDetector(
                 onTap: () => openFull(c),
                 child: Padding(
@@ -726,7 +722,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(crossAxisAlignment: Me.isOwner ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+                child: Column(crossAxisAlignment: Me.isOwner && level == null ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
                   GestureDetector(
                     onTap: () => openFull(c),
                     child: ShinyName(name.isEmpty ? 'SHUT UP' : name, font: (d['nf'] ?? '').toString(),
@@ -734,7 +730,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ),
                   GestureDetector(
                     onTap: () => copyId(c, id),
-                    child: Row(mainAxisSize: Me.isOwner ? MainAxisSize.max : MainAxisSize.min, children: [
+                    child: Row(mainAxisSize: Me.isOwner && level == null ? MainAxisSize.max : MainAxisSize.min, children: [
                       (id == '143' || isSpecialId(d)) // special ID only for those who take one, not for VIP
                           ? SpecialIdPill(id, special: true, level: id == '143' ? 99 : wl) // crisp, like the Me page
                           : ShinyId(id, level: wl, size: 14),
@@ -745,7 +741,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     ]),
                   ),
                   const SizedBox(height: 6),
-                  Wrap(spacing: 4, runSpacing: 4, alignment: Me.isOwner ? WrapAlignment.start : WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Wrap(spacing: 4, runSpacing: 4, alignment: Me.isOwner && level == null ? WrapAlignment.start : WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     for (final r in sortRoles(roles)) roleTag(r),
                     // his order: roles, sending level, receiving level, SVIP, VIP, then family + medal
                     levelPill(wl),
@@ -763,7 +759,15 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                 ]),
               ),
             ]),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            // everybody they have a CP with, the picture in the seat of that CP, its level below (owner 1 Jan)
+            if (cardCps(d).isNotEmpty) ...[
+              CardCpRow(d: d, onTap: (p) {
+                Navigator.pop(c);
+                if (context.mounted) showUserCard(context, p);
+              }),
+              const SizedBox(height: 10),
+            ],
             if (id.isNotEmpty && id == Me.shownId) ...[
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
@@ -774,6 +778,16 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilePage())),
                 },
               ),
+              if (CardVideo.may)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  icon: const Icon(Icons.video_library_rounded, size: 18),
+                  label: Text(Me.cardVid.isEmpty ? 'Put my video or GIF on this card' : 'Change my card video', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => CardVideoPage(me: myPublic())));
+                  },
+                ),
               const SizedBox(height: 8),
             ],
             if (!Me.isOwner)
@@ -885,6 +899,24 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     label: const Text('User info (Gmail, city, IDs, phone)',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                     onPressed: () => showUserInfo(context, d),
+                  ),
+                ),
+              ),
+            // owner: somebody's own video off their card
+            if (Me.isOwner && id != Me.shownId && CardVideo.idOf(d).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6A1B9A)),
+                    icon: const Icon(Icons.videocam_off_rounded, color: Colors.white),
+                    label: const Text('Remove their card video', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () async {
+                      Navigator.pop(c);
+                      final ok = await CardVideo.ownerRemove(d);
+                      if (context.mounted) toast(context, ok ? 'The video is off the card of $name' : 'No answer from the server - try again');
+                    },
                   ),
                 ),
               ),
@@ -1005,14 +1037,32 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   ),
                 ),
               ),
-          ]),
-        ))),
-      )),
+          ]))),
       ),
       ),
     ),
   );
 }
+
+/// VIP / SVIP: the moving card of their level (procard.dart); everybody else: the app's own glossy card.
+Widget _cardShell(Map<String, dynamic> d, String? level, String name, VoidCallback open, Widget child) => level != null
+    ? ProCard(
+        level: level,
+        d: d,
+        onPhoto: open,
+        photo: (s) => Avatar(name.isEmpty ? 'SHUT UP' : name, size: s, ring: false, pic: (d['pic'] ?? '').toString()),
+        child: child,
+      )
+    : Container(
+        margin: const EdgeInsets.all(10),
+        child: Glossy(
+          // the app's own colours for everyone (owner 21 Dec evening: no pink card)
+          colors: [Skin.s.grad.first, Skin.s.card],
+          border: Skin.s.accent.withValues(alpha: 0.5),
+          padding: const EdgeInsets.all(14),
+          child: child,
+        ),
+      );
 
 /// Follow / Follow back / Friends + Add friend, on the small card.
 class CardFollow extends StatefulWidget {
@@ -1859,42 +1909,6 @@ class _FloatBobState extends State<FloatBob> with SingleTickerProviderStateMixin
       );
 }
 
-
-/// VIP1-8 (no special ID): the owner's moving "personal page" card behind the user card,
-/// with the picture in its round window at the top.
-/// moving creature behind a VIP / SVIP person's card: SVIP & owner dragon, VIP6-8 phoenix,
-/// VIP3-5 lion, VIP1-2 panther (his moving art), slowly floating
-String? _cardCreature(Map<String, dynamic> d) {
-  final t = (d['sid'] ?? '').toString() == '143' ? 18 : tierOf(d);
-  if (t > 10) return 'dragon';
-  if (t >= 6) return 'phoenix';
-  if (t >= 3) return 'lion';
-  if (t >= 1) return 'panther';
-  return null;
-}
-
-Widget _creatureBehind(Map<String, dynamic> d, Widget card) {
-  final c = _cardCreature(d);
-  if (c == null) return card;
-  return Stack(children: [
-    Positioned.fill(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          color: const Color(0xFF0E0A16),
-          child: FloatBob(
-            child: Opacity(
-              opacity: 0.55,
-              child: Image.asset('assets/box_$c.webp', fit: BoxFit.cover, gaplessPlayback: true,
-                  errorBuilder: (_, __, ___) => const SizedBox()),
-            ),
-          ),
-        ),
-      ),
-    ),
-    card,
-  ]);
-}
 
 Widget vipCardBg(Map<String, dynamic> d, Widget card) {
   final vip = ii(d['vip']);

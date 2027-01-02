@@ -97,6 +97,7 @@ class Me {
   static String prettyId = '';
   static String car = '';
   static String frame = '';
+  static String cardVid = ''; // my own video on my profile card: its id in cardvid/ (procard.dart)
   static String postFr = ''; // the post frames I had last time (postframe.dart): only a new one goes on by itself
   static String seat = '';
   static String wave = '';
@@ -268,6 +269,7 @@ class Me {
       car = d['car'] ?? '';
       frame = d['frame'] ?? '';
       postFr = (d['postFr'] ?? '').toString();
+      cardVid = (d['cardVid'] ?? '').toString();
       seat = seatNow((d['seat'] ?? '').toString());
       wave = d['wave'] ?? '';
       badge = d['badge'] ?? '';
@@ -390,6 +392,7 @@ class Me {
           'car': car,
           'frame': frame,
           'postFr': postFr,
+          'cardVid': cardVid,
           'seat': seat,
           'wave': wave,
           'badge': badge,
@@ -456,7 +459,7 @@ class Me {
     Held.clear();
     received = sent = recharged = bought = diaUsed = svip = svipUntil = vip = vipUntil = beanVip = beanVipUntil = 0;
     firstBonusUsed = false;
-    prettyId = car = frame = postFr = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
+    prettyId = car = frame = postFr = cardVid = seat = wave = family = bio = gender = country = birthday = role = roomWeek = photo = thumb = cover = plate = bubble = nameColor = '';
     roomGifts = 0;
     roomClaimed = [];
     bag = {};

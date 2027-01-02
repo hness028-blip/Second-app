@@ -34,7 +34,7 @@ class Restrict {
     } catch (_) {}
     // the app owner reset my name / picture (once per reset)
     final p0 = await SharedPreferences.getInstance();
-    for (final k in const ['resetName', 'resetDp']) {
+    for (final k in const ['resetName', 'resetDp', 'resetCard']) {
       final at = r[k];
       if (at is num && at.toInt() > (p0.getInt('seen_$k') ?? 0)) {
         p0.setInt('seen_$k', at.toInt());
@@ -42,6 +42,7 @@ class Restrict {
           Me.name = 'User${Me.shownId}';
           Cloud.saveProfile();
         }
+        if (k == 'resetCard') Me.cardVid = ''; // their own video off the profile card (procard.dart)
         if (k == 'resetDp') {
           Me.thumb = '';
           Me.photo = '';
@@ -256,7 +257,7 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
             ownerEndCp(context, uid, name);
           },
         ),
-        for (final rs in const [['resetName', 'Reset their name now', Icons.text_fields_rounded], ['resetDp', 'Remove their picture now', Icons.hide_image_rounded]])
+        for (final rs in const [['resetName', 'Reset their name now', Icons.text_fields_rounded], ['resetDp', 'Remove their picture now', Icons.hide_image_rounded], ['resetCard', 'Remove their card video now', Icons.videocam_off_rounded]])
           ListTile(
             leading: Icon(rs[2] as IconData, color: const Color(0xFFFF6B6B)),
             title: Text(rs[1] as String),

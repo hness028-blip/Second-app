@@ -8,8 +8,9 @@ import 'words.dart';
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'netfix.dart' show NetFix;
-import 'me.dart' show MyAvatar;
-import 'social.dart' show picOptions, myCovers, publishNow;
+import 'me.dart' show MyAvatar, toast;
+import 'procard.dart' show CardVideo, CardVideoPage;
+import 'social.dart' show picOptions, myCovers, myPublic, publishNow;
 import 'state.dart';
 import 'ownername.dart';
 import 'ui.dart';
@@ -202,6 +203,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
             label: const Text('Change picture'),
           ),
         ]),
+        // my own video or GIF on my profile card (every SVIP)
+        _label('My card video'),
+        OutlinedButton.icon(
+          onPressed: () async {
+            if (!CardVideo.may) return toast(context, 'Your own video on the card opens with any SVIP');
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => CardVideoPage(me: myPublic())));
+            if (mounted) setState(() {});
+          },
+          icon: Icon(CardVideo.may ? Icons.video_library_rounded : Icons.lock_rounded, size: 18),
+          label: Text(Me.cardVid.isEmpty ? 'Put a video or GIF on my card' : 'Change or take off my card video'),
+        ),
         _label('Name'),
         TextField(controller: name, maxLength: 20, decoration: _dec('Name'), onChanged: (_) => setState(() {})),
         _label('Name style (font)'),
