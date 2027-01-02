@@ -180,6 +180,6 @@ void main() {
   });
 
   test('prices: both ways to get a card cost the same', () {
-    expect([for (final c in kCards) c[3]], [41999, 25999, 21999, 17999, 13999, 9999, 10999, 5999]);
+    expect([for (final c in kCards) c[3]], [62999, 38999, 32999, 26999, 19999, 14999, 15999, 8999]);
   });
 }
