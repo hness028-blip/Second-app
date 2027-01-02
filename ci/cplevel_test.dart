@@ -45,7 +45,7 @@ void main() {
       expect({for (var i = 0; i < 5; i++) cpTint(c, t, cpTierFrom(i)).toARGB32()}.length, 5, reason: t);
     }
     final blue = cpTint(cpLook('Best Friend')[0] as Color, 'Best Friend', 11);
-    expect(blue.b > blue.r && blue.b > blue.g * .9, true); // green becomes light blue
+    expect(blue.b > blue.r && blue.b > blue.g, true); // green becomes light blue
   });
 
   test('only from level 1 on, and a level of the owner counts more', () {

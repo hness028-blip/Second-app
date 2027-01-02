@@ -322,8 +322,8 @@ class _BesideFaces extends CustomClipper<Path> {
     final faces = Path()
       ..addOval(Rect.fromCircle(center: m.translate(-half, 0), radius: r))
       ..addOval(Rect.fromCircle(center: m.translate(half, 0), radius: r));
-    // the heart in assets/cpseat_couple.webp (563 x 267), from under the golden heart down to just above the line
-    final heart = Path()..addRect(Rect.fromLTRB(s.width * 186 / 563, s.height * 100 / 267, s.width * 380 / 563, s.height * 166 / 267)); // below that the picture itself leaves it out softly
+    // everything in assets/cpseat_couple.webp (563 x 267) above the line, also the butterflies of its level: they fly behind the pictures
+    final heart = Path()..addRect(Rect.fromLTRB(-s.width, -s.height, s.width * 2, s.height * 166 / 267)); // below that the picture itself leaves it out softly
     return Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & s), Path.combine(PathOperation.intersect, faces, heart));
   }
 

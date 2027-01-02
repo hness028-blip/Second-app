@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'cloud.dart';
+import 'cpfx.dart' show cpLook;
 import 'cplist.dart';
 import 'flavor.dart';
 import 'lightloop.dart';
@@ -137,7 +138,9 @@ List<(Cp?, int)> cpCards(Map<String, dynamic> d) {
 
 // ------------------------------------------------------------------ the colours
 
-const _gold = <double>[.95, .75, .25, 0, 6, .68, .62, .2, 0, -14, .22, .5, .55, 0, -62, 0, 0, 0, 1, 0]; // dark stays dark, light becomes gold, white stays white
+// dark stays dark, light becomes gold or sky blue, white stays white
+const _gold = <double>[.95, .75, .25, 0, 6, .68, .62, .2, 0, -6, .22, .5, .55, 0, -62, 0, 0, 0, 1, 0];
+const _sky = <double>[.25, .5, .55, 0, -50, .66, .64, .25, 0, 4, .95, .75, .4, 0, 24, 0, 0, 0, 1, 0];
 
 /// turned on the colour wheel by [deg], [sat] stronger, [gain] lighter
 List<double> _turn(double deg, [double sat = 1, double gain = 1]) {
@@ -152,22 +155,38 @@ List<double> _turn(double deg, [double sat = 1, double gain = 1]) {
 }
 
 const _green = {'Brother', 'Best Friend'};
+const _cFriend = [Color(0xFF2FC24A), Color(0xFF4CC9FF), Color(0xFFB58CFF), Color(0xFFFF7CC0), Color(0xFFFFC93C)];
+const _cLove = [Color(0xFFFF4F8B), Color(0xFFFF4D5E), Color(0xFFC77BFF), Color(0xFF45C4FF), Color(0xFFFFC93C)];
 
-/// null = the design as it is. Love: pink red, shining red, violet, blue, gold. Friends and brothers: green, light blue, violet, rose, gold.
+/// null = the design as it is. Love: pink red, shining red, violet, sky blue, gold. Friends and brothers: green, light blue,
+/// violet, rose, gold. Only light, shining colours (owner 2 Jan: no dark ones): what is dark in a design is lifted.
 List<double>? cpMatrix(String type, int lv) {
-  final t = cpTier(lv), up = 1 + .012 * ((max(1, lv) - 1) % 10); // a little more shine with every level
-  if (lv <= 1) return null;
-  if (t == 4) return [for (var i = 0; i < 20; i++) i < 15 && i % 5 < 3 ? _gold[i] * up : _gold[i]];
-  return _green.contains(type)
-      ? _turn(const <double>[0, 85, 150, 205][t], const [1.0, 1.15, 1.15, 1.2][t], const [1.0, 1.1, 1.1, 1.12][t] * up)
-      : _turn(t == 3 && type == 'Couple' ? 250 : const <double>[0, 14, 300, 232][t], const [1.0, 1.3, 1.15, 1.15][t], const [1.0, 1.18, 1.15, 1.25][t] * up);
+  final t = cpTier(lv), green = _green.contains(type), up = 1 + .012 * ((max(1, lv) - 1) % 10); // a little more shine with every level
+  final dark = type == 'Best Friend'; // its shield is nearly black
+  if (lv <= 1 && !dark) return null;
+  final m = t == 4
+      ? [..._gold]
+      : t == 3 && !green
+          ? [..._sky]
+          : green
+              ? _turn(const <double>[0, 85, 150, 205][t], const [1.0, 1.15, 1.15, 1.2][t], const [1.0, 1.1, 1.1, 1.12][t])
+              : _turn(const <double>[0, 14, 300, 0][t], const [1.0, 1.3, 1.15, 1.0][t], const [1.0, 1.18, 1.2, 1.0][t]);
+  final gain = up * (dark ? 1.35 : 1), lift = dark ? .24 : t == 0 ? 0.0 : .07, c = (green ? _cFriend : _cLove)[t];
+  for (final (r, v) in [(0, c.r), (5, c.g), (10, c.b)]) {
+    for (var k = 0; k < 3; k++) {
+      m[r + k] *= gain;
+    }
+    m[r + 4] += 255 * lift * v;
+  }
+  return m;
 }
 
+/// the colour of its tags, lines and cards; [c] = one of the two of cpLook
 Color cpTint(Color c, String type, int lv) {
-  final m = cpMatrix(type, lv);
-  if (m == null) return c;
-  double ch(int r) => ((m[r] * c.r + m[r + 1] * c.g + m[r + 2] * c.b) + m[r + 4] / 255).clamp(0.0, 1.0);
-  return Color.from(alpha: c.a, red: ch(0), green: ch(5), blue: ch(10));
+  final t = cpTier(lv);
+  if (t == 0) return c;
+  final p = (_green.contains(type) ? _cFriend : _cLove)[t];
+  return c == cpLook(type)[0] ? p : Color.lerp(p, Colors.white, .5)!;
 }
 
 /// any picture of a CP in the colour of its level
@@ -251,8 +270,8 @@ class _ExtrasPaint extends CustomPainter {
       pic(1, m + Offset(x * u, y * u * y1), u * (i == 0 ? .2 : .16) * (1 + .05 * sin((t * 4 + i * .2) * 2 * pi)), turn: .12 * sin((t * 3 + i * .3) * 2 * pi));
     }
     for (var i = 0; i < flies; i++) {
-      final w = (t * (i.isEven ? 1 : -1) + i * .21) * 2 * pi; // each its own round, and a small up and down on it
-      final at = m + Offset(cos(w) * u * (.27 + .03 * (i % 3)), (sin(w * (i % 2 + 1) + i) * .42 - .06) * u * y1);
+      final w = (t + i / flies) * 2 * pi; // one behind the other round the design, each with a small up and down of its own
+      final at = m + Offset(cos(w) * u * .34, (sin(w) * .46 + .05 * sin(w * 3 + i) - .04) * u * y1);
       pic(0, at, u * (.25 - .012 * i), flap: .35 + .65 * (.5 + .5 * cos((t * 26 + i * .37) * 2 * pi)).abs(), turn: .35 * sin(w + i));
     }
     final r = Random(11);
