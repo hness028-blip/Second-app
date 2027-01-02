@@ -158,6 +158,15 @@ const _kFrames0 = [
 
 /// where the round photo sits inside each moving VIP frame (dx, dy, diameter as parts of the size)
 const kFrameHole = {
+  // the eight frames out of the owner's video of 1 Jan, without the SVIP wording
+  'frame_pulse_v1': [-0.004, 0.03, 0.51],
+  'frame_pulse_v2': [0.013, 0.004, 0.623],
+  'frame_pulse_v3': [0.009, 0.026, 0.561],
+  'frame_pulse_v4': [-0.003, 0.02, 0.501],
+  'frame_pulse_v5': [-0.002, 0.031, 0.514],
+  'frame_pulse_v6': [0.005, -0.013, 0.581],
+  'frame_pulse_v7': [-0.002, 0.031, 0.57],
+  'frame_pulse_v8': [0.004, 0.027, 0.537],
   'frame_pulse_vip4': [0.009, 0.022, 0.50],
   'frame_pulse_vip5': [-0.009, 0.054, 0.56],
   'frame_pulse_vip7': [0.0, 0.031, 0.53],

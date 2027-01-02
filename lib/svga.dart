@@ -311,6 +311,9 @@ final kFrameOver = <String>{
   ...kPostFrame.values,
 };
 
+/// the eight frames out of the owner's video (1 Jan): 40 pictures for exactly the 4 seconds they take there, in every size
+final _videoFrame = RegExp(r'frame_pulse_v\d\.zip$');
+
 class ZipAnim extends StatefulWidget {
   final String asset;
   final double size;
@@ -332,7 +335,7 @@ class _ZipAnimState extends State<ZipAnim> with SingleTickerProviderStateMixin {
     final small = kFrameOver.any((f) => widget.asset == 'assets/$f.zip') && widget.size <= 130;
     loadZipFrames(widget.asset, px: small ? 288 : null).then((v) {
       if (!mounted || v.isEmpty) return;
-      a = LightLoop(vsync: this, duration: Duration(milliseconds: v.length * 1000 ~/ widget.fps))
+      a = LightLoop(vsync: this, duration: Duration(milliseconds: v.length * 1000 ~/ (_videoFrame.hasMatch(widget.asset) ? 10 : widget.fps)))
         ..addListener(() {
           final n = (a!.value * (v.length - 1)).round();
           if (n != _nr) setState(() => _nr = n); // only when the next picture is due
