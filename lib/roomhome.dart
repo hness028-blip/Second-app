@@ -5,6 +5,7 @@ import 'flavor.dart';
 // gift banner, Wealth / CP / Family TOP cards, country chips, framed room rows with flag,
 // room level, Room:ID, notice line and a fire count.
 import 'dart:convert' show base64Encode;
+import 'dart:math' show max;
 import 'package:file_picker/file_picker.dart';
 import 'movingpic.dart';
 import 'picguard.dart' show pictureIsClean;
@@ -16,6 +17,7 @@ import 'fx.dart' show ShinyLevelBar;
 import 'cloud.dart';
 import 'customgift.dart' show MakeGiftPage;
 import 'homerooms.dart' show HomeRooms, RoomDoc;
+import 'pack.dart' show PackPic;
 import 'search.dart' show SearchPage;
 import 'liveroom.dart';
 import 'me.dart' show toast;
@@ -81,6 +83,47 @@ String roomFrame(Map<String, dynamic> d) {
   if (lv >= 6) return 'rose';
   if (lv >= 3) return 'crystal';
   return 'emerald';
+}
+
+/// Moving room frames (owner 2 Jan): three without a number that come with a VIP level, and number 1, 2, 3 in three
+/// styles for the three rooms with the most gifts only - on and off by itself (HomeRooms.place).
+/// The pick is kept in 'frame2' ('frame2Till': the end of that VIP, then the normal frame shows again), so an older app, which has no such picture, goes on showing 'frame'.
+const kMoveFrames = ['rose', 'emerald', 'star'];
+const kTopStyles = ['a', 'b', 'c'];
+
+/// the opening for the room picture (width, height), as a part of the whole frame picture
+const kMoveHole = {
+  'a': (0.816, 0.80),
+  'b': (0.865, 0.83),
+  'c': (0.82, 0.82),
+  'rose': (0.77, 0.88),
+  'emerald': (0.822, 0.94),
+  'star': (0.77, 0.89),
+};
+
+/// the VIP level that brings a moving frame for the own room (owner 2 Jan); none of them is sold for coins
+const kMoveFrameVip = {'star': 4, 'emerald': 6, 'rose': 8};
+bool canMoveFrame(String f) => Me.isOwner || Me.vipNow >= (kMoveFrameVip[f] ?? 99);
+
+/// till when I have the VIP for frame [f], in seconds (0 = for good: VIP by bought gold never ends)
+int moveFrameTill(String f) {
+  final lv = kMoveFrameVip[f] ?? 99;
+  if (Me.isOwner || Me.vipFromBought(Me.boughtTop) >= lv) return 0;
+  return max(Me.vip >= lv ? Me.vipUntil : 0, Me.beanVip >= lv ? Me.beanVipUntil : 0);
+}
+
+/// the moving frame of a room ('' = none, then roomFrame counts)
+String roomMoveFrame(Map<String, dynamic> d) {
+  if (kVibe) return '';
+  final p = HomeRooms.place((d['sid'] ?? '').toString());
+  if (p > 0) {
+    final s = (d['topStyle'] ?? '').toString();
+    return '${kTopStyles.contains(s) ? s : 'a'}$p';
+  }
+  final f = (d['frame2'] ?? '').toString();
+  if (!kMoveFrames.contains(f)) return '';
+  final till = d['frame2Till'] is num ? (d['frame2Till'] as num).toInt() : 0;
+  return till > 0 && till <= nowSec() ? '' : f;
 }
 
 class RoomsHome extends StatefulWidget {
@@ -671,7 +714,12 @@ class RoomPic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fr = roomFrame(d);
-    final inner = size * 0.84;
+    final mv = roomMoveFrame(d);
+    // the moving frames are drawn a little over the edge; each one has its own opening for the picture
+    final hole = kMoveHole[mv.isEmpty ? '' : mv.length == 2 ? mv[0] : mv];
+    final inner = hole == null ? size * 0.84 : size * 1.1 * hole.$1;
+    final innerH = hole == null ? inner : size * 1.1 * hole.$2;
+    final round = inner * (hole == null ? 0.22 : 0.04); // the moving frames have square corners
     // room picture; if the owner never set one, the owner's own DP is the room picture
     final bytes = picBytes((d['rpic'] ?? '').toString()) ?? picBytes((d['pic'] ?? '').toString());
     if (bytes != null && !_moved && MoveDp.idOf(bytes).isNotEmpty) {
@@ -682,31 +730,65 @@ class RoomPic extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: Stack(alignment: Alignment.center, children: [
+      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(inner * 0.22),
+          borderRadius: BorderRadius.circular(round),
           child: bytes != null
-              ? Image.memory(bytes, width: inner, height: inner, fit: BoxFit.cover, gaplessPlayback: true)
+              ? Image.memory(bytes, width: inner, height: innerH, fit: BoxFit.cover, gaplessPlayback: true)
               : Container(
                   width: inner,
-                  height: inner,
+                  height: innerH,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(gradient: LinearGradient(colors: [c.shade300, c.shade800])),
                   child: Text(title.isEmpty ? '?' : title.characters.first.toUpperCase(),
                       style: TextStyle(fontSize: inner * 0.45, fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
         ),
-        IgnorePointer(child: Image.asset(kVibe ? 'assets/rframe_$fr.png' : 'assets/home_rf_$fr.png', width: size, height: size)),
+        if (mv.isEmpty)
+          IgnorePointer(child: Image.asset(kVibe ? 'assets/rframe_$fr.png' : 'assets/home_rf_$fr.png', width: size, height: size))
+        else
+          Positioned(
+            left: -size * 0.05,
+            top: -size * 0.05,
+            child: IgnorePointer(child: PackPic('assets/rf_$mv.webp', width: size * 1.1, height: size * 1.1)),
+          ),
         // locked room: a gold padlock on the picture (everyone sees the room needs a code)
         if ((d['pin'] ?? '').toString().isNotEmpty)
           Container(
             width: inner,
-            height: inner,
-            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(inner * 0.22)),
+            height: innerH,
+            decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(round)),
             alignment: Alignment.center,
             child: Icon(Icons.lock_rounded, size: inner * 0.42, color: const Color(0xFFFFC93C),
                 shadows: const [Shadow(color: Colors.black, blurRadius: 6)]),
           ),
+      ]),
+    );
+  }
+}
+
+/// a moving room frame as it looks around a room picture (Store > Room Frame): my own picture stands in it
+class RoomFrameDemo extends StatelessWidget {
+  final String id; // star, emerald, rose, a1 ... c3
+  final double size;
+  const RoomFrameDemo(this.id, {super.key, required this.size});
+  @override
+  Widget build(BuildContext context) {
+    final hole = kMoveHole[id.length == 2 ? id[0] : id]!;
+    final w = size * hole.$1, h = size * hole.$2;
+    final bytes = picBytes(Me.pic);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        bytes != null
+            ? Image.memory(bytes, width: w, height: h, fit: BoxFit.cover, gaplessPlayback: true)
+            : Container(
+                width: w,
+                height: h,
+                decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF5A6FB0), Color(0xFF2B3363)])),
+                child: Icon(Icons.mic_rounded, size: size * .34, color: Colors.white70)),
+        PackPic('assets/rf_$id.webp', width: size, height: size),
       ]),
     );
   }
@@ -738,10 +820,29 @@ Future<String?> pickRoomGif(BuildContext context) async {
   return base64Encode(g);
 }
 
+Widget _framePick(bool on, VoidCallback tap, Widget pic) => GestureDetector(
+      onTap: tap,
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? kGold : Colors.white12, width: 2),
+        ),
+        child: pic,
+      ),
+    );
+
 /// Room owner: change the room picture, name and frame.
 void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room, Map<String, dynamic> info) {
   final name = TextEditingController(text: (info['title'] ?? '').toString());
   var frame = (info['frame'] ?? '').toString();
+  // a supervisor edits the room too, but the frame comes with the VIP of the room's owner
+  final own = Me.isOwner || (Cloud.user != null && info['ownerId'] == Cloud.user!.uid);
+  final had = (info['frame2'] ?? '').toString();
+  var frame2 = own && !canMoveFrame(had) ? '' : had;
+  var style = (info['topStyle'] ?? '').toString();
+  final place = kVibe ? 0 : HomeRooms.place((info['sid'] ?? '').toString());
   var rpic = (info['rpic'] ?? '').toString();
   showModalBottomSheet(
     context: context,
@@ -774,7 +875,7 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
               if (g != null && c.mounted) set(() => rpic = g);
             },
             child: Stack(clipBehavior: Clip.none, children: [
-              RoomPic({...info, 'rpic': rpic, 'frame': frame, 'title': name.text}, size: 110),
+              RoomPic({...info, 'rpic': rpic, 'frame': frame, 'frame2': frame2, 'topStyle': style, 'title': name.text}, size: 110),
               const Positioned(
                 right: 4,
                 bottom: 4,
@@ -802,24 +903,44 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             ),
           ),
-          const Align(alignment: Alignment.centerLeft, child: Text('Frame', style: TextStyle(fontWeight: FontWeight.w800))),
+          if (place > 0) ...[
+            Align(alignment: Alignment.centerLeft, child: Text('Your room is Top $place - pick its frame', style: const TextStyle(fontWeight: FontWeight.w800, color: kGold))),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 70,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final f in kTopStyles)
+                  _framePick((style.isEmpty ? 'a' : style) == f, () => set(() => style = f), PackPic('assets/rf_$f$place.webp', width: 58, height: 58)),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Align(alignment: Alignment.centerLeft, child: Text(place > 0 ? 'Frame when the room is not in the Top 3' : 'Frame', style: const TextStyle(fontWeight: FontWeight.w800))),
           const SizedBox(height: 6),
           SizedBox(
             height: 70,
             child: ListView(scrollDirection: Axis.horizontal, children: [
+              if (!kVibe)
+                for (final f in kMoveFrames)
+                  if (frame2 == f || (own && canMoveFrame(f)))
+                    _framePick(frame2 == f, () => set(() => frame2 = f), PackPic('assets/rf_$f.webp', width: 58, height: 58))
+                  else
+                    _framePick(
+                        false,
+                        () => toast(c, own ? 'Free with VIP${kMoveFrameVip[f]}' : 'Only the room owner can pick this frame'),
+                        Stack(alignment: Alignment.bottomCenter, children: [
+                          Opacity(opacity: 0.55, child: PackPic('assets/rf_$f.webp', width: 58, height: 58)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
+                            child: Text('Free with VIP${kMoveFrameVip[f]}', style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.w800, color: kGold)),
+                          ),
+                        ])),
               for (final f in ['gold', 'crystal', 'rose', 'amethyst', 'emerald'])
-                GestureDetector(
-                  onTap: () => set(() => frame = f),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: frame == f ? kGold : Colors.white12, width: 2),
-                    ),
-                    child: Image.asset(kVibe ? 'assets/rframe_$f.png' : 'assets/home_rf_$f.png', width: 58, height: 58),
-                  ),
-                ),
+                _framePick(frame2.isEmpty && frame == f, () => set(() {
+                      frame = f;
+                      frame2 = '';
+                    }), Image.asset(kVibe ? 'assets/rframe_$f.png' : 'assets/home_rf_$f.png', width: 58, height: 58)),
             ]),
           ),
           const SizedBox(height: 12),
@@ -837,6 +958,9 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
                   await room.update({
                     'title': name.text.trim().isEmpty ? (info['title'] ?? 'Room') : Words.open(name.text.trim(), where: 'Room name'),
                     if (frame.isNotEmpty) 'frame': frame,
+                    if (frame2 != had) 'frame2': frame2,
+                    if (own && frame2.isNotEmpty) 'frame2Till': moveFrameTill(frame2),
+                    if (style.isNotEmpty) 'topStyle': style,
                     if (rpic.isNotEmpty) 'rpic': rpic,
                   });
                   if (c.mounted) toast(c, 'Room saved');

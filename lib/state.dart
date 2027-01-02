@@ -311,6 +311,8 @@ class Me {
     // a VIP / SVIP frame won for some days (Treasure Rocket) goes off when they are over, unless my own VIP / SVIP reaches it
     final won = RegExp(r'^frame_pulse_(svip|vipx)(\d)').firstMatch(frame);
     if (won != null && (bag[frame] ?? 0) > 0 && !owned(frame) && int.parse(won.group(2)!) > (won.group(1) == 'svip' ? svipNow : vipNow)) frame = '';
+    // a moving frame rented in the Store (storeframes.dart) goes off with its last day
+    if (RegExp(r'^frame_pulse_[vwx]\d+$').hasMatch(frame) && !owned(frame)) frame = '';
     if (seat.isNotEmpty && seat != 'none' && !owned(seat)) seat = '';
     if (wave.isNotEmpty && wave != 'none' && !owned(wave)) wave = '';
     // badges free with VIP / SVIP stay while the VIP lasts
