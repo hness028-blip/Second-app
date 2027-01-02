@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'banpower.dart' show BanPage, BanPower;
 import 'notes.dart';
 import 'cloud.dart';
 import 'ledger.dart' show Ledger;
@@ -113,6 +114,7 @@ class ReportsBody extends StatelessWidget {
             if (docs.isEmpty) return const Center(child: Text('No reports', style: TextStyle(color: kSub)));
             return ListView(children: [
               for (final r in [...docs.where((e) => e.data()['done'] != true), ...docs.where((e) => e.data()['done'] == true)])
+                if (Me.isOwner || '${r.data()['sid']}' != Me.shownId) // nobody handles a report about himself
                 Card(
                   color: r.data()['done'] == true ? Colors.white10 : kCard,
                   margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
@@ -128,8 +130,13 @@ class ReportsBody extends StatelessWidget {
                       Wrap(spacing: 6, children: [
                         if ((r.data()['post'] ?? '').toString().isNotEmpty) // there the owner can delete it
                           TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostPage(r.data()['post'].toString()))), child: const Text('Open post')),
-                        TextButton(onPressed: () => ownerWarn(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Warn')),
-                        TextButton(onPressed: () => ownerStopSheet(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Owner tools')),
+                        if (Me.isOwner) TextButton(onPressed: () => ownerWarn(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Warn')),
+                        if (Me.isOwner)
+                          TextButton(onPressed: () => ownerStopSheet(context, (r['uid'] ?? '').toString(), (r['name'] ?? '').toString()), child: const Text('Owner tools'))
+                        else if (BanPower.mine && '${r['sid']}'.isNotEmpty)
+                          TextButton(
+                              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BanPage(sid: '${r['sid']}', proof: 'Report of ${r['from']} (ID ${r['fromSid']}): ${r['reason']}${'${r.data()['msg'] ?? ''}'.isEmpty ? '' : '\n"${r.data()['msg']}"'}'))),
+                              child: const Text('Ban / unban')),
                         TextButton(
                             onPressed: r.data()['done'] == true ? null : () => r.reference.update({'done': true}).catchError((_) {}), // never deleted: it is a proof
                             child: Text(r.data()['done'] == true ? 'DONE' : 'Done')),

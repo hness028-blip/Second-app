@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'banpower.dart' show BanPower;
 import 'cplevelui.dart' show ownerPickCpLevel;
 import 'cplist.dart' show Cp, cpsIn;
 import 'cpreq.dart' show CpReq;
@@ -94,6 +95,12 @@ class Restrict {
     if (v is! num) return '';
     if (v < 0) return 'for ever';
     return 'until ${DateTime.fromMillisecondsSinceEpoch(v.toInt()).toString().substring(0, 16)}';
+  }
+
+  /// what the lock screen says: by whom, how long, why (banpower.dart)
+  static String get banText {
+    final by = BanPower.by(r, 'ban'), why = BanPower.why(r, 'ban');
+    return 'Your ID is closed by ${by.isEmpty || by == '143' ? 'the app owner' : 'the officials'} (${untilText('ban')}).${why.isEmpty ? '' : '\nReason: $why'}';
   }
 
   /// toast + true when stopped
@@ -319,7 +326,8 @@ Future<void> ownerStopSheet(BuildContext context, String uid, String name) async
               final k = it[0] as String;
               try {
                 await Cloud.db.collection('restrict').doc(uid).set({
-                  k: pick == 0 ? FieldValue.delete() : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 60000),
+                  // 'by' 143: nobody with the lent ban power can open it again (banpower.dart)
+                  ...BanPower.entry(k, pick == 0 ? 0 : (pick < 0 ? -1 : DateTime.now().millisecondsSinceEpoch + pick * 60000), me: '143', lv: 100),
                   'name': name, // so the owner's "All blocks" panel can show who it is
                 }, SetOptions(merge: true));
                 logMod(pick == 0 ? 'allowed again: ${it[1]}' : '${it[1]} (${pick < 0 ? 'permanent' : '$pick min'})', {'name': name, 'uid': uid});

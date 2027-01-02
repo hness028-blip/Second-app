@@ -1011,6 +1011,7 @@ const _kCan = {
 /// the lines this person has on the Me page because of the posts (everybody else has only the ordinary ones)
 List<String> menuOf(List<String> roles) => [
       if (roles.contains('Host') || roles.contains('Super Host')) 'Host center (my target)',
+      if (!kVibe && roles.isNotEmpty) 'Powers, and in it:',
       for (final c in centersOf(roles, mine: false)) centerName(c),
       roles.any(kChain.containsKey) ? 'My team' : 'Host, Agency, BD: apply',
       if (rolesCan(roles, 'resell')) 'Coin Seller',
