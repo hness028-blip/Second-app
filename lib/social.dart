@@ -48,6 +48,7 @@ import 'editprofile.dart' show EditProfilePage;
 import 'procard.dart';
 import 'lightloop.dart';
 import 'track.dart' show trackUser;
+import 'ownnow.dart' show OwnNow;
 import 'lvkeep.dart' show LvKeep, LvSeen;
 
 int ii(Object? v, [int def = 0]) => v is int ? v : (v is num ? v.toInt() : def);
@@ -588,11 +589,12 @@ Future<Map<String, dynamic>> freshPublic(Map<String, dynamic> d) async {
     final p = s.data();
     if (p != null) {
       p.remove('at');
-      _pubCache[id] = p;
+      _pubCache[id] = OwnNow.card(p, id);
     }
   } catch (_) {}
   final p = _pubCache[id];
-  if (p == null) return d;
+  if (p == null) return OwnNow.seen(d);
+  d = OwnNow.put(d, p['own']); // a seat or a list can still have what the app owner changed
   // the saved copy fills gaps, but what came in live (from the seat / chat line, refreshed every 15 s) wins:
   // never lose someone's picture, VIP / SVIP, levels, frame or badge because the saved copy is old
   final out = <String, dynamic>{...p};
@@ -1133,10 +1135,13 @@ class FullProfilePage extends StatelessWidget {
   const FullProfilePage({super.key, required this.data});
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-        future: freshPublic(data),
-        initialData: data,
-        builder: (_, s) => YumiProfile(key: ValueKey(s.connectionState), data: s.data ?? data),
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: OwnNow.tick, // the app owner changed a name or picture: the open profile shows it at once
+        builder: (_, n, __) => FutureBuilder<Map<String, dynamic>>(
+          future: freshPublic(data),
+          initialData: OwnNow.seen(data),
+          builder: (_, s) => YumiProfile(key: ValueKey((n, s.connectionState)), data: OwnNow.seen(s.data ?? data)),
+        ),
       );
 
   Widget oldBuild(BuildContext context) {

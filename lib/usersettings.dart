@@ -2,6 +2,7 @@
 // 2 Jan). Every setting has its own Save button; "Saved" comes only when the server has it (ownedit.dart).
 // Not here on purpose: private chats, passwords and PINs.
 
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -111,17 +112,39 @@ class _SaveBoxState extends State<SaveBox> {
 }
 
 /// a page about one person: their name on top, and a line while something still waits for their phone
-class _TheirPage extends StatelessWidget {
+class _TheirPage extends StatefulWidget {
   final String title;
   final Their t;
   final Widget child;
   const _TheirPage(this.title, this.t, this.child);
   @override
+  State<_TheirPage> createState() => _TheirPageState();
+}
+
+class _TheirPageState extends State<_TheirPage> {
+  Their get t => widget.t;
+  StreamSubscription? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = OwnEdit.listen(t, () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: kBg,
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             Text('${t.name}  -  ID ${t.shownId}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w700)),
           ]),
         ),
@@ -131,9 +154,9 @@ class _TheirPage extends StatelessWidget {
               width: double.infinity,
               color: const Color(0xFF2A2308),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              child: const Text('Saved on the server. Their phone takes it when they open the app (the new version).', style: TextStyle(color: kGold, fontSize: 12)),
+              child: const Text('Saved. Name, picture and frame show to everybody now. This line goes when their own phone has it too: in a few seconds if their app is open.', style: TextStyle(color: kGold, fontSize: 12)),
             ),
-          Expanded(child: child),
+          Expanded(child: widget.child),
         ]),
       );
 }

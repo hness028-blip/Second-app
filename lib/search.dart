@@ -7,6 +7,7 @@ import 'cloud.dart';
 import 'liveroom.dart' show LiveRoomPage;
 import 'social.dart' show showUserCard, ShinyName, isSpecialId;
 import 'fx.dart' show tierOf;
+import 'ownnow.dart' show OwnNow;
 import 'ui.dart';
 
 /// a card made from the account (users/<uid>), for a person without a saved public card
@@ -59,7 +60,7 @@ class _SearchPageState extends State<SearchPage> {
       const wait = Duration(seconds: 12);
       final u = await Cloud.db.collection('pub').doc(id).get().timeout(wait);
       final r = await Cloud.db.collection('rooms').where('sid', isEqualTo: id.toUpperCase()).limit(5).get().timeout(wait);
-      final who = u.data()?['name'] == null ? await byAccount(id).timeout(wait) ?? u.data() : u.data();
+      final who = u.data()?['name'] == null ? await byAccount(id).timeout(wait) ?? u.data() : OwnNow.card(u.data()!, id);
       // the room they are in right now (their public card keeps it)
       final cur = (who?['room'] ?? '').toString();
       DocumentSnapshot<Map<String, dynamic>>? ni;

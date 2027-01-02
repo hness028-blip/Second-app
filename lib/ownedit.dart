@@ -3,7 +3,7 @@
 // A person's things live on the person's own phone and account (users/<uid>, only they can write it). So a change waits in
 // ownerset/<uid>, and the person's phone puts it in and saves it on the account. Everybody signed in can write that
 // collection, so the phone takes a change only when its mark also stands in the app settings (AppCfg 'userSet'): the
-// server takes those only with the owner's password. What others see (pub/<ID>) is changed at once.
+// server takes those only with the owner's password. What others see is changed at once (ownnow.dart).
 import 'dart:async';
 import 'dart:convert';
 
@@ -18,6 +18,7 @@ import 'notes.dart' show Sec, sendNote;
 import 'ownername.dart' show Names;
 import 'movdp.dart' show MoveDp;
 import 'ownerplus.dart' show AppCfg;
+import 'ownnow.dart' show OwnNow;
 import 'ownold.dart' show Old;
 import 'ownerpro.dart' show logMod;
 import 'ownertools.dart' show Restrict;
@@ -135,7 +136,8 @@ class OwnEdit {
       if (Me.thumb != had) await Old.photoBack(Me.thumb);
       await Me.save();
       await Cloud.saveProfile();
-      unawaited(publishNow());
+      await publishNow();
+      unawaited(Cloud.db.collection('pub').doc(Me.shownId).set({'own': {'done': true}}, SetOptions(merge: true)).catchError((_) {})); // this phone knows now
       await ref.set({'done': Me.ownSeen}, SetOptions(merge: true)).timeout(const Duration(seconds: 12));
     } catch (_) {
     } finally {
@@ -160,6 +162,16 @@ class OwnEdit {
     };
   }
 
+  /// their phone has taken everything: then the line on the owner's page goes by itself
+  static StreamSubscription? listen(Their t, void Function() changed) => t.uid.isEmpty
+      ? null
+      : _all.doc(t.uid).snapshots().listen((s) {
+          final done = Their.int_(s.data()?['done']);
+          if (t.wait.isEmpty || t.mark == null || done < atOf(t.mark)) return;
+          t.wait = {};
+          changed();
+        }, onError: (_) {});
+
   static Future<void> _line = Future.value();
 
   /// '' = the server has it, else why not. One after the other: each step builds on the one before.
@@ -179,6 +191,7 @@ class OwnEdit {
     // the old name or picture comes back only through the owner; what they asked for and got is free again
     final pic0 = change.containsKey('pic') && !ok ? Old.picKey(t.pic) : '';
     final was = [if (change.containsKey('name') && !ok) Old.nameKey(t.name), if (pic0.isNotEmpty && change['pic'] != t.pic) pic0];
+    final before0 = (name: t.name, pics: [t.pic, '${t.pub['pic'] ?? ''}']);
     change = {...change, for (final k in was) 'was.$k': true};
     final ref = _all.doc(t.uid);
     try {
@@ -215,12 +228,12 @@ class OwnEdit {
     logMod(what, {'name': t.name, 'sid': t.sid, 'uid': t.uid});
     t.wait.addAll(change);
     t.overlay();
-    unawaited(_tell(t, change, ok));
+    unawaited(_tell(t, change, ok, before0.name, before0.pics));
     return '';
   }
 
   /// the change is in force already; this only makes it seen sooner (and reaches phones with an older app)
-  static Future<void> _tell(Their t, Map<String, Object?> change, bool ok) async {
+  static Future<void> _tell(Their t, Map<String, Object?> change, bool ok, String oldName, List<String> oldPics) async {
     Future<void> step(Future<void> Function() go) async {
       try {
         await go().timeout(const Duration(seconds: 15));
@@ -232,7 +245,16 @@ class OwnEdit {
       final l = await MoveDp.light(t.pic); // a moving one: everybody's list needs only the light copy
       l.isEmpty ? p.remove('pic') : p['pic'] = l;
     }
-    if (t.sid.isNotEmpty && p.isNotEmpty) await step(() => Cloud.db.collection('pub').doc(t.sid).set(p, SetOptions(merge: true)));
+    if (p.containsKey('name') || p.containsKey('pic')) {
+      // what stands on the card now can be another one than on the account (an old app wiped it, another list had an old one)
+      Map<String, dynamic> c = t.pub;
+      await step(() async => c = (await Cloud.db.collection('pub').doc(t.sid).get()).data() ?? c);
+      final own = OwnNow.next(c['own'], at: now, name: p['name'] as String?, pic: p['pic'] as String?, oldNames: [oldName, '${c['name'] ?? ''}'], oldPics: [...oldPics, '${c['pic'] ?? ''}']);
+      t.pub = {...c, ...p, 'own': own};
+      await OwnNow.spread(t.uid, t.sid, p, own);
+    } else if (t.sid.isNotEmpty && p.isNotEmpty) {
+      await step(() => Cloud.db.collection('pub').doc(t.sid).set(p, SetOptions(merge: true)));
+    }
     await step(() => Cloud.db.collection('restrict').doc(t.uid).set({
           'setAt': now, // their phone looks at once
           // an older app knows only these: the bad name or picture goes, "User123456" comes

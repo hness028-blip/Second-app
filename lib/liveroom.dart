@@ -57,6 +57,7 @@ import 'customgift.dart' show CustomGifts, CustomGiftGrid;
 import 'roombar.dart';
 import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
+import 'ownnow.dart' show OwnNow;
 import 'ownplaces.dart' show OldRoom, tellAsked;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
@@ -1103,6 +1104,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (_miniTags != null) Me.saved.removeListener(_miniTags!);
     _miniTags = null;
     Me.saved.addListener(_tagsChanged);
+    OwnNow.tick.addListener(_ownNow);
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) _tagsChanged(); // changed in the Store while the room was minimized
     });
@@ -1122,7 +1124,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // the phone's own old copy (people of my last visit) is not an answer: old IDs came and went (owner 29 Dec)
       if (!_seatNews.take(fromCache: q.metadata.isFromCache)) return;
       final live = _seatNews.live; // only what the server says now may take anybody off
-      _showSeats({for (final d in q.docs) d.id: d.data()}, live);
+      _showSeats({for (final d in q.docs) d.id: OwnNow.seen(d.data())}, live);
       _checkTakenOff(sure: !q.metadata.isFromCache);
     });
     // the owner gets a long history (every message is kept on the server); others only need the newest
@@ -3271,6 +3273,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   bool get _moving => _me.moving;
   set _moving(bool v) => _me.moving = v;
 
+  /// a name or picture that the app owner changed, on the mics
+  void _ownNow() {
+    if (!mounted) return;
+    setState(() {
+      for (var i = 0; i < seats.length; i++) {
+        if (seats[i]?['sid'] != null) seats[i] = OwnNow.seen(seats[i]!);
+      }
+    });
+  }
+
   /// a new wave, frame, name, badge ... shows on my mic at once (before: only after a minute or a mic change)
   Timer? _tagT;
   void _tagsChanged() {
@@ -4458,6 +4470,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (!minimizing) flushMicTime();
     _hb?.cancel();
     Me.saved.removeListener(_tagsChanged);
+    OwnNow.tick.removeListener(_ownNow);
     _tagT?.cancel();
     if (_roomPages[widget.roomId] == context) _roomPages.remove(widget.roomId);
     _roomStack.removeWhere((r) => r == widget.roomId); // page gone (minimized rooms beat from the bubble)

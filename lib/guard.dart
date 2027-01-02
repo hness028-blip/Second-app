@@ -90,6 +90,17 @@ class Guard {
       }
       _n = 0;
       check();
+      // the app owner changed my profile: the server's settings can still be the old ones for up to a minute, so look again soon
+      final set = s.data()?['setAt'];
+      if (set is num && set > Me.ownSeen) {
+        for (final sec in const [5, 10, 16, 24, 34, 46]) {
+          Future.delayed(Duration(seconds: sec), () async {
+            if (set <= Me.ownSeen) return;
+            await AppCfg.pull();
+            await OwnEdit.applyMine();
+          });
+        }
+      }
     }, onError: (_) {
       _pingFor = '';
     });
