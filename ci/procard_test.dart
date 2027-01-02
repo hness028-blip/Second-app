@@ -22,18 +22,11 @@ void main() {
     expect(cardKey({}), null);
     expect(cardKey({'sid': '143'}), 's8');
     for (final k in kCardTint.keys) {
-      for (final f in ['vcard_wing_$k', 'vcard_body_$k', 'still_vcard_$k', if (cardHasFire(k)) 'vcard_fire_$k']) {
+      for (final f in ['vcard_wing_$k', 'vcard_body_$k', 'still_vcard_$k', 'vcard_fire_$k']) {
         expect(File('assets/$f.webp').lengthSync(), greaterThan(2000), reason: f);
       }
     }
     expect(kCardTint.length, 16);
-  });
-
-  test('frame: the worn one, else the one of the level, none when taken off', () {
-    expect(cardFrame({}, 's6'), 'frame_pulse_svip6');
-    expect(cardFrame({}, 'x2'), 'frame_pulse_vipx2');
-    expect(cardFrame({'fr': 'frame_pulse_post_admin'}, 's6'), 'frame_pulse_post_admin');
-    expect(cardFrame({'fr': 'none'}, 's6'), '');
   });
 
   test('CPs: everybody once, Love first', () {
@@ -153,7 +146,7 @@ void main() {
       expect(tester(t, 'vcard_wing_${k.substring(0, 2)}'), true);
       expect(tester(t, 'vcard_body_'), !k.contains('video')); // the own video stands in its place
       await t.tap(find.text('Profile'));
-      await t.tapAt(t.getCenter(find.byType(ProCard)).translate(0, 0) - Offset(0, t.getSize(find.byType(ProCard)).height / 2 - 400 * 392 / 1080));
+      await t.tapAt(t.getCenter(find.byType(ProCard)).translate(0, 0) - Offset(0, t.getSize(find.byType(ProCard)).height / 2 - 290 * 392 / 1080));
       expect((taps, photo), (1, 1));
       expect(t.takeException(), null);
       await shot(t, key, k);

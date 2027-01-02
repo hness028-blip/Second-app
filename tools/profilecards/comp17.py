@@ -2,7 +2,7 @@
 import os,numpy as np,cv2,sys,subprocess,math
 from PIL import Image,ImageDraw,ImageFont
 import io,zipfile
-W,H=1080,2400; L=90; FPS=30; TOP=1580; HY=TOP-498; CX,CY=540,HY+400   # card's upper edge, header picture, photo centre
+W,H=1080,2400; L=90; FPS=30; TOP=1640; HY=TOP-498; CX,CY=540,HY+400   # card's upper edge, header picture, photo centre
 A='/home/user/second-app/assets/'; B=H-TOP
 rng=np.random.default_rng(5)
 def noise(h,w,sc,seed,st=1):   # noise that tiles in both directions
@@ -29,7 +29,7 @@ def frames(f,h):
         for q in o: q[...,3]=255*(q[...,3]/255)**.35
     return o
 room=np.asarray(Image.open('/mnt/project-files/room-bar/room-halka-andaz.png').convert('RGB').crop((1121,121,2201,2521))).astype(np.float32)
-ui=rgba('/tmp/w/ui.png')
+ui=rgba('/tmp/w/ui17.png')
 RAT={'x1':(0,-.019,.802),'x2':(0,.014,.57),'x3':(0,.003,.702),'x4':(0,-.016,.529),'x5':(0,-.014,.66),'x6':(0,-.007,.682),'x7':(0,.015,.546),'x8':(0,.006,.538),'s1':(0,0,.506),'s2':(0,0,.468),'s3':(0,0,.483),'s4':(0,0,.479),'s5':(0,0,.468),'s6':(0,0,.470),'s7':(0,0,.468),'s8':(0,0,.468)}
 # card colours from top to bottom, burning rim (dark, middle, bright), flames behind the wings
 TH={
@@ -47,16 +47,17 @@ TH={
 's4':(((190,70,0),(238,130,10),(252,184,40),(255,234,140)),((140,50,0),(255,190,50),(255,255,232)),((120,36,0),(250,140,10),(255,240,150))),
 's5':(((120,0,6),(214,16,14),(248,76,16),(255,190,50)),((110,0,0),(255,110,20),(255,246,200)),((120,0,0),(246,60,5),(255,210,70))),
 's6':(((44,10,128),(100,34,214),(70,120,240),(120,226,246)),((40,10,120),(170,110,255),(235,250,255)),((50,0,120),(140,70,255),(140,235,255))),
-'s7':(((12,9,8),(56,36,10),(146,92,14),(240,184,50)),((70,40,0),(255,190,50),(255,250,210)),((90,40,0),(240,150,20),(255,238,140))),
+'s7':(((246,30,150),(252,96,140),(250,180,96),(255,246,70)),((255,90,20),(255,214,90),(255,255,240)),((120,30,0),(250,120,20),(255,230,110))),
 's8':(((60,14,150),(190,30,180),(60,120,246),(90,236,226)),((60,10,150),(220,120,255),(240,255,255)),((40,20,160),(210,50,230),(130,245,255)))}
+HF=(0,0,0,0,0,0) if os.environ.get("ONE") else (0,2,4,6,8,10)
 KEYS=['x%d'%i for i in range(1,9)]+['s%d'%i for i in range(1,9)]
 class S: key=None
 def start(key,clip=None):
     S.key=key; S.clip=clip; n=int(key[1]); rk=key[0]=='s'; base=n+(8 if rk else 0)
-    S.body,S.rim,S.fl=TH[key]; lv=min(90,max(10,base*6//10*10)); S.pw=base/16
+    S.body,S.rim,S.fl=TH[key]; S.fl=S.fl or tuple(tuple(int(q*w) for q in c) for c,w in zip(S.rim,(1,.85,.9))); lv=min(90,max(10,base*6//10*10)); S.pw=base/16
     S.bad=[[frames(f'rlv_{lv}.webp',74),frames(f'rlvm_{max(10,lv-10)}.webp',74),frames(f'badge_{"svip" if rk else "vip"}{n}.png',82)],[frames(f,74) for f in('badge_crown.png','badge_wealth.png','badge_diamond.png','badge_shield.png','badge_flame.png')[:max(2,min(5,(base+3)//3))]]]
     dx,dy,q=RAT[key]; z=round(200/q); im=zipfile.ZipFile(f'/tmp/w/fr/{key}.zip'); S.frm=[rgba(Image.open(io.BytesIO(im.read(f))),(z,z)) for f in sorted(im.namelist()) if f.endswith(('webp','png'))]; S.fx,S.fy=CX-z/2-dx*z,CY-z/2-dy*z
-    S.hd=[cv2.cvtColor(cv2.imread(f'/tmp/w/h16/{key}/{j:02d}.png',-1),cv2.COLOR_BGRA2RGBA).astype(np.float32) for j in range(12)]; S.label=label(f'{"SVIP" if rk else "VIP"} {n}' if not clip else 'APNI VIDEO')
+    S.hd=[cv2.cvtColor(cv2.imread(f'/tmp/w/h17/{key}/{j:02d}.png',-1),cv2.COLOR_BGRA2RGBA).astype(np.float32) for j in HF]; S.label=label(f'{"SVIP" if rk else "VIP"} {n}' if not clip else 'APNI VIDEO')
 def label(t,size=150):
     F=ImageFont.truetype('/home/user/second-app/fonts/Anton-Regular.ttf',size); w=int(F.getlength(t))+60; im=Image.new('L',(w,size+80)); ImageDraw.Draw(im).text((30,10),t,font=F,fill=255); m=np.asarray(im)/255.
     o=np.zeros((size+80,w,4),np.float32); g=np.linspace(0,1,size+80)[:,None]; o[...,0]=255; o[...,1]=245-110*g; o[...,2]=170-150*g; sh=np.clip(cv2.GaussianBlur(cv2.dilate(m,np.ones((7,7))),(0,0),5)*1.5,0,1); a=np.maximum(m,sh*.9); o[...,:3]*=(m/np.maximum(a,.01))[...,None]; o[...,3]=a*255; return o
@@ -65,7 +66,7 @@ def circ(f,box,z=74):
     im=Image.open(A+f).convert('RGBA').crop(box).resize((z,z),Image.LANCZOS); b=Image.new('RGBA',(z,z),(25,18,50,255)); b.alpha_composite(im); o=rgba(b); q=np.mgrid[0:z,0:z]-(z-1)/2; o[...,3]=255*np.clip(z/2-np.hypot(*q),0,1); return o
 def cps():
     Z=164; o=[]; F=ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf',25)
-    for kind,lv,f,box in(('love',11,'fx_lion_ice_icon.png',(62,40,198,176)),('brother',9,'vipent_7.webp',(790,0,940,150)),('friend',8,'vipent_14.webp',(330,5,470,145)),('sister',6,'vipent_18.webp',(285,5,425,145)),('friend',4,'lvbadge_8.png',(8,20,160,172)),('brother',3,'fam_shield_5.png',(35,20,165,150)),('friend',2,'top_wealth.webp',(135,15,225,105))):
+    for kind,lv,f,box in(('love',10,'fx_lion_ice_icon.png',(62,40,198,176)),('brother',9,'vipent_7.webp',(790,0,940,150)),('friend',8,'vipent_14.webp',(330,5,470,145)),('sister',6,'vipent_18.webp',(285,5,425,145)),('friend',4,'lvbadge_8.png',(8,20,160,172)),('brother',3,'fam_shield_5.png',(35,20,165,150)),('friend',2,'top_wealth.webp',(135,15,225,105))):
         im=Image.open(f'/tmp/w/th_{kind}.png').convert('RGBA').resize((Z,Z),Image.LANCZOS); t=f'Lv.{lv}'; ImageDraw.Draw(im).text((Z/2,Z*.788),t,font=F,fill=(255,255,255,255),stroke_width=2,stroke_fill=(60,10,30,255),anchor='mm'); o.append((rgba(im),circ(f,box)))
     return o
 bg=Image.open(A+'vipent_18.webp').convert('RGBA').crop((291,8,425,142)).resize((206,206),Image.LANCZOS); _b=Image.new('RGBA',(206,206),(30,8,50,255)); _b.alpha_composite(bg); bg=_b
@@ -74,7 +75,7 @@ _y,_x=np.mgrid[0:640,0:1080]; MASK=np.clip(np.hypot(_x-540,_y-400)-97,0,1).astyp
 def head(t):
     h_=_head(t); h_[...,3]*=MASK; return h_
 def _head(t):
-    f=(t%1)*12; i=int(f); k=f-i; a,b=S.hd[i%12],S.hd[(i+1)%12]
+    f=(t%1)*6; i=int(f); k=f-i; a,b=S.hd[i%6],S.hd[(i+1)%6]
     pa,pb=[np.dstack([q[...,:3]*q[...,3:]/255,q[...,3]]) for q in(a,b)]
     g=[cv2.cvtColor(q[...,:3].clip(0,255).astype(np.uint8),cv2.COLOR_RGB2GRAY) for q in(pa,pb)]
     fl=cv2.GaussianBlur(cv2.calcOpticalFlowFarneback(g[0],g[1],None,.5,3,25,3,5,1.1,0),(0,0),4); Y,X=np.mgrid[0:a.shape[0],0:a.shape[1]].astype(np.float32)
@@ -96,7 +97,7 @@ def body(t):
     return np.clip(col*(1-k)+fire*k+fire*.25,0,255)
 def up(a,w,h): return cv2.resize(a,(w,h),interpolation=cv2.INTER_CUBIC)
 # ---- flames behind the wings ----
-FH=300; FY,FX=np.mgrid[0:FH,0:540].astype(np.float32); fcent=np.exp(-((FX-270)/215)**2)
+FH=300; FLH=500; FY,FX=np.mgrid[0:FH,0:540].astype(np.float32); fcent=np.exp(-((FX-270)/215)**2)
 def flames(t):
     n=sc(F2,t,2)[:FH]*.55+sc(F3,t,3)[:FH]*.28+sc(F1,t,1)[:FH]*.37
     base=(FH-FY)/FH; hgt=.50+.42*fcent
@@ -109,7 +110,7 @@ DU=[(rng.uniform(40,1040),rng.uniform(0,1),rng.uniform(TOP+40,H-20),rng.uniform(
 def sparks(t):
     g=np.zeros((H,W,3),np.float32)
     for x,p,k,h,r,dx,w in SP:
-        u=(t*k+p)%1; y=TOP-60-u*h; X=x+dx*u+9*math.sin(w+u*9); a=min(1,u*6)*(1-u)**.8
+        u=(t*k+p)%1; y=TOP-60-u*h*.75; X=x+dx*u+9*math.sin(w+u*9); a=min(1,u*6)*(1-u)**.8
         cv2.line(g,(int(X*8),int(y*8)),(int((X-dx*.02)*8),int((y+r*4)*8)),(255*a,(200-90*u)*a,70*(1-u)*a),max(1,int(r)),cv2.LINE_AA,3)
     for x,p,y,r,w in DU:
         a=max(0,math.sin(2*math.pi*(t+p)))**2; cv2.circle(g,(int(x),int(y-26*math.sin(2*math.pi*(t+p)))),int(r),(230*a,215*a,150*a),-1,cv2.LINE_AA)
@@ -155,7 +156,7 @@ def frame(f,T0=38):
     sh=int(round(sl)); c=img[np.clip(np.arange(H)+sh,0,H-1)].copy()
     # flames and light behind the wings
     gl=np.zeros((H,W,3),np.float32); 
-    if S.fl: gl[TOP+10-2*FH:TOP+10]=up(flames(t),W,2*FH)*(.55+.45*S.pw)
+    if S.fl: gl[TOP+10-FLH:TOP+10]=up(flames(t),W,FLH)*(.45+.55*S.pw)
     grow=min(max((k-8)/12,0),1); burst=max(0,1-abs(k-15)/11) if k<27 else 0
     yy2,xx2=np.mgrid[0:H//4,0:W//4].astype(np.float32); hal=np.exp(-(((xx2*4-540)/430)**2+((yy2*4-CY)/300)**2)); hal=up(hal,W,H)[...,None]*np.array(S.rim[1],np.float32)*.5*(.8+.2*math.sin(2*math.pi*t)+1.2*burst)
     c=255-(255-c)*(1-np.clip((gl+hal)*grow,0,255)/255)
@@ -168,22 +169,22 @@ def frame(f,T0=38):
         M=np.float32([[e,0,540*(1-e)],[0,.55*1+.45*e,400*(1-(.55+.45*e))]]); pm=np.dstack([hd[...,:3]*hd[...,3:]/255,hd[...,3]]); pm=cv2.warpAffine(pm,M,(1080,640),flags=cv2.INTER_LINEAR); hd=np.dstack([pm[...,:3]/np.maximum(pm[...,3:],1)*255,pm[...,3]])
     lum=np.clip(hd[...,:3].mean(-1)-165,0,90)/90*hd[...,3]/255; blo=bgl(cv2.resize(lum,(540,320)),(0,0),7); blo2=bgl(cv2.resize(hd[...,3]/255,(540,320)),(0,0),11)
     pad=c[HY:HY+640]; pad[:]=255-(255-pad)*(1-up(blo2,1080,640)[...,None]*np.array(S.rim[1])/255*.3)
-    lay(c,photo,CX-103,CY-103); hh=hd.copy(); hh[...,:3]=np.clip(hh[...,:3]*1.03,0,255); lay(c,hh,0,HY); fa=min(max((k-7)/7,0),1); lay(c,S.frm[(k//2)%len(S.frm)],S.fx,S.fy,fa)
+    lay(c,photo,CX-103,CY-103); hh=hd.copy(); hh[...,:3]=np.clip(hh[...,:3]*1.03,0,255); lay(c,hh,0,HY); fa=min(max((k-7)/7,0),1); pass
     pad=c[HY:HY+640]; pad[:]=255-(255-pad)*(1-np.clip(up(blo,1080,640),0,1)[...,None]*np.array(S.rim[2])/255*.45)
     # words, badges, buttons
     ui_a=min(max((k-13)/8,0),1)
     if ui_a>0:
-        lay(c,ui,0,TOP+66+26*(1-ui_a),ui_a)
+        lay(c,ui,0,TOP+30+26*(1-ui_a),ui_a)
         for j,row in enumerate(S.bad):
-            y=TOP+(296,386)[j]; fr=[r[(k//2)%len(r)] for r in row]; tw=sum(q.shape[1] for q in fr)+16*(len(fr)-1); x=540-tw/2
+            y=TOP+(212,296)[j]; fr=[r[(k//2)%len(r)] for r in row]; tw=sum(q.shape[1] for q in fr)+16*(len(fr)-1); x=540-tw/2
             for m,q in enumerate(fr): s=min(max((k-15-3*j-2*m)/6,0),1); lay(c,q,x,y+20*(1-s),s); x+=q.shape[1]+16
         for m,(th,av) in enumerate(CPS):
-            s=min(max((k-18-2*m)/6,0),1); x=540+(m-3)*141-82; y=TOP+474+30*(1-s)+3*math.sin(2*math.pi*t+m); lay(c,th,x,y,s); lay(c,av,x+45,y+82-10.7-37,s)
+            s=min(max((k-18-2*m)/6,0),1); x=540+(m-3)*141-82; y=TOP+376+30*(1-s)+3*math.sin(2*math.pi*t+m); lay(c,th,x,y,s); lay(c,av,x+45,y+82-10.7-37,s)
     li=sparks(t)*(np.array(S.rim[1])*.5+np.array([128,128,110]))/255+(lightning(k)*(np.array(S.rim[2])/255) if k>10 and S.pw>.4 else 0); c=255-(255-c)*(1-np.clip(li*grow,0,255)/255)
     if burst: c=255-(255-c)*(1-np.clip(up(np.exp(-np.hypot(xx2*4-CX,(yy2*4-CY)*1.3)/(140+520*burst)),W,H)[...,None]*np.array([255,225,150])*burst*.95,0,255)/255)
     if sh: c2=c[np.clip(np.arange(H)-sh,0,H-1)]; c2[:max(sh,0)]=img[:max(sh,0)]; c=c2
-    lb=S.label; lay(c,lb,540-lb.shape[1]/2,880,min(max((k-10)/8,0),1)); return c
-CPS=cps(); N0=84; NC=168; TAP=38
+    lb=S.label; lay(c,lb,540-lb.shape[1]/2,960,min(max((k-10)/8,0),1)); return c
+CPS=cps(); N0=75; NC=0; TAP=38
 def clip():
     o=[]; c=cv2.VideoCapture('/mnt/project-files/gifts/naye-11/11-fire-phoenix.mp4')
     while 1:
@@ -197,7 +198,7 @@ def at(f):
     if f<TAP:
         if S.key is None: start('x1')
         return frame(f)
-    i=min((f-TAP)//N0,16); k=f-TAP-i*N0; key=KEYS[i] if i<16 else 's8'
+    i=min((f-TAP)//N0,15); k=f-TAP-i*N0; key=KEYS[i] if i<16 else 's8'
     if S.key!=key or (i==16)!=(S.clip is not None): start(key,clip() if i==16 else None)
     return frame(k+TAP)
 if sys.argv[1]=='still':
