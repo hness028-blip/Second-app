@@ -6,37 +6,37 @@ import 'banpower.dart';
 import 'me.dart' show Center2, myRoles, roleTag;
 import 'official.dart' show ComplaintsPage, isOfficial;
 import 'owner.dart' show MyTeamPage, kChain;
-import 'ownerplus.dart' show ResellerPage, kFeatureLevel;
+import 'ownerplus.dart' show ResellerPage, rolesCan;
+import 'posts.dart' show PostRequestsPage;
 import 'salarypanel.dart' show SalaryPanelPage;
 import 'salarysend.dart' show SalaryInPage, kSellerPosts;
 import 'state.dart';
 import 'ui.dart';
 
-/// selling coins belongs to the reseller posts alone, not to every bigger post (owner 2 Jan: CS and Official saw it too)
-bool isSeller(Iterable<String> roles) => roles.any((r) => kSellerPosts.contains(r) || r == 'VIP Reseller');
-
 /// what stands on the page of somebody with these posts
-enum Pw { ban, complaints, team, centers, host, seller, salaries }
+enum Pw { ban, approve, complaints, team, centers, host, seller, salaries }
 
-Set<Pw> powersOf(List<String> roles, {required bool ban}) => {
+/// [ban], [approve]: lent by the owner (banpower.dart), no tag brings them
+Set<Pw> powersOf(List<String> roles, {bool ban = false, bool approve = false}) => {
       if (ban) Pw.ban,
-      if (ban || isOfficial(roles)) Pw.complaints,
+      if (approve) Pw.approve,
+      if (isOfficial(roles)) Pw.complaints,
       if (roles.any(kChain.containsKey)) Pw.team,
       if (roles.isNotEmpty) Pw.centers, // which ones: Center2.of
       if (roles.contains('Host') || roles.contains('Super Host')) Pw.host,
-      if (isSeller(roles)) Pw.seller,
+      if (rolesCan(roles, 'resell')) Pw.seller,
       if (roles.any(kSellerPosts.contains)) Pw.salaries,
     };
 
 /// does this person get the page at all?
-bool get havePowers => !Me.isOwner && (myRoles().isNotEmpty || BanPower.mine);
+bool get havePowers => !Me.isOwner && (myRoles().isNotEmpty || BanPower.mine || BanPower.approves);
 
 class PowersPage extends StatelessWidget {
   const PowersPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final roles = myRoles(), has = powersOf(roles, ban: BanPower.mine), lv = powerOf(roles);
+    final roles = myRoles(), has = powersOf(roles, ban: BanPower.mine, approve: BanPower.approves);
     void go(Widget p) => Navigator.push(context, MaterialPageRoute(builder: (_) => p));
     Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 20, 2, 8), child: Text(t, style: const TextStyle(color: kGold, fontWeight: FontWeight.w900, letterSpacing: 1)));
     Widget tile(IconData i, Color c, String t, String sub, Widget p) => Card(
@@ -51,8 +51,8 @@ class PowersPage extends StatelessWidget {
           ),
         );
     final rooms = [
-      if (lv >= kFeatureLevel['kick']!) 'Kick smaller powers out of any room',
-      if (lv >= kFeatureLevel['mute']!) 'Turn off the mic of smaller powers in any room',
+      if (rolesCan(roles, 'kick')) 'Kick smaller powers out of any room',
+      if (rolesCan(roles, 'mute')) 'Turn off the mic of smaller powers in any room',
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('Powers', style: TextStyle(fontWeight: FontWeight.w900))),
@@ -75,6 +75,8 @@ class PowersPage extends StatelessWidget {
         head('MY POWERS'),
         if (has.contains(Pw.ban))
           tile(Icons.gavel_rounded, const Color(0xFFB71C1C), 'Ban / unban IDs', 'Look at the proof, then ban, unban, block or unblock an ID', const BanPage()),
+        if (has.contains(Pw.approve))
+          tile(Icons.how_to_reg_rounded, const Color(0xFF0F8A8A), 'Approve requests', 'Say yes or no to what the app owner gave you', const PostRequestsPage()),
         if (has.contains(Pw.complaints)) tile(Icons.inbox_rounded, const Color(0xFF2476E0), 'Complaints', 'What people wrote - answer, mark solved', const ComplaintsPage()),
         if (has.contains(Pw.centers))
           for (final c in Center2.of(roles)) tile(c.$1, const Color(0xFF7B3CFF), c.$2, 'My team, targets and my part', c.$3),

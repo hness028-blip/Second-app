@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'banpower.dart' show BanPower, serverApproves;
 import 'cloud.dart';
 import 'notes.dart';
 import 'ledger.dart' show Ledger;
@@ -265,7 +266,25 @@ class Posts {
   static Future<String> answer(DocumentReference<Map<String, dynamic>> ref, Map<String, dynamic> d, bool yes) async {
     final id = '${d['id']}', role = '${d['role']}', up = '${d['up']}';
     try {
-      if (yes) {
+      if (!Me.isOwner) {
+        // somebody the owner lent this to (banpower.dart). The server looks again whether it is ticked for him
+        final no = await BanPower.check('ok:$role', id);
+        if (no.isNotEmpty) return no;
+      }
+      if (yes && !Me.isOwner) {
+        if (d['byUp'] == true && '${d['by']}' != '143') {
+          final no = mayGive([for (final r in ((await card('${d['by']}'))?['roles'] as List?) ?? const []) '$r'], role, const []);
+          if (no.isNotEmpty) return 'ID ${d['by']} may not give this: $no';
+        }
+        final r = await Guard.post('/ban/approve', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId, 'give': id, 'role': role}).timeout(const Duration(seconds: 15));
+        if (r['ok'] != true) return '${r['error'] ?? 'error'}';
+        if (r['roles'] is List) {
+          try {
+            await Cloud.db.collection('pub').doc(id).set({'roles': r['roles']}, SetOptions(merge: true)).timeout(const Duration(seconds: 8));
+          } catch (_) {}
+        }
+      }
+      if (yes && Me.isOwner) {
         final now = await staff();
         if (now == null) return 'Put your password in the Owner Panel first';
         // sent by somebody for another ID, maybe from an old app: only a post below his own (server list)
@@ -276,6 +295,8 @@ class Posts {
         }
         final e = await put(id, [...?now[id], role]);
         if (e.isNotEmpty) return e;
+      }
+      if (yes) {
         // one ID = one team: with the new place the old one ends
         if (up != '143') {
           for (final o in await above(id)) {
@@ -288,6 +309,7 @@ class Posts {
       Ledger.log('Post', '${d['name'] ?? ''} (ID $id): $role ${yes ? 'APPROVED' : 'refused'}, under ID $up', who: [id, up]);
       unawaited(sendNote(Sec.posts, id, '${d['name'] ?? ''}',
           yes ? '✅ Your request is approved: you are $role now${role == 'Host' ? '' : ', and your ID is on hosting too'}.' : 'Your request to be $role was not approved.'));
+      if (!Me.isOwner) unawaited(sendNote(Sec.posts, '143', '', '${yes ? '✅' : '✖️'} ${Me.name} (ID ${Me.shownId}) ${yes ? 'approved' : 'refused'} ${d['name'] ?? ''} (ID $id) as $role, under ID $up'));
       // who asked for somebody else hears it too
       if (d['by'] != null && '${d['by']}' != id) {
         unawaited(sendNote(Sec.posts, '${d['by']}', '${d['byName'] ?? ''}',
@@ -500,14 +522,15 @@ class _PostRequestsPageState extends State<PostRequestsPage> {
         body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _s,
           builder: (_, s) {
-            final l = [...?s.data?.docs]..sort((a, b) {
+            // who got only some approvals from the owner sees only those, and never the own request
+            final l = [for (final d in s.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (Me.isOwner || (serverApproves && BanPower.has('ok:${d['role']}') && '${d['id']}' != Me.shownId)) d]..sort((a, b) {
                 final x = a.data()['at'], y = b.data()['at'];
                 return x is Timestamp && y is Timestamp ? y.compareTo(x) : 0;
               });
             return ListView(padding: const EdgeInsets.all(12), children: [
               if (s.hasError) Text('Could not load: ${s.error}', style: const TextStyle(color: kSub)),
-              const _OwnerLeave(),
-              const LeaveList(),
+              if (Me.isOwner) const _OwnerLeave(),
+              if (BanPower.has('leave')) const LeaveList(all: true),
               if (s.hasData && l.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('No requests', style: TextStyle(color: kSub)))),
               for (final d in l)
                 Card(
@@ -534,7 +557,7 @@ class _PostRequestsPageState extends State<PostRequestsPage> {
                   ),
                 ),
               const SizedBox(height: 20),
-              OutlinedButton.icon(
+              if (Me.isOwner) OutlinedButton.icon(
                 onPressed: all ? null : _hostAll,
                 icon: const Icon(Icons.mic_rounded, color: kGold),
                 label: Text(all ? 'Working...' : 'Everybody who has a post: add hosting + lower posts'),
@@ -602,19 +625,33 @@ class _LeaveBoxState extends State<LeaveBox> {
 
 /// people who asked for leave. The app owner sees everybody and decides, the agency owner sees his own team
 class LeaveList extends StatefulWidget {
-  const LeaveList({super.key});
+  /// every request, to be answered: the app owner, or somebody he lent it to
+  final bool all;
+  const LeaveList({super.key, this.all = false});
   @override
   State<LeaveList> createState() => _LeaveListState();
 }
 
 class _LeaveListState extends State<LeaveList> {
-  late final _s = (Me.isOwner ? Posts.leaves.where('st', isEqualTo: 'wait') : Posts.leaves.where('up', isEqualTo: Me.shownId)).snapshots();
+  late final bool all = Me.isOwner || (widget.all && BanPower.has('leave'));
+  late final _s = (all ? Posts.leaves.where('st', isEqualTo: 'wait') : Posts.leaves.where('up', isEqualTo: Me.shownId)).snapshots();
   final busy = <String>{};
 
   Future<void> _do(String key, Map<String, dynamic> d, bool yes) async {
     if (!busy.add(key)) return;
     setState(() {});
-    final e = yes ? await Posts.release('${d['id']}', '${d['up']}', name: '${d['name'] ?? ''}') : await Posts.refuseLeave(d);
+    var e = '';
+    try {
+      e = await BanPower.check('leave', '${d['id']}');
+    } catch (_) {
+      e = 'No answer from the server - try again';
+    }
+    if (e.isEmpty) {
+      e = yes ? await Posts.release('${d['id']}', '${d['up']}', name: '${d['name'] ?? ''}') : await Posts.refuseLeave(d);
+      if (e.isEmpty && !Me.isOwner) {
+        unawaited(sendNote(Sec.posts, '143', '', '${yes ? '✅' : '✖️'} ${Me.name} (ID ${Me.shownId}) ${yes ? 'let' : 'did not let'} ${d['name'] ?? ''} (ID ${d['id']}) leave the team of ID ${d['up']}'));
+      }
+    }
     if (!mounted) return;
     setState(() => busy.remove(key));
     toast(context, e.isNotEmpty ? e : (yes ? '${d['name']} left the team' : 'Refused'));
@@ -639,7 +676,7 @@ class _LeaveListState extends State<LeaveList> {
                         final t = (d.data()['at'] as Timestamp).toDate().add(const Duration(days: Posts.leaveDays));
                         return 'Without an answer: leaves by itself on ${t.day}/${t.month}/${t.year}';
                       }(), style: const TextStyle(color: kSub, fontSize: 12)),
-                    if (!Me.isOwner) const Text('The app owner decides', style: TextStyle(color: kSub, fontSize: 12)) else Row(children: [
+                    if (!all) const Text('The app owner decides', style: TextStyle(color: kSub, fontSize: 12)) else Row(children: [
                       ...[
                         Expanded(child: OutlinedButton(onPressed: busy.contains(d.id) ? null : () => _do(d.id, d.data(), false), child: const Text('Refuse'))),
                         const SizedBox(width: 10),

@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'banpower.dart' show BanPowerSwitch, kSmallPower;
+import 'banpower.dart' show LentPowers, kSmallPower;
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show kStaffRoles;
@@ -199,7 +199,7 @@ class _PowerPickerState extends State<PowerPicker> {
           label: const Text('Untick all (then Save)'),
         ),
       // separate from the posts: the owner lends it to whom he wants, with its own Save (owner 2 Jan)
-      if (ready && loaded != '143') BanPowerSwitch(key: ValueKey('ban$loaded'), sid: loaded, pass: () async => widget.pass()),
+      if (ready && loaded != '143') LentPowers(key: ValueKey('lent$loaded'), sid: loaded, pass: () async => widget.pass()),
       if (note.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 10), child: Text(note, style: const TextStyle(color: kText, fontSize: 15, fontWeight: FontWeight.w600))),
     ]);

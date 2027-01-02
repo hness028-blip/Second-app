@@ -13,7 +13,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dm.dart' show InboxPage;
-import 'banpower.dart' show BanPowerPage;
+import 'banpower.dart' show LentPowersPage;
 import 'powerspanel.dart' show PowersPage, havePowers;
 import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
@@ -933,8 +933,7 @@ class _MeTabState extends State<MeTab> {
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       // centers open by themselves with the post (owner 25 Dec)
       if (myRoles().contains('Host') || myRoles().contains('Super Host')) [Icons.mic_rounded, 'Host center (my target)', const SalaryPanelPage()],
-      // owner 2 Jan: everything that comes with a post is on one page, Powers (also in Settings) - not in many places
-      if (!kVibe && havePowers) [Icons.shield_rounded, 'Powers (everything of my posts)', const PowersPage()],
+      // owner 2 Jan: everything that comes with a post is on one page, Settings > Powers, and nowhere else
       if (kVibe) for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
       if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
       if (kVibe && !Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
@@ -2822,8 +2821,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
             row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
                 sub: 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end'),
-            row('Who can ban / unban', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BanPowerPage())),
-                sub: 'Give your ban power to an official, or take it back'),
+            row('Special powers: ban, approve', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LentPowersPage())),
+                sub: 'Tick what somebody may do in your place: ban / unban, approve hosts, agencies, BDs ...'),
             row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
             head('  AGENCIES, BDs, SALARY'),

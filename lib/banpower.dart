@@ -1,6 +1,6 @@
 // The owner lends his ban power (owner 2 Jan: "I am not always there. Whoever I give this power to looks at the proof of a
 // complaint and can ban / unban, block / unblock the ID").
-// Who has it stands in the app settings (AppCfg 'banPower': {account: ID}); the server takes those only with the owner's
+// Who has it stands in the app settings (AppCfg 'lent': {account: {s: ID, p: [what was ticked]}}); the server takes those only with the owner's
 // password, and every step asks for the newest list first, so a power that was taken back is gone at once.
 // What they stop lies in restrict/<account>, the same place as the owner's own stops, so every app version obeys it. New
 // beside it: 'by' (who), 'lv' (how big the post of that one is) and 'why', each for every stopped thing.
@@ -15,7 +15,7 @@ import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'me.dart' show myRoles, roleTag, toast;
 import 'notes.dart';
-import 'owner.dart' show Owner;
+import 'owner.dart' show Owner, kStaffRoles;
 import 'ownerplus.dart' show AppCfg, kRolePower;
 import 'ownerpro.dart' show logMod;
 import 'ownertools.dart' show kStopItems;
@@ -27,14 +27,51 @@ const kSmallPower = 'A smaller power can not do anything to the same or a bigger
 
 int powerOf(Iterable roles) => roles.fold(0, (a, r) => (kRolePower['$r'] ?? 0) > a ? kRolePower['$r']! : a);
 
+/// Only the server puts a post on an ID. It says in the settings that it takes a yes from somebody the owner picked
+/// (route /ban/approve); before that, these ticks are not offered.
+bool get serverApproves => AppCfg.c['lentApprove'] == true;
+
+/// every power the owner can lend, each ticked by itself (owner 2 Jan: "I click the ones I want and save, only those go to
+/// them"). No tag ever brings one of these.
+final kLent = <(String, String)>[
+  ('ban', 'Ban / unban IDs'),
+  ('stop', 'Block / unblock mic, chat, gifts, pictures ...'),
+  ('leave', 'Approve leaving a team'),
+  for (final r in kStaffRoles) ('ok:$r', 'Approve $r'),
+];
+
 class BanPower {
-  static const cfg = 'banPower';
+  static const cfg = 'lent';
 
-  static Map<String, String> holders(Object? m) => {if (m is Map) for (final e in m.entries) '${e.key}': '${e.value}'};
-  static Map<String, String> get now => holders(AppCfg.c[cfg]);
+  /// account -> (ID, what was ticked for it)
+  static Map<String, (String, Set<String>)> holders(Object? m) => {
+        if (m is Map)
+          for (final e in m.entries)
+            if (e.value is Map) '${e.key}': ('${(e.value as Map)['s']}', {for (final p in ((e.value as Map)['p'] as List?) ?? const []) '$p'})
+      };
+  static Map<String, (String, Set<String>)> get now => holders(AppCfg.c[cfg]);
 
-  /// did the owner give it to me? (the owner himself always has it)
-  static bool get mine => Me.isOwner || (Me.authUid.isNotEmpty && now.containsKey(Me.authUid));
+  /// what the owner ticked for me; he himself has everything
+  static Set<String> get mySet => Me.isOwner ? {for (final k in kLent) k.$1} : (Me.authUid.isEmpty ? const {} : now[Me.authUid]?.$2 ?? const {});
+  static bool has(String p) => mySet.contains(p);
+
+  /// which power a stop needs: the whole ID, or one thing of it
+  static String need(String k) => k == 'ban' ? 'ban' : 'stop';
+  static bool get mine => has('ban') || has('stop');
+
+  /// may I say yes or no to something?
+  static bool get approves => mySet.any((p) => p == 'leave' || (serverApproves && p.startsWith('ok:')));
+
+  /// '' = I may do [need] to this ID right now (asked from the server), else why not
+  static Future<String> check(String need, String sid) async {
+    if (Me.isOwner) return '';
+    final h = await fresh();
+    if (h == null) return 'no answer from the server - try again';
+    if (!(h[Cloud.user?.uid]?.$2.contains(need) ?? false)) return 'the app owner did not give you this power';
+    final x = await BanTarget.load(sid);
+    if (x == null) return 'no user with ID $sid';
+    return may(owner: false, my: myRoles(), me: Me.shownId, sid: sid, theirs: x.roles, theyHaveIt: h.containsKey(x.uid));
+  }
 
   /// '' = [my] posts may stop or open [sid], else why not, in words for the screen.
   /// Without a bigger post the ban power alone still reaches ordinary users and hosts.
@@ -42,7 +79,7 @@ class BanPower {
     if (sid == me) return 'This is your own ID';
     if (owner) return '';
     if (sid == '143') return 'This is the app owner. $kSmallPower';
-    if (theyHaveIt) return 'This ID has the ban power too - only the owner can stop it';
+    if (theyHaveIt) return 'The app owner gave this ID special powers - only the owner can stop it';
     final a = powerOf(my), b = powerOf(theirs);
     if (b > kRolePower['Host']! && b >= a) {
       final top = theirs.firstWhere((r) => kRolePower['$r'] == b);
@@ -83,7 +120,7 @@ class BanPower {
   }
 
   /// the newest settings, straight from the server. null = no answer
-  static Future<Map<String, String>?> fresh() async {
+  static Future<Map<String, (String, Set<String>)>?> fresh() async {
     try {
       final r = await Guard.post('/ban/config', {}).timeout(const Duration(seconds: 15));
       if (r['ok'] != true || r['config'] is! Map) return null;
@@ -94,18 +131,25 @@ class BanPower {
     }
   }
 
-  /// owner: gives the power or takes it back. null = done
-  static Future<String?> give(String pass, String uid, String sid, String name, bool on) async {
+  /// owner: exactly these powers and no other; none = taken back. null = done
+  static Future<String?> give(String pass, String uid, String sid, String name, Set<String> p) async {
     if (uid.isEmpty) return 'this ID has no account';
-    final e = await AppCfg.store(pass, (c) {
-      final m = holders(c[cfg])..removeWhere((u, s) => u == uid || s == sid);
-      if (on) m[uid] = sid;
-      return {cfg: m};
-    });
+    final had = now[uid]?.$2 ?? const <String>{};
+    final list = [for (final k in kLent) if (p.contains(k.$1)) k.$1];
+    final e = await AppCfg.store(pass, (c) => {
+          cfg: {
+            for (final h in holders(c[cfg]).entries)
+              if (h.key != uid && h.value.$1 != sid) h.key: {'s': h.value.$1, 'p': h.value.$2.toList()},
+            if (list.isNotEmpty) uid: {'s': sid, 'p': list},
+          }
+        });
     if (e != null) return e;
-    logMod(on ? 'gave the ban power to' : 'took the ban power from', {'name': name, 'sid': sid, 'uid': uid});
-    unawaited(sendNote(Sec.posts, sid, name,
-        on ? '🛡️ The app owner gave you the ban power: you can ban and unban IDs now.\nOpen it: Settings > Powers > Ban / unban IDs. Look at the proof first.' : 'The app owner took the ban power back.'));
+    final words = [for (final k in kLent) if (p.contains(k.$1)) k.$2].join(', ');
+    logMod(list.isEmpty ? 'took the special powers from' : 'gave special powers ($words) to', {'name': name, 'sid': sid, 'uid': uid});
+    if (list.isNotEmpty || had.isNotEmpty) {
+      unawaited(sendNote(Sec.posts, sid, name,
+          list.isEmpty ? 'The app owner took your special powers back.' : '🛡️ The app owner gave you special powers: $words.\nOpen them: Settings > Powers. Look at the proof first.'));
+    }
     Cloud.db.collection('ping').doc(sid).set({'at': FieldValue.serverTimestamp()}).catchError((_) {}); // their phone looks at once
     return null;
   }
@@ -161,7 +205,7 @@ class _BanPageState extends State<BanPage> {
   late final idCtl = TextEditingController(text: widget.show?.sid ?? widget.sid);
   final whyCtl = TextEditingController();
   BanTarget? t;
-  String what = 'ban', note = '';
+  String what = BanPower.has('ban') ? 'ban' : 'gifts', note = '';
   int mins = 1440;
   bool busy = false, bad = false;
 
@@ -236,7 +280,7 @@ class _BanPageState extends State<BanPage> {
       // everything again from the server: my power, their posts, what is stopped there now
       final has = await BanPower.fresh(), x = await BanTarget.load(x0.sid);
       if (has == null) return _say('Not done: no answer from the server - try again', no: true);
-      if (!Me.isOwner && !has.containsKey(Cloud.user?.uid ?? '')) return _say('Not done: you do not have the ban power any more', no: true);
+      if (!Me.isOwner && !(has[Cloud.user?.uid]?.$2.contains(BanPower.need(k)) ?? false)) return _say('Not done: you do not have this power any more', no: true);
       if (x == null) return _say('Not done: no user with ID ${x0.sid}', no: true);
       t = x;
       var no = _no(x);
@@ -329,7 +373,11 @@ class _BanPageState extends State<BanPage> {
             for (final it in on)
               Builder(builder: (_) {
                 final k = it[0] as String, who = BanPower.by(x.stops, k), why = BanPower.why(x.stops, k);
-                final cant = no.isNotEmpty ? no : BanPower.mayChange(x.stops, k, owner: Me.isOwner, me: Me.shownId, my: myRoles());
+                final cant = no.isNotEmpty
+                    ? no
+                    : !BanPower.has(BanPower.need(k))
+                        ? 'The app owner did not give you this power'
+                        : BanPower.mayChange(x.stops, k, owner: Me.isOwner, me: Me.shownId, my: myRoles());
                 return Card(
                   color: kCard2,
                   child: ListTile(
@@ -360,7 +408,8 @@ class _BanPageState extends State<BanPage> {
             _head('WHAT'),
             Wrap(spacing: 8, runSpacing: 2, children: [
               for (final it in kStopItems)
-                ChoiceChip(
+                if (BanPower.has(BanPower.need(it[0] as String)))
+                  ChoiceChip(
                     label: Text(const {'ban': 'Ban the ID', 'gifts': 'Gifts', 'emoji': 'Emojis', 'voice': 'Mic', 'pics': 'Pictures', 'pm': 'Private messages', 'posts': 'Posts', 'chat': 'Room chat', 'dp': 'DP'}[it[0]] ?? '${it[1]}'),
                     selected: what == it[0],
                     onSelected: (_) => setState(() => what = it[0] as String)),
@@ -463,22 +512,21 @@ class _BannedNowState extends State<BannedNow> {
       ]);
 }
 
-// ------------------------------------------------------------------ the owner gives it
+// ------------------------------------------------------------------ the owner gives them
 
-/// one person: switch + its own Save
-class BanPowerSwitch extends StatefulWidget {
+/// one person: a tick for every single power, one Save
+class LentPowers extends StatefulWidget {
   final String sid;
   final Future<String> Function() pass;
 
   /// known already: no question to the server
   final String uid, name;
-  final VoidCallback? onSaved;
-  const BanPowerSwitch({super.key, required this.sid, required this.pass, this.uid = '', this.name = '', this.onSaved});
+  const LentPowers({super.key, required this.sid, required this.pass, this.uid = '', this.name = ''});
   @override
-  State<BanPowerSwitch> createState() => _BanPowerSwitchState();
+  State<LentPowers> createState() => _LentPowersState();
 }
 
-class _BanPowerSwitchState extends State<BanPowerSwitch> {
+class _LentPowersState extends State<LentPowers> {
   late String uid = widget.uid, name = widget.name;
   String err = '';
   bool ready = false;
@@ -502,53 +550,67 @@ class _BanPowerSwitchState extends State<BanPowerSwitch> {
         ready = true;
       }
     } catch (_) {
-      err = 'Ban power: no answer from the server';
+      err = 'Special powers: no answer from the server';
     }
     if (mounted) setState(() {});
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        decoration: BoxDecoration(color: kCard2, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB71C1C))),
-        child: !ready
-            ? Padding(padding: const EdgeInsets.all(8), child: Text(err.isEmpty ? 'Ban power: loading...' : err, style: const TextStyle(color: kSub)))
-            : Setting<bool>(
-                value: BanPower.now.containsKey(uid),
+  Widget build(BuildContext context) {
+    Widget ticks(String title, Iterable<(String, String)> l, List<String> v, ValueChanged<List<String>> set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 10, bottom: 2), child: Text(title, style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1))),
+          Wrap(spacing: 8, children: [
+            for (final k in l)
+              FilterChip(
+                  label: Text(k.$1.startsWith('ok:') ? k.$1.substring(3) : k.$2),
+                  selected: v.contains(k.$1),
+                  onSelected: (on) => set([for (final x in kLent) if (x.$1 == k.$1 ? on : v.contains(x.$1)) x.$1])),
+          ]),
+        ]);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: kCard2, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB71C1C))),
+      child: !ready
+          ? Text(err.isEmpty ? 'Special powers: loading...' : err, style: const TextStyle(color: kSub))
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Icon(Icons.gavel_rounded, color: Color(0xFFFF6B6B)),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${name.isEmpty ? 'ID' : name}  -  ${widget.sid}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kText, fontWeight: FontWeight.w900, fontSize: 16))),
+              ]),
+              const Text('Special powers: only what you tick goes to this ID. No tag brings them.', style: TextStyle(color: kSub, fontSize: 12)),
+              Setting<List<String>>(
+                value: [for (final k in kLent) if (BanPower.now[uid]?.$2.contains(k.$1) ?? false) k.$1],
                 save: (v) async {
-                  final e = await BanPower.give(await widget.pass(), uid, widget.sid, name, v);
-                  if (e == null) {
-                    if (mounted) setState(() {});
-                    widget.onSaved?.call();
-                  }
+                  final e = await BanPower.give(await widget.pass(), uid, widget.sid, name, v.toSet());
+                  if (e == null && mounted) setState(() {});
                   return e;
                 },
-                builder: (_, v, set) => SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.gavel_rounded, color: Color(0xFFFF6B6B)),
-                  title: Text('Ban power${name.isEmpty ? '' : ' - $name'}', style: const TextStyle(color: kText, fontWeight: FontWeight.w900)),
-                  subtitle: Text('ID ${widget.sid}: may ban / unban and block / unblock smaller IDs', style: const TextStyle(color: kSub, fontSize: 12)),
-                  value: v,
-                  onChanged: set,
-                ),
+                builder: (_, v, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ticks('BAN AND BLOCK', kLent.where((k) => k.$1 == 'ban' || k.$1 == 'stop'), v, set),
+                  if (serverApproves) ticks('MAY APPROVE WHO WANTS TO BE', kLent.where((k) => k.$1.startsWith('ok:')), v, set),
+                  ticks('TEAMS', kLent.where((k) => k.$1 == 'leave'), v, set),
+                ]),
               ),
-      );
+            ]),
+    );
+  }
 }
 
-/// owner: who has the ban power; write an ID to give it to one more
-class BanPowerPage extends StatefulWidget {
-  const BanPowerPage({super.key});
+/// owner: who has special powers; write an ID to give them to one more
+class LentPowersPage extends StatefulWidget {
+  const LentPowersPage({super.key});
   @override
-  State<BanPowerPage> createState() => _BanPowerPageState();
+  State<LentPowersPage> createState() => _LentPowersPageState();
 
   static Future<String> pass() async => Owner.pass.isNotEmpty ? Owner.pass : ((await SharedPreferences.getInstance()).getString('banPass') ?? '');
 }
 
-class _BanPowerPageState extends State<BanPowerPage> {
+class _LentPowersPageState extends State<LentPowersPage> {
   final ctl = TextEditingController();
   String id = '', err = '';
-  Map<String, String> first = {}; // who had it when the page opened: a line stays after "off", so it can be put on again
+  Map<String, String> first = {}; // who had some when the page opened: a card stays after "none", so they can be ticked again
   Map<String, String> names = {};
   bool loading = true;
 
@@ -569,8 +631,8 @@ class _BanPowerPageState extends State<BanPowerPage> {
     if (m == null) {
       err = 'No answer from the server - open the page again';
     } else {
-      first = m;
-      for (final e in m.entries) {
+      first = {for (final e in m.entries) e.key: e.value.$1};
+      for (final e in first.entries) {
         try {
           names[e.key] = '${(await Cloud.db.collection('pub').doc(e.value).get().timeout(const Duration(seconds: 8))).data()?['name'] ?? ''}';
         } catch (_) {}
@@ -581,9 +643,9 @@ class _BanPowerPageState extends State<BanPowerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Who can ban / unban')),
+        appBar: AppBar(title: const Text('Special powers')),
         body: ListView(padding: const EdgeInsets.all(14), children: [
-          const Text('They see "Ban / unban IDs" in Settings > Powers. They can not touch you, the same or a bigger post, or what you banned yourself. You get a message about every ban.',
+          const Text('They find them in Settings > Powers. They can do nothing to you, to the same or a bigger post, or to what you closed yourself. You get a message about everything they do.',
               style: TextStyle(color: kSub)),
           const SizedBox(height: 12),
           Row(children: [
@@ -592,19 +654,19 @@ class _BanPowerPageState extends State<BanPowerPage> {
                 controller: ctl,
                 keyboardType: TextInputType.number,
                 style: const TextStyle(color: kText),
-                decoration: InputDecoration(hintText: 'ID to give it to', filled: true, fillColor: kCard2, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none)),
+                decoration: InputDecoration(hintText: 'ID to give them to', filled: true, fillColor: kCard2, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none)),
               ),
             ),
             const SizedBox(width: 8),
             FilledButton(onPressed: () => setState(() => id = ctl.text.trim().contains('/') ? '' : ctl.text.trim()), child: const Text('Open')),
           ]),
-          if (id.isNotEmpty) BanPowerSwitch(key: ValueKey('new$id'), sid: id, pass: BanPowerPage.pass),
-          const Padding(padding: EdgeInsets.only(top: 20), child: Text('HAVE IT NOW', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, letterSpacing: 1))),
+          if (id.isNotEmpty) LentPowers(key: ValueKey('new$id'), sid: id, pass: LentPowersPage.pass),
+          const Padding(padding: EdgeInsets.only(top: 20), child: Text('HAVE SOME NOW', style: TextStyle(color: kGold, fontWeight: FontWeight.w900, letterSpacing: 1))),
           if (loading) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
           if (err.isNotEmpty) Text(err, style: const TextStyle(color: Color(0xFFFF6B6B))),
           if (!loading && err.isEmpty && first.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Only you', style: TextStyle(color: kSub))),
           for (final e in first.entries)
-            if (e.value != id) BanPowerSwitch(key: ValueKey(e.key), sid: e.value, uid: e.key, name: names[e.key] ?? '', pass: BanPowerPage.pass),
+            if (e.value != id) LentPowers(key: ValueKey(e.key), sid: e.value, uid: e.key, name: names[e.key] ?? '', pass: LentPowersPage.pass),
         ]),
       );
 }
