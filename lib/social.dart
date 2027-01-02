@@ -34,6 +34,7 @@ import 'salary.dart' show MicTimePage, SendSalaryPage;
 import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'powers.dart' show tickPower;
+import 'banpower.dart' show BanPage, BanPower;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
@@ -924,6 +925,23 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                     onPressed: () {
                       Navigator.pop(c);
                       ownerStopSheet(context, (d['uid'] ?? '').toString(), name);
+                    },
+                  ),
+                ),
+              ),
+            // lent ban power (banpower.dart)
+            if (id.isNotEmpty && id != Me.shownId && !Me.isOwner && BanPower.mine)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB71C1C)),
+                    icon: const Icon(Icons.gavel_rounded, color: Colors.white),
+                    label: const Text('Ban / unban this ID', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    onPressed: () {
+                      Navigator.pop(c);
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => BanPage(sid: id)));
                     },
                   ),
                 ),

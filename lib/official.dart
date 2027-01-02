@@ -3,6 +3,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'banpower.dart' show BanPage, BanPower;
 import 'cloud.dart';
 import 'dm.dart' show openDm;
 import 'notes.dart';
@@ -211,6 +212,11 @@ class _ComplaintCard extends StatelessWidget {
           if (team)
             Wrap(spacing: 6, children: [
               TextButton.icon(onPressed: () => openDm(context, id: sid, name: from), icon: const Icon(Icons.reply_rounded, size: 18), label: const Text('Answer')),
+              if (BanPower.mine && RegExp(r'^\d+$').hasMatch(about))
+                TextButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BanPage(sid: about, proof: '${d['kind']} - from $from (ID $sid)\n${d['text'] ?? ''}'))),
+                    icon: const Icon(Icons.gavel_rounded, size: 18, color: Color(0xFFFF6B6B)),
+                    label: const Text('Ban / unban', style: TextStyle(color: Color(0xFFFF6B6B)))),
               if (!solved)
                 TextButton.icon(
                     onPressed: () async {
@@ -240,10 +246,10 @@ class ComplaintsPage extends StatefulWidget {
 class _ComplaintsPageState extends State<ComplaintsPage> {
   final all = Cloud.db.collection('complaints').orderBy('at', descending: true).limit(200).snapshots();
   @override
-  Widget build(BuildContext context) => DefaultTabController(length: Me.isOwner ? 3 : 2, child: Scaffold(
+  Widget build(BuildContext context) => DefaultTabController(length: BanPower.mine ? 3 : 2, child: Scaffold(
         appBar: AppBar(
             title: Text(Me.isOwner ? 'Complaints and reports' : 'Complaints'),
-            bottom: TabBar(tabs: [const Tab(text: 'Complaints'), if (Me.isOwner) const Tab(text: 'Reports'), const Tab(text: 'Messages')])),
+            bottom: TabBar(tabs: [const Tab(text: 'Complaints'), if (BanPower.mine) const Tab(text: 'Reports'), const Tab(text: 'Messages')])),
         body: TabBarView(children: [StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: all,
           builder: (_, s) {
@@ -261,6 +267,6 @@ class _ComplaintsPageState extends State<ComplaintsPage> {
               for (final d in [...open, ...done]) _ComplaintCard(d.reference, d.data(), team: true),
             ]);
           },
-        ), if (Me.isOwner) const ReportsBody(), const NotesTab(Sec.complaints)]),
+        ), if (BanPower.mine) const ReportsBody(), const NotesTab(Sec.complaints)]),
       ));
 }

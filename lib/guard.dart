@@ -203,7 +203,7 @@ class Guard {
       if (Restrict.on('ban') && !blocked) {
         blocked = true;
         navKey.currentState?.pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => BlockedPage(why: 'Your ID is closed by the app owner (${Restrict.untilText('ban')}).')),
+            MaterialPageRoute(builder: (_) => BlockedPage(why: Restrict.banText)),
             (_) => false);
         return;
       }

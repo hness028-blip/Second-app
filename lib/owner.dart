@@ -12,9 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'guard.dart';
-import 'me.dart' show myRoles;
+import 'me.dart' show myRoles, roleTag;
 import 'postframe.dart' show postFrameCheck;
-import 'powers.dart' show PowerPicker, postsBelow;
+import 'powers.dart' show PowerPicker, mayGive, postsBelow;
 import 'state.dart';
 import 'ui.dart';
 import 'ownerhub.dart' show OwnerHubPage;
@@ -334,13 +334,15 @@ Future<String> staffSec() async {
 
 /// Staff page: give the next role in the chain to any ID (no limit), see your team.
 class MyTeamPage extends StatefulWidget {
-  const MyTeamPage({super.key});
+  /// only the sections, inside Settings > Powers (powerspanel.dart)
+  final bool embed;
+  const MyTeamPage({super.key, this.embed = false});
   @override
   State<MyTeamPage> createState() => _MyTeamPageState();
 }
 
 class _MyTeamPageState extends State<MyTeamPage> {
-  final idCtl = TextEditingController();
+  final ids = <String, TextEditingController>{}; // one line for every post
   List team = [], pending = [];
   String note = '';
 
@@ -397,8 +399,7 @@ class _MyTeamPageState extends State<MyTeamPage> {
   }
 
   /// owner 25 Dec: nobody puts a post on an ID any more except the owner - this sends him the request
-  Future<void> _give(String role) async {
-    final id = idCtl.text.trim();
+  Future<void> _give(String role, String id) async {
     if (id.isEmpty) {
       setState(() => note = 'Write the user ID');
       return;
@@ -409,59 +410,97 @@ class _MyTeamPageState extends State<MyTeamPage> {
     await _load();
   }
 
+  /// the post a person stands under: the highest one that I can give; '' = none of them
+  static String _under(String roles, List<String> can) {
+    final l = roles.split(', ');
+    return can.firstWhere(l.contains, orElse: () => '');
+  }
+
+  Widget _person(Map x, List<String> mine) {
+    final id = '${x['id']}', roles = '${x['role']}'.split(', ').where((r) => r.isNotEmpty);
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text('ID $id', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
+      subtitle: Text('${x['role']}', style: const TextStyle(color: kGold)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        TextButton(
+            onPressed: () async {
+              if (await letGo(context, id, 'ID $id', up: Me.shownId)) _load();
+            },
+            child: const Text('Give leave')),
+        if (x['app'] != true)
+          TextButton(
+              onPressed: () {
+                // a smaller power can do nothing to the same or a bigger one, and is told so (owner 2 Jan)
+                final no = mayGive(mine, 'Host', roles);
+                no.isEmpty ? _remove(id) : setState(() => note = 'Not done: $no');
+              },
+              child: const Text('Remove', style: TextStyle(color: Colors.redAccent))),
+      ]),
+    );
+  }
+
+  Widget _post(String r, List people, List wait, List<String> mine) {
+    final ctl = ids.putIfAbsent(r, TextEditingController.new);
+    return Card(
+      color: kCard2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey('post $r'),
+        shape: const Border(),
+        title: Align(alignment: Alignment.centerLeft, child: roleTag(r)),
+        trailing: Text('${people.length}${wait.isEmpty ? '' : ' + ${wait.length} waiting'}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w900)),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        children: [
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: ctl,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: kText),
+                decoration: InputDecoration(
+                    hintText: 'User ID', hintStyle: const TextStyle(color: kSub), isDense: true, filled: true, fillColor: kCard, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: () => _give(r, ctl.text.trim()), child: Text('Make $r')),
+          ]),
+          for (final q in wait) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('ID ${q['id']}', style: const TextStyle(color: kText)), trailing: const Text('waiting for the owner', style: TextStyle(color: kSub))),
+          for (final x in people) _person(x as Map, mine),
+          if (people.isEmpty && wait.isEmpty) const Padding(padding: EdgeInsets.only(top: 10), child: Text('Nobody yet', style: TextStyle(color: kSub))),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mine = Me.roles.isNotEmpty ? Me.roles : [Me.role];
     final below = mine.every((r) => r.isEmpty) ? const <String>{} : postsBelow(mine);
     final can = [for (final r in kStaffRoles) if (below.contains(r)) r]; // only the posts below mine (owner 28 Dec)
+    final rest = [for (final x in team) if (_under('${x['role']}', can).isEmpty) x];
+    final body = <Widget>[
+      Text(can.isEmpty ? 'Your role cannot give roles.' : 'Open a post: give it to an ID, or take it away. The owner approves every post.', style: const TextStyle(color: kSub)),
+      if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, style: const TextStyle(color: kGold, fontWeight: FontWeight.w800))),
+      const SizedBox(height: 8),
+      for (final r in can)
+        _post(r, [for (final x in team) if (_under('${x['role']}', can) == r) x], [for (final q in pending) if ('${q['role']}' == r) q], mine),
+      if (rest.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Text('Others in my team (${rest.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
+        for (final x in rest) _person(x as Map, mine),
+      ],
+      const SizedBox(height: 10),
+      const LeaveList(),
+      OutlinedButton(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())), child: const Text('Apply for a post for myself')),
+    ];
+    if (widget.embed) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.transparent, title: Text('My Team (${mine.join(', ')})')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(can.isEmpty ? 'Your role cannot give roles.' : 'You can ask for: ${can.join(', ')}. The owner approves every post.',
-            style: const TextStyle(color: kSub)),
-        const SizedBox(height: 10),
-        TextField(
-          controller: idCtl,
-          keyboardType: TextInputType.number,
-          style: const TextStyle(color: kText),
-          decoration: InputDecoration(
-            hintText: 'User ID',
-            hintStyle: const TextStyle(color: kSub),
-            filled: true,
-            fillColor: kCard2,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final r in can) ActionChip(label: Text('Ask: $r'), onPressed: () => _give(r)),
-        ]),
-        const SizedBox(height: 8),
-        Text(note, style: const TextStyle(color: kGold)),
-        const SizedBox(height: 10),
-        OutlinedButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyPage())),
-            child: const Text('Apply for a post for myself')),
-        const SizedBox(height: 14),
-        const LeaveList(),
-        Text('Waiting for approval (${pending.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
-        for (final q in pending)
-          ListTile(dense: true, title: Text('ID ${q['id']}', style: const TextStyle(color: kText)),
-              trailing: Text('${q['role']}', style: const TextStyle(color: kSub))),
-        const SizedBox(height: 10),
-        Text('My team (${team.length})', style: const TextStyle(color: kText, fontWeight: FontWeight.w800)),
-        for (final x in team)
-          ListTile(dense: true, title: Text('ID ${x['id']}', style: const TextStyle(color: kText)),
-              subtitle: Text('${x['role']}', style: const TextStyle(color: kGold)),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                TextButton(
-                    onPressed: () async {
-                      if (await letGo(context, '${x['id']}', 'ID ${x['id']}', up: Me.shownId)) _load();
-                    },
-                    child: const Text('Give leave')),
-                if (x['app'] != true) TextButton(onPressed: () => _remove('${x['id']}'), child: const Text('Remove', style: TextStyle(color: Colors.redAccent))),
-              ])),
-      ]),
+      body: ListView(padding: const EdgeInsets.all(16), children: body),
     );
   }
 }

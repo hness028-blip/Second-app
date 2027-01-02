@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'banpower.dart' show BanPowerSwitch, kSmallPower;
 import 'cloud.dart';
 import 'guard.dart' show Guard;
 import 'owner.dart' show kStaffRoles;
@@ -52,7 +53,7 @@ String mayGive(Iterable<String> giver, String role, Iterable<String> has) {
   final may = giver.every((r) => r.trim().isEmpty) ? const <String>{} : postsBelow(giver);
   if (!may.contains(role)) return '$role is not below this post - only the owner gives it';
   for (final h in has) {
-    if (h.trim().isNotEmpty && !may.contains(h.trim())) return 'this ID is already $h, that is not below this post';
+    if (h.trim().isNotEmpty && !may.contains(h.trim())) return 'this ID is already $h. $kSmallPower';
   }
   return '';
 }
@@ -197,6 +198,8 @@ class _PowerPickerState extends State<PowerPicker> {
           icon: const Icon(Icons.person_remove_rounded, color: Color(0xFFFF6B6B)),
           label: const Text('Untick all (then Save)'),
         ),
+      // separate from the posts: the owner lends it to whom he wants, with its own Save (owner 2 Jan)
+      if (ready && loaded != '143') BanPowerSwitch(key: ValueKey('ban$loaded'), sid: loaded, pass: () async => widget.pass()),
       if (note.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 10), child: Text(note, style: const TextStyle(color: kText, fontSize: 15, fontWeight: FontWeight.w600))),
     ]);

@@ -13,6 +13,8 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dm.dart' show InboxPage;
+import 'banpower.dart' show BanPowerPage;
+import 'powerspanel.dart' show PowersPage, havePowers;
 import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
@@ -931,11 +933,12 @@ class _MeTabState extends State<MeTab> {
       [Icons.filter_frames_outlined, 'My frame (wear / remove)', const MyFramePage()],
       // centers open by themselves with the post (owner 25 Dec)
       if (myRoles().contains('Host') || myRoles().contains('Super Host')) [Icons.mic_rounded, 'Host center (my target)', const SalaryPanelPage()],
-      if (!Me.isOwner || kVibe) for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
+      // owner 2 Jan: everything that comes with a post is on one page, Powers (also in Settings) - not in many places
+      if (!kVibe && havePowers) [Icons.shield_rounded, 'Powers (everything of my posts)', const PowersPage()],
+      if (kVibe) for (final c in Center2.of(myRoles())) [c.$1, c.$2, c.$3],
       if (!Me.isOwner && !myRoles().any(kChain.containsKey)) [Icons.support_agent_rounded, 'Host, Agency, BD: apply', const _BdCenterPage()],
-      if (!Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
-      if (can('resell')) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
-      if (!kVibe && !Me.isOwner && myRoles().any(kSellerPosts.contains)) [Icons.payments_rounded, 'Salaries sent to me (pay the hosts)', const SalaryInPage()],
+      if (kVibe && !Me.isOwner && myRoles().any(kChain.containsKey)) [Icons.groups_rounded, 'My team', const MyTeamPage()],
+      if (kVibe ? can('resell') : Me.isOwner) [Icons.point_of_sale_rounded, 'Coin Seller', const ResellerPage()],
       [Icons.account_balance_rounded, 'Salary account (your salary is paid here)', const _PayoutPage()],
       [Icons.person_add_alt_1_outlined, 'Invite friends', const _InvitePage()],
       [Icons.image_outlined, 'Upload room theme', const ThemesPage()],
@@ -2779,6 +2782,10 @@ class _SettingsPageState extends State<SettingsPage> {
     return page(
         'Settings',
         ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+          if (!kVibe && havePowers) ...[
+            head('MY POSTS'),
+            row('Powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PowersPage())), sub: 'Everything your tags allow, on one page'),
+          ],
           head('GENERAL'),
           row('Language', () => _language(context), sub: 'App language', right: 'English'),
           sw('bgAudio', 'Audio play outside', 'Room voice keeps playing in the background'),
@@ -2815,6 +2822,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 sub: 'Coins, VIP, powers, delete / block IDs, check chats'),
             row('People with powers', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffPowersPage())),
                 sub: 'Every BD, reseller, supervisor... with ID, name, Gmail - keep, change or end'),
+            row('Who can ban / unban', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BanPowerPage())),
+                sub: 'Give your ban power to an official, or take it back'),
             row('Find any person or room', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage())),
                 sub: 'Open anyone\'s card: move mic, mic off, kick, Owner tools'),
             head('  AGENCIES, BDs, SALARY'),
