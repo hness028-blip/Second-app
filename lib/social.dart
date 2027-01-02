@@ -726,7 +726,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                       const SizedBox(width: 4),
                       const Icon(Icons.copy_rounded, size: 14, color: kSub),
                       const SizedBox(width: 6),
-                      if (id.isNotEmpty) const Text('copied', style: TextStyle(fontSize: 11, color: kSub)),
+                      if (id.isNotEmpty && Me.isOwner) const Text('copied', style: TextStyle(fontSize: 11, color: kSub)),
                     ]),
                   ),
                   ]),
@@ -801,6 +801,13 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                       child: _btn2(c, Icons.chat_rounded, 'Chat', const Color(0xFF2BD15A), () {
                     Navigator.pop(c);
                     openDm(context, id: id, name: name.isEmpty ? 'SHUT UP' : name, pic: (d['pic'] ?? '').toString());
+                  })),
+                // Track: the room this person is in right now (owner 2 Jan); codes, fees, kicks and Hidden mode count
+                if (id.isNotEmpty && id != Me.shownId)
+                  Expanded(
+                      child: _btn2(c, Icons.my_location_rounded, 'Track', const Color(0xFFB98CFF), () {
+                    Navigator.pop(c);
+                    trackUser(context, id, name);
                   })),
                 Expanded(
                     child: _btn2(c, Icons.assignment_ind_rounded, 'Profile', const Color(0xFF3FA9F5), () {
@@ -1096,7 +1103,10 @@ Widget _btn2(BuildContext c, IconData i, String t, Color col, VoidCallback f) =>
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(i, color: col, size: 34, shadows: const [Shadow(color: Colors.black38, blurRadius: 6)]),
           const SizedBox(height: 4),
-          Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+          // six of them in a row: a long word gets smaller, never a second line
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)))),
         ]),
       ),
     );
