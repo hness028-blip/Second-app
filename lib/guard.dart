@@ -49,10 +49,10 @@ class Guard {
 
   /// Orders (power, VIP, gold, block) reach the other phone at once (owner 21 Dec): the server only answers
   /// when a phone asks, so after an order went through, that ID gets a small live signal and asks right away.
-  static const _orders = {'/ban/role', '/ban/vip', '/ban/gold', '/ban/set', '/ban/team', '/ban/rsend', '/ban/rvsend', '/ban/rgive'};
+  static const _orders = {'/ban/role', '/ban/vip', '/ban/gold', '/ban/set', '/ban/team', '/ban/approve', '/ban/rsend', '/ban/rvsend', '/ban/rgive'};
   static void _signal(String path, Map<String, dynamic> body) {
     if (!_orders.contains(path) || Cloud.user == null) return;
-    final to = (path == '/ban/team' ? body['give'] : (path == '/ban/rgive' ? body['sub'] : (body['to'] ?? body['id'])))?.toString() ?? '';
+    final to = (path == '/ban/team' || path == '/ban/approve' ? body['give'] : (path == '/ban/rgive' ? body['sub'] : (body['to'] ?? body['id'])))?.toString() ?? '';
     if (to.isEmpty || to.contains('/')) return;
     Cloud.db.collection('ping').doc(to).set({'at': FieldValue.serverTimestamp()}).catchError((_) {});
   }

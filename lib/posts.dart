@@ -276,7 +276,7 @@ class Posts {
           final no = mayGive([for (final r in ((await card('${d['by']}'))?['roles'] as List?) ?? const []) '$r'], role, const []);
           if (no.isNotEmpty) return 'ID ${d['by']} may not give this: $no';
         }
-        final r = await Guard.post('/ban/approve', {'dev': Guard.dev, 'id': Me.uid, 'sid': Me.shownId, 'give': id, 'role': role}).timeout(const Duration(seconds: 15));
+        final r = await Guard.post('/ban/approve', {'tok': await Cloud.user?.getIdToken().timeout(const Duration(seconds: 8)) ?? '', 'give': id, 'role': role}).timeout(const Duration(seconds: 15));
         if (r['ok'] != true) return '${r['error'] ?? 'error'}';
         if (r['roles'] is List) {
           try {
