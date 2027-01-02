@@ -184,8 +184,8 @@ Widget cpTag(String partner, String type, {double size = 11}) {
 /// The owner's moving CP designs between two mics (28 Dec). They are light animated pictures: no clock of our own,
 /// a picture that is not on the screen does not move. tools/make_cp_seats.py makes them from his GIF, videos and picture.
 const kCpSeatArt = <String, String>{
-  'Couple': 'cpseat_love', // arrow heart on top, red heart with the heartbeat line below: his GIF, whole
-  'Brother': 'cpseat_brother', // green handshake with wings
+  'Couple': 'cpseat_crystal', // crystal hearts, arrow and butterflies (owner 1 Jan); the hugging couple is the bought Couple Heart
+  'Brother': 'cpseat_brothers', // his winged handshake, growing green stars, a flag with the CP level (owner 1 Jan)
   'Best Friend': 'cpseat_friend', // handshake badge with the shield
   'Cousin': 'cpseat_ruby', // ruby heart with the arrow
   'Sister': 'cpseat_wings', // pink heart with wings
@@ -216,20 +216,49 @@ const kCpSeatArt = <String, String>{
   return null;
 }
 
+/// cpseat_couple: width / height of the picture, and width of the picture / width of the heart in its middle
+const kCpCoupleShape = 404 / 195, kCpCoupleHeart = 490 / 167;
+
+/// one of the two on the mics (or on the profile) has the bought Couple Heart on (myTags 'cpArt', cpcouple.dart)
+bool cpCoupleOn(Map<String, dynamic>? a, Map<String, dynamic>? b) => a?['cpArt'] == 'couple' || b?['cpArt'] == 'couple';
+
+const kCpRoman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
 /// The moving design of a CP type, [w] wide: on the mics and on the CP card of a profile the very same one.
+/// [couple] = a Love CP with the Couple Heart; no other type has a second design.
 class CpArt extends StatelessWidget {
   final String type;
   final double w;
-  const CpArt({super.key, required this.type, required this.w});
+  final bool couple;
+  final int? level; // stands on the flag of a Brother CP; null = not known here, a star instead
+  const CpArt({super.key, required this.type, required this.w, this.couple = false, this.level});
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: RepaintBoundary(
-          child: Image.asset('assets/${kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
-              width: w, height: w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
+  Widget build(BuildContext context) {
+    final c = couple && type == 'Couple';
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: Stack(alignment: Alignment.center, children: [
+          Image.asset('assets/${c ? 'cpseat_couple' : kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
+              width: w, height: c ? w / kCpCoupleShape : w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => const SizedBox()),
-        ),
-      );
+          if (type == 'Brother')
+            Transform.translate(
+              offset: Offset(0, w * 0.221), // the middle of the flag
+              child: level == null
+                  ? Icon(Icons.star_rounded, size: w * 0.1, color: const Color(0xFFEFFFF0))
+                  : SizedBox(
+                      width: w * 0.105,
+                      height: w * 0.085,
+                      child: FittedBox(
+                          child: Text(kCpRoman[level!.clamp(1, 10) - 1],
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(color: Color(0xFFEFFFF0), fontFamily: 'serif', fontWeight: FontWeight.w900, height: 1, shadows: [Shadow(color: Color(0xCC00320F), blurRadius: 2)])))),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// on the mics: a little bigger with every CP level
@@ -237,13 +266,98 @@ class CpSeatArt extends StatelessWidget {
   final String type;
   final int level;
   final double seat; // size of one mic
-  const CpSeatArt({super.key, required this.type, required this.level, required this.seat});
+  final bool couple;
+  const CpSeatArt({super.key, required this.type, required this.level, required this.seat, this.couple = false});
 
   @override
-  Widget build(BuildContext context) => CpArt(
-      type: type,
-      // his Love design has air around it, so it is shown a little larger than the round ones
-      w: seat * (0.76 + 0.02 * level.clamp(1, 10)) * (kCpSeatArt[type] == 'cpseat_love' ? 1.18 : 1));
+  Widget build(BuildContext context) {
+    final lv = level.clamp(1, 10);
+    return CpArt(
+        type: type,
+        couple: couple,
+        level: lv,
+        // both Love designs are wide: the hearts sit between the two mics, the heartbeat line runs low over both, under the faces
+        w: type == 'Brother' ? seat * (1.34 + 0.012 * lv) : type != 'Couple' ? seat * (0.76 + 0.02 * lv) : couple ? seat * (0.74 + 0.008 * lv) * kCpCoupleHeart : seat * (1.34 + 0.012 * lv));
+  }
+}
+
+/// What a CP looks like in a room, for the CP page and the Store (owner 1 Jan: people must see which animation is in
+/// a CP before they take it): my picture and an empty one on two mics, the real moving design between them.
+class CpDemo extends StatelessWidget {
+  final String type, name, pic;
+  final double seat;
+  final bool couple;
+  const CpDemo({super.key, required this.type, required this.name, this.pic = '', this.seat = 60, this.couple = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = cpLook(type)[1] as Color;
+    final col = seat / 0.84; // the same distance as between the mics of a room
+    Widget mic(Widget child) => SizedBox(
+        width: col,
+        child: Center(
+            child: Container(
+                width: seat,
+                height: seat,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2A1840), border: Border.all(color: c.withValues(alpha: 0.9), width: 1.5)),
+                child: ClipOval(child: child))));
+    return IgnorePointer(
+      child: SizedBox(
+        width: col * 2,
+        height: seat * 1.35,
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          Row(children: [
+            mic(Avatar(name, pic: pic, size: seat, ring: false)),
+            mic(Icon(Icons.person_rounded, size: seat * 0.72, color: Colors.white54)),
+          ]),
+          CpSeatArt(type: type, level: 1, seat: seat, couple: couple),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The same, big: opens from the CP page and from a card in the Store. [make] = the button under it (none = only look).
+void showCpDemo(BuildContext context, {required String type, required String name, String pic = '', String? button, VoidCallback? make, bool couple = false}) {
+  final c1 = cpLook(type)[0] as Color, c2 = cpLook(type)[1] as Color;
+  showDialog(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (d) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(colors: [Color.lerp(c1, const Color(0xFF120A18), 0.55)!, const Color(0xFF120A18)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+          border: Border.all(color: c2, width: 1.4),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(couple ? 'Couple Heart' : '$type CP', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+          const SizedBox(height: 18),
+          FittedBox(child: CpDemo(type: type, name: name, pic: pic, seat: 124, couple: couple)),
+          const SizedBox(height: 14),
+          const Text('Moves between you two while you sit on mics side by side', textAlign: TextAlign.center, style: TextStyle(color: kSub, fontSize: 13)),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: TextButton(onPressed: () => Navigator.pop(d), child: const Text('Close', style: TextStyle(color: Colors.white)))),
+            if (make != null)
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kGold),
+                  onPressed: () {
+                    Navigator.pop(d);
+                    make();
+                  },
+                  child: Text(button ?? 'Make CP', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    ),
+  );
 }
 
 /// CP level from the couple's CP points (gifts they send each other).

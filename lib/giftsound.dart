@@ -8,6 +8,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'roomfx.dart' show RoomFx;
 import 'rtc.dart';
 import 'ui.dart' show Gift;
 
@@ -72,7 +73,7 @@ class GiftSound {
 
   /// [small]: lucky gifts and quick taps, softer; the same one again only after its time, another gift is heard at once
   static Future<void> play(Gift g, {bool small = false}) async {
-    if (!on || Rtc.deaf || Rtc.inPhoneCall || Rtc.liveHidden) return;
+    if (!on || !RoomFx.on('giftSound') || Rtc.deaf || Rtc.inPhoneCall || Rtc.liveHidden) return;
     final st = WidgetsBinding.instance.lifecycleState;
     if (st != null && st != AppLifecycleState.resumed && st != AppLifecycleState.inactive) return;
     final f = of(g);

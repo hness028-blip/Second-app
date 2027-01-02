@@ -7,6 +7,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'roomhub.dart';
 import 'roomhome.dart';
 import 'homelook.dart' show HomeBar;
+import 'homefall.dart' show HomeFall;
 import 'dart:async';
 import 'dm.dart' show InboxPage, PmPopup;
 import 'search.dart';
@@ -620,7 +621,7 @@ class _HomePageState extends State<HomePage> {
               const SnackBar(content: Text('Press back again to leave'), duration: Duration(seconds: 2)));
         }
       },
-      child: Scaffold(
+      child: Stack(fit: StackFit.expand, children: [Scaffold(
       // Second: the page shows behind the curved top of the bar (no black strip above it)
       extendBody: !kVibe,
       backgroundColor: !kVibe && tab == 0 ? const Color(0xFFFFF4E8) : null,
@@ -660,7 +661,10 @@ class _HomePageState extends State<HomePage> {
         ),
         child: SizedBox(height: 58, child: _navRow()),
       ),
-    ));
+    ),
+      // balloons, stars and poppers fall once when the app opens
+      if (!kVibe) HomeFall(on: tab == 0),
+    ]));
   }
 
   Widget _navRow() => Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [

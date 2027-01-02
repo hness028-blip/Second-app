@@ -13,6 +13,7 @@ import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
+import 'cpcouple.dart' show CoupleHeartCard;
 import 'cpfx.dart';
 import 'cpreq.dart' show CpReq;
 import 'famcontrol.dart' show FamCut;
@@ -528,29 +529,42 @@ class _CpPageState extends State<CpPage> {
             'Make a CP with someone special. Relationship gifts (Couple / Relation tab) can only be sent to your CP.',
             style: TextStyle(color: kSub)),
       ),
+      // every CP with its real moving design, as it will be on the mics; a tap shows it big
       GridView.count(
-        crossAxisCount: 3,
+        crossAxisCount: 2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
+        childAspectRatio: 1.25,
         children: [
           for (final t in kCpTypes)
             InkWell(
-              onTap: () => _make(t[0] as String),
+              onTap: () => showCpDemo(context, type: t[0] as String, name: Me.name, pic: Me.thumb, button: 'Make CP', make: () => _make(t[0] as String)),
               borderRadius: BorderRadius.circular(18),
-              child: vCard(
-                pad: const EdgeInsets.all(8),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(t[1] as IconData, color: t[2] as Color, size: 32),
-                  const SizedBox(height: 6),
-                  Text(t[0] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(colors: [(t[2] as Color).withValues(alpha: 0.35), const Color(0xFF1A1424)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                  border: Border.all(color: (t[2] as Color).withValues(alpha: 0.7)),
+                ),
+                child: Column(children: [
+                  Expanded(child: FittedBox(child: CpDemo(type: t[0] as String, name: Me.name, pic: Me.thumb))),
+                  const SizedBox(height: 4),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(t[1] as IconData, color: t[2] as Color, size: 18),
+                    const SizedBox(width: 5),
+                    Flexible(child: Text(t[0] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+                  ]),
                 ]),
               ),
             ),
         ],
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 10),
+      const CoupleHeartCard(),
+      const SizedBox(height: 12),
       const Text('My CPs', style: TextStyle(color: kSub, fontWeight: FontWeight.w800)),
       if (Me.cps.isEmpty)
         const Padding(padding: EdgeInsets.all(16), child: Text('No CP yet', style: TextStyle(color: kSub))),

@@ -16,7 +16,7 @@ import 'vipentry.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'cpfx.dart' show CpSeatArt, cpBetween, cpLevel, cpLook, showCpCelebration;
+import 'cpfx.dart' show CpSeatArt, cpBetween, cpCoupleOn, cpLevel, cpLook, showCpCelebration;
 import 'ownerplus.dart' show AppCfg;
 import 'sheetfx.dart';
 
@@ -39,6 +39,7 @@ import 'worldgift.dart';
 import 'picguard.dart' show pickChatPicture, pickChatPictureCrop, pictureIsClean;
 import 'roomhub.dart';
 import 'wheelgames.dart' show openWheel, wheelName, kWheelGames, kDragonTiger, kFootball, kGreedy, kLucky77, kLuxuryCar, kSpeedRacing, kSuper777;
+import 'roomfx.dart';
 import 'roommenu.dart';
 import 'roommusic.dart';
 import 'dm.dart' show PmBell;
@@ -629,7 +630,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   final seatKeys = List.generate(kSeats, (_) => GlobalKey());
   final flyFx = <Widget>[];
   final luckyFx = <Widget>[]; // big count number / gift wall / win bar (lucky + normal gifts)
-  bool showFx = true; // Menu > Sound and Animation
   bool minimizing = false; // minimized: stay on the mic, room keeps running
   late bool roomSound = Rtc.channel == 'room_${widget.roomId}' ? Rtc.soundOn : true; // Menu > Sound (hear the room)
   String videoId = ''; // video playing over the seats (YouTube)
@@ -651,7 +651,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return Transform.translate(
       key: ValueKey('cp${cp.$1}'),
       offset: Offset(-colW / 2, 0),
-      child: CpSeatArt(type: cp.$1, level: lv, seat: sz),
+      child: CpSeatArt(type: cp.$1, level: lv, seat: sz, couple: cpCoupleOn(cp.$2, cp.$3)),
     );
   }
 
@@ -844,10 +844,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     Updater.inRoom = widget.roomId; // after an update the app brings me back into this room
     cardMentionHook = (d) => _mention(d); // user card > Mention puts @Name in this room's chat box
     GiftSound.on = roomSound;
-    WorldGifts.showFx = () => showFx;
+    RoomFx.setRoom(info['fx']); // what the room itself has switched off
     WorldGifts.toStrip = (d) {
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
       if ((d['roomId'] ?? '').toString() == widget.roomId) return true; // this room's own gift is already in the strip
+      if (!RoomFx.on('fWorld')) return true;
       final to = (d['to'] ?? '').toString();
       _winKey.currentState?.add(WinItem(
         name: (d['from'] ?? '').toString(),
@@ -920,6 +921,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         _dropCleared(); // chat cleared by the owner / an admin: away at once on this phone too, newer lines stay
       });
       _hearCheck();
+      RoomFx.setRoom(info['fx']);
       RoomRoles.admins = ((info['admins'] as List?) ?? const []).map((e) => e.toString()).toSet();
       RoomRoles.sups = ((info['sups'] as List?) ?? const []).map((e) => e.toString()).toSet();
       if (!Me.isOwner && ((info['black'] as List?) ?? const []).contains(myUid)) {
@@ -1120,6 +1122,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         final g = d.data();
         if (d.id == 'wheel') {
           for (final m in news.fresh(g, first: gFirst, now: Guard.justNow)) {
+            if (!RoomFx.on('fGame')) continue;
             for (final beans in const [false, true]) {
               final x = ii(m[beans ? 'b' : 'x'], 0);
               if (x <= 0) continue;
@@ -1143,6 +1146,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         if (w == Me.name && ii(g['prize'], 0) > 0) addTop('game', myUid, Me.name, Me.shownId, ii(g['prize'], 0), pic: Me.pic);
         final ps = ((g['players'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map));
         final p = ps.firstWhere((e) => e['name'] == w, orElse: () => <String, dynamic>{});
+        if (!RoomFx.on('fGame')) continue;
         _winKey.currentState?.add(WinItem(
             name: w, pic: (p['pic'] ?? '').toString(), gift: kGifts.first, count: 1, won: ii(g['prize'], 0), game: d.id));
       }
@@ -1164,7 +1168,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         m.forEach((k, v) {
           final before = cpLevel(cpPoints[k] ?? 0), now = cpLevel(v);
           final ids = k.split('_');
-          if (now > before && ids.any(inRoom.contains)) {
+          if (now > before && ids.any(inRoom.contains) && RoomFx.on('aCp')) {
             late Widget up;
             up = CpLevelUp(
               key: ValueKey('cplv${fxKey++}'),
@@ -1740,6 +1744,49 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   /// how many supervisors a room may have: the app owner's own room 100, every other room 6 as before (owner 23 Dec)
   int get _maxSups => (info['ownerSid'] ?? '').toString() == '143' || (info['sid'] ?? '').toString() == '143' || (Me.isOwner && (info['ownerId'] ?? '').toString() == myUid) ? 100 : 6;
 
+  void _flipSound() {
+    if (Rtc.deaf) {
+      toast(context, 'The app owner muted you: no room sound until it is opened again');
+      return;
+    }
+    setState(() => roomSound = !roomSound);
+    GiftSound.on = roomSound;
+    Rtc.roomSound(roomSound);
+    toast(context, roomSound ? 'Room sound ON' : 'Room sound OFF (only for you)');
+  }
+
+  /// Menu > Sound and Animation: for me, and (room owner, supervisors, app owner) for the whole room
+  void _openFx() => showRoomFx(
+        context,
+        hear: () => roomSound,
+        setHear: _flipSound,
+        changed: _fxOff,
+        save: !_sup
+            ? null
+            : (id, v) async {
+                try {
+                  await room.update({'fx.$id': v}).timeout(const Duration(seconds: 12));
+                  return true;
+                } catch (_) {
+                  return false;
+                }
+              },
+      );
+
+  /// switched off while it plays: what is on the screen goes at once
+  void _fxOff() {
+    if (!mounted) return;
+    setState(() {
+      if (!RoomFx.on('fJoin')) banners.clear();
+      if (!RoomFx.on('aCar')) fx.clear();
+      if (!RoomFx.on('anim')) {
+        flyFx.clear();
+        luckyFx.clear();
+      }
+    });
+    if (!RoomFx.on('giftSound') || !RoomFx.on('anim')) GiftSound.cut();
+  }
+
   void _openMenu() {
     const g1 = [Color(0xFFFF8A3D), Color(0xFFE0442B)];
     const g2 = [Color(0xFF4FA3FF), Color(0xFF2B5FE0)];
@@ -1762,23 +1809,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                   builder: (_) => RoomThemesPage(
                       roomId: widget.roomId, current: (info['theme'] ?? '').toString(), canSet: _sup))), // supervisors too, in every room (owner 23 Dec)
           pic: 'theme'),
-      MenuItem(showFx ? 'Animation: ON' : 'Animation: OFF', Icons.animation_rounded, g5, () {
-        setState(() => showFx = !showFx);
-        toast(context, showFx ? 'Gift animations ON' : 'Gift animations OFF');
-      }, pic: 'fx', state: showFx ? 'ON' : 'OFF'),
+      MenuItem('Sound and Animation', Icons.animation_rounded, g5, _openFx, pic: 'fx'),
     ];
     final manage = <MenuItem>[
       MenuItem('On-mic list', Icons.mic_external_on_rounded, g4, _onMicList, dot: _onMic.isNotEmpty, pic: 'onmic'),
-      MenuItem(roomSound ? 'Sound: ON' : 'Sound: OFF', roomSound ? Icons.volume_up_rounded : Icons.volume_off_rounded, g5, () {
-        if (Rtc.deaf) {
-          toast(context, 'The app owner muted you: no room sound until it is opened again');
-          return;
-        }
-        setState(() => roomSound = !roomSound);
-        GiftSound.on = roomSound;
-        Rtc.roomSound(roomSound);
-        toast(context, roomSound ? 'Room sound ON' : 'Room sound OFF (only for you)');
-      }, state: roomSound ? 'ON' : 'OFF'),
+      MenuItem(roomSound ? 'Sound: ON' : 'Sound: OFF', roomSound ? Icons.volume_up_rounded : Icons.volume_off_rounded, g5, _flipSound, state: roomSound ? 'ON' : 'OFF'),
       // Normal -> Strong -> Off
       MenuItem('Noise cancel: ${Me.opts['noise'] == false ? 'OFF' : (Me.opts['noiseHard'] == true ? 'STRONG' : 'NORMAL')}', Icons.noise_control_off_rounded, g2, () {
         setState(() {
@@ -2704,7 +2739,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       if (m['type'] == 'join' && !(m['uid'] == myUid && _myJoinShown)) _playJoin(m);
       // a CP card was played on me: I get the CP too (both sides), celebration for everyone
       // a CP card was played: the love card shows on everyone's screen while the other person decides
-      if (m['type'] == 'cpreq') {
+      if (m['type'] == 'cpreq' && RoomFx.on('aCp')) {
         late Widget lc;
         lc = CpLoveCard(
           key: ValueKey('cpq${fxKey++}'),
@@ -2722,7 +2757,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           Me.cps[(m['cpWith']).toString()] = (m['cpType'] ?? 'Couple').toString();
           Me.save();
         }
-        showCpCelebration(context, (m['cpWith'] ?? '').toString(), (m['targetName'] ?? '').toString(), (m['cpType'] ?? 'Couple').toString());
+        if (RoomFx.on('aCp')) showCpCelebration(context, (m['cpWith'] ?? '').toString(), (m['targetName'] ?? '').toString(), (m['cpType'] ?? 'Couple').toString());
       }
       if (m['type'] == 'kick' && m['target'] == myUid) {
         toast(context, '${m['name'] ?? 'Someone'} kicked you out of the room');
@@ -2790,7 +2825,6 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   DateTime _lastGiftAt = DateTime(2000);
 
   void _playGift(Map<String, dynamic> m) {
-    if (!showFx) return;
     // a gift somebody made: get its picture first, then play it
     if (m['cg'] == true && !kCustomGift.containsKey((m['gift'] ?? '').toString())) {
       CustomGifts.fetch((m['gift'] ?? '').toString()).then((ok) {
@@ -2798,8 +2832,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       });
       return;
     }
+    final price = giftByName((m['gift'] ?? '').toString()).price;
+    final show = RoomFx.gift(price, byMe: m['uid'] == myUid); // its animation (and the sound that belongs to it)
     // rocket: launches from the bottom over the whole room screen (worldwide only gets the top banner)
-    if ((m['gift'] ?? '').toString().toLowerCase().contains('rocket') && !(giftByName((m['gift'] ?? '').toString())?.pic.startsWith('ga_') ?? false)) {
+    if (show && (m['gift'] ?? '').toString().toLowerCase().contains('rocket') && !(giftByName((m['gift'] ?? '').toString())?.pic.startsWith('ga_') ?? false)) {
       final ov = Overlay.of(context);
       late OverlayEntry r;
       r = OverlayEntry(builder: (_) => RocketLaunch(onDone: () => r.remove()));
@@ -2821,7 +2857,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final to = (m['to'] ?? '').toString();
     final combo = ii(m['combo'], 1);
     // every gift also shows in the small banner of the trophy row
-    _winKey.currentState?.add(WinItem(
+    if (RoomFx.on('fGift')) _winKey.currentState?.add(WinItem(
       name: (m['name'] ?? '').toString(),
       pic: (m['pic'] ?? '').toString(),
       gift: giftByName((m['gift'] ?? '').toString()),
@@ -2829,6 +2865,12 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       to: to,
       toPic: people.isEmpty ? '' : people.first.pic,
     ));
+    final lk = RoomFx.on('fLucky');
+    if (!show) {
+      // no animation, but what a lucky gift won still shows
+      if (lk && ii(m['won'], 0) > 0) _streamKey.currentState?.plate((m['name'] ?? '').toString(), (m['pic'] ?? '').toString(), ii(m['won'], 0), ii(m['wx'], 0), max(_underMics(size.height, 9), (_besideTabs()?.dy ?? 0) + 16));
+      return;
+    }
     final k = fxKey++;
     final gname = (m['gift'] ?? '').toString();
     // fast / boost plays of the same gift: no new big show - each one flies straight to the person,
@@ -2856,7 +2898,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         to: people.isEmpty && to.isNotEmpty ? [(name: to, pic: '', at: null)] : people,
         count: ii(m['count'], 1),
         combo: combo,
-        won: ii(m['won'], 0),
+        won: lk ? ii(m['won'], 0) : 0,
         times: ii(m['wx'], 0),
         // right under the names (owner 28 Dec), but below the row of the tabs: there stands who sent it (owner 1 Jan)
         under: max(_underMics(size.height, 9), beside == null ? 0 : beside.dy + 16),
@@ -2887,7 +2929,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     // as a big shiny 3D number (many = the gift piles up over the screen); lucky gifts also show the times
     // multiplier and the coins won
     final total = ii(m['count'], 1) * combo;
-    final won = ii(m['won'], 0);
+    final won = lk ? ii(m['won'], 0) : 0;
     if (!film && gg.price < kWorldGiftPrice && (lucky || total > 1 || won > 0)) {
       late Widget lb;
       lb = LuckyBurst(
@@ -2947,7 +2989,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         : entryTierFor(wl) > 0
         ? EntryStrip(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), pic: _picOf(m), level: wl, vip: tierOf(m), onDone: done)
         : EntryBanner(key: ValueKey('j$k'), name: (m['name'] ?? '').toString(), tier: tierOf(m), onDone: done);
-    if (showSlide) {
+    if (showSlide && RoomFx.on('fJoin')) {
       setState(() {
         // one entry strip at a time: the new one replaces the old (no pile of "joined" strips over the chat)
         banners.removeWhere((b) => b is EntryStrip || b is EntryBanner || b is VipEntryStrip);
@@ -2956,7 +2998,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     }
     final t = tierOf(m);
     final sh = entrySheet((m['car'] ?? '').toString(), t > 10 ? t - 10 : 0, vip: t > 0 && t <= 10 ? t : 0);
-    if (sh != null && showFx) {
+    if (sh != null && RoomFx.on('aCar')) {
       fx.clear(); // never two cars at once
       late Widget e;
       e = SheetFx(
@@ -2974,13 +3016,13 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   VoidCallback? _musicMarkOff;
 
   /// my share of an opened rocket box: one of the things in it, everybody another one, now and then coins. Everyone in the
-  /// room sees that rocket fly first (Menu > Animation off: only the box).
+  /// room sees that rocket fly first (Menu > Sound and Animation, Treasure Rocket off: only the box).
   Future<void> _rocketShare(int box, String by) async {
     final got = drawRain(box);
     got.give();
     Me.save();
     Ledger.log('Reward', 'Rocket box: ${got.text}', coins: got.slot == 'coins' ? got.n : 0);
-    if (showFx && !appHidden) await RocketFlight.play(context, box);
+    if (RoomFx.on('aRocket') && !appHidden) await RocketFlight.play(context, box);
     if (!mounted) return;
     showBoxPrizes(context, box, [got], title: '$by opened Rocket ${box + 1} - your gift');
   }
@@ -4315,7 +4357,10 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     _musicMarkOff?.call();
     CpReq.onAccepted = null;
     if (WorldGifts.toStrip != null) WorldGifts.toStrip = null;
-    WorldGifts.showFx = null;
+    // out of the room: only my own switches count (minimized: the room's stay)
+    scheduleMicrotask(() {
+      if (Updater.inRoom.isEmpty) RoomFx.setRoom(null);
+    });
     GiftSound.on = true;
     cardMentionHook = null;
     if (Updater.inRoom == widget.roomId && MiniRoom.roomId != widget.roomId) Updater.inRoom = '';

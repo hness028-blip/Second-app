@@ -35,7 +35,8 @@ import 'powers.dart' show tickPower;
 import 'ownertools.dart' show ownerStopSheet;
 import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
-import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpLook;
+import 'cpcouple.dart' show CoupleHeart;
+import 'cpfx.dart' show cpTag, CpArt, CpHeart, cpCoupleOn, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
 import 'roomplus.dart' show kRole3d, sortRoles, shinyRoleBadge, tapBig;
 import 'editprofile.dart' show EditProfilePage;
@@ -1697,6 +1698,7 @@ class _YumiProfileState extends State<YumiProfile> {
                       myName: name,
                       myPic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString(),
                       cp: c,
+                      couple: id == Me.shownId ? CoupleHeart.on : cpCoupleOn(d, null),
                       onTap: id == Me.shownId ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())) : null,
                     ),
                   ),
@@ -2270,14 +2272,22 @@ class BigCpCard extends StatelessWidget {
   final String myPic;
   final String cp;
   final VoidCallback? onTap;
-  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.onTap});
+  final bool couple; // this person has the Couple Heart on; the partner's own is seen below
+  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.onTap, this.couple = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => !cp.contains('|')
+      ? _card(const {})
+      : FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          future: Cloud.db.collection('pub').where('name', isEqualTo: cp.split('|').first).limit(1).get(),
+          builder: (_, s) => _card((s.data?.docs.isNotEmpty ?? false) ? s.data!.docs.first.data() : const {}));
+
+  Widget _card(Map<String, dynamic> other) {
     final has = cp.contains('|');
     final partner = has ? cp.split('|').first : '';
     final type = has ? cp.split('|').last : 'Couple';
     final c = cpLook(type)[0] as Color;
+    final love2 = type == 'Couple' && (couple || cpCoupleOn(other, null));
     const ds = 92.0;
     Widget ring(Widget child) => Container(
           padding: const EdgeInsets.all(3),
@@ -2312,11 +2322,7 @@ class BigCpCard extends StatelessWidget {
               Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: has ? const SizedBox(width: 34) : CpHeart(type: type, size: 34)),
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 has
-                    ? FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        future: Cloud.db.collection('pub').where('name', isEqualTo: partner).limit(1).get(),
-                        builder: (_, s) => ring(Avatar(partner, size: ds, ring: false,
-                            pic: ((s.data?.docs.isNotEmpty ?? false) ? (s.data!.docs.first.data()['pic'] ?? '') : '').toString())),
-                      )
+                    ? ring(Avatar(partner, size: ds, ring: false, pic: (other['pic'] ?? '').toString()))
                     : ring(const CircleAvatar(radius: ds / 2, backgroundColor: Color(0xFF2A1840),
                         child: Icon(Icons.add_rounded, size: 40, color: Colors.white70))),
                 const SizedBox(height: 4),
@@ -2325,7 +2331,7 @@ class BigCpCard extends StatelessWidget {
               ]),
              ]),
              // the moving design of this very CP, the same one as between the mics (owner 28 Dec)
-             if (has) Transform.translate(offset: const Offset(0, -9), child: CpArt(type: type, w: type == 'Couple' ? 92 : 78)),
+             if (has) Transform.translate(offset: const Offset(0, -9), child: CpArt(type: type, couple: love2, w: love2 ? 146 : type == 'Couple' || type == 'Brother' ? 128 : 78)),
             ]),
           ),
           // relation on the side

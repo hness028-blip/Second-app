@@ -6,6 +6,7 @@ import 'dart:math';
 import 'svga.dart';
 import 'package:flutter/material.dart';
 import 'famcontrol.dart' show FamCut;
+import 'cpcouple.dart' show CoupleHeart;
 import 'flavor.dart';
 import 'svippage.dart' show SvipEntryStrip, SvipPage;
 import 'sheetfx.dart';
@@ -398,6 +399,7 @@ Map<String, dynamic> myTags() => {
       'cp': Me.cps.isEmpty ? '' : '${Me.cps.keys.first}|${Me.cps.values.first}',
       'cps': [for (final e in Me.cps.entries) '${e.key}|${e.value}'], // every CP (brother, sister ... too)
       'cpOff': [for (final e in Me.cps.entries) if (Me.opts['cpOff_${e.key}'] == true) e.key], // CPs switched OFF for the mics
+      'cpArt': CoupleHeart.on ? 'couple' : '', // the bought Couple Heart instead of the crystal hearts
     };
 
 String _mySeatSkin() {

@@ -155,6 +155,19 @@ class LuckyStreamLayerState extends State<LuckyStreamLayer> with SingleTickerPro
         ..till = t + 4;
     }
     if (won > 0) win = (name: from, pic: fromPic, won: won, times: times, born: t, till: t + 4.5);
+    _start(t);
+  }
+
+  /// only the win plate: the gift itself is switched off (roomfx.dart)
+  void plate(String name, String pic, int won, int times, double under) {
+    if (!mounted) return;
+    if (under > 0) this.under = under;
+    final t = now.value;
+    win = (name: name, pic: pic, won: won, times: times, born: t, till: t + 4.5);
+    _start(t);
+  }
+
+  void _start(double t) {
     setState(() {});
     if (!tick.isActive) {
       _t0 = t;

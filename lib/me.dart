@@ -16,7 +16,8 @@ import 'dm.dart' show InboxPage;
 import 'official.dart' show OfficialPage, ComplaintsPage;
 import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
-import 'cpfx.dart' show cpLook;
+import 'cpcouple.dart' show CoupleHeart, CoupleHeartCard;
+import 'cpfx.dart' show CpDemo, cpLook, showCpDemo;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
 import 'package:flutter/material.dart';
@@ -486,8 +487,8 @@ String badgeSvga(String key) {
 
 // [key, name, picture (his moving CP emblem), price, what it does, CP type for the colours]
 const kCards = [
-  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - an arrow heart and a beating red heart move when you sit on mics side by side', 'Couple'],
-  ['card_bro', 'Brother Card', 'assets/cp_brother.webp', 12999 * kCoinX, 'Make a Brother CP - a green handshake with wings moves when you sit on mics side by side', 'Brother'],
+  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', 20777 * kCoinX, 'Make a Love CP - crystal hearts with an arrow and butterflies move when you sit on mics side by side', 'Couple'],
+  ['card_bro', 'Brother Card', 'assets/cp_brother.webp', 12999 * kCoinX, 'Make a Brother CP - a winged handshake with growing green stars moves when you sit on mics side by side', 'Brother'],
   ['card_sis', 'Sister Card', 'assets/cp_sister.webp', 10999 * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
   ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', 8888 * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
   ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', 6666 * kCoinX, 'Make a Cousin CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Cousin'],
@@ -1235,6 +1236,7 @@ class _MeTabState extends State<MeTab> {
                 myName: Me.name,
                 myPic: Me.thumb,
                 cp: love.isEmpty ? '' : '${love.first.key}|Couple',
+                couple: CoupleHeart.on,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
               ),
             );
@@ -2126,7 +2128,7 @@ class _StorePageState extends State<StorePage> {
                                     child: Image.asset(c[2] as String, width: 90, gaplessPlayback: true)),
                                 const Icon(Icons.heart_broken_rounded, color: Color(0xFFFF6B6B), size: 34),
                               ])
-                            : Image.asset(c[2] as String, width: 100, gaplessPlayback: true),
+                            : FittedBox(child: CpDemo(type: c[5] as String, name: Me.name, pic: Me.thumb)), // what it really looks like on the mics
                       ),
                     ),
                     Text(c[1] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2159,7 +2161,7 @@ class _StorePageState extends State<StorePage> {
                     left: 0,
                     top: 0,
                     child: GestureDetector(
-                      onTap: () => showDialog(
+                      onTap: () => !sep ? showCpDemo(context, type: c[5] as String, name: Me.name, pic: Me.thumb) : showDialog(
                         context: context,
                         barrierColor: Colors.black87,
                         builder: (d) => GestureDetector(
@@ -2344,7 +2346,7 @@ class _StorePageState extends State<StorePage> {
         body = grid(kPlates, 'plate');
         break;
       case 'Special':
-        body = cards();
+        body = Column(children: [const Padding(padding: EdgeInsets.fromLTRB(12, 10, 12, 0), child: CoupleHeartCard()), cards()]);
         break;
       case 'Bubbles':
         body = bubbles();
