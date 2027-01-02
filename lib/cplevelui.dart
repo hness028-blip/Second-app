@@ -1,4 +1,4 @@
-// What people see of the CP levels (owner 2 Jan): how far this CP is, and all five colours of its design. The ones that
+// What people see of the CP levels (owner 2 Jan): how far this CP is, and all ten colours of its design. The ones that
 // are not reached yet stand there closed with a lock, so that people see them and level up. For the app owner (ID 143)
 // all are open, and the owner can give any level to any CP.
 import 'dart:async';
@@ -18,24 +18,20 @@ import 'ownerpro.dart' show logMod;
 import 'state.dart';
 import 'ui.dart';
 
-/// the five colours of a CP design. [lv] = how far these two are
+/// the ten colours of a CP design. [lv] = how far these two are
 class CpSteps extends StatelessWidget {
   final String type;
   final int lv;
   final bool couple;
   final int? picked; // the owner chooses one
   final void Function(int tier)? onPick;
-  const CpSteps({super.key, required this.type, required this.lv, this.couple = false, this.picked, this.onPick});
+  final bool still; // in a list: only the colour of now moves
+  const CpSteps({super.key, required this.type, required this.lv, this.couple = false, this.picked, this.onPick, this.still = false});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (_, b) {
-        final w = (b.maxWidth - 4 * 6) / 5;
-        return Row(children: [
-          for (var t = 0; t < (kVibe ? 1 : 5); t++) ...[
-            if (t > 0) const SizedBox(width: 6),
-            _one(t, w, Me.isOwner || lv >= cpTierFrom(t)),
-          ],
-        ]);
+        final w = ((b.maxWidth - 4 * 6) / 5).floorToDouble();
+        return Wrap(spacing: 6, runSpacing: 6, children: [for (var t = 0; t < (kVibe ? 1 : kCpTiers); t++) _one(t, w, Me.isOwner || lv >= cpTierFrom(t))]);
       });
 
   Widget _one(int t, double w, bool open) {
@@ -56,7 +52,7 @@ class CpSteps extends StatelessWidget {
             SizedBox(
               height: w * .8,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                Opacity(opacity: open ? 1 : .5, child: FittedBox(child: CpArt(type: type, couple: couple, level: from == 1 ? 1 : from, w: 80))),
+                Opacity(opacity: open ? 1 : .5, child: TickerMode(enabled: !still || now, child: FittedBox(child: CpArt(type: type, couple: couple, level: from, w: 80)))),
                 if (!open)
                   Container(
                     padding: const EdgeInsets.all(4),
@@ -113,7 +109,7 @@ class CpLevelLine extends StatelessWidget {
                 style: const TextStyle(color: kSub, fontSize: 13)),
             if (!kVibe) ...[
               const SizedBox(height: 8),
-              CpSteps(type: cp.type, lv: lv, couple: couple, onPick: Me.isOwner ? (t) => ownerCpLevel(context, me, Me.name, cp, tier: t) : null),
+              CpSteps(type: cp.type, lv: lv, couple: couple, still: true, onPick: Me.isOwner ? (t) => ownerCpLevel(context, me, Me.name, cp, tier: t) : null),
             ],
           ]),
         );

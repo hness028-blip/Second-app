@@ -228,12 +228,16 @@ class CpArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = couple && type == 'Couple', lv = level ?? 1;
+    Widget extras(bool back) => Transform.translate(
+        offset: Offset(0, c ? w * (193 - 133.5) / 563 : 0),
+        child: CpExtras(level: lv, low: c, back: back, u: c ? w / 1.32 : type == 'Couple' || type == 'Brother' ? w / 1.36 : w / .8));
     Widget art() => Image.asset('assets/${c ? 'cpseat_couple' : kCpSeatArt[type] ?? kCpSeatArt['Couple']!}.webp',
         width: w, height: c ? w / kCpCoupleShape : w, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => const SizedBox());
     return IgnorePointer(
       child: RepaintBoundary(
         child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          if (lv >= 20) extras(true),
           cpTinted(type, lv, art()),
           // the two people in the Couple Heart keep their own colours
           if (c && cpTier(lv) > 0) ClipPath(clipper: const _CoupleOnly(), child: art()),
@@ -250,10 +254,7 @@ class CpArt extends StatelessWidget {
                               textScaler: TextScaler.noScaling,
                               style: const TextStyle(color: Color(0xFFEFFFF0), fontFamily: 'serif', fontWeight: FontWeight.w900, height: 1, shadows: [Shadow(color: Color(0xCC00320F), blurRadius: 2)])))),
             ),
-          if (lv > 1)
-            Transform.translate(
-                offset: Offset(0, c ? w * (193 - 133.5) / 563 : 0),
-                child: CpExtras(level: lv, low: c, u: c ? w / 1.32 : type == 'Couple' || type == 'Brother' ? w / 1.36 : w / .8)),
+          if (lv > 1) extras(false),
         ]),
       ),
     );
@@ -322,9 +323,9 @@ class _BesideFaces extends CustomClipper<Path> {
     final faces = Path()
       ..addOval(Rect.fromCircle(center: m.translate(-half, 0), radius: r))
       ..addOval(Rect.fromCircle(center: m.translate(half, 0), radius: r));
-    // everything in assets/cpseat_couple.webp (563 x 267) above the line, also the butterflies of its level: they fly behind the pictures
-    final heart = Path()..addRect(Rect.fromLTRB(-s.width, -s.height, s.width * 2, s.height * 166 / 267)); // below that the picture itself leaves it out softly
-    return Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & s), Path.combine(PathOperation.intersect, faces, heart));
+    // the heart in assets/cpseat_couple.webp (563 x 267), from under the golden heart down to just above the line
+    final heart = Path()..addRect(Rect.fromLTRB(s.width * 210 / 563, s.height * 100 / 267, s.width * 352 / 563, s.height * 166 / 267)); // below that the picture itself leaves it out softly
+    return Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & s).inflate(s.width)), Path.combine(PathOperation.intersect, faces, heart));
   }
 
   @override

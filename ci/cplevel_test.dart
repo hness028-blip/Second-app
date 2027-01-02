@@ -18,23 +18,23 @@ Map<String, dynamic> who(String n, List<Cp> l) => {'uid': 'u$n', 'name': n, 'sid
 
 void main() {
   test('the steps', () {
-    expect([cpLevel(0), cpLevel(29999), cpLevel(30000), cpLevel(62999), cpLevel(63000)], [0, 0, 1, 1, 2]);
-    expect(kCpLevelAt.length, 50);
+    expect([cpLevel(0), cpLevel(29999), cpLevel(30000), cpLevel(kCpLevelAt[1] - 1), cpLevel(kCpLevelAt[1])], [0, 0, 1, 1, 2]);
+    expect(kCpLevelAt.length, 100);
     var last = 0, before = 0;
     for (final x in kCpLevelAt) {
       expect(x - before, greaterThan(last)); // each one harder than the one before
       last = x - before;
       before = x;
     }
-    expect(cpLevel(kCpLevelAt.last), 50);
-    expect(cpLevel(1 << 50), 50);
-    expect([cpMissing(0), cpMissing(30000), cpMissing(kCpLevelAt.last)], [30000, 33000, 0]);
-    expect([for (final l in [0, 1, 10, 11, 20, 21, 31, 41, 50]) cpTier(l)], [0, 0, 0, 1, 1, 2, 3, 4, 4]);
-    for (var l = 2; l <= 50; l++) {
-      final (a, b, c) = cpExtras(l);
-      final (x, y, z) = cpExtras(l - 1);
-      expect(a >= x && b >= y && c >= z, true); // nothing that came goes again
-      if (l % 5 == 0) expect(b + c, y + z + 1, reason: '$l'); // one butterfly or rose more
+    expect(cpLevel(kCpLevelAt.last), 100);
+    expect(cpLevel(1 << 50), 100);
+    expect([cpMissing(0), cpMissing(30000), cpMissing(kCpLevelAt.last)], [30000, kCpLevelAt[1] - 30000, 0]);
+    expect([for (final l in [0, 1, 10, 11, 20, 21, 91, 100]) cpTier(l)], [0, 0, 0, 1, 1, 2, 9, 9]);
+    for (var l = 2; l <= 100; l++) {
+      final (a, b, c, d, e) = cpExtras(l);
+      final (v, w, x, y, z) = cpExtras(l - 1);
+      expect(a >= v && b >= w && c >= x && d >= y && e >= z, true); // nothing that came goes again
+      expect(b + c + d + e, w + x + y + z + (l % 5 == 0 ? 1 : 0), reason: '$l'); // one thing more every 5 levels
     }
   });
 
@@ -42,7 +42,7 @@ void main() {
     for (final t in kCpOrder) {
       final c = cpLook(t)[0] as Color;
       expect(cpTint(c, t, 1), c);
-      expect({for (var i = 0; i < 5; i++) cpTint(c, t, cpTierFrom(i)).toARGB32()}.length, 5, reason: t);
+      expect({for (var i = 0; i < 10; i++) cpTint(c, t, cpTierFrom(i)).toARGB32()}.length, 10, reason: t);
     }
     final blue = cpTint(cpLook('Best Friend')[0] as Color, 'Best Friend', 11);
     expect(blue.b > blue.r && blue.b > blue.g, true); // green becomes light blue
@@ -106,10 +106,10 @@ void main() {
         SingleChildScrollView(
           child: Column(children: [
             for (final (ty, c) in const [('Couple', false), ('Couple', true), ('Brother', false), ('Best Friend', false), ('Cousin', false), ('Sister', false)])
-              Row(children: [for (final l in [1, 11, 21, 31, 41, 50]) Padding(padding: const EdgeInsets.all(4), child: CpDemo(type: ty, name: 'A', seat: 72, level: l, couple: c))]),
+              Row(children: [for (final l in [1, 11, 21, 31, 41, 51, 61, 71, 81, 91, 100]) Padding(padding: const EdgeInsets.all(4), child: CpDemo(type: ty, name: 'A', seat: 72, level: l, couple: c))]),
           ]),
         ),
-        size: const Size(1080, 640));
+        size: const Size(1980, 640));
     expect(t.takeException(), null);
     await shot(t, 'levels');
     await t.pumpWidget(const SizedBox());
@@ -119,7 +119,7 @@ void main() {
 
   testWidgets('locks: closed for people, open for the owner', (t) async {
     await show(t, ListView(children: [for (final ty in ['Couple', 'Best Friend']) Padding(padding: const EdgeInsets.all(10), child: CpSteps(type: ty, lv: 12))]));
-    expect(find.byIcon(Icons.lock_rounded), findsNWidgets(6)); // 21, 31 and 41, twice
+    expect(find.byIcon(Icons.lock_rounded), findsNWidgets(16)); // 21 to 91, twice
     expect(t.takeException(), null);
     await shot(t, 'locks');
   });
@@ -130,7 +130,7 @@ void main() {
     expect(find.text('Level 0'), findsOneWidget);
     expect(find.textContaining('Others see this CP from level 1'), findsOneWidget);
     expect(find.text('Lv.1'), findsOneWidget); // only the steps
-    CpPts.take({'uA_uB': {'v': 400000, 'name': 'A & B'}});
+    CpPts.take({'uA_uB': {'v': kCpLevelAt[7], 'name': 'A & B'}});
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Lv.8'), findsOneWidget); // now the card has it

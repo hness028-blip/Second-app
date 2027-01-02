@@ -1,7 +1,7 @@
 // The level of a CP (owner 2 Jan): the gifts that the two play to each other, together. Level 1 at 30,000 coins, every next
-// level costs more than the one before, up to level 50. Below level 1 nobody sees the CP. Every 10 levels the same design
-// gets another colour, and on the way it shines a little more and gains sparks, butterflies and roses, one at a time.
-// All of it is drawn over the design the app has: no other pictures to download, only one small one (cp_extras, 11 KB).
+// level costs more than the one before, up to level 100. Below level 1 nobody sees the CP. Every 10 levels the same design
+// gets another colour, and on the way it shines a little more and gains sparks, butterflies, roses and gem hearts, one at a time; level 100 wears a crown.
+// All of it is drawn over the design the app has: no other pictures to download, only one small one (cp_extras, 30 KB).
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -19,7 +19,7 @@ import 'state.dart' show Me;
 
 // ------------------------------------------------------------------ the steps
 
-const kCpFirst = 30000, kCpTop = 50, kCpHarder = 1.1; // coins for level 1, the highest level, each level costs 10% more
+const kCpFirst = 30000, kCpTop = 100, kCpHarder = 1.05; // coins for level 1, the highest level, each level costs 5% more
 
 /// coins of gifts for level 1, 2, 3 ... (all together since the beginning)
 final List<int> kCpLevelAt = () {
@@ -49,8 +49,10 @@ int cpMissing(int points) {
   return lv >= at.length ? 0 : at[lv] * kCoinX - points;
 }
 
-/// which colour: 0 for levels 1 to 10, 1 for 11 to 20 ... 4 for 41 to 50
-int cpTier(int lv) => ((max(1, lv) - 1) ~/ 10).clamp(0, 4);
+const kCpTiers = kCpTop ~/ 10;
+
+/// which colour: 0 for levels 1 to 10, 1 for 11 to 20 ... 9 for 91 to 100
+int cpTier(int lv) => ((max(1, lv) - 1) ~/ 10).clamp(0, kCpTiers - 1);
 int cpTierFrom(int tier) => tier * 10 + 1;
 
 // ------------------------------------------------------------------ the points of everybody
@@ -138,9 +140,15 @@ List<(Cp?, int)> cpCards(Map<String, dynamic> d) {
 
 // ------------------------------------------------------------------ the colours
 
-// dark stays dark, light becomes gold or sky blue, white stays white
-const _gold = <double>[.95, .75, .25, 0, 6, .68, .62, .2, 0, -6, .22, .5, .55, 0, -62, 0, 0, 0, 1, 0];
-const _sky = <double>[.25, .5, .55, 0, -50, .66, .64, .25, 0, 4, .95, .75, .4, 0, 24, 0, 0, 0, 1, 0];
+/// all of the design in light shades of one colour: what is dark stays clear, white stays white
+List<double> _one(Color c) {
+  final m = <double>[];
+  for (final x in [c.r, c.g, c.b]) {
+    final v = pow(x, 1.7).toDouble(), s = 1.25 + .6 * v; // the less of a colour is wanted, the less of it a red or green design may bring
+    m.addAll([s * (.16 + .33 * v), s * .4, s * (.44 - .31 * v), 0, -66 + 76 * v]);
+  }
+  return [...m, 0, 0, 0, 1, 0];
+}
 
 /// turned on the colour wheel by [deg], [sat] stronger, [gain] lighter
 List<double> _turn(double deg, [double sat = 1, double gain = 1]) {
@@ -155,23 +163,24 @@ List<double> _turn(double deg, [double sat = 1, double gain = 1]) {
 }
 
 const _green = {'Brother', 'Best Friend'};
-const _cFriend = [Color(0xFF2FC24A), Color(0xFF4CC9FF), Color(0xFFB58CFF), Color(0xFFFF7CC0), Color(0xFFFFC93C)];
-const _cLove = [Color(0xFFFF4F8B), Color(0xFFFF4D5E), Color(0xFFC77BFF), Color(0xFF45C4FF), Color(0xFFFFC93C)];
+const _end = [Color(0xFFD3E2FF), Color(0xFFFFC93C), Color(0xFFFFA8E8)]; // silver, gold, rainbow
+const _cFriend = [Color(0xFF2FC24A), Color(0xFF4CC9FF), Color(0xFFB58CFF), Color(0xFFFF7CC0), Color(0xFFFFB27E), Color(0xFF3FE8D8), Color(0xFFFF7A88), ..._end];
+const _cLove = [Color(0xFFFF4F8B), Color(0xFFFF4D5E), Color(0xFFC77BFF), Color(0xFF45C4FF), Color(0xFF5CF0A0), Color(0xFFFF9A4D), Color(0xFFFF8FD2), ..._end];
 
-/// null = the design as it is. Love: pink red, shining red, violet, sky blue, gold. Friends and brothers: green, light blue,
-/// violet, rose, gold. Only light, shining colours (owner 2 Jan: no dark ones): what is dark in a design is lifted.
+/// null = the design as it is. Ten colours, one for ten levels. Friends and brothers: green, light blue, violet, rose, coral,
+/// turquoise, red; the others: pink red, shining red, violet, sky blue, mint, orange, rose; then all: silver, gold, rainbow.
+/// Only light, shining colours (owner 2 Jan: no dark ones): what is dark in a design is lifted.
 List<double>? cpMatrix(String type, int lv) {
   final t = cpTier(lv), green = _green.contains(type), up = 1 + .012 * ((max(1, lv) - 1) % 10); // a little more shine with every level
   final dark = type == 'Best Friend'; // its shield is nearly black
   if (lv <= 1 && !dark) return null;
-  final m = t == 4
-      ? [..._gold]
-      : t == 3 && !green
-          ? [..._sky]
-          : green
-              ? _turn(const <double>[0, 85, 150, 205][t], const [1.0, 1.15, 1.15, 1.2][t], const [1.0, 1.1, 1.1, 1.12][t])
-              : _turn(const <double>[0, 14, 300, 0][t], const [1.0, 1.3, 1.15, 1.0][t], const [1.0, 1.18, 1.2, 1.0][t]);
-  final gain = up * (dark ? 1.35 : 1), lift = dark ? .24 : t == 0 ? 0.0 : .07, c = (green ? _cFriend : _cLove)[t];
+  final c = (green ? _cFriend : _cLove)[t];
+  final m = t > 3 || (t == 3 && !green)
+      ? _one(t == 9 ? _end[0] : c) // the rainbow runs over the silver one
+      : green
+          ? _turn(const <double>[0, 85, 150, 205][t], const [1.0, 1.15, 1.15, 1.2][t], const [1.0, 1.1, 1.1, 1.12][t])
+          : _turn(const <double>[0, 14, 300][t], const [1.0, 1.3, 1.15][t], const [1.0, 1.18, 1.2][t]);
+  final gain = up * (dark ? 1.35 : 1), lift = dark ? (t == 4 || t == 6 ? .36 : .24) : t == 0 ? 0.0 : .07;
   for (final (r, v) in [(0, c.r), (5, c.g), (10, c.b)]) {
     for (var k = 0; k < 3; k++) {
       m[r + k] *= gain;
@@ -192,19 +201,51 @@ Color cpTint(Color c, String type, int lv) {
 /// any picture of a CP in the colour of its level
 Widget cpTinted(String type, int lv, Widget child) {
   final m = cpMatrix(type, lv);
-  return m == null ? child : ColorFiltered(colorFilter: ColorFilter.matrix(m), child: child);
+  if (m == null) return child;
+  final c = ColorFiltered(colorFilter: ColorFilter.matrix(m), child: child);
+  return cpTier(lv) == 9 ? _Rainbow(child: c) : c;
+}
+
+/// all colours at once, slowly running over the design (levels 91 to 100)
+class _Rainbow extends StatefulWidget {
+  final Widget child;
+  const _Rainbow({required this.child});
+  @override
+  State<_Rainbow> createState() => _RainbowState();
+}
+
+class _RainbowState extends State<_Rainbow> with SingleTickerProviderStateMixin {
+  late final a = LightLoop(vsync: this, duration: const Duration(seconds: 5))..repeat();
+  static const _c = [Color(0xFFFF8FB8), Color(0xFFFFC27A), Color(0xFFFFF08A), Color(0xFF9CF5A8), Color(0xFF86E4FF), Color(0xFFC9A6FF), Color(0xFFFF8FB8)];
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: a,
+      child: widget.child,
+      builder: (_, child) => ShaderMask(
+          blendMode: BlendMode.modulate,
+          shaderCallback: (r) => ui.Gradient.linear(Offset(-r.width * a.value, 0), Offset(r.width * (1 - a.value), r.height * .5), _c, [for (var i = 0; i < 7; i++) i / 6], TileMode.repeated),
+          child: child));
 }
 
 // ------------------------------------------------------------------ what joins the design on the way up
 
-/// (sparks, butterflies, roses): something new every level or two, butterfly 1 at level 5, rose 1 at level 10, and so on
-(int, int, int) cpExtras(int lv) => lv < 2 ? (0, 0, 0) : (min(16, 1 + lv ~/ 3), min(5, (lv + 5) ~/ 10), min(5, lv ~/ 10));
+/// (sparks, butterflies, roses, gem hearts, light behind it 0 to 5): something new every 5 levels: butterfly 1 at level 5,
+/// rose 1 at 10, gem heart 1 at 15, light at 20, and the same again and again. Level 100 has all of it and the crown.
+(int, int, int, int, int) cpExtras(int lv) => lv < 2 ? (0, 0, 0, 0, 0) : (min(22, 1 + lv ~/ 4), (lv + 15) ~/ 20, (lv + 10) ~/ 20, (lv + 5) ~/ 20, lv ~/ 20);
 
 class CpExtras extends StatefulWidget {
   final int level;
   final double u; // the size of a mic that fits this design
   final bool low; // a flat design (the Couple Heart)
-  const CpExtras({super.key, required this.level, required this.u, this.low = false});
+  final bool back; // the light that stands behind the design
+  const CpExtras({super.key, required this.level, required this.u, this.low = false, this.back = false});
   @override
   State<CpExtras> createState() => _CpExtrasState();
 }
@@ -233,7 +274,7 @@ class _CpExtrasState extends State<CpExtras> with SingleTickerProviderStateMixin
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(widget.u), painter: _ExtrasPaint(a, _art, widget.level, widget.u, widget.low));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(widget.u), painter: _ExtrasPaint(a, _art, widget.level, widget.u, widget.low, widget.back));
 }
 
 class _ExtrasPaint extends CustomPainter {
@@ -241,8 +282,8 @@ class _ExtrasPaint extends CustomPainter {
   final ui.Image? art;
   final int lv;
   final double u;
-  final bool low;
-  _ExtrasPaint(this.a, this.art, this.lv, this.u, this.low) : super(repaint: a);
+  final bool low, back;
+  _ExtrasPaint(this.a, this.art, this.lv, this.u, this.low, this.back) : super(repaint: a);
 
   // round the middle line between the two mics, so that the faces stay free: x, y in mic sizes
   static const _rose = [(0.0, .47), (-.16, .43), (.16, .43), (-.09, .56), (.09, .56)], _roseLow = [(0.0, .46), (-.16, .44), (.16, .44), (-.31, .45), (.31, .45)];
@@ -250,7 +291,31 @@ class _ExtrasPaint extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final m = s.center(Offset.zero), t = a.value, y1 = low ? .6 : 1.0;
-    final (sparks, flies, roses) = cpExtras(lv);
+    final (sparks, flies, roses, gems, light) = cpExtras(lv);
+    if (low) {
+      // the Couple Heart covers no picture (owner 2 Jan): all this passes behind the two round pictures
+      c.clipPath(Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Rect.fromCircle(center: m, radius: u * 2))
+        ..addOval(Rect.fromCircle(center: m.translate(-u * .595, 0), radius: u * .43))
+        ..addOval(Rect.fromCircle(center: m.translate(u * .595, 0), radius: u * .43)));
+    }
+    if (back) {
+      if (light < 1) return;
+      final R = u * (.34 + .05 * light) * (low ? .8 : 1), al = .1 + .07 * light;
+      c.drawCircle(m, R, Paint()..shader = ui.Gradient.radial(m, R, [const Color(0xFFFFF6D0).withValues(alpha: al), const Color(0x00FFE9A8)]));
+      final rays = Path(), n = 6 + light * 2;
+      for (var i = 0; i < n; i++) {
+        final w = (i / n + t / 2) * 2 * pi, q = .07 + .02 * (i % 2);
+        rays
+          ..moveTo(m.dx, m.dy)
+          ..lineTo(m.dx + cos(w - q) * R, m.dy + sin(w - q) * R)
+          ..lineTo(m.dx + cos(w + q) * R, m.dy + sin(w + q) * R)
+          ..close();
+      }
+      c.drawPath(rays, Paint()..shader = ui.Gradient.radial(m, R, [const Color(0xFFFFF3B8).withValues(alpha: al * 1.3), const Color(0x00FFE9A8)]));
+      return;
+    }
     final p = Paint()..filterQuality = FilterQuality.medium;
     void pic(int k, Offset at, double size, {double flap = 1, double turn = 0}) {
       final im = art;
@@ -269,14 +334,22 @@ class _ExtrasPaint extends CustomPainter {
       final (x, y) = (low ? _roseLow : _rose)[i];
       pic(1, m + Offset(x * u, y * u * y1), u * (i == 0 ? .2 : .16) * (1 + .05 * sin((t * 4 + i * .2) * 2 * pi)), turn: .12 * sin((t * 3 + i * .3) * 2 * pi));
     }
+    // gem hearts rise on both sides of the design, one after the other
+    for (var i = 0; i < gems; i++) {
+      final k = (t * 2 + i / gems) % 1, x = (i.isEven ? 1 : -1) * (.3 + .04 * sin((k * 1.5 + i * .37) * 2 * pi));
+      p.color = Color.fromRGBO(255, 255, 255, (sin(k * pi) * 1.8).clamp(0, 1));
+      pic(2, m + Offset(x * u, (.5 - 1.05 * k) * u * y1), u * .14);
+    }
+    p.color = const Color(0xFFFFFFFF);
+    if (lv >= kCpTop) pic(3, m + Offset(0, -u * (low ? .5 : .62) + sin(t * 6 * pi) * u * .015), u * .36);
     for (var i = 0; i < flies; i++) {
       final w = (t + i / flies) * 2 * pi; // one behind the other round the design, each with a small up and down of its own
       final at = m + Offset(cos(w) * u * .34, (sin(w) * .46 + .05 * sin(w * 3 + i) - .04) * u * y1);
-      pic(0, at, u * (.25 - .012 * i), flap: .35 + .65 * (.5 + .5 * cos((t * 26 + i * .37) * 2 * pi)).abs(), turn: .35 * sin(w + i));
+      pic(0, at, u * (.23 - .018 * i), flap: .35 + .65 * (.5 + .5 * cos((t * 26 + i * .37) * 2 * pi)).abs(), turn: .35 * sin(w + i));
     }
     final r = Random(11);
     for (var i = 0; i < sparks; i++) {
-      final x = (r.nextDouble() - .5) * .62, y = (r.nextDouble() - .5) * 1.15 * y1, ph = r.nextDouble(), sz = .035 + .035 * r.nextDouble();
+      final x = (r.nextDouble() - .5) * (low ? .3 : .62), y = (r.nextDouble() - .5) * 1.15 * y1, ph = r.nextDouble(), sz = .035 + .035 * r.nextDouble();
       final v = sin(((t * 6 + ph) % 1) * pi), at = m + Offset(x * u, y * u), q = sz * u * v;
       if (v < .1) continue;
       c.drawPath(

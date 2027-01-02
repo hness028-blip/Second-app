@@ -506,7 +506,7 @@ class _CpPageState extends State<CpPage> {
     return VPage('CP', [
       vCard(
         child: Text(
-            'One Love CP, and as many Brother, Sister, Friend, Cousin and Relative CPs as you like. A new CP never ends another one: each ends only with its own Separation Card.${kVibe ? '' : '\n\nGifts you two play to each other raise its level. At ${fmt(kCpFirst)} coins it is level 1 and everybody sees it. Every 10 levels it gets a new colour, and butterflies and roses join it on the way.'}',
+            'One Love CP, and as many Brother, Sister, Friend, Cousin and Relative CPs as you like. A new CP never ends another one: each ends only with its own Separation Card.${kVibe ? '' : '\n\nGifts you two play to each other raise its level. At ${fmt(kCpFirst)} coins it is level 1 and everybody sees it. Every 10 levels it gets a new colour, and butterflies, roses and gems join it on the way, up to level 100.'}',
             style: const TextStyle(color: kSub)),
       ),
       // every CP with its real moving design, as it will be on the mics; a tap shows it big
