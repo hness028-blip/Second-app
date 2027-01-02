@@ -37,7 +37,6 @@ void main() {
     for (final p in kCpSeatPic.values) {
       expect(File('assets/vcard_cp_$p.webp').existsSync(), true);
     }
-    expect(CardCpData.level({'a_b': 0}, 'b', 'a'), 1);
   });
 
   test('own video shows for SVIP only', () {

@@ -21,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'cloud.dart';
 import 'cpfx.dart' show CpArt, cpLook;
+import 'cplevel.dart' show CpPts, cpTint, cpTinted, kCpTop;
 import 'cplist.dart' show Cp, cpSorted;
 import 'procard.dart' show CardCpData;
 import 'follow.dart' show Follow;
@@ -825,10 +826,11 @@ class CpPostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = (cp['t'] ?? 'Couple').toString();
-    final c = cpLook(type)[0] as Color, c2 = cpLook(type)[1] as Color;
+    final lv = cp['lv'] is num ? (cp['lv'] as num).toInt().clamp(1, kCpTop) : 1; // as it was on the day of the post
+    final c = cpTint(cpLook(type)[0] as Color, type, lv), c2 = cpTint(cpLook(type)[1] as Color, type, lv);
     return LayoutBuilder(builder: (_, b) {
       final w = b.maxWidth, face = w * .25;
-      if (type == 'Couple') return _love(w);
+      if (type == 'Couple') return _love(w, lv);
       Widget one(String n, String p) => Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(
@@ -862,9 +864,8 @@ class CpPostCard extends StatelessWidget {
               SizedBox(
                 width: w * .36,
                 child: type == 'Brother'
-                    ? Center(child: OverflowBox(maxWidth: w * .56, maxHeight: w * .56, child: CpArt(type: type, w: w * .56)))
-                    : Image.asset('assets/${_kCpPostArt[type] ?? 'cpseat_ruby'}.webp', fit: BoxFit.contain, gaplessPlayback: true,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ? Center(child: OverflowBox(maxWidth: w * .56, maxHeight: w * .56, child: CpArt(type: type, level: cp['lv'] is num ? lv : null, w: w * .56)))
+                    : Center(child: CpArt(type: type, level: lv, w: w * .36)),
               ),
               one((cp['n2'] ?? '').toString(), (cp['p2'] ?? '').toString()),
             ]),
@@ -874,7 +875,7 @@ class CpPostCard extends StatelessWidget {
     });
   }
 
-  Widget _love(double w) {
+  Widget _love(double w, int lv) {
     final h = w * 732 / 1050, face = w * .235;
     List<Widget> one(String n, String p, double at) => [
           Positioned(
@@ -904,10 +905,10 @@ class CpPostCard extends StatelessWidget {
           width: w,
           height: h,
           child: Stack(children: [
-            Positioned.fill(child: Image.asset('assets/cp_post_love.webp', fit: BoxFit.fill, gaplessPlayback: true)),
+            Positioned.fill(child: cpTinted('Couple', lv, Image.asset('assets/cp_post_love.webp', fit: BoxFit.fill, gaplessPlayback: true))),
             // the moving design exactly over the same place of the still one
             Positioned(left: w * .1781, top: 0, width: w * .6438, height: h * .8197,
-                child: Image.asset('assets/cp_post_move.webp', fit: BoxFit.fill, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                child: cpTinted('Couple', lv, Image.asset('assets/cp_post_move.webp', fit: BoxFit.fill, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
             ...one((cp['n1'] ?? '').toString(), (cp['p1'] ?? '').toString(), .158),
             ...one((cp['n2'] ?? '').toString(), (cp['p2'] ?? '').toString(), .842),
           ]),
@@ -916,9 +917,6 @@ class CpPostCard extends StatelessWidget {
     );
   }
 }
-
-/// the CP designs of the mics (tools/make_cp_seats.py) on the post card; Love has its own card
-const _kCpPostArt = {'Best Friend': 'cpseat_friend', 'Sister': 'cpseat_wings', 'Relative': 'cpseat_wings', 'Cousin': 'cpseat_ruby'};
 
 /// soft light and small sparks behind the design; stands still
 class _CpBack extends CustomPainter {
@@ -1175,14 +1173,22 @@ class _NewPostPageState extends State<NewPostPage> {
       toast(context, 'You have no CP yet');
       return;
     }
-    var who = cpSorted(Me.cpl).first;
-    if (Me.cpl.length > 1) {
+    await CpPts.load();
+    if (!mounted) return;
+    int lv(Cp x) => CpPts.level(Cloud.user?.uid ?? '', x.uid, x.name);
+    final can = [for (final x in cpSorted(Me.cpl)) if (lv(x) > 0) x]; // a CP is seen from level 1 on
+    if (can.isEmpty) {
+      toast(context, 'Your CP shows from level 1: play gifts to each other first');
+      return;
+    }
+    var who = can.first;
+    if (can.length > 1) {
       final x = await showModalBottomSheet<Cp>(
         context: context,
         backgroundColor: const Color(0xFFFFF8EC),
         builder: (c) => SafeArea(
           child: ListView(shrinkWrap: true, children: [
-            for (final e in cpSorted(Me.cpl))
+            for (final e in can)
               ListTile(
                 leading: Icon(Icons.favorite_rounded, color: cpLook(e.type)[0] as Color),
                 title: Text(e.name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w800)),
@@ -1202,7 +1208,7 @@ class _NewPostPageState extends State<NewPostPage> {
     } catch (_) {}
     if (mounted) setState(() {
       busy = '';
-      cp = {'n1': Me.name, 'p1': Me.pic, 'n2': who.name, 'p2': pic, 't': who.type};
+      cp = {'n1': Me.name, 'p1': Me.pic, 'n2': who.name, 'p2': pic, 't': who.type, 'lv': lv(who)};
     });
   }
 

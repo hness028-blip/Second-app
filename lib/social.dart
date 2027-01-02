@@ -37,6 +37,7 @@ import 'ownerplus.dart' show can, AppCfg;
 import 'userinfo.dart' show showUserInfo;
 import 'usersettings.dart' show OwnerUserPanel, TheirGifts;
 import 'cpcouple.dart' show CoupleHeart;
+import 'cplevel.dart' show CpPts, cpCards, cpShown, cpTint;
 import 'cplist.dart' show Cp;
 import 'cpfx.dart' show cpTag, CpArt, CpHeart, CpSeatArt, cpCoupleOn, cpLook;
 import 'giftanim.dart' show AnimFrame, svipFrameColors;
@@ -502,7 +503,7 @@ Widget badgeLine(Map<String, dynamic> d, {double scale = 1}) {
         if (ii(d['sv']) > 0) (26.0, svipBadge(ii(d['sv']))),
         if (ii(d['vip']) > 0) (22.0, vipBadge(ii(d['vip']))),
         if (fam.isNotEmpty) (26.0, familyBadge(fam, height: 26, lv: LvSeen.of(d, 'flv'))), // bigger: it was too small to see
-        for (final x in cpsOf(d).take(1)) (20.0, cpTag(x.name, x.type, size: 10)),
+        for (final (x, lv) in cpShown(d).take(1)) (20.0, cpTag(x.name, x.type, size: 10, level: lv)),
       ])
         SizedBox(height: e.$1 * scale, child: FittedBox(fit: BoxFit.contain, child: e.$2)),
     ]);
@@ -1646,7 +1647,7 @@ class _YumiProfileState extends State<YumiProfile> {
               levelPill(cl, charm: true),
               if (sv > 0) tapBig(context, 'badge_svip${sv.clamp(1, 8)}', svipBadge(sv), title: 'SVIP$sv'),
               if (vip > 0) tapBig(context, 'badge_vip${vip.clamp(1, 8)}', vipBadge(vip), title: 'VIP$vip'),
-              for (final x in cpsOf(d).take(1)) cpTag(x.name, x.type),
+              ValueListenableBuilder(valueListenable: CpPts.tick, builder: (_, __, ___) => Wrap(children: [for (final (x, lv) in cpShown(d).take(1)) cpTag(x.name, x.type, level: lv)])),
             ]),
           ]),
         ),
@@ -1733,8 +1734,8 @@ class _YumiProfileState extends State<YumiProfile> {
               'CP',
               // big CP card: big pictures, relation on the side
               // every CP this person has, each its own big card
-              Column(children: [
-                for (final c in cpsOf(d).isEmpty ? <Cp?>[null] : cpsOf(d))
+              ValueListenableBuilder(valueListenable: CpPts.tick, builder: (_, __, ___) => Column(children: [
+                for (final (c, lv) in cpCards(d))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: BigCpCard(
@@ -1742,11 +1743,12 @@ class _YumiProfileState extends State<YumiProfile> {
                       myPic: id == Me.shownId ? Me.thumb : (d['pic'] ?? '').toString(),
                       cp: c == null ? '' : '${c.name}|${c.type}',
                       uid: c?.uid ?? '',
+                      level: lv,
                       couple: id == Me.shownId ? CoupleHeart.on : cpCoupleOn(d, null),
                       onTap: id == Me.shownId ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())) : null,
                     ),
                   ),
-              ]),
+              ])),
               right: const Text('CP Space >', style: TextStyle(color: Color(0xFFFFE9A8)))),
           _section(
               'Family',
@@ -2282,7 +2284,8 @@ class BigCpCard extends StatelessWidget {
   final String uid; // the partner's, '' = not known: looked up by name
   final VoidCallback? onTap;
   final bool couple; // this person has the Couple Heart on; the partner's own is seen below
-  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.uid = '', this.onTap, this.couple = false});
+  final int level; // 0 = only I see it so far
+  const BigCpCard({super.key, required this.myName, required this.myPic, required this.cp, this.uid = '', this.onTap, this.couple = false, this.level = 1});
 
   @override
   Widget build(BuildContext context) => !cp.contains('|')
@@ -2295,7 +2298,7 @@ class BigCpCard extends StatelessWidget {
     final has = cp.contains('|');
     final partner = has ? cp.substring(0, cp.lastIndexOf('|')) : '';
     final type = has ? cp.split('|').last : 'Couple';
-    final c = cpLook(type)[0] as Color;
+    final c = cpTint(cpLook(type)[0] as Color, type, level);
     final love2 = type == 'Couple' && (couple || cpCoupleOn(other, null));
     const ds = 92.0;
     Widget ring(Widget child) => Container(
@@ -2328,7 +2331,7 @@ class BigCpCard extends StatelessWidget {
                 SizedBox(width: ds + 6, child: Text(myName, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
               ]),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: has ? const SizedBox(width: 34) : CpHeart(type: type, size: 34)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: has && level > 0 ? const SizedBox(width: 34) : CpHeart(type: type, size: 34)),
               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 has
                     ? ring(Avatar(partner, size: ds, ring: false, pic: (other['pic'] ?? '').toString()))
@@ -2340,9 +2343,9 @@ class BigCpCard extends StatelessWidget {
               ]),
              ]),
              // the moving design of this very CP, the same one as between the mics (owner 28 Dec)
-             if (has) Transform.translate(offset: const Offset(0, -9), child: love2
-                 ? const CpSeatArt(type: 'Couple', couple: true, level: 1, seat: 117, col: 140) // as on the mics: lines over both pictures
-                 : CpArt(type: type, w: type == 'Couple' || type == 'Brother' ? 128 : 78)),
+             if (has && level > 0) Transform.translate(offset: const Offset(0, -9), child: love2
+                 ? CpSeatArt(type: 'Couple', couple: true, level: level, seat: 117, col: 140) // as on the mics: lines over both pictures
+                 : CpArt(type: type, level: level, w: type == 'Couple' || type == 'Brother' ? 128 : 78)),
             ]),
           ),
           // relation on the side
@@ -2358,7 +2361,7 @@ class BigCpCard extends StatelessWidget {
               Icon(cpLook(type).length > 1 && cpLook(type)[1] is IconData ? cpLook(type)[1] as IconData : Icons.favorite_rounded, color: c, size: 26),
               const SizedBox(height: 4),
               FittedBox(child: Text(has ? type : 'No CP', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 14))),
-              const Text('CP', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8), fontSize: 12)),
+              Text(has ? 'CP Lv.$level' : 'CP', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFFE9A8), fontSize: 12)),
             ]),
           ),
         ]),

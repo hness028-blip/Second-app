@@ -24,6 +24,7 @@ import 'owner.dart' show kChain, kStaffRoles;
 import 'ownedit.dart';
 import 'ownerpro.dart' show logMod;
 import 'ownerplus.dart' show kFeatureLevel, kRolePower;
+import 'cplevelui.dart' show ownerCpLevel;
 import 'cplist.dart' show cpLoad, cpSorted;
 import 'ownertools.dart' show kStopItems, ownerEndCp, ownerStopSheet;
 import 'postframe.dart' show postFramesOf;
@@ -1178,7 +1179,8 @@ class _UserCpPageState extends State<UserCpPage> {
       t,
       ListView(children: [
         if (cps.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No CP', style: TextStyle(color: kSub)))),
-        for (final e in cps) ListTile(leading: const Icon(Icons.favorite_rounded, color: Color(0xFFE0395C)), title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(e.type, style: const TextStyle(color: kSub))),
+        for (final e in cps) ListTile(leading: const Icon(Icons.favorite_rounded, color: Color(0xFFE0395C)), title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(e.type, style: const TextStyle(color: kSub)),
+            trailing: kVibe ? null : TextButton(onPressed: () => ownerCpLevel(context, t.uid, t.name, e), child: const Text('Level & colour'))),
         if (cps.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(16),

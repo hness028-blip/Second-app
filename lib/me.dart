@@ -18,6 +18,7 @@ import 'svippage.dart';
 import 'editprofile.dart' show EditProfilePage;
 import 'cpcouple.dart' show CoupleHeart, CoupleHeartCard;
 import 'cpflow.dart' show askCpWith, pickCpToEnd;
+import 'cplevel.dart' show CpPts;
 import 'cpfx.dart' show CpDemo, cpLook, showCpDemo;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show GetOptions, Source;
@@ -1219,8 +1220,9 @@ class _MeTabState extends State<MeTab> {
           // then my CP card(s) with Best Friend / Sister / Brother / Cousins / Relatives under it
           // my Love CP: one big card, then Best Friend / Sister / Brother / Cousin / Relative slots under it
           // (owner 21 Dec: like his screenshot of the old Me page)
-          Builder(builder: (_) {
+          ValueListenableBuilder(valueListenable: CpPts.tick, builder: (_, __, ___) {
             final love = [for (final x in Me.cpl) if (x.love) x];
+            if (love.isNotEmpty) CpPts.load();
             return Padding(
               padding: const EdgeInsets.only(top: 10),
               child: BigCpCard(
@@ -1228,6 +1230,7 @@ class _MeTabState extends State<MeTab> {
                 myPic: Me.thumb,
                 cp: love.isEmpty ? '' : '${love.first.name}|Couple',
                 uid: love.isEmpty ? '' : love.first.uid,
+                level: love.isEmpty ? 0 : CpPts.level(Cloud.user?.uid ?? '', love.first.uid, love.first.name),
                 couple: CoupleHeart.on,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CpPage())).then((_) => setState(() {})),
               ),
