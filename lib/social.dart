@@ -724,6 +724,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: Me.isOwner && level == null ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+                  _cardWords(level != null, [
                   GestureDetector(
                     onTap: () => openFull(c),
                     child: ShinyName(name.isEmpty ? 'SHUT UP' : name, font: (d['nf'] ?? '').toString(),
@@ -741,6 +742,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                       if (id.isNotEmpty) const Text('copied', style: TextStyle(fontSize: 11, color: kSub)),
                     ]),
                   ),
+                  ]),
                   const SizedBox(height: 6),
                   Wrap(spacing: 4, runSpacing: 4, alignment: Me.isOwner && level == null ? WrapAlignment.start : WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     for (final r in sortRoles(roles)) roleTag(r),
@@ -771,7 +773,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
             ],
             if (id.isNotEmpty && id == Me.shownId) ...[
               OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
+                style: OutlinedButton.styleFrom(backgroundColor: level == null ? null : const Color(0x73000000), foregroundColor: const Color(0xFFFFD45E), side: const BorderSide(color: Color(0xFFFFD45E)), minimumSize: const Size.fromHeight(42)),
                 icon: const Icon(Icons.edit_rounded, size: 18),
                 label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w800)),
                 onPressed: () => {
@@ -1043,6 +1045,18 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
       ),
     ),
   );
+}
+
+/// name and ID; on the bright moving cards they stand on a dark strip, so every colour stays easy to read
+Widget _cardWords(bool dark, List<Widget> words) {
+  final col = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: !dark && Me.isOwner ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: words);
+  return !dark
+      ? col
+      : Container(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+          decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(18)),
+          child: col,
+        );
 }
 
 /// VIP / SVIP: the moving card of their level (procard.dart); everybody else: the app's own glossy card.
