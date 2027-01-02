@@ -95,6 +95,17 @@ final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
 
 int _ms(Object? at) => at is Timestamp ? at.millisecondsSinceEpoch : 0;
 
+/// 'I deleted this chat' (owner 2 Jan): everything before this moment is gone from MY Messages only. 0 = never deleted.
+/// The messages themselves stay on the server, for the other person and for the owner.
+int goneAt(Map<String, dynamic>? card, String me) => _ms((card?['gone'] as Map?)?[me]);
+
+/// the card after [me] deleted the chat with everything up to [upTo] (the newest line seen, 0 = all there is).
+/// A message that came in at the same moment was not seen yet, so it stays and so does its unread mark.
+({int gone, int unread}) goneCard(Map<String, dynamic> card, String me, {int upTo = 0, int seen = 0}) {
+  final at = _ms(card['at']), un = (card['unread'] as Map?)?[me];
+  return (gone: (upTo == 0 || '${card['lastFrom']}' == me ? max(at, upTo) : upTo) + 1, unread: max(0, (un is num ? un.toInt() : 0) - seen));
+}
+
 class Note {
   final String id, text, who, name; // who / name: the other person
   final bool mine; // I sent it
@@ -217,6 +228,11 @@ class Inbox {
         secs[n.sec]!._see(n.text, n.ms);
       }
       var rest = all;
+      final gone = goneAt(d, me);
+      void person(String name, String pic, String line, int ms) {
+        if (ms >= gone) people.add(ChatLine(other, name, pic, line, ms, rest));
+      }
+
       void noted() {
         for (final e in scan!.unread.entries) {
           final n = min(e.value, rest);
@@ -248,13 +264,13 @@ class Inbox {
           continue; // nothing but lines of the app: no chat
         }
         if (scan.real.isNotEmpty) {
-          people.add(ChatLine(other, name, pic, scan.real, scan.realMs, rest));
+          person(name, pic, scan.real, scan.realMs);
           continue;
         }
       } else if (words != null && d['at'] != null) {
         need.add(id);
       }
-      people.add(ChatLine(other, name, pic, last, at, rest));
+      person(name, pic, last, at);
     }
     people.sort((a, b) => b.ms.compareTo(a.ms));
   }

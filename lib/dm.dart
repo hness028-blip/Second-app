@@ -102,6 +102,46 @@ Future<void> addChatFor(String id, String name, String pic) async {
   } catch (_) {}
 }
 
+/// Deletes the chat with [id] from MY Messages only (owner 2 Jan). Nothing is taken off the server: the other person and the
+/// owner keep every message; on my side only what comes after this moment is shown. The owner himself has no delete.
+/// [upTo] / [seen]: the newest line and the unread ones I had in front of me. true = deleted.
+Future<bool> deleteMyChat(String id, {int upTo = 0, int seen = 0}) async {
+  final me = Me.shownId;
+  if (Cloud.user == null || Me.isOwner || id.isEmpty || me.isEmpty) return false;
+  final chat = _chats.doc(_pair(me, id));
+  try {
+    await Cloud.db.runTransaction((t) async {
+      final card = (await t.get(chat)).data();
+      if (card == null) return;
+      final g = goneCard(card, me, upTo: upTo, seen: seen);
+      t.update(chat, {'gone.$me': Timestamp.fromMillisecondsSinceEpoch(g.gone), 'unread.$me': g.unread});
+    }).timeout(const Duration(seconds: 15));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// asks once, then deletes; true = deleted
+Future<bool> askDeleteChat(BuildContext context, String id, String name, {int Function()? upTo, int seen = 0}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      backgroundColor: kCard,
+      title: const Text('Delete this chat?'),
+      content: Text('The chat with $name goes away from your Messages. The other person keeps their copy.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete', style: TextStyle(color: Color(0xFFFF6B6B)))),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  final done = await deleteMyChat(id, upTo: upTo?.call() ?? 0, seen: seen);
+  if (context.mounted) toast(context, done ? 'Chat deleted' : 'Could not delete the chat - check your internet and try again');
+  return done;
+}
+
 void openDm(BuildContext context, {required String id, required String name, String pic = ''}) {
   if (id.isEmpty || id == Me.shownId) return;
   final sec = Sec.byId(id);
@@ -159,6 +199,8 @@ class InboxPage extends StatelessWidget {
             if (c.unread > 0) Padding(padding: const EdgeInsets.only(top: 4), child: UnreadPill(c.unread)),
           ]),
           onTap: () => openDm(context, id: c.id, name: c.name, pic: c.pic),
+          // everybody can delete a chat on the own side; the owner's Messages never lose one
+          onLongPress: Me.isOwner ? null : () => askDeleteChat(context, c.id, c.name, upTo: () => c.ms, seen: c.unread),
         ));
       },
     );
@@ -188,10 +230,20 @@ class _DmPageState extends State<DmPage> {
     _markRead();
     if (Cloud.user != null) {
       _seenSub = chat.snapshots().listen((s) {
-        final t = (s.data()?['seen'] as Map?)?[widget.id];
-        if (t is! Timestamp || !mounted) return;
-        if (_seen == null || t.compareTo(_seen!) > 0) setState(() => _seen = t);
-      }, onError: (_) {});
+        if (!mounted) return;
+        final t = (s.data()?['seen'] as Map?)?[widget.id], gone = goneAt(s.data(), Me.shownId);
+        if (_msgs == null || gone != _gone) {
+          setState(() {
+            _gone = gone;
+            _msgs = _load();
+          });
+        }
+        if (t is Timestamp && (_seen == null || t.compareTo(_seen!) > 0)) setState(() => _seen = t);
+      }, onError: (_) {
+        if (mounted && _msgs == null) setState(() => _msgs = _load());
+      });
+    } else {
+      _msgs = _load();
     }
   }
 
@@ -199,8 +251,20 @@ class _DmPageState extends State<DmPage> {
   Timestamp? _seen;
   StreamSubscription? _seenSub;
   int _max = 150;
-  late var _msgs = _load();
-  Stream<QuerySnapshot<Map<String, dynamic>>> _load() => chat.collection('msgs').orderBy('at', descending: true).limit(_max).snapshots();
+  int _gone = 0; // I deleted this chat then: nothing older is shown to me
+  int _newest = 0; // the newest line on the screen
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _msgs; // only once it is known what I deleted, so old lines never flash up
+  Stream<QuerySnapshot<Map<String, dynamic>>> _load() {
+    Query<Map<String, dynamic>> q = chat.collection('msgs');
+    if (_gone > 0) q = q.where('at', isGreaterThanOrEqualTo: Timestamp.fromMillisecondsSinceEpoch(_gone));
+    return q.orderBy('at', descending: true).limit(_max).snapshots();
+  }
+
+  Future<void> _delete() async {
+    final nav = Navigator.of(context);
+    if (await askDeleteChat(context, widget.id, widget.name, upTo: () => _newest) && mounted) nav.pop();
+  }
+
   String _readTo = '';
 
   /// Sent / Seen under my own messages
@@ -357,6 +421,9 @@ class _DmPageState extends State<DmPage> {
         // a person: photo, badges, ID and Track are on the card under this bar (owner 28 Dec)
         centerTitle: true,
         title: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+        actions: [
+          if (Cloud.user != null && !Me.isOwner) IconButton(tooltip: 'Delete chat', onPressed: _delete, icon: const Icon(Icons.delete_outline_rounded)),
+        ],
       ),
       body: Column(children: [
         ChatTopCard(id: widget.id, name: widget.name, pic: widget.pic),
@@ -367,6 +434,8 @@ class _DmPageState extends State<DmPage> {
               if (s.hasError) return Center(child: Text('Could not load: ${s.error}', style: const TextStyle(color: kSub)));
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
               final docs = s.data!.docs;
+              final top = docs.firstOrNull?.data()['at'];
+              _newest = top is Timestamp ? top.millisecondsSinceEpoch : 0;
               // opened while a message arrives: keep my unread at 0
               // (once for every new message; that also tells the other person "Seen")
               final his = docs.where((d) => d.data()['from'] != Me.shownId).firstOrNull;
