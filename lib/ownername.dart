@@ -12,7 +12,8 @@ class OwnerName {
   static String _now = '';
 
   /// letters of every alphabet only: spaces, dots, numbers, emojis and big / small letters make no difference
-  static String _key(String n) => n.toLowerCase().replaceAll(RegExp(r'[^\p{L}]', unicode: true), '');
+  /// (and no "fancy font" either, owner 2 Jan)
+  static String _key(String n) => Plain(n).text.toLowerCase().replaceAll(RegExp(r'[^\p{L}]', unicode: true), '');
 
   static bool _same(String n) {
     if (Words.hasMine(n)) return true; // "Shut Up" in any spelling, and the ID 143
