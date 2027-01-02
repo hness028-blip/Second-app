@@ -25,6 +25,7 @@ import 'liveroom.dart';
 import 'me.dart' show toast;
 import 'follow.dart' show Follow;
 import 'ownerpro.dart' show logMod;
+import 'ownplaces.dart' show OldRoom, tellAsked;
 import 'social.dart' show showUserCard;
 import 'state.dart';
 import 'roomhub.dart';
@@ -591,7 +592,7 @@ class _OwnerRoomDots extends StatelessWidget {
 
   Future<void> _set(BuildContext c, Map<String, dynamic> v, String done) async {
     try {
-      await roomsCol.doc(id).update(v).timeout(const Duration(seconds: 12));
+      await OldRoom.save(roomsCol.doc(id), d, v).timeout(const Duration(seconds: 25));
       _log(done);
       if (c.mounted) toast(c, done);
     } catch (e) {
@@ -977,7 +978,7 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
                     if (l.isEmpty) throw 'no answer from the server - try again';
                     rpic = l;
                   }
-                  await room.update({
+                  final says = await OldRoom.save(room, info, {
                     'title': name.text.trim().isEmpty ? (info['title'] ?? 'Room') : Words.open(name.text.trim(), where: 'Room name'),
                     if (frame.isNotEmpty) 'frame': frame,
                     if (frame2 != had) 'frame2': frame2,
@@ -985,7 +986,7 @@ void editRoom(BuildContext context, DocumentReference<Map<String, dynamic>> room
                     if (style.isNotEmpty) 'topStyle': style,
                     if (rpic.isNotEmpty) 'rpic': rpic,
                   });
-                  if (c.mounted) toast(c, 'Room saved');
+                  if (c.mounted) says.isEmpty ? toast(c, 'Room saved') : await tellAsked(c, 'Edit room', says);
                   if (c.mounted) Navigator.pop(c);
                 } catch (e) {
                   if (c.mounted) toast(c, 'Not saved: $e');

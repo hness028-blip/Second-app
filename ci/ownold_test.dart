@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:second/notes.dart';
 import 'package:second/ownedit.dart';
+import 'package:second/famcontrol.dart';
+import 'package:second/ownerplus.dart';
 import 'package:second/ownold.dart';
+import 'package:second/ownplaces.dart';
 import 'package:second/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,10 +79,55 @@ void main() {
     Me.name = 'Ganda Naam';
     Me.thumb = pic;
     OwnEdit.take({'at': 5, 'f': {'name': [5, 'Acha'], 'pic': [5, ''], 'was.${Old.nameKey('Aur Ganda')}': [5, true]}});
-    expect((Old.hasName('ganda  NAAM!'), Old.hasName('Aur Ganda'), Old.hasName('Acha'), Old.hasName('Ganda Naam 7')), (true, true, false, false));
+    expect((Old.hasName('ganda  NAAM!'), Old.hasName('Aur Ganda'), Old.hasName('Acha'), Old.hasName('Ganda Naam 7'), Old.hasName('Saaf Naam')), (true, true, false, true, false));
     expect((Old.hasPic(pic), Old.hasPic(other), Old.hasPic('')), (true, false, false));
     OwnEdit.take({'at': 6, 'f': {'name': [6, 'Ganda Naam'], 'pic': [6, pic]}});
     expect((Me.name, Me.thumb == pic, Old.hasName('Ganda Naam'), Old.hasPic(pic), Old.hasName('Acha')), ('Ganda Naam', true, false, false, true));
+  });
+
+  test('a name much like the old one is known, another name is not', () {
+    for (final (a, b) in const [
+      ('Ganda Naam', 'GANDA-naam'), ('Ganda Naam', 'Gandaa Naam 786'), ('Ganda Naam', 'g4nda na4m'), ('Ganda Naam', '𝓖𝓪𝓷𝓭𝓪 𝓝𝓪𝓪𝓶'), ('Ganda Naam', 'King Ganda Naam'),
+      ('Ganda Naam', 'Gnada Nam'), ('Kutta', 'Kuta'), ('Kutta', 'Kutti'), ('Ali', 'ALI 7'), ('786', '7 8 6'), ('गंदा नाम', 'गन्दा नाम 1'), ('گندا', 'گندا ۔'),
+    ]) {
+      expect(Old.near(a, b), true, reason: '$a / $b');
+    }
+    for (final (a, b) in const [
+      ('Ganda Naam', 'Saaf Naam'), ('Ali', 'Adi'), ('Ali', 'Alina'), ('Sana', 'Sara'), ('786', '787'), ('Ali Khan', 'Bilal Khan'), ('Ganda Naam', 'Affi'),
+      ('User200300', 'User5'), ('राम', 'रोमा'), ('Kutta', 'Kitab'), ('A1', 'A2'), ('Zoya Malik', 'Zara Malik Sheikh'), ('Ganda', ''),
+    ]) {
+      expect(Old.near(a, b), false, reason: '$a / $b');
+    }
+    // rooms and families: the word at the end is everybody's
+    expect((Old.near("Ganda's room", 'ganda family', place: true), Old.near("Ali's room", "Adi's room", place: true), Old.near('Room 12', 'Room 13', place: true), Old.near('Royal Family', 'Lovely Family', place: true)),
+        (true, false, false, false));
+  });
+
+  test('a room remembers what the owner took off, and forgets what he gives', () {
+    final pic = b64(photo(3)), other = b64(photo(4));
+    var m = OldRoom.next(null, {'title': 'Ganda Room', 'rpic': pic}, title: 'Room 5', pic: '');
+    expect(m['t'], ['Ganda Room']);
+    expect((m['p'] as List).length, 1);
+    m = OldRoom.next(m, {'title': 'Room 5', 'rpic': ''}, title: 'Room 6');
+    expect(m['t'], ['Ganda Room']);
+    m = OldRoom.next(m, {'title': 'Room 6', 'rpic': other}, title: 'ganda room', pic: pic);
+    expect(((m['t'] as List).isEmpty, (m['p'] as List).length, Old.samePic(Old.picKey(other), [for (final e in m['p'] as List) '$e'])), (true, 1, true));
+  });
+
+  test('family names and pictures: only while the owner keeps them closed', () {
+    final was = AppCfg.c;
+    addTearDown(() => AppCfg.c = was);
+    AppCfg.c = {'famCut': FamCut.next(const {}, 'Ganda Family', 'gone')};
+    expect((OldFam.has('ganda  family'), OldFam.has('Gandaa Fam')), (true, false)); // much alike: only for those who had it
+    Old.add(OldFam.key('Ganda Family'));
+    expect((OldFam.has('Gandaa Fam'), OldFam.has('Phool')), (true, false));
+    AppCfg.c = {'famCut': FamCut.next(FamCut.all, 'Ganda Family', 'free')};
+    expect((OldFam.has('Ganda Family'), OldFam.has('Gandaa Fam')), (false, false));
+    var c = FamCut.next(const {}, 'Phool', 'pic', pic: 'abc');
+    c = FamCut.next(c, 'Phool', 'pic', pic: 'xyz');
+    c = FamCut.next(c, 'Phool', 'picok', pic: 'abc');
+    expect((c['phool'] as Map)['p'], [FamCut.mark('xyz')]);
+    expect(FamCut.next(c, 'Phool', 'picok', pic: 'xyz'), {});
   });
 
   test('the list stays short', () {
@@ -94,6 +142,8 @@ void main() {
     expect(askOf(Sec.alerts, 'x (ID 5) wants the old name back\n"Ganda"', '143'), (Ask.old, '5_name'));
     expect(askOf(Sec.alerts, 'a (ID 9) wants the old name back (ID 5) wants the old profile picture back', '143'), (Ask.old, '5_pic'));
     expect(askOf(Sec.alerts, 'x (ID 5) wrote your name\n(ID 5) wants the old name back', '143'), null);
+    expect(askOf(Sec.alerts, 'x (ID 5) wants the old room name back\n"Ganda"', '143'), (Ask.old, '5_rname'));
+    expect(askOf(Sec.alerts, 'x (ID 5) wants the old family picture back', '143'), (Ask.old, '5_fpic'));
     expect(askOf(Sec.posts, 'x (ID 5) wants the old name back', '143'), null);
   });
 }

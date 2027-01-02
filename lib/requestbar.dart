@@ -71,7 +71,12 @@ class _RequestBarState extends State<RequestBar> {
             padding: const EdgeInsets.only(top: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (no.isNotEmpty) Text('Not allowed: $no', style: const TextStyle(color: Color(0xFFD83A3A), fontWeight: FontWeight.w800, fontSize: 13)),
-              if (d['kind'] == 'pic') Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Avatar('${d['name'] ?? ''}', pic: '${d['want'] ?? ''}', size: 130))),
+              // what is asked for now: an older message can stand over a newer wish
+              if (widget.ask == Ask.old && !Old.isPic(d['kind']))
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('${d['want'] ?? ''}', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w900, fontSize: 18))),
+              if (widget.ask == Ask.old && Old.isPic(d['kind'])) Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: Avatar('${d['name'] ?? ''}', pic: '${d['want'] ?? ''}', size: 130))),
               Row(children: [
                 Expanded(child: OutlinedButton(onPressed: busy ? null : () => _do(d, false), child: const Text('Refuse'))),
                 const SizedBox(width: 10),

@@ -13,6 +13,8 @@ import 'fx.dart' show ShinyLevelBar;
 import 'package:image_picker/image_picker.dart';
 import 'picguard.dart' show pictureIsClean;
 import 'ownerplus.dart' show AppCfg;
+import 'ownold.dart' show Old;
+import 'ownplaces.dart' show OldFam, tellAsked;
 import 'cpcouple.dart' show CoupleHeart, CoupleHeartCard;
 import 'cplevel.dart' show CpPts, kCpFirst;
 import 'cplevelui.dart' show CpLevelLine;
@@ -87,6 +89,8 @@ Future<String> famThumb() async {
     if (FamCut.noPic(Me.family, _famSmall)) {
       // the owner took this picture off: it goes from this phone too
       VStore.d.remove('famPic');
+      Old.add(Old.picKey(_famSmall).replaceFirst('p_', 'q_')); // back only through the owner (ownplaces.dart)
+      await Me.save();
       await VStore.save();
       return '';
     }
@@ -179,19 +183,17 @@ class _FamilyPageState extends State<FamilyPage> {
       toast(context, 'Write a family name (2+ letters)');
       return;
     }
-    if (FamCut.hidden(n)) {
-      toast(context, 'The app owner does not allow this family name - choose another one');
-      return;
-    }
     // a family can be made only from this wealth level (owner can change it: config famLevel)
     final need = (AppCfg.c['famLevel'] as num?)?.toInt() ?? 20;
     if (!Me.isOwner && levelOf(Me.wealth) < need) {
       toast(context, 'You can make a family from wealth level $need (you are Lv.${levelOf(Me.wealth)})');
       return;
     }
-    final e = await FamJoin.cancelMine();
+    if (!Me.isOwner && Me.goldNow < 5000) return toast(context, 'Making a family costs 5,000 gold');
+    var e = await OldFam.name(n); // the app owner took this name away: he has to allow it
+    if (e.isEmpty) e = await FamJoin.cancelMine();
     if (!mounted) return;
-    if (e.isNotEmpty) return toast(context, e);
+    if (e.isNotEmpty) return tellAsked(context, 'Family name', e);
     if (!Me.spend(5000, what: 'Made a family')) {
       toast(context, 'Making a family costs 5,000 gold');
       return;
@@ -226,6 +228,12 @@ class _FamilyPageState extends State<FamilyPage> {
               final b = await f.readAsBytes();
               if (!x.mounted) return;
               if (!await pictureIsClean(x, b, where: 'family picture')) return;
+              final j = await compute(photoJpeg, (b, 160, 12 * 1024));
+              final no = j == null ? '' : await OldFam.pic(base64Encode(j));
+              if (no.isNotEmpty) {
+                if (x.mounted) await tellAsked(x, 'Family picture', no);
+                return;
+              }
               VStore.d['famPic'] = base64Encode(b);
               await VStore.save();
               if (x.mounted) toast(x, 'Family picture changed');
@@ -245,11 +253,12 @@ class _FamilyPageState extends State<FamilyPage> {
       if (n.length >= 2 && n != Me.family) {
         // the family name can change once a week
         final last = (VStore.d['famRenamed'] as num?)?.toInt() ?? 0;
+        var no = '';
         final left = last + 7 * 86400000 - DateTime.now().millisecondsSinceEpoch;
-        if (FamCut.hidden(n)) {
-          if (mounted) toast(context, 'The app owner does not allow this family name - choose another one');
-        } else if (!Me.isOwner && left > 0) {
+        if (!Me.isOwner && left > 0) {
           if (mounted) toast(context, 'Name can change once a week - wait ${(left / 86400000).ceil()} more day(s)');
+        } else if ((no = await OldFam.name(n)).isNotEmpty) {
+          if (mounted) await tellAsked(context, 'Family name', no);
         } else {
           final pts = exp;
           Me.family = Words.open(n, where: 'Family name');

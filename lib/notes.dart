@@ -78,7 +78,7 @@ void putNote(WriteBatch w, Sec s, String to, String toName, String text, {bool q
 enum Ask { post, leave, family, old }
 
 final _post = RegExp(r'^.*\(ID (\d+)\) wants to be ([A-Za-z -]+)$'), _leave = RegExp(r'^.*\(ID (\d+)\) (?:wants to|should) leave the team of ID (\d+)$');
-final _old = RegExp(r'^.*\(ID (\d+)\) wants the old (name|profile picture) back$');
+final _old = RegExp(r'^.*\(ID (\d+)\) wants the old (name|profile picture|room name|room picture|family name|family picture) back$');
 final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
 
 /// (kind, name of its document). Lines of older versions say it in the same words. The last ID of the line counts: a person
@@ -92,7 +92,7 @@ final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
   }
   if (sec == Sec.alerts) {
     final o = _old.firstMatch(line);
-    if (o != null) return (Ask.old, '${o[1]}_${o[2] == 'name' ? 'name' : 'pic'}');
+    if (o != null) return (Ask.old, '${o[1]}_${const {'name': 'name', 'profile picture': 'pic', 'room name': 'rname', 'room picture': 'rpic', 'family name': 'fname', 'family picture': 'fpic'}[o[2]]}');
   }
   final f = sec == Sec.family ? _fam.firstMatch(line) : null;
   return f == null ? null : (Ask.family, '${f[1]}_$me');

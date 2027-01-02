@@ -15,6 +15,8 @@ import 'notes.dart' show Sec, sendNote;
 import 'owner.dart' show Owner;
 import 'ownerplus.dart' show AppCfg;
 import 'ownerpro.dart' show logMod;
+import 'ownold.dart' show Old;
+import 'ownplaces.dart' show OldFam;
 import 'state.dart';
 import 'toplist.dart' show ranked;
 import 'ui.dart';
@@ -67,6 +69,7 @@ class FamCut {
       await VStore.load();
       if (hidden(Me.family)) {
         final to = shown(Me.family);
+        Old.add(OldFam.key(Me.family)); // this one, or one much like it, comes back only through the owner
         if (to.isEmpty) {
           Me.family = '';
           VStore.d.removeWhere((k, _) => k.startsWith('fam'));
@@ -89,12 +92,18 @@ class FamCut {
     }
   }
 
-  /// what the settings are after one step of the owner. [act]: 'gone', 'name', 'pic', or 'free' (the name is allowed again)
+  /// what the settings are after one step of the owner. [act]: 'gone', 'name', 'pic', 'picok' (this picture is allowed again), or 'free' (the name is)
   static Map<String, dynamic> next(Map old, String name, String act, {String to = '', String pic = '', String id = '', int? at}) {
     final m = <String, dynamic>{for (final e in old.entries) if (e.value is Map) '${e.key}': Map<String, dynamic>.from(e.value as Map)};
     final k = norm(name), now = at ?? DateTime.now().millisecondsSinceEpoch;
     if (act == 'free') {
       m.remove(k);
+      return m;
+    }
+    if (act == 'picok') {
+      final e = Map<String, dynamic>.from(m[k] as Map? ?? {}), p = [...(e['p'] as List? ?? const [])]..remove(mark(pic));
+      p.isEmpty ? e.remove('p') : e['p'] = p;
+      e['p'] == null && e['a'] == null ? m.remove(k) : m[k] = e;
       return m;
     }
     final e = Map<String, dynamic>.from(m[k] as Map? ?? {})
@@ -141,10 +150,10 @@ class FamCut {
       return 'No answer from the server - try again';
     }
     AppCfg.c = {...AppCfg.c, 'famCut': cut};
-    final what = {'gone': 'removed the family', 'name': 'changed the family name to "$to":', 'pic': 'removed the picture of the family', 'free': 'allowed the family name again:'}[act];
+    final what = {'gone': 'removed the family', 'name': 'changed the family name to "$to":', 'pic': 'removed the picture of the family', 'picok': 'allowed the picture again of the family', 'free': 'allowed the family name again:'}[act];
     logMod('$what "${f.name}"', {'name': f.maker.isEmpty ? f.name : 'ID ${f.maker}', 'sid': f.maker});
     await applyMine();
-    if (act == 'free') return '';
+    if (act == 'free' || act == 'picok') return '';
     // what is already on the server, so that phones with an older app see it gone too. Each step for itself: the removal is
     // in force already, and whatever fails here is hidden by the phones
     await _clean(f, act, to);

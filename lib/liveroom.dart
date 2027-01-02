@@ -57,6 +57,7 @@ import 'customgift.dart' show CustomGifts, CustomGiftGrid;
 import 'roombar.dart';
 import 'gamesbox.dart' show openAllGames, GamesTile, MusicTile, DragFloat;
 import 'ownertools.dart' show Restrict;
+import 'ownplaces.dart' show OldRoom, tellAsked;
 import 'chess.dart' show openChess;
 import 'snake.dart' show openSnake;
 import 'rocketbox.dart' show RocketFlight, drawRain, rocketLaunch, showBoxPrizes;
@@ -1904,7 +1905,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             () => editRoom(context, room, info)),
       if (Me.isOwner)
         MenuItem('Remove room picture', Icons.hide_image_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
-          room.update({'rpic': ''}).then((_) {
+          OldRoom.save(room, info, {'rpic': ''}).then((_) {
             if (mounted) toast(context, 'Room picture removed');
           }).catchError((e) {
             if (mounted) toast(context, 'Not saved: $e');
@@ -1912,7 +1913,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
         }),
       if (Me.isOwner)
         MenuItem('Reset room name', Icons.title_rounded, const [Color(0xFFFF5A5A), Color(0xFF8B0000)], () {
-          room.update({'title': 'Room ${widget.roomId}'}).then((_) {
+          OldRoom.save(room, info, {'title': 'Room ${widget.roomId}'}).then((_) {
             if (mounted) toast(context, 'Room name reset');
           }).catchError((e) {
             if (mounted) toast(context, 'Not saved: $e');
@@ -2014,8 +2015,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     final n = await _ask('Room notice', 'Welcome everyone!', start: (info['notice'] ?? '').toString());
     if (n == null) return;
     try {
-      await room.update({if (t.isNotEmpty) 'title': Words.open(t, where: 'Room name'), 'notice': Words.open(n, where: 'Room notice of "$t"')});
-      if (mounted) toast(context, 'Saved');
+      final says = await OldRoom.save(room, info, {if (t.isNotEmpty) 'title': Words.open(t, where: 'Room name'), 'notice': Words.open(n, where: 'Room notice of "$t"')});
+      if (mounted) says.isEmpty ? toast(context, 'Saved') : tellAsked(context, 'Room settings', says);
     } catch (e) {
       if (mounted) toast(context, 'Not saved: $e');
     }
