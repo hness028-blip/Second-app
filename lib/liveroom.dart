@@ -592,6 +592,11 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             Navigator.pop(c);
             _mention(m);
           }),
+          if (!Me.isOwner && _controlsOf(m).isNotEmpty)
+            ListTile(leading: const Icon(Icons.admin_panel_settings_rounded, color: kGold), title: const Text('Room controls'), onTap: () {
+              Navigator.pop(c);
+              _roomControls(m);
+            }),
           if (m['_del'] == null && (Me.isOwner || _boss || (m['uid'] == myUid && m['type'] != 'join' && m['type'] != 'gift')))
           ListTile(
             leading: const Icon(Icons.delete_forever_rounded, color: Color(0xFFFF6B6B)),
@@ -1986,7 +1991,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
           leading: Avatar((d['name'] ?? '?').toString(), pic: (d['pic'] ?? '').toString(), size: 36),
           title: Text((d['name'] ?? '').toString()),
           subtitle: Text('ID ${d['sid'] ?? ''}', style: const TextStyle(color: kSub)),
-          onTap: () => showUserCard(context, d, extra: _powerButtons(d)),
+          onTap: () => showUserCard(context, d, extra: _cardPowers(d)),
+          trailing: _dots(context, d),
         ),
     ]);
   }
@@ -2600,6 +2606,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                       if (_roomRole(m) != null) ...[const SizedBox(width: 4), _roomRoleLogo(_roomRole(m)!)],
                     ]),
                     subtitle: Text('ID ${m['sid'] ?? ''}${onSeat ? '  ·  on mic' : ''}', style: const TextStyle(color: kSub, fontSize: 12)),
+                    trailing: _dots(c, m),
                     onTap: () {
                       Navigator.pop(c);
                       final si = seats.indexWhere((x) => x != null && x['uid'] == m['uid']);
@@ -2607,22 +2614,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
                         _tapSeat(si); // on a mic: the full seat card with every power
                         return;
                       }
-                      final mine = m['uid'] == myUid;
-                      showUserCard(context, m, extra: [
-                        ..._roleButtons(m),
-                        if (!mine && _canKick(m))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                _kickFor(-1, m);
-                              },
-                              icon: const Icon(Icons.gavel_rounded, color: Color(0xFFFF6B6B)),
-                              label: const Text('Kick from room'),
-                            ),
-                          ),
-                      ]);
+                      showUserCard(context, m, extra: _cardPowers(m));
                     },
                   );
                 },
@@ -3771,6 +3763,14 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           ]),
         ),
+      if (Me.isOwner) ..._seatPowers(i, d),
+    ]);
+  }
+
+  /// what I may do with the person on mic [i]: mic off, another mic, off the mic, admin / supervisor, kick
+  List<Widget> _seatPowers(int i, Map<String, dynamic> d) {
+    final mine = d['uid'] == myUid;
+    return [
       if (!mine && _canRemoveFromMic(d) && (Me.isOwner || !_protectedSeat(d)))
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -3863,8 +3863,36 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             label: const Text('Kick from room'),
           ),
         ),
+    ];
+  }
+
+  /// The small card of a person shows nobody but the app owner any control (owner 2 Jan: like Ayoom, whatever post they
+  /// have). What a room owner, supervisor or admin may do with a person in this room is in this sheet: hold the person's
+  /// mic, hold their chat line, or the three dots beside them in Members / On mic.
+  List<Widget> _controlsOf(Map<String, dynamic> d) {
+    final u = (d['uid'] ?? '').toString();
+    final i = u.isEmpty ? -1 : seats.indexWhere((x) => x != null && x['uid'] == u);
+    return i >= 0 ? _seatPowers(i, seats[i]!) : _powerButtons(d);
+  }
+
+  void _roomControls(Map<String, dynamic> d) {
+    final l = _controlsOf(d);
+    if (l.isEmpty) return;
+    showListSheet(context, 'Room controls: ${d['name'] ?? ''}', [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l)),
     ]);
   }
+
+  /// three dots beside a person in a list, only for somebody who can do something with them; [c] = the list to close first
+  Widget? _dots(BuildContext c, Map<String, dynamic> d) => Me.isOwner || _controlsOf(d).isEmpty
+      ? null
+      : IconButton(
+          tooltip: 'Room controls',
+          icon: const Icon(Icons.more_vert_rounded, color: kGold),
+          onPressed: () {
+            Navigator.pop(c);
+            _roomControls(d);
+          });
 
   /// Room admins (200) / supervisors (6, his own room 100): set by the room owner, admins also by supervisors, from the user card.
   Future<void> _toggleList(String key, String names, Map<String, dynamic> d, int max, String what) async {
@@ -4004,6 +4032,9 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
             ),
           ),
       ];
+
+  /// on the card itself: only the app owner's
+  List<Widget> _cardPowers(Map<String, dynamic> d) => Me.isOwner ? _powerButtons(d) : const [];
 
   static const kSupRank = 88;
 
@@ -4486,6 +4517,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
       // seat must still catch the tap (in his own room no empty mic could be tapped at all)
       behavior: HitTestBehavior.opaque,
       onTap: () => _tapSeat(i),
+      // whoever has a power in this room: the controls for the person on this mic (they are not on the card any more)
+      onLongPress: taken && !Me.isOwner && d!['uid'] != myUid ? () => _roomControls(d) : null,
       child: SizedBox(width: colW, child: Column(mainAxisSize: MainAxisSize.min, children: [
         // every mic takes exactly the same space (a frame, seat or wave only draws around it)
         SeatPile(pileKey: seatKeys[i], size: sz, col: colW, cp: cp, left: cp == null ? null : seats[i - 1], d: taken || d?['micOff'] == true ? d : null, under: [
@@ -4694,7 +4727,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
               tier: tierOf(m),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 GestureDetector(
-                    onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
+                    onTap: () => showUserCard(context, m, extra: _cardPowers(m)),
                     child: Avatar((m['name'] ?? '?').toString(), pic: _picOf(m), size: 28, ring: false)),
                 const SizedBox(width: 6),
                 // Flexible: the badges go on in a second line (they ran out of the bubble on the right, owner 31 Dec)
@@ -4739,7 +4772,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     if (type == 'join') bg = Colors.white10;
     final mentionsMe = ((m['mentions'] as List?) ?? const []).map((e) => e.toString()).contains(Me.shownId);
     return GestureDetector(
-      onTap: () => showUserCard(context, m, extra: _powerButtons(m)),
+      onTap: () => showUserCard(context, m, extra: _cardPowers(m)),
       // long-press = @mention this person; the app owner / room boss also gets "Delete message"
       onLongPress: () => _msgMenu(m), // Copy / Reply / Mention (+ Delete for the owner and room bosses)
       // swipe a message left or right = reply: that person is mentioned and their line is quoted
