@@ -6,7 +6,30 @@ import 'ownerplus.dart' show kRolePower;
 import 'state.dart';
 
 /// post -> its frame (assets/<frame>.zip + .png, with a hole in kFrameHole). A post that is not here has no frame.
-Map<String, String> kPostFrame = {};
+Map<String, String> kPostFrame = {
+  'OWNER': 'frame_pulse_post_owner',
+  'Co-Owner': 'frame_pulse_post_coowner',
+  'CEO': 'frame_pulse_post_ceo',
+  'Super Admin': 'frame_pulse_post_sadmin',
+  'Admin': 'frame_pulse_post_admin',
+  'Official': 'frame_pulse_post_official',
+  'Super Manager': 'frame_pulse_post_supermanager',
+  'Manager': 'frame_pulse_post_manager',
+  'Supervisor': 'frame_pulse_post_supervisor',
+  'Moderator': 'frame_pulse_post_moderator',
+  'Super BD': 'frame_pulse_post_superbd',
+  'BD': 'frame_pulse_post_bd',
+  'Super Agency': 'frame_pulse_post_superagency',
+  'Agency': 'frame_pulse_post_agency',
+  'Agent': 'frame_pulse_post_agent',
+  'Super Reseller': 'frame_pulse_post_superreseller',
+  'VIP Reseller': 'frame_pulse_post_vipreseller',
+  'Reseller': 'frame_pulse_post_reseller',
+  'Sub Reseller': 'frame_pulse_post_subreseller',
+  'Super Host': 'frame_pulse_post_superhost',
+  'Host': 'frame_pulse_post_host',
+  'CS': 'frame_pulse_post_cs',
+};
 
 /// 'frame_pulse_post_*' never comes from the Store, VIP or a box: only from a post
 bool isPostFrame(String fr) => fr.startsWith('frame_pulse_post_');

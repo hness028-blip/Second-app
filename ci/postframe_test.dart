@@ -1,9 +1,16 @@
 // Owner 1 Jan: a post puts its frame on, the person can take it off and put it on again.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:second/me.dart' show kFrameHole;
+import 'package:second/ownerplus.dart' show kRolePower;
 import 'package:second/postframe.dart';
 import 'package:second/state.dart';
+import 'package:second/svga.dart' show kFrameOver;
 
 void main() {
+  final real = Map.of(kPostFrame);
+  kFrameOver.length; // filled from the real list, before setUp changes it
   setUp(() {
     kPostFrame = {'Admin': 'frame_pulse_post_admin', 'Super Admin': 'frame_pulse_post_sadmin', 'Host': 'frame_pulse_post_host'};
     Me.frame = '';
@@ -54,5 +61,18 @@ void main() {
     postFrameCheck([]);
     expect(Me.frame, 'frame_pulse_svip3');
     expect(postFrameCheck(['Manager']), false);
+  });
+
+  test('every post has its moving frame: file, still picture, hole and drawn over the photo', () {
+    expect(real.length, 22);
+    for (final r in kRolePower.keys) {
+      if (r != 'none') expect(real.containsKey(r), true, reason: r);
+    }
+    for (final f in [...real.values, for (var i = 1; i <= 27; i++) 'frame_pulse_x$i']) {
+      expect(File('assets/$f.zip').existsSync(), true, reason: f);
+      expect(File('assets/$f.png').existsSync(), true, reason: f);
+      expect(kFrameHole.containsKey(f), true, reason: f);
+      expect(kFrameOver.contains(f), true, reason: f);
+    }
   });
 }

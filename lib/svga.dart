@@ -15,6 +15,7 @@ import 'famcontrol.dart' show FamCut;
 import 'flavor.dart';
 import 'fx.dart' show Shine;
 import 'lightloop.dart';
+import 'postframe.dart' show kPostFrame;
 
 const kSvgaServer = 'https://raw.githubusercontent.com/hness028-blip/Voice-chat-app/main/svga/';
 
@@ -305,6 +306,8 @@ ColorFilter hueFilter(double a) {
 final kFrameOver = <String>{
   for (var i = 1; i <= 8; i++) 'frame_pulse_vipx$i',
   for (var i = 1; i <= 8; i++) 'frame_pulse_svip$i',
+  for (var i = 1; i <= 27; i++) 'frame_pulse_x$i',
+  ...kPostFrame.values,
 };
 
 class ZipAnim extends StatefulWidget {
