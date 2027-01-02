@@ -99,6 +99,7 @@ final List<Gift> kMoreGifts = () {
   out.insertAll(0, const [
     // cheapest first, the big lion last (owner 28 Dec)
     Gift('Silver Vintage Car', 'ga_vintagecar', 100000, 'Exclusive'),
+    Gift('Phoolon Wali Gaari', 'ga_rosecar', 100000, 'Exclusive'), // our own film (1 Jan): roses fly out of the car and become a heart, "I Love You"
     Gift('Red Sports Car', 'ga_redsports', 200000, 'Exclusive'),
     Gift('Black SUV', 'ga_blacksuv', 300000, 'Exclusive'),
     Gift('White Luxury Sedan', 'ga_sedan', 400000, 'Exclusive'),

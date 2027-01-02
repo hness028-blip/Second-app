@@ -21,6 +21,7 @@ class GiftSound {
   static int _id = 0;
   static const _own = {
     'ga_roarlion': 'king', 'ga_lion': 'lion', 'ga_lionrun': 'lionrun', 'ga_lion_l': 'lionking', 'ga_goldrocket': 'goldrocket', 'ga_goldjet': 'goldjet', 'ga_royaljet': 'royaljet',
+    'ga_rosecar': 'rosecar',
     'ga_redkiss': 'redkiss', 'ga_loveheart': 'loveheart', 'ga_loveballoon': 'loveballoon', 'ga_lovelock': 'lovelock', 'ga_loveswans': 'loveswans', 'ga_diamondring': 'diamondring', 'ga_treasurechest': 'treasurechest', 'ga_royalcrown': 'royalcrown', 'ga_royalship': 'royalship', 'ga_dreamcastle': 'dreamcastle', 'ga_firephoenix': 'firephoenix',
     'ga_crownluxury': 'rolls', 'ga_bluesports': 'bluesports', 'ga_redsports': 'redsports', 'ga_blacksuv': 'suv', 'ga_sedan': 'sedan', 'ga_vintagecar': 'vintage',
     'gx_king': 'rolls', 'gx_pearl': 'sedan', 'gx_volt': 'bluesports', 'gx_flame': 'redsports', 'gx_storm': 'suv', 'gx_vintage': 'vintage',
