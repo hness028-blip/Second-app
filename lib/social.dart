@@ -35,7 +35,7 @@ import 'share.dart' show openShareSheet, kAppLink;
 import 'owner.dart' show kStaffRoles;
 import 'powers.dart' show tickPower;
 import 'ownertools.dart' show ownerStopSheet;
-import 'ownerplus.dart' show can, AppCfg;
+import 'ownerplus.dart' show AppCfg;
 import 'userinfo.dart' show showUserInfo;
 import 'usersettings.dart' show OwnerUserPanel, TheirGifts;
 import 'cpcouple.dart' show CoupleHeart;
@@ -862,8 +862,8 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
             ]),
             // my own seat: Leave mic etc. right under the main buttons (not lost at the bottom)
             if (Me.isOwner) ...extra,
-            // owner / resellers: send coins straight from this card (no panel to open)
-            if (id.isNotEmpty && id != Me.shownId && (Me.isOwner || can('resell')))
+            // only the app owner sends coins from a card; resellers do it in Me > Coin Seller (owner 2 Jan)
+            if (id.isNotEmpty && id != Me.shownId && Me.isOwner)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: SizedBox(
@@ -871,7 +871,7 @@ void _showUserCard(BuildContext context, Map<String, dynamic> d,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE0A100)),
                     icon: const Icon(Icons.monetization_on_rounded, color: Colors.black),
-                    label: Text(Me.isOwner ? 'Send coins to $name' : 'Send coins (reseller)',
+                    label: Text('Send coins to $name',
                         style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
                     onPressed: () => _sendCoinsFromCard(context, id, name),
                   ),
@@ -2140,7 +2140,6 @@ void picOptions(BuildContext context, {required bool cover, required VoidCallbac
 }
 
 
-/// Owner (password saved on the phone) or a reseller (PIN) sends coins to this ID right from the card.
 Future<void> _giveRoleFromCard(BuildContext context, String id, String name) async {
   final p = await SharedPreferences.getInstance();
   final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
@@ -2277,9 +2276,9 @@ Future<void> _giveVipFromCard(BuildContext context, String id, String name) asyn
   );
 }
 
+/// The app owner (password saved on the phone) sends coins to this ID right from the card.
 Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) async {
   final amt = TextEditingController();
-  final pin = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
@@ -2287,7 +2286,6 @@ Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) as
       title: Text('Coins for $name (ID $id)'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: amt, keyboardType: TextInputType.number, autofocus: true, decoration: const InputDecoration(hintText: 'How many coins (minus = take back)')),
-        if (!Me.isOwner) TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'Your reseller PIN')),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -2298,22 +2296,13 @@ Future<void> _sendCoinsFromCard(BuildContext context, String id, String name) as
   if (ok != true) return;
   final n = int.tryParse(amt.text.trim()) ?? 0;
   if (n == 0) return;
-  Map<String, dynamic> r;
-  if (Me.isOwner) {
-    final p = await SharedPreferences.getInstance();
-    final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
-    if (pass.isEmpty) {
-      if (context.mounted) toast(context, 'Open Owner Panel once and put your password');
-      return;
-    }
-    r = await Guard.post('/ban/gold', {'pass': pass, 'id': id, 'gold': n});
-  } else {
-    if (n < 0) {
-      if (context.mounted) toast(context, 'Only the owner can take coins back');
-      return;
-    }
-    r = await Guard.post('/ban/rsend', {'rid': Me.uid, 'sid': Me.shownId, 'pin': pin.text.trim(), 'to': id, 'gold': n, 'note': 'from card'});
+  final p = await SharedPreferences.getInstance();
+  final pass = p.getString('banPass') ?? p.getString('ownerPass') ?? '';
+  if (pass.isEmpty) {
+    if (context.mounted) toast(context, 'Open Owner Panel once and put your password');
+    return;
   }
+  final r = await Guard.post('/ban/gold', {'pass': pass, 'id': id, 'gold': n});
   if (context.mounted) {
     toast(context, r['ok'] == true ? (n > 0 ? '${fmt(n)} coins sent to $name' : '${fmt(-n)} coins taken back') : 'Not sent: ${r['error'] ?? 'error'}');
   }

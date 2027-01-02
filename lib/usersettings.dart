@@ -23,7 +23,7 @@ import 'movdp.dart' show MoveDp;
 import 'owner.dart' show kChain, kStaffRoles;
 import 'ownedit.dart';
 import 'ownerpro.dart' show logMod;
-import 'ownerplus.dart' show kFeatureLevel, kRolePower;
+import 'ownerplus.dart' show kFeatureLevel, rolesCan;
 import 'cplevelui.dart' show ownerCpLevel;
 import 'cplist.dart' show cpLoad, cpSorted;
 import 'ownertools.dart' show kStopItems, ownerEndCp, ownerStopSheet;
@@ -1013,11 +1013,9 @@ List<String> menuOf(List<String> roles) => [
       if (roles.contains('Host') || roles.contains('Super Host')) 'Host center (my target)',
       for (final c in centersOf(roles, mine: false)) centerName(c),
       roles.any(kChain.containsKey) ? 'My team' : 'Host, Agency, BD: apply',
-      if (_power(roles) >= kFeatureLevel['resell']!) 'Coin Seller',
+      if (rolesCan(roles, 'resell')) 'Coin Seller',
       if (!kVibe && roles.any(kSellerPosts.contains)) 'Salaries sent to me (pay the hosts)',
     ];
-
-int _power(List<String> roles) => roles.fold(0, (a, r) => (kRolePower[r] ?? 0) > a ? kRolePower[r]! : a);
 
 const _kPlainMenu = 'Level, Receipts, Messages, Edit profile, Bag, My frame, Salary account, Invite friends, Room theme, Medals, Family, CP, My entries, '
     'Salary & target, Mic time, Rewards, Tasks, Leaderboard, Official, Help, Settings, Wallet, Badges, Store, VIP';
@@ -1062,7 +1060,7 @@ class _UserOptionsPageState extends State<UserOptionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _power(t.roles), now = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
     final gif = t.vip >= 6 || t.svip >= 1;
     Widget yes(String s, [bool on = true]) => ListTile(dense: true, visualDensity: VisualDensity.compact, leading: Icon(on ? Icons.check_circle_rounded : Icons.lock_rounded, color: on ? _ok : Colors.white30, size: 20), title: Text(s, style: TextStyle(color: on ? kText : kSub)));
     bool stopped(String k) {
@@ -1080,7 +1078,7 @@ class _UserOptionsPageState extends State<UserOptionsPage> {
           child: t.roles.isEmpty ? const Text('No post, an ordinary user', style: TextStyle(color: kSub)) : Wrap(spacing: 6, runSpacing: 6, children: [for (final r in t.roles) roleTag(r)]),
         ),
         _head('WHAT THE POST ALLOWS'),
-        for (final e in kFeatureLevel.entries) yes(_kCan[e.key] ?? e.key, p >= e.value),
+        for (final f in kFeatureLevel.keys) yes(_kCan[f] ?? f, rolesCan(t.roles, f)),
         _head('EXTRA LINES ON THEIR ME PAGE'),
         for (final m in menuOf(t.roles)) yes(m),
         _head('LINES EVERYBODY HAS'),
