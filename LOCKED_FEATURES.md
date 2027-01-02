@@ -48,7 +48,7 @@ Everything below is final. Fix it if it breaks - never delete or hide it.
 - Rules are for users, never for ID 143.
 
 ## Added 20 Dec (locked too)
-- Big CP card on Me page + full profile; worn nameplate on Me page + room card; family badge after VIP in the badge line (shiny name)
+- Big CP card on Me page + full profile; worn nameplate on Me page + full profile (not on the small card: there the name stands once, owner 2 Jan); family badge after VIP in the badge line (shiny name)
 - Room picture tap = Room Info (settings, join fee, members); members pill = 1-2 pictures + count
 - Emoji panel = 3D only (his 16 / Love / Faces / More) + Live
 - 7 unique moving bubbles; 6 live-drawn entries (Comet, Wings, Portal, Thunder, Carpet, Galaxy)

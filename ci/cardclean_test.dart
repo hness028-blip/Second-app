@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:second/cplevel.dart' show CpPts;
 import 'package:second/procard.dart' show CardCpRow;
-import 'package:second/social.dart' show cardMentionHook, showUserCard;
+import 'package:second/social.dart' show ShinyName, cardMentionHook, showUserCard;
 import 'package:second/state.dart';
 
 void main() {
@@ -67,6 +67,9 @@ void main() {
           if (!owner) expect(find.text(b), findsOneWidget, reason: b);
         }
         expect(find.byType(CardCpRow), findsOneWidget);
+        expect(find.byType(ShinyName), findsOneWidget); // the name stands once, also with a nameplate
+        final again = find.byWidgetPredicate((x) => x is RichText && x.text.toPlainText() == 'Sana', skipOffstage: false);
+        expect(again.evaluate().where((e) => e.findAncestorWidgetOfExactType<ShinyName>() == null), isEmpty);
         final more = find.byWidgetPredicate((x) => x is ButtonStyleButton, skipOffstage: false);
         expect(more, owner ? findsWidgets : findsNothing);
         expect(find.text('copied'), owner ? findsOneWidget : findsNothing);
