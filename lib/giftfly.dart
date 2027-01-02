@@ -356,18 +356,9 @@ class _GiftFlyState extends State<GiftFly> with TickerProviderStateMixin {
   }
 }
 
-/// Where the BOOST button stands: low on the left (owner 2 Jan), never on the right where the Send button is. While one
-/// types ([keep] = keyboard + typing line) it is smaller and stands above the line and the lucky plate. Mehfil has its
-/// games on the left, so there it goes left only while one types.
-Widget comboSpot({required double keep, required Widget child}) {
-  final typing = keep > 0, right = kVibe && !typing;
-  return Positioned(
-    left: right ? null : (typing ? 6 : 10),
-    right: right ? 10 : null,
-    bottom: typing ? keep + 72 : 64,
-    child: typing ? Transform.scale(scale: .72, alignment: Alignment.bottomLeft, child: child) : child,
-  );
-}
+/// Where the BOOST button stands: always on the right, for the thumb (owner 2 Jan): low above the bar, and while one types
+/// ([keep] = keyboard + typing line) right above the Send button, which stays free.
+Widget comboSpot({required double keep, required Widget child}) => Positioned(right: 10, bottom: keep > 0 ? keep : 64, child: child);
 
 /// Round BOOST button that appears after a gift is sent: tap again and again to send the
 /// same gift to the same people (combo). Disappears after 5 s without a tap.
