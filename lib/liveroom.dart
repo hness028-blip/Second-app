@@ -645,7 +645,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
   int comboCount = 1, comboN = 0, comboTick = 0;
 
   String get myUid => Cloud.user?.uid ?? '';
-  /// the CP design between mic i - 1 and mic i, on top of the edge where the two mics meet (never over a face)
+  /// the CP design between mic i - 1 and mic i, where the two mics meet; all but Love look as if they lay behind the two pictures
   Widget? _cpLeftOf(int i, double sz, double colW) {
     final cp = cpBetween(seats, i - 1, nSeats, myUid);
     if (cp == null) return null;
@@ -655,7 +655,8 @@ class _LiveRoomPageState extends State<LiveRoomPage> {
     return Transform.translate(
       key: ValueKey('cp${cp.$1}'),
       offset: Offset(-colW / 2, 0),
-      child: CpSeatArt(type: cp.$1, level: lv, seat: sz, col: colW, couple: cpCoupleOn(cp.$2, cp.$3)),
+      child: CpSeatArt(type: cp.$1, level: lv, seat: sz, col: colW, couple: cpCoupleOn(cp.$2, cp.$3),
+          faceL: seatFace((cp.$2['fr'] ?? '').toString(), sz), faceR: seatFace((cp.$3['fr'] ?? '').toString(), sz)),
     );
   }
 

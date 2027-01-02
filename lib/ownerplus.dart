@@ -29,7 +29,7 @@ const kRolePower = {
 const kFeatureLevel = {
   'host': 10, // host tools, diamonds from gifts
   'team': 20, // My team page (give the next role down)
-  'resell': 40, // send gold from reseller stock
+  'resell': 38, // send gold from reseller stock: only a reseller post, see rolesCan
   'kick': 50, // kick from a room (only people below you)
   'mute': 50, // mute someone's mic in any room
   'enterLocked': 70, // enter locked rooms without the PIN
@@ -47,13 +47,18 @@ int myPower() {
   return best;
 }
 
-/// true if my role (or any role above it) has this feature
-bool can(String feature) => myPower() >= (kFeatureLevel[feature] ?? 999);
+/// Selling coins is not a matter of power: CS, Official, Manager, CEO... have nothing of it, only the reseller posts (owner 2 Jan).
+bool sellsCoins(Iterable<String> roles) => roles.any((r) => r == 'OWNER' || r.contains('Reseller'));
 
-String featuresOf(String role) {
-  final p = kRolePower[role] ?? 0;
-  return kFeatureLevel.entries.where((e) => p >= e.value).map((e) => e.key).join(', ');
-}
+/// true if somebody with these posts has this feature
+bool rolesCan(Iterable<String> roles, String feature) => feature == 'resell'
+    ? sellsCoins(roles)
+    : roles.fold(0, (a, r) => (kRolePower[r] ?? 0) > a ? kRolePower[r]! : a) >= (kFeatureLevel[feature] ?? 999);
+
+/// true if one of my posts has this feature; the app owner has every one
+bool can(String feature) => Me.isOwner || rolesCan([Me.role, ...Me.roles], feature);
+
+String featuresOf(String role) => kFeatureLevel.keys.where((f) => rolesCan([role], f)).join(', ');
 
 // ------------------------------------------------------------------ app settings from the owner
 class AppCfg {

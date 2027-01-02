@@ -110,7 +110,7 @@ void main() {
     }
   });
 
-  testWidgets('the Couple Heart covers no picture, its lines run over both', (t) async {
+  testWidgets('the Couple Heart covers no picture, its lines run over both; the other CPs lie behind the pictures', (t) async {
     phone(t);
     final a = GlobalKey(), b = GlobalKey();
     await t.pumpWidget(page(a, lv: 10, mute: false));
@@ -138,6 +138,11 @@ void main() {
     expect(diff(0, true), 0); // the heart
     expect(diff(0, true, true), greaterThan(300)); // the lines
     expect(diff(0, false), greaterThan(300)); // it is there
+    // owner 2 Jan: every CP but Love lies behind both pictures, and is still well seen between them
+    for (var r = 2; r < rows.length; r++) {
+      expect(diff(r, true) + diff(r, true, true), 0, reason: '${rows[r]}');
+      expect(diff(r, false), greaterThan(3000), reason: '${rows[r]}');
+    }
   });
 
   final dir = Platform.environment['SIGN_SHOTS'];

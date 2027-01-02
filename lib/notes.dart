@@ -29,6 +29,10 @@ enum Sec {
   final Color color;
   const Sec(this.id, this.title, this.about, this.icon, this.color);
 
+  /// what it is called on my phone: ALERTS of a normal person are the app owner's own notices to that person
+  String get head => this == alerts && !Me.isOwner ? 'Notices' : title;
+  String get hint => this == alerts && !Me.isOwner ? 'What the app owner changed on your profile' : about;
+
   static Sec? byId(String id) {
     for (final s in values) {
       if (s.id == id) return s;
@@ -99,6 +103,17 @@ final _fam = RegExp(r'^.*\(ID (\d+)\) wants to join your family ');
 }
 
 int _ms(Object? at) => at is Timestamp ? at.millisecondsSinceEpoch : 0;
+
+/// 'I deleted this chat' (owner 2 Jan): everything before this moment is gone from MY Messages only. 0 = never deleted.
+/// The messages themselves stay on the server, for the other person and for the owner.
+int goneAt(Map<String, dynamic>? card, String me) => _ms((card?['gone'] as Map?)?[me]);
+
+/// the card after [me] deleted the chat with everything up to [upTo] (the newest line seen, 0 = all there is).
+/// A message that came in at the same moment was not seen yet, so it stays and so does its unread mark.
+({int gone, int unread}) goneCard(Map<String, dynamic> card, String me, {int upTo = 0, int seen = 0}) {
+  final at = _ms(card['at']), un = (card['unread'] as Map?)?[me];
+  return (gone: (upTo == 0 || '${card['lastFrom']}' == me ? max(at, upTo) : upTo) + 1, unread: max(0, (un is num ? un.toInt() : 0) - seen));
+}
 
 class Note {
   final String id, text, who, name; // who / name: the other person
@@ -198,9 +213,9 @@ class Inbox {
   final need = <String>[]; // chats to look into
   int get unread => secs.values.fold(0, (a, s) => a + s.unread);
 
-  /// the newest line of all sections
-  String get last {
-    final l = secs.values.where((s) => s.last.isNotEmpty).toList()..sort((a, b) => b.ms.compareTo(a.ms));
+  /// the newest line that was not read yet; '' once everything is read (owner 2 Jan: a read notice stayed on show for ever)
+  String get fresh {
+    final l = secs.values.where((s) => s.unread > 0 && s.last.isNotEmpty).toList()..sort((a, b) => b.ms.compareTo(a.ms));
     return l.isEmpty ? '' : l.first.last;
   }
 
@@ -222,6 +237,11 @@ class Inbox {
         secs[n.sec]!._see(n.text, n.ms);
       }
       var rest = all;
+      final gone = goneAt(d, me);
+      void person(String name, String pic, String line, int ms) {
+        if (ms >= gone) people.add(ChatLine(other, name, pic, line, ms, rest));
+      }
+
       void noted() {
         for (final e in scan!.unread.entries) {
           final n = min(e.value, rest);
@@ -253,13 +273,13 @@ class Inbox {
           continue; // nothing but lines of the app: no chat
         }
         if (scan.real.isNotEmpty) {
-          people.add(ChatLine(other, name, pic, scan.real, scan.realMs, rest));
+          person(name, pic, scan.real, scan.realMs);
           continue;
         }
       } else if (words != null && d['at'] != null) {
         need.add(id);
       }
-      people.add(ChatLine(other, name, pic, last, at, rest));
+      person(name, pic, last, at);
     }
     people.sort((a, b) => b.ms.compareTo(a.ms));
   }
