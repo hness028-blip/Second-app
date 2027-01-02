@@ -130,18 +130,23 @@ final List<Gift> kMoreGifts = () {
     Gift('Heart Burst', 'ga_heartburst', 2999, 'Popular'),
     Gift('Rose Bloom', 'ga_rosebloom', 1999, 'Popular'),
   ]);
-  // Lucky: first the 11 golden ones after the owner's picture 6112 (2 Jan), then his 13 golden gifts of 28 Dec; all may win
+  // Lucky (owner 2 Jan): only the 11 golden ones after his picture 6112; may win
   // back 2x ... 500x. ('Golden Rose' is the name of ga_goldrose, and lines look gifts up by name: this one is 'Golden Rose Bud'.)
   for (final l in const [
     ['lk_peacock', 'Peacock Feather', 10], ['lk_star', 'Lucky Star', 20], ['lk_clover', 'Lucky Clover', 50], ['lk_bell', 'Lucky Bell', 50],
     ['lk_cat', 'Lucky Cat', 50], ['lk_moon', 'Lucky Moon', 70], ['lk_diamond', 'Lucky Diamond', 100], ['lk_rose', 'Golden Rose Bud', 200],
     ['lk_orb', 'Lucky Orb', 300], ['lk_heart', 'Lucky Heart', 399], ['lk_lamp', 'Magic Lamp', 999],
+  ]) {
+    out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Lucky'));
+  }
+  // his 13 golden gifts of 28 Dec, in Lucky until 2 Jan: ordinary gifts now, same names and prices (lines look them up by name)
+  for (final l in const [
     ['lk_feather', 'Royal Feather', 10], ['lk_leaf', 'Clover Charm', 50], ['lk_jbell', 'Jingle Bell', 50],
     ['lk_crescent', 'Crescent Star', 70], ['lk_butterfly', 'Lucky Butterfly', 99], ['lk_smile', 'Smiling Star', 100],
     ['lk_fish', 'Lucky Fish', 199], ['lk_horseshoe', 'Lucky Horseshoe', 200], ['lk_lantern', 'Lucky Lantern', 299],
     ['lk_coin', 'Clover Coin', 300], ['lk_key', 'Lucky Key', 399], ['lk_emerald', 'Emerald Cup', 499], ['lk_sack', 'Lucky Sack', 999],
   ]) {
-    out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Lucky'));
+    out.add(Gift(l[1] as String, l[0] as String, l[2] as int, 'Popular'));
   }
   // (the recoloured 3D lucky gifts looked fake - removed; only his own golden lucky gifts stay)
   return out;

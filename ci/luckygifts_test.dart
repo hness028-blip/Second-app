@@ -1,4 +1,4 @@
-// The 11 golden lucky gifts after the owner's picture 6112 (2 Jan): first in the Lucky tab, prices, pictures that really move.
+// The 11 golden lucky gifts after the owner's picture 6112 (2 Jan): the only ones in the Lucky tab, prices, pictures that really move.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -12,13 +12,15 @@ const _new = {
 };
 
 void main() {
-  test('the 11 stand first in Lucky, each name and picture once', () {
+  test('only the 11 are in Lucky, each name and picture once; the 13 of before are in Popular', () {
     final l = kGifts.where((g) => g.tab == 'Lucky').toList();
-    expect([for (final g in l.take(11)) g.name], _new.keys.toList());
+    expect([for (final g in l) g.name], _new.keys.toList());
+    expect(kGifts.where((g) => g.tab == 'Popular' && g.pic.startsWith('lk_')).length, 13);
+    expect(kGifts.where((g) => g.pic.startsWith('lk_')).length, 24);
     for (final g in l) {
       expect(kGifts.where((x) => x.name == g.name).length, 1, reason: g.name);
       expect(kGifts.where((x) => x.pic == g.pic).length, 1, reason: g.pic);
-      if (_new.containsKey(g.name)) expect(g.price, _new[g.name], reason: g.name);
+      expect(g.price, _new[g.name], reason: g.name);
     }
   });
   testWidgets('their pictures', (t) async {
