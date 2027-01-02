@@ -98,7 +98,7 @@ class OfficialRow extends StatelessWidget {
   const OfficialRow(this.box, {super.key});
   @override
   Widget build(BuildContext context) {
-    final last = box?.last ?? '';
+    final last = box?.fresh ?? '';
     return _Row(Icons.verified_user_rounded, const Color(0xFF2476E0), 'Official', last.isEmpty ? 'Complaints, receipts, salary, posts' : last, box?.unread ?? 0,
         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OfficialHub())));
   }
@@ -130,7 +130,7 @@ class OfficialHub extends StatelessWidget {
         void go(Widget p) => Navigator.push(context, MaterialPageRoute(builder: (_) => p));
         Widget sec(Sec s) {
           final i = box.secs[s]!;
-          return _Row(s.icon, s.color, s.title, i.last.isEmpty ? s.about : i.last, i.unread, () => go(NotesPage(s)));
+          return _Row(s.icon, s.color, s.head, i.last.isEmpty ? s.hint : i.last, i.unread, () => go(NotesPage(s)));
         }
 
         final c = box.secs[Sec.complaints]!;
@@ -154,8 +154,9 @@ class OfficialHub extends StatelessWidget {
           sec(Sec.salary),
           sec(Sec.posts),
           sec(Sec.family),
-          if (Me.isOwner) sec(Sec.cp),
-          if (Me.isOwner) sec(Sec.alerts),
+          if (Me.isOwner || box.secs[Sec.cp]!.unread > 0) sec(Sec.cp),
+          // for everybody (owner 2 Jan): "The app owner changed your name" comes here; without this line nobody could read it, so it never went away
+          sec(Sec.alerts),
         ];
         return ListView(padding: const EdgeInsets.only(bottom: 24), children: [for (var i = 0; i < rows.length; i++) msgCard(i, rows[i])]);
       }));
@@ -166,7 +167,24 @@ class NotesPage extends StatelessWidget {
   final Sec sec;
   const NotesPage(this.sec, {super.key});
   @override
-  Widget build(BuildContext context) => MsgPage(sec.title, child: NotesBody(sec));
+  Widget build(BuildContext context) => MsgPage(sec.head, child: NotesBody(sec));
+}
+
+/// while [child] is on the screen, what comes into the section counts as read
+class ReadHere extends StatelessWidget {
+  final Sec sec;
+  final Widget child;
+  const ReadHere(this.sec, {super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => Cloud.user == null || Me.shownId.isEmpty
+      ? child
+      : Stack(children: [
+          Positioned.fill(child: child),
+          InboxBuilder((context, box, err) {
+            if ((box?.secs[sec]!.unread ?? 0) > 0) scheduleMicrotask(() => NoteStore.i.read(sec, box!));
+            return const SizedBox.shrink();
+          }),
+        ]);
 }
 
 /// the same inside a page that has no New Year look of its own
@@ -243,7 +261,7 @@ class _NotesBodyState extends State<NotesBody> {
         if (got.length < from.length) return const Center(child: CircularProgressIndicator());
         final list = [for (final l in got.values) ...l, ...NoteStore.i.of(sec)]..sort((a, b) => b.ms.compareTo(a.ms));
         return NotesList(list,
-            empty: 'Nothing here yet\n${sec.about}',
+            empty: 'Nothing here yet\n${sec.hint}',
             onMore: !fullOf.containsValue(true)
                 ? null
                 : () {

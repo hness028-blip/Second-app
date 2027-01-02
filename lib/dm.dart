@@ -22,7 +22,7 @@ import 'worldgift.dart' show WorldGifts;
 import 'bubbles.dart' show VipBubble;
 import 'roomplus.dart' show navKey;
 import 'notes.dart';
-import 'official.dart' show iAmOfficial, isOfficial;
+import 'official.dart' show ComplaintsPage, iAmOfficial, isOfficial;
 import 'officialhub.dart';
 import 'ownerpro.dart' show reportUser;
 import 'feed.dart' show PostPage;
@@ -106,7 +106,7 @@ void openDm(BuildContext context, {required String id, required String name, Str
   if (id.isEmpty || id == Me.shownId) return;
   final sec = Sec.byId(id);
   if (sec != null) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => NotesPage(sec)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => sec == Sec.complaints && iAmOfficial ? const ComplaintsPage() : NotesPage(sec)));
     return;
   }
   Navigator.push(context, MaterialPageRoute(builder: (_) => DmPage(id: id, name: name, pic: pic)));
@@ -786,7 +786,7 @@ class _PmPopupState extends State<PmPopup> {
         if (sec != null && sec.id == openChatId) continue;
         _show({
           'id': sec?.id ?? other,
-          'name': sec != null ? 'Official: ${sec.title}' : ((v['names'] as Map?)?[other] ?? other).toString(),
+          'name': sec != null ? 'Official: ${sec.head}' : ((v['names'] as Map?)?[other] ?? other).toString(),
           'pic': ((v['pics'] as Map?)?[other] ?? '').toString(),
           'text': (v['last'] ?? '').toString(),
         });
