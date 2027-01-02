@@ -458,17 +458,17 @@ String badgeSvga(String key) {
   return '';
 }
 
-// Dearer since 2 Jan (owner: "the CP system is very cheap"); Mehfil keeps the old prices.
+// Three times as much since 2 Jan (owner: "the CP system is very cheap", "make it three times"); Mehfil keeps the old prices.
 // [key, name, picture (his moving CP emblem), price, what it does, CP type for the colours]
 const kCards = [
-  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', (kVibe ? 20777 : 29999) * kCoinX, 'Make a Love CP - crystal hearts with an arrow and butterflies move when you sit on mics side by side', 'Couple'],
-  ['card_bro', 'Brother Card', 'assets/cp_brother.webp', (kVibe ? 12999 : 19999) * kCoinX, 'Make a Brother CP - a winged handshake with growing green stars moves when you sit on mics side by side', 'Brother'],
-  ['card_sis', 'Sister Card', 'assets/cp_sister.webp', (kVibe ? 10999 : 16999) * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
-  ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', (kVibe ? 8888 : 12999) * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
-  ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', (kVibe ? 6666 : 9999) * kCoinX, 'Make a Cousin CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Cousin'],
-  ['card_rel', 'Relative Card', 'assets/cp_relative.webp', (kVibe ? 4999 : 7999) * kCoinX, 'Make a Relative CP - a pink heart with wings moves when you sit on mics side by side', 'Relative'],
-  ['card_sep', 'Love Separation Card', 'assets/cp_heart_wings.webp', (kVibe ? 5200 : 7999) * kCoinX, 'Ends your Love CP, nothing else', 'sep'],
-  ['card_bsep', 'Relation Separation Card', 'assets/cp_friend.webp', (kVibe ? 2999 : 4999) * kCoinX, 'Ends one Brother / Sister / Friend / Cousin / Relative CP, you choose which', 'sep'],
+  ['card_love', 'Love CP Card', 'assets/cp_love_beat.webp', (kVibe ? 20777 : 62999) * kCoinX, 'Make a Love CP - crystal hearts with an arrow and butterflies move when you sit on mics side by side', 'Couple'],
+  ['card_bro', 'Brother Card', 'assets/cp_brother.webp', (kVibe ? 12999 : 38999) * kCoinX, 'Make a Brother CP - a winged handshake with growing green stars moves when you sit on mics side by side', 'Brother'],
+  ['card_sis', 'Sister Card', 'assets/cp_sister.webp', (kVibe ? 10999 : 32999) * kCoinX, 'Make a Sister CP - a pink heart with wings moves when you sit on mics side by side', 'Sister'],
+  ['card_bff', 'Best Friend Card', 'assets/cp_friend.webp', (kVibe ? 8888 : 26999) * kCoinX, 'Make a Best Friend CP - a handshake badge with wings moves when you sit on mics side by side', 'Best Friend'],
+  ['card_cousin', 'Cousin Card', 'assets/cp_cousin.webp', (kVibe ? 6666 : 19999) * kCoinX, 'Make a Cousin CP - a ruby heart with an arrow moves when you sit on mics side by side', 'Cousin'],
+  ['card_rel', 'Relative Card', 'assets/cp_relative.webp', (kVibe ? 4999 : 14999) * kCoinX, 'Make a Relative CP - a pink heart with wings moves when you sit on mics side by side', 'Relative'],
+  ['card_sep', 'Love Separation Card', 'assets/cp_heart_wings.webp', (kVibe ? 5200 : 15999) * kCoinX, 'Ends your Love CP, nothing else', 'sep'],
+  ['card_bsep', 'Relation Separation Card', 'assets/cp_friend.webp', (kVibe ? 2999 : 8999) * kCoinX, 'Ends one Brother / Sister / Friend / Cousin / Relative CP, you choose which', 'sep'],
 ];
 
 /// the picture of a card; a Separation card is the same emblem in grey, with a broken heart on it
